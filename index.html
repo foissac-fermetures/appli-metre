@@ -6665,35 +6665,33 @@ function dessinPP(l){
     <text x="${X+W/2}" y="${Y+H+44}" text-anchor="middle" font-family="Arial" font-size="11" fill="#5b6478">${esc(l.sens||"sens ?")}</text></svg>`;
 }
 function pagesPP(d, head, row){
+  /* 28/11/2026 : même présentation que les pages des ouvertures (une page par porte : schémas + tableaux de cotes numérotées à gauche, caractéristiques et dessin à droite) */
   const p=d.pp; if(!aPP(d)) return ""; ppMigrer(p);
-  const ck=b=>b?"Oui":"", c=controlePP(d), n=(l,i)=>l.repere||`porte ${i+1}`;
-  const commun=[["Modèle de porte",p.modele],["Modèle d'huisserie",p.huisserie],["Finition",p.finition],[/placage/i.test(p.finition||"")?"Essence côté logement":"Coloris côté logement",ppAvecColoris(p.finition)?(/placage/i.test(p.finition||"")?ppEssence(p,"int"):p.coloris_int):""],[/placage/i.test(p.finition||"")?"Essence côté couloir":"Coloris côté couloir",ppAvecColoris(p.finition)?(/placage/i.test(p.finition||"")?ppEssence(p,"ext"):p.coloris_ext):""],["Finition du placage",/placage/i.test(p.finition||"")?p.fin_placage:""],["Gravage Technidécor",p.gravage!=="Non"?[p.gravage,p.motif].filter(Boolean).join(" – "):""],
-    ["Étanchéité basse",[p.etancheite,p.etancheite==="Seuil suisse"?p.seuil:""].filter(Boolean).join(" – ")],["Serrure",p.serrure],["Poignée côté palier",p.poignee],["Microviseur",p.microviseur?"Oui – "+p.microviseur_fin:""],["Cylindre VACHETTE A2P* débrayable 4 clés",ck(p.cylindre)],
-    ["Paumelles avec pions anti-dégond",ck(p.plots)],["Entrebâilleur",ck(p.entrebailleur)],["Performances",PP_PERF]];
-  let h=`<div class="pg">${head(`Portes palières réno HUET – ${estDefinitif(d)?"Métré définitif":"Devis"} – ${d.client.nom||""}`)}
-    <div class="pcols"><div><table class="pt">${row([["Client",d.client.nom],["Adresse chantier",d.adresse_chantier],["Fournisseur","HUET (JH Industries)"],["Pose",textePose(d,"pp")],["Nombre de portes",String(p.lignes.reduce((s,l)=>s+(num(l.qte)||1),0))]])}</table></div>
-    <div><table class="pt">${row(commun)}</table></div></div>
-    <table class="pt"><tr><th>N°</th><th>Repère</th><th>Qté</th><th>Pose</th><th>Sens (vue ext.)</th><th>Huisserie existante</th><th>A hauteur</th><th>B largeur</th><th>C prof.</th><th>D larg.</th><th>Espace libre G · D · H</th><th>Observation</th></tr>
-    ${p.lignes.map((l,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(l.repere)}</td><td>${esc(l.qte)}</td><td>${esc((PP_POSES[ppPseudo(l).pose]||"").replace("Pose en ",""))}</td><td>${esc(l.sens)}</td><td>${esc(l.existant)}</td><td><b>${ppA(l)??""}</b></td><td><b>${ppB(l)??""}</b></td><td>${esc(l.C)}</td><td>${esc(l.D)}</td><td>${[l.el_g,l.el_d,l.el_h].map(x=>x||"–").join(" · ")}</td><td>${esc(l.obs)}</td></tr>`).join("")}</table>
-    ${c.E.length||c.W.length?`<div class="pwarn">À vérifier : ${esc([...c.E,...c.W].join(" · "))}</div>`:`<div class="pok">Contrôle OK</div>`}</div>`;
-  p.lignes.forEach((l,i)=>{ const pre=n(l,i)+" : ", msg=[...c.E,...c.W].filter(x=>x.startsWith(pre)).map(x=>x.slice(pre.length));
+  const ck=b=>b?"Oui":"", c=controlePP(d), n=(l,i)=>l.repere||`porte ${i+1}`, pref=new Set(p.lignes.map((l,i)=>n(l,i)+" : "));
+  const generaux=[...c.E,...c.W].filter(x=>![...pref].some(q=>x.startsWith(q)));
+  const placage=/placage/i.test(p.finition||"");
+  const finition=[p.finition, ppAvecColoris(p.finition)?`${placage?"essence":"coloris"} logement : ${placage?ppEssence(p,"int"):p.coloris_int||"?"} / couloir : ${placage?ppEssence(p,"ext"):p.coloris_ext||"?"}`:"", placage?p.fin_placage:"", /^Oui/.test(p.gravage||"")?"gravage Technidécor "+(p.motif||""):""].filter(Boolean).join(" – ");
+  let h="";
+  p.lignes.forEach((l,i)=>{ const pre=n(l,i)+" : ", msg=[...c.E,...c.W].filter(x=>x.startsWith(pre)).map(x=>x.slice(pre.length)).concat(i===0?generaux:[]);
+    const o=ppPseudo(l), P=CAT.poses[o.pose], ok=["L","H"].some(K=>o.cotes[K].some(x=>String(x??"")!==""));
+    const v=x=>esc(String(x??"")), lignesHUET=(K)=>K==="L"
+      ? [["B1 en haut",l.B1],["B2 au milieu",l.B2],["B3 en bas",l.B3]].filter(x=>String(x[1]??"")!=="").map(([t,x])=>`<tr><th>${t}</th><td>${v(x)}</td></tr>`).join("")+`<tr><th>C prof. feuillure</th><td>${v(l.C)}</td></tr><tr><th>D larg. feuillure</th><td>${v(l.D)}</td></tr>`
+      : [["A1 à gauche",l.A1],["A2 à droite",l.A2]].filter(x=>String(x[1]??"")!=="").map(([t,x])=>`<tr><th>${t}</th><td>${v(x)}</td></tr>`).join("")+`<tr><th>Espace libre G · D · H</th><td>${[l.el_g,l.el_d,l.el_h].map(x=>x||"–").join(" · ")}</td></tr>`;
     h+=`<div class="pg">${head(`${i+1}. ${l.repere||"Porte palière"} – ${d.client.nom||""}`)}<div class="p3"><div class="pdim">
-      <div class="pposetitre">PORTE PALIÈRE – RÉNOVATION HUET</div>
-      ${(()=>{ const o=ppPseudo(l), ok=["L","H"].some(K=>o.cotes[K].some(x=>String(x??"")!==""));
-        return ok ? `<div class="pst">${esc(PP_POSES[o.pose].toUpperCase())} – LARGEUR <small>– vue en plan</small></div>${schemaHTML(o,"L","psch",true)}<div class="pst">HAUTEUR <small>– vue en coupe</small></div>${schemaHTML(o,"H","psch",true)}`
-        : `<div class="pst">LARGEUR <small>– vue en plan, sur l'ancienne huisserie</small></div><img class="pimg" src="img/pp-plan.png" style="width:auto;max-width:100%;display:block;margin:0 auto;max-height:60mm">
-      <div class="pst">HAUTEUR <small>– vue en coupe</small></div><img class="pimg" src="img/pp-coupe.png" style="width:auto;max-width:100%;display:block;margin:0 auto;max-height:48mm">`; })()}
-      <div class="pdt2"><table class="pt pdt"><tr class="pdir"><th colspan="2">LARGEUR</th></tr>
-          <tr><th>B1 en haut</th><td>${esc(l.B1)}</td></tr><tr><th>B2 au milieu</th><td>${esc(l.B2)}</td></tr><tr><th>B3 en bas</th><td>${esc(l.B3)}</td></tr>
-          <tr><th>C prof. feuillure</th><td>${esc(l.C)}</td></tr><tr><th>D larg. feuillure</th><td>${esc(l.D)}</td></tr><tr class="pfabr"><th>B RETENUE</th><td>${ppB(l)??""}</td></tr></table>
-        <table class="pt pdt"><tr class="pdir"><th colspan="2">HAUTEUR</th></tr>
-          <tr><th>A1 à gauche</th><td>${esc(l.A1)}</td></tr><tr><th>A2 à droite</th><td>${esc(l.A2)}</td></tr>
-          <tr><th>Espace libre G</th><td>${esc(l.el_g)}</td></tr><tr><th>Espace libre D</th><td>${esc(l.el_d)}</td></tr><tr><th>Espace libre haut</th><td>${esc(l.el_h)}</td></tr><tr class="pfabr"><th>A RETENUE</th><td>${ppA(l)??""}</td></tr></table></div>
+      <div class="pposetitre">PORTE PALIÈRE · ${esc(PP_POSES[o.pose].toUpperCase())}</div>
+      ${ok?`<div class="pst">LARGEUR <small>– vue en plan</small></div>${schemaHTML(o,"L","psch",true)}<div class="pst">HAUTEUR <small>– vue en coupe</small></div>${schemaHTML(o,"H","psch",true)}`
+        :`<div class="pst">LARGEUR <small>– vue en plan, sur l'ancienne huisserie</small></div><img class="pimg" src="img/pp-plan.png" style="width:auto;max-width:100%;display:block;margin:0 auto;max-height:60mm">
+      <div class="pst">HAUTEUR <small>– vue en coupe</small></div><img class="pimg" src="img/pp-coupe.png" style="width:auto;max-width:100%;display:block;margin:0 auto;max-height:48mm">`}
+      <div class="pdt2">${["L","H"].map(K=>`<table class="pt pdt"><tr class="pdir"><th colspan="2">${K==="L"?"LARGEUR":"HAUTEUR"}</th></tr>`
+        +P.cotes.map((_,j)=>!coteUtile(o,j,K)?"":`<tr><th><span class="pn">${numCote(o,K,j)}</span>${esc(libCote(o,K,j))}</th><td>${v(o.cotes[K][j])}</td></tr>`).join("")
+        +lignesHUET(K)+`<tr class="pfabr"><th>${K==="L"?"PASSAGE B (HUET)":"PASSAGE A (HUET)"}</th><td>${(K==="L"?ppB(l):ppA(l))??""}</td></tr></table>`).join("")}</div>
       </div><div>
-      <table class="pt">${row([["Quantité",l.qte],["Pose",PP_POSES[ppPseudo(l).pose]],["Cotes largeur",ppCotesTxt(l,"L")],["Cotes hauteur",ppCotesTxt(l,"H")],["Sens (vue extérieure)",l.sens],["Huisserie existante",l.existant],["Retour de cloison",l.cloison?"Oui":""],...commun,["Observation",l.obs]])}</table>
+      <table class="pt">${row([["Type de pose",PP_POSES[o.pose]],["Quantité",l.qte],["Produit","Porte palière rénovation HUET"],["Modèle de porte",p.modele],["Huisserie (bâti réno)",p.huisserie],["Finition",finition],
+        ["Sens vue extérieure",l.sens],["Huisserie existante",l.existant],["Retour de cloison",l.cloison?"Oui":""],["Étanchéité basse",[p.etancheite,p.etancheite==="Seuil suisse"?p.seuil:""].filter(Boolean).join(" – ")],
+        ["Serrure",p.serrure],["Cylindre",p.cylindre?"VACHETTE A2P* débrayable 4 clés":""],["Poignée côté palier",p.poignee],["Microviseur",p.microviseur?p.microviseur_fin||"Oui":""],["Entrebâilleur",ck(p.entrebailleur)],["Paumelles",p.plots?"4 paumelles avec pions anti-dégond":""]])}</table>
       </div><div>
-      <div class="pst">DESSIN <small>– vue de l'extérieur (palier)</small></div>${dessinPP(l)}
-      <div class="pst" style="margin-top:6px">SENS</div><img class="pimg" src="img/pp-sens.png" style="width:auto;max-width:100%;display:block;margin:0 auto;max-height:55mm">
+      ${l.obs?`<table class="pt">${row([["Note devis",l.obs]])}</table>`:""}
+      <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'extérieur (palier)</small></div>${dessinPP(l)}
       </div><div class="pbas">${msg.length?`<div class="pwarn">À vérifier : ${esc(msg.join(" · "))}</div>`:""}</div></div></div>`; });
   const ph=(p.photos||[]).filter(x=>x.img);
   for(let i=0;i<ph.length;i+=4) h+=`<div class="pg">${head(`Portes palières – Photos${ph.length>4?` (${i/4+1})`:""} – ${d.client.nom||""}`)}

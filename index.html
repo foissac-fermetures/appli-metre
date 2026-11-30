@@ -1663,41 +1663,8 @@ function questionsOuverture(o, d=S.dossier){
     if(cv && cm && mot(cv)!==mot(cm)) add("vr_couleur",cv+"|"+cm,`Volet « ${cv} » sur une menuiserie « ${cm} » : c'est voulu ?`,{lib:"Non, je corrige",go:vrUsine(vl)?null:"vr",champ:"volet"}); }
   if(o.gc?.etage && d && !(d.prevoir||[]).concat(d.manutention||"").some(x=>/chafaud|nacelle|chelle/i.test(x)) && (d.ouvertures||[]).find(x=>x.gc?.etage)===o)
     add("acces",String((d.prevoir||[]).length),`Ouverture à l'étage et aucun matériel d'accès prévu : pas besoin de nacelle / échafaudage / échelle ?`,{lib:"Non, j'en prévois",go:"client"});
-  /* ---- 3e série : bilans des corrections du 23 et du 30/11/2026 ---- */
-  if(o.gc?.etage && d && (d.ouvertures||[]).find(x=>x.gc?.etage)===o){   // matériel d'accès prévu, mais rien sur la hauteur à atteindre
-    const acc=String(d.manutention||"").split(/\s+\+\s+/).concat(d.prevoir||[]).map(s=>String(s).trim()).filter(s=>/chelle|chafaud|nacelle|pirl|escabeau/i.test(s));
-    if(acc.length && !acc.every(s=>/\d\s*m\b/i.test(s)) && !/\d\s*m\b/i.test(String(d.prevoir_txt||"")))
-      add("acces_haut",acc.join("|")+"|"+(d.prevoir_txt||""),`Matériel d'accès « ${acc.join(", ")} » : il suffit pour la hauteur à atteindre ? (note la hauteur dans « Autre chose à prévoir », ex. « appui à 5 m »)`,{lib:"Non, je précise",go:"client"}); }
-  if(!((o.petits_bois||[]).length || o.pb_motif || o.pb_entre) && /petits?[\s-]*bois/i.test(o.obs_libre||""))
-    add("pb_obs",o.obs_libre,`Petits-bois écrits dans l'observation, mais la case Petits bois (bloc 6) est vide : c'est voulu ?`,{lib:"Non, je remplis la case",sel:"[data-pbentre]"});
-  { const RE=recouvrementEmbrasure(o); if(RE && [RE.Lt,RE.Le,RE.Ht,RE.He].every(x=>x!=null) && (RE.Le<=RE.Lt || RE.He<=RE.Ht)){ const m=RE.mot==="embrasure"?"embrasure":"feuillure";
-    add("emb_petite",`${RE.Le}x${RE.He}|${RE.Lt}x${RE.Ht}`,`${cap(m)} ${RE.Le} × ${RE.He} égale ou plus petite que le tableau ${RE.Lt} × ${RE.Ht} : l'${m==="embrasure"?"embrasure":"ouverture en feuillure"} a bien été mesurée ?`,{lib:"Non, je la mesure",champ:"cotes."}); } }
   return Q; }
-function questionsDossier(d){ normaliser(d); return d.ouvertures.flatMap((o,i)=>questionsOuverture(o,d).map(q=>({...q, ou:`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"Ouverture "+(i+1)}`, go:{ouv:o.id}})))
-  .concat(questionsClim(d).map(q=>({...q, ou:"Clim", go:{tab:"clim"}}))); }
-/* Questions Oui / Non de la clim (bilan du 23/11/2026) : affichées en haut de l'onglet Climatisation et avant l'envoi. d.clim.qok[clé] = valeur au moment du « Oui ». */
-const CLIM_CONDENSATS = ["Écoulement naturel","Pompe de relevage pour certaines pièces"];
-async function majClimAutres(d){ if(!d || !aClim(d)) return false; const nom=String(d.client?.nom||"").trim();
-  const L=nom?(await DB.all()).filter(x=>x.id!==d.id && String(x.client?.nom||"").trim()===nom && aClim(x)).map(x=>x.devis_nom||"autre devis clim"):[];
-  S.climAutres=S.climAutres||{}; const av=JSON.stringify(S.climAutres[d.id]||[]); S.climAutres[d.id]=L; return av!==JSON.stringify(L); }
-function questionsClim(d){ const c=d&&d.clim, Q=[]; if(!c || !aClim(d)) return Q; if(!c.tableau) c.tableau={img:"",txt:"",place:""};
-  const ok=c.qok||{}, add=(k,sig,q,non,oui)=>{ sig=String(sig); if(ok[k]===sig) return; Q.push({k,sig,q,non,oui}); };
-  const autres=(S.climAutres&&S.climAutres[d.id])||[];
-  if(c.tableau.img && autres.length) add("clim_tab_bat",autres.join("|")+"|"+c.tableau.img.length,`Autre devis clim pour ${d.client.nom} (${autres.join(", ")}) : la photo du tableau électrique est bien celle du bâtiment de CE devis ?`,{lib:"Non, je la reprends",cible:".clim-tab-card"});
-  if(c.lignes.length && !c.tableau.place) add("clim_place","",`Y a-t-il une place libre au tableau électrique pour le disjoncteur de la clim ?`,
-    {lib:"Non, petit tableau à côté",fix:()=>{ c.tableau.place=CLIM_TABLEAU_PLACE[1]; return "Noté : petit tableau indépendant à prévoir"; }}, ()=>{ c.tableau.place=CLIM_TABLEAU_PLACE[0]; return "Noté : assez de place au tableau"; });
-  const L=climLignes(d);
-  if(L.length && !c.condensats && !L.every(l=>l.pompe)) add("clim_cond","",L.some(l=>l.pompe)?`Condensats : écoulement naturel possible pour les pièces sans pompe de relevage ?`:`Condensats : écoulement naturel possible partout (pas de pompe de relevage à prévoir) ?`,
-    {lib:"Non, pompe à prévoir",fix:()=>{ c.condensats=CLIM_CONDENSATS[1]; return "Coche « Pompe de relevage » sur les pièces concernées"; }}, ()=>{ c.condensats=CLIM_CONDENSATS[0]; return "Noté : écoulement naturel"; });
-  return Q; }
-function repondreQClim(k, oui){ const d=S.dossier, c=d&&d.clim; if(!c) return; const q=questionsClim(d).find(x=>x.k===k); if(!q) return;
-  if(!oui) journaliser(d,{quoi:"question",ou:"Clim",cle:k,texte:q.q,apres:q.non.lib});
-  let msg="";
-  if(oui){ if(q.oui) msg=q.oui(); else (c.qok||(c.qok={}))[k]=q.sig; }
-  else msg=q.non.fix?q.non.fix():"Corrige ici";
-  save(); const y=scrollY; renderDossier(); scrollTo(0,y);
-  if(!oui && q.non.cible){ const el=$(q.non.cible); if(el) el.scrollIntoView({block:"center"}); }
-  if(msg) toast(msg); }
+function questionsDossier(d){ normaliser(d); return d.ouvertures.flatMap((o,i)=>questionsOuverture(o,d).map(q=>({...q, ou:`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"Ouverture "+(i+1)}`, go:{ouv:o.id}}))); }
 /* ---------- Journal des corrections (19/11/2026) : ce que Nicolas corrige après un envoi, ses « Non » et les erreurs vues à l'envoi.
    Instantané pris à chaque envoi ; au renvoi (modif) on compare → entrées envoyées dans « Journal des corrections (appli métré).json » sur le Drive. ---------- */
 const JR_IGN=/^(photos|photos_corbeille|croquis|croquis_vec|croquis_fond|qok|drive|modifie|_e|_conflit|clemence|journal_attente|id|num_poseur|obs_v2)(\.|$)/;
@@ -1710,9 +1677,8 @@ function libChamp(o,p){ const m=p.match(/^cotes\.([LH])\.(\d)$/); if(m&&o) retur
 function valJ(o,p,v){ if(v===true) return "oui"; if(v===false||v==null||v==="") return "—"; if(p==="modele"&&o) return nomModele(o,v); return String(v); }
 function diffDossier(avant, d){ const now=instantaneDossier(d), E=[];
   for(const o of d.ouvertures||[]){ const a=avant.ouv?.[o.id], n=now.ouv[o.id], ou=`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"ouverture"}`; if(!a){ E.push({quoi:"ajout",ou,texte:"ouverture ajoutée après l'envoi"}); continue; }
-    const cleUtile=[a,n].some(z=>String(z["cle.entrouvrant"])==="true"||String(z["cle.molette"])==="true");   // 30/11/2026 : clé juste initialisée (groupe A par défaut) ≠ correction
-    for(const p of new Set([...Object.keys(a),...Object.keys(n)])){ const x=a[p]??"", y=n[p]??""; if(String(x)===String(y) || valJ(o,p,x)===valJ(o,p,y) || (/^cle\./.test(p)&&!cleUtile)) continue; E.push({quoi:"modif",ou,champ:libChamp(o,p),cle:p,avant:valJ(o,p,x),apres:valJ(o,p,y)}); } }
-  for(const id of Object.keys(avant.ouv||{})) if(!(d.ouvertures||[]).some(o=>o.id===id)) E.push({quoi:"suppression",ou:avant.ouv[id].repere||"ouverture",texte:"ouverture supprimée après l'envoi"});
+    for(const p of new Set([...Object.keys(a),...Object.keys(n)])){ const x=a[p]??"", y=n[p]??""; if(String(x)===String(y)) continue; E.push({quoi:"modif",ou,champ:libChamp(o,p),cle:p,avant:valJ(o,p,x),apres:valJ(o,p,y)}); } }
+  for(const id of Object.keys(avant.ouv||{})) if(!(d.ouvertures||[]).some(o=>o.id===id)) E.push({quoi:"suppression",ou:"ouverture",texte:"ouverture supprimée après l'envoi"});
   for(const l of d.vr?.lignes||[]){ const a=avant.vr?.[l.id], n=now.vr[l.id]; if(!a) continue; for(const p of Object.keys(n)) if(String(a[p]??"")!==String(n[p]??"")) E.push({quoi:"modif",ou:`Volet ${l.repere||""}`.trim(),champ:p.replace(/_/g," "),cle:"vr."+p,avant:String(a[p]??"—"),apres:String(n[p]??"—")}); }
   return E.slice(0,80); }
 function journaliser(d, e){ const L=d.journal_attente||(d.journal_attente=[]); e.le=e.le||new Date().toISOString();
@@ -1722,7 +1688,7 @@ function repondreQ(o, k, oui){ const q=questionsOuverture(o).find(x=>x.k===k); i
   if(oui){ (o.qok||(o.qok={}))[k]=q.sig; save(); majControle(); return; }
   if(q.non.go){ save(); S.tab=q.non.go; renderDossier(); scrollTo(0,0); toast(q.non.go==="vr"?"Corrige le volet roulant ici":q.non.go==="client"?"Coche le matériel d'accès dans « À prévoir pour la pose »":"Corrige ici"); return; }
   if(q.non.fix){ const msg=q.non.fix(); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); toast(msg); return; }
-  const el=(q.non.sel&&$(q.non.sel))||(q.non.champ&&$(`[data-k^="${q.non.champ}"]`)); if(el){ const det=el.closest("details"); if(det) det.open=true; el.scrollIntoView({block:"center"}); el.classList.add("f-warn"); try{ el.focus(); }catch(_){} } toast("Corrige ici"); }
+  const el=q.non.champ&&$(`[data-k^="${q.non.champ}"]`); if(el){ const det=el.closest("details"); if(det) det.open=true; el.scrollIntoView({block:"center"}); el.classList.add("f-warn"); try{ el.focus(); }catch(_){} } toast("Corrige ici"); }
 /* 26/11/2026 (Nicolas) : une grille de ventilation sur chaque menuiserie, sauf cuisine / salle de bain / WC, porte d'entrée (et cintrée)
    ou si le client n'en veut pas ; au moins une grille par pièce ; VMC double flux → aucune grille nulle part. Rien choisi → rien sur le PDF. */
 const gvAttendue = (o,d) => !estVariante(o) && !sansGV(o) && !pieceHumide(o) && !vmcDoubleFlux(d);
@@ -1743,6 +1709,7 @@ function controleDossier(d){
   if(!d.ouvertures.length && !(d.vr&&d.vr.lignes.length) && !aClim(d) && !aVB(d) && !aZIP(d) && !aVIT(d) && !aPER(d) && !aGAR(d) && !aGCA(d) && !aSB(d) && !aPT(d) && !aPP(d) && !aPI(d) && !aRM(d) && !aSAV(d) && !aVT(d)) E.push("Aucune ouverture, volet, portail ni climatisation saisi");
   if(aClim(d) && aAutreQueClim(d)) E.push("Clim et menuiseries / volets / portail dans le même devis : la clim doit être un devis à part (onglet Climatisation › « Sortir la clim »)");
   comparerDevisDossier(d, E, W);
+  try{ const J=lignesJaunes(d); if(J.length) W.push(`Dimensions reprises du DEVIS.pdf encore à contrôler (cases jaunes) : ${J.join(", ")}`); }catch(e){}
   return {E,W};
 }
 /* Fabrication VR : pose sous linteau (vers l'extérieur ou l'intérieur) → tableau L −10, H −5.
@@ -1815,7 +1782,6 @@ function controleLigneVR(l, v){
   if(!vrUsine(l)){
   const app=vrApplique(l,v);
   if(fL==null||fH==null) E.push(app?"Cote de fabrication manquante (ou appuyer sur « + coulisses » / « + coffre » sous la fabrication)":"Cote de fabrication manquante");
-  [["fab_l","Largeur"],["fab_h","Hauteur"]].forEach(([k,n])=>{ const t=String(l[k]||"").trim(); if(t && numFab(t)==null) E.push(`${n} de fabrication « ${t} » sans chiffre : tape la cote`); });   // 30/11/2026 : « + coulisse » envoyé sans cote
   /* 26/11/2026 : en applique, la cote peut comprendre les coulisses / le coffre → écarts admis plus grands (300 en largeur, 450 en hauteur) */
   const eL=app?300:150, eH=app?450:150;
   if(tL!=null&&fL!=null&&Math.abs(fL-tL)>eL) E.push(`Largeur : écart fabrication / tableau > ${eL} mm ?`);
@@ -1828,14 +1794,14 @@ function controleLigneVR(l, v){
   } }
   // 24/11/2026 : contrôle « multiple de 5 » supprimé (volets roulants)
   if(l.fil_droite&&l.fil_gauche) E.push("Sortie de fil cochée à droite ET à gauche ?");
-  if(vrMotorise(l,v)&&!l.fil_droite&&!l.fil_gauche) E.push("Côté de sortie du fil non coché (gauche ou droite)");   // 30/11/2026 : rouge (bilan des corrections)
+  if(vrMotorise(l,v)&&!l.fil_droite&&!l.fil_gauche) W.push("Côté de sortie de fil non coché");
   if(l.percage_tableau&&l.percage_face) E.push("Perçage coulisse : tableau ET de face ?");
   if(!vrUsine(l)&&!l.percage_tableau&&!l.percage_face) W.push("Perçage coulisse non coché");
   if(!vrUsine(l)&&vrMotorise(l,v)&&!vrSolaire(l,v)&&!l.electricite) W.push("Électricité non renseignée (VR motorisé)");
   if(l.avec_menuiserie && !l.manoeuvre_menuis) W.push("Manœuvre du volet (vendu avec la menuiserie) non choisie");
   if(l.ps_deporte && vrSolaire(l,v)){ if(num(l.ps_dist)==null) W.push("Panneau solaire déporté : distance de déport à préciser"); if(!l.ps_cote) W.push("Panneau solaire déporté : côté à préciser"); if(!l.ps_empl) W.push("Panneau solaire déporté : emplacement à préciser"); if(/^Autre/.test(l.ps_empl||"") && !l.ps_prec) W.push("Panneau solaire déporté : préciser l'emplacement « Autre »"); }
   if(l.avec_menuiserie && !l.coffre_hauteur && !/compris|en plus/i.test(l.avec_menuiserie)) E.push("Préciser si le coffre est compris dans la hauteur");
-  if(!vrUsine(l)&&!l.depose) E.push("Dépose à faire non renseignée (ou « PAS DE DÉPOSE »)");   // 30/11/2026 : rouge (bilan des corrections)
+  if(!vrUsine(l)&&!l.depose) W.push("Dépose à faire non renseignée");
   return {E,W};
 }
 /* Liste lisible des erreurs (rouges) du dossier, avec l'endroit, pour la vérification avant envoi à Clémence */
@@ -3823,8 +3789,8 @@ async function nouveauRendezVous(pre={}){
     if(m.querySelector("#rdvCRM")) m.querySelector("#rdvCRM").onclick=()=>{ fin(null); ouvrirCRM("nouveau"); };
     m.querySelector("#rdvOui").onclick=async()=>{
       const nom=m.querySelector("#rdvNom").value.trim(), types=[...m.querySelectorAll(".rdv-t input:checked")].map(i=>i.value);
-      if(!types.length){ toast("Coche au moins une chose à mesurer"); return; }
       const def=m.querySelector(".rdv-c input[value=definitif]").checked;
+      if(!types.length && !def){ toast("Coche au moins une chose à mesurer"); return; }
       const d=await creerRendezVous(nom, types, pre.base, def); fin(d);
       if(def && d && typeof ouvrirDevisSigne==="function" && d.client.nom) setTimeout(ouvrirDevisSigne,300); };
   });
@@ -3833,7 +3799,7 @@ async function creerRendezVous(nom, types, base, definitif){
   const tous=await DB.all(), existant=nom?tous.filter(x=>cleClient(x)===nom.trim().toUpperCase().replace(/\s+/g," ")).sort((a,b)=>String(b.modifie||"").localeCompare(String(a.modifie||"")))[0]:null;
   const src=base||existant, neuf=()=>{ const d=src?copierClient(src,nouveauDossier()):nouveauDossier(); if(nom) d.client.nom=src&&src.client.nom?src.client.nom:nom; if(src&&src.drive&&src.drive.dossier) d.drive={dossier:src.drive.dossier}; return d; };
   const autres=types.filter(t=>t!=="clim"&&t!=="sav"), crees=[];
-  if(autres.length){ const d=base&&!existant?base:neuf(); initTypes(d, autres); await DB.put(d); crees.push(d); }
+  if(autres.length || (definitif && !types.length)){ const d=base&&!existant?base:neuf(); initTypes(d, autres); await DB.put(d); crees.push(d); }   // 01/12 : métré définitif sans rien cocher → les feuilles viennent du DEVIS.pdf
   if(types.includes("clim")){ const c=(base&&!existant&&!autres.length)?base:neuf(); c.clim=c.clim||nouvelleClim(); if(!c.clim.lignes.length) c.clim.lignes.push(nouvelleLigneClim());
     if(autres.length && !c.devis_nom) c.devis_nom="Clim"; await DB.put(c); crees.push(c); }
   if(types.includes("sav")){ const v=(base&&!existant&&!autres.length&&!types.includes("clim"))?base:neuf(); v.sav=v.sav||nouveauSAV(); v.devis_nom=v.devis_nom||"SAV"; v.type_document="SAV"; await DB.put(v); crees.push(v); }
@@ -4017,8 +3983,6 @@ function renderClim(t){
       <div class="grid g4 clim-calc ${S.climCalc===i?"":"hide"}" id="climCalc${i}" style="margin-top:8px">${F.numb(k+"L","Longueur (m)",l.L)}${F.numb(k+"l","Largeur (m)",l.l)}${F.numb(k+"h","Hauteur sous plafond (m)",l.h)}<div class="hint" style="align-self:end">Le volume se calcule tout seul.</div></div></div>`; };
   const P=climLignes(d), V=climVariantes(d), tot=climUnites(c).map(u=>{ const L=P.filter(l=>l.unite===u); return L.length?`${u} : ${L.length} unité(s) int.${L.some(l=>puissanceClim(l)!=null)?` · ≈ ${String(Math.round(L.reduce((a,l)=>a+(puissanceClim(l)||0),0)*10)/10).replace(".",",")} kW`:""}`:""; }).filter(Boolean).join(" — ");
   t.innerHTML=barreLogement(d)+`${dl("dlClimMod",CLIM_MODELES)}${dl("dlClimOpt",CLIM_OPTIONS)}${dl("dlClimTps",CLIM_TEMPS)}${dl("dlClimH",CLIM_HAUTEUR)}${dl("dlClimRal",CLIM_RAL)}<datalist id="dlPiecesClim">${listePiecesDL()}</datalist>
-  ${!c.tableau.img?`<div class="card clim-rappel" style="border:2px solid #e07b00;background:#fff6e8;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:22px">📷</span><b style="flex:1;min-width:200px">Photo du tableau électrique à prendre maintenant, sur place</b><label class="btn small primary">Prendre la photo<input type="file" accept="image/*" id="tabAdd0" class="hide"></label></div>`:""}
-  ${(()=>{ const Q=questionsClim(d); return Q.length?`<div class="card ctl-q clim-q">${Q.map(q=>`<div class="ctl-qi"><span>❓ ${esc(q.q)}</span><button class="btn small" data-cqoui="${q.k}">✔ Oui</button><button class="btn small" data-cqnon="${q.k}">${esc(q.non.lib)}</button></div>`).join("")}</div>`:""; })()}
   <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><span class="hint">Autre devis clim pour ${esc(d.client.nom||"ce client")} (nouvelle version V2, V3… envoyée à part dans le Drive) :</span><span class="spacer"></span>
     <button class="btn small" data-clneuf="copie">⧉ Copier ce métré clim</button><button class="btn small" data-clneuf="vierge">+ Nouveau métré clim vierge</button>${c.lignes.length>1?`<button class="btn small" id="clSep">${S.climSep?"✕ Annuler la séparation":"✂ Séparer en plusieurs devis"}</button>`:""}</div>
   ${S.climSep?`<div class="card" style="border:2px solid var(--red,#d3232f)"><b>Séparer la clim en plusieurs devis</b> – un devis par gîte (un groupe extérieur par gîte), ou coche les pièces à mettre dans un autre devis.
@@ -4039,8 +4003,7 @@ function renderClim(t){
       <div class="row" style="grid-column:1/-1;gap:8px">${climNbUE(c)<CLIM_MAX_UE?`<button class="btn small" id="clUEAdd">+ Ajouter un groupe extérieur</button>`:`<span class="hint">${CLIM_MAX_UE} groupes maximum</span>`}
         ${climNbUE(c)>1&&!c.lignes.some(l=>l.unite===`Unité ${climNbUE(c)}`)?`<button class="btn small danger" id="clUEDel">Retirer l'unité ${climNbUE(c)}</button>`:""}</div>
       ${txt("clim.ral_ext","RAL goulottes extérieures",c.ral_ext,"dlClimRal")}${txt("clim.ral_int","RAL goulottes intérieures",c.ral_int,"dlClimRal")}</div>
-      <div class="checks" style="margin-top:10px">${F.chk("clim.dalle","Faire une dalle béton",c.dalle)}${F.chk("clim.supports","Supports muraux",c.supports)}</div>
-      <div style="margin-top:10px">${F.sel("clim.condensats","Évacuation des condensats",CLIM_CONDENSATS,c.condensats||"")}</div></div>
+      <div class="checks" style="margin-top:10px">${F.chk("clim.dalle","Faire une dalle béton",c.dalle)}${F.chk("clim.supports","Supports muraux",c.supports)}</div></div>
   </div>
   <div class="row" style="margin:14px 0 8px"><h2 style="margin:0"><span class="num">3</span> Pièces</h2><span class="hint" id="climTot">${esc(tot)}</span><span class="spacer"></span><button class="btn primary" id="clAdd">+ Ajouter une pièce</button></div>
   ${P.map(ligne).join("")||`<p class="hint">Aucune pièce. Appuie sur « + Ajouter une pièce ».</p>`}
@@ -4107,9 +4070,6 @@ function renderClim(t){
   initSketch(c, schK);
   initPhotos(c, re);
   if(!c.tableau) c.tableau={img:"",txt:"",place:""};
-  $$("[data-cqoui]").forEach(b=>b.onclick=()=>repondreQClim(b.dataset.cqoui,true)); $$("[data-cqnon]").forEach(b=>b.onclick=()=>repondreQClim(b.dataset.cqnon,false));
-  majClimAutres(d).then(ch=>{ if(ch && S.dossier===d && S.tab==="clim") re(); }).catch(()=>{});
-  const ta0=$("#tabAdd0"); if(ta0) ta0.onchange=async()=>{ const f=ta0.files[0]; if(!f) return; try{ c.tableau.img=await reduirePhoto(f); c.tableau.drive=false; save(); re(); }catch(e){ toast("Photo illisible"); } };
   const ta=$("#tabAdd"); if(ta) ta.onchange=async()=>{ const f=ta.files[0]; if(!f) return; try{ c.tableau.img=await reduirePhoto(f); c.tableau.drive=false; save(); re(); }catch(e){ toast("Photo illisible"); } };
   const td=$("#tabDel"); if(td) td.onclick=async()=>{ if(!await demander("Supprimer la photo du tableau ?","Supprimer")) return; c.tableau.img=""; save(); re(); };
   $$("[data-tabedit]").forEach(b=>b.onclick=()=>annoterPhoto(0, {photos:[c.tableau]}, re));
@@ -4149,7 +4109,7 @@ function pagesClim(d){
         ${tr("Unités intérieures",`${P.length}${V.length?` (+ ${V.length} en variante)`:""}`)}${tr("Temps de pose estimé",esc(c.temps_pose))}</table>
       <div>${ue}</div>
       <table class="pt pdt cl-t"><tr class="pdir"><th colspan="2">FINITIONS ET À PRÉVOIR</th></tr>${tr("Dalle béton",oui(c.dalle))}${tr("Supports muraux",oui(c.supports))}${tr("Goulottes extérieures",esc(c.ral_ext))}${tr("Goulottes intérieures",esc(c.ral_int))}${tr("Wi-Fi à prévoir",c.wifi?`<b>${esc(climWifiTexte(c))}</b>`:"")}
-        ${tr("Évacuation des condensats",c.condensats?esc(c.condensats):"")}${tr("Tableau électrique",c.tableau&&c.tableau.place?`<span class="${/^Non/.test(c.tableau.place)?"cl-non":"cl-oui"}">${esc(c.tableau.place)}</span>`:"")}</table>
+        ${tr("Tableau électrique",c.tableau&&c.tableau.place?`<span class="${/^Non/.test(c.tableau.place)?"cl-non":"cl-oui"}">${esc(c.tableau.place)}</span>`:"")}</table>
     </div>
     ${c.observation?`<div class="cl-obs"><b>Observation :</b> ${esc(c.observation).replace(/\n/g,"<br>")}</div>`:""}
     <div class="pst" style="margin-top:8px">PIÈCES À CLIMATISER</div><div class="cl-grille">${cartes.slice(0,3).join("")}</div></div>`;
@@ -4390,6 +4350,32 @@ function aideCouleurChamp(el){
   };
   inp.value=""; inp.oninput=aff; aff(); $("#coulFermer").onclick=()=>m.classList.remove("open"); m.classList.add("open"); setTimeout(()=>inp.focus(),50);
 }
+
+/* ---------- 01/12/2026 : dimensions reprises du DEVIS.pdf (Drive COMMANDES) en JAUNE sur toutes les fiches ----------
+   l.devis_jaune = {champ: valeur reprise}. La case reste jaune tant qu'on ne l'a pas touchée ni corrigée (Nicolas : « quand je touche / corrige la case »). */
+const JAUNE_PARTS = {vr:"lignes", vb:"lignes", zip:"lignes", sb:"lignes", gar:"lignes", per:"lignes", pt:"elements"};
+const JAUNE_NOMS = {vr:"volet roulant", vb:"volet battant", zip:"store zip", sb:"store banne", gar:"porte de garage", per:"pergola", pt:"portail"};
+function lignesJaunes(d){ const R=[];
+  Object.entries(JAUNE_PARTS).forEach(([k,a])=>((d[k]&&d[k][a])||[]).forEach((l,i)=>{ const J=l.devis_jaune||{}; if(Object.keys(J).some(c=>String(l[c]??"")===J[c])) R.push(`${JAUNE_NOMS[k]} ${l.repere||i+1}`); }));
+  (d.ouvertures||[]).forEach((o,i)=>{ if(typeof cotesARecontroler==="function" && o.reprise && o.reprise.src==="devis" && cotesARecontroler(o).some(k=>k in o.reprise.champs)) R.push(`${o.repere||"ouverture "+(i+1)}`); });
+  return R; }
+function marquerJaunesDevis(){ const d=S.dossier; if(!d) return;
+  document.querySelectorAll("main [data-k]").forEach(el=>{ const m=(el.dataset.k||"").match(/^(\w+)\.(lignes|elements)\.(\d+)\.(\w+)$/); if(!m || !JAUNE_PARTS[m[1]]) return;
+    const l=((d[m[1]]||{})[m[2]]||[])[+m[3]], J=l&&l.devis_jaune; const jaune=!!(J && m[4] in J && String(l[m[4]]??"")===J[m[4]]);
+    el.classList.toggle("f-todo",jaune); if(jaune) el.title="Dimension reprise du DEVIS.pdf : à contrôler";
+    if(!el.dataset.jauneEcoute){ el.dataset.jauneEcoute="1"; el.addEventListener("focus",()=>{ const L=((S.dossier[m[1]]||{})[m[2]]||[])[+m[3]]; if(L&&L.devis_jaune&&m[4] in L.devis_jaune){ delete L.devis_jaune[m[4]]; el.classList.remove("f-todo"); save(); } }); } });
+  /* dimensions reprises dont la case n'est pas encore affichée (ex. store zip tant que la pose n'est pas choisie) : petit rappel jaune sur la carte */
+  Object.entries(JAUNE_PARTS).forEach(([k,a])=>((d[k]&&d[k][a])||[]).forEach((l,i)=>{ const J=l.devis_jaune||{}, ks=Object.keys(J).filter(c=>String(l[c]??"")===J[c]); if(!ks.length) return;
+    const ancre=document.querySelector(`main [data-k^="${k}.${a}.${i}."]`); if(!ancre) return; const carte=ancre.closest(".card"); if(!carte||carte.querySelector(".dvj")) return;
+    const caches=ks.filter(c=>!document.querySelector(`main [data-k="${k}.${a}.${i}.${c}"]`)); if(!caches.length) return;
+    carte.insertAdjacentHTML("afterbegin",`<div class="dvj hint" style="background:#fff9d6;border:1px solid #e0b800;border-radius:8px;padding:6px 10px;margin-bottom:8px">🟨 Dimensions du DEVIS.pdf : <b>${caches.map(c=>esc(l[c])).join(" × ")}</b> – à contrôler${k==="zip"?" (choisis la pose pour les voir dans les cases)":""}</div>`); }));
+  /* ouverture : une cote de fabrication reprise du devis sort du jaune dès qu'on la touche */
+  if(S.ouv && S.ouv.reprise && !S.ouv.reprise.ok) document.querySelectorAll('main [data-k^="fab_force."]').forEach(el=>{ if(el.dataset.jauneEcoute) return; el.dataset.jauneEcoute="1";
+    el.addEventListener("focus",()=>{ const o=S.ouv, k=el.dataset.k; if(o&&o.reprise&&k in o.reprise.champs){ o.reprise.champs[k]="\u0000vu"; save(); setTimeout(()=>{ try{ majControle(); }catch(e){} },0); } }); });
+}
+(()=>{ let t=null; const obs=new MutationObserver(()=>{ clearTimeout(t); t=setTimeout(()=>{ try{ marquerJaunesDevis(); }catch(e){ console.warn("jaunes devis",e); } },150); });
+  const go=()=>{ obs.observe(document.querySelector("main")||document.body,{childList:true,subtree:true}); };
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",go); else go(); })();
 function attacherAideCouleur(){
   document.querySelectorAll("main [data-k]").forEach(el=>{ const k=el.dataset.k||""; if(el.dataset.aideCoul || !/(couleur|coloris|teinte|^coul_)|(^|_)ral$/i.test(k.split(".").pop()) || AIDE_COUL_EXCLU.test(k)) return;
     if(!(el.tagName==="SELECT" || (el.tagName==="INPUT" && (el.type==="text"||!el.type||el.type==="search")))) return;
@@ -8401,18 +8387,15 @@ async function envoyerClemence(){
     if(await demander(txt,"Corriger maintenant","Envoyer quand même")){ allerErreur(errs[0].go); toast(`Corrige les points en rouge, puis renvoie à ${qui}`); return; }
   }
   /* 1 bis) questions Oui / Non pas encore validées (19/11) */
-  try{ await majClimAutres(d); }catch(_){}
   const qs=typeof questionsDossier==="function"?questionsDossier(d):[];
   if(qs.length){
     const txt=`❓ ${qs.length} question${qs.length>1?"s":""} à valider avant d'envoyer :\n\n`+qs.slice(0,10).map(q=>`• ${q.ou} : ${q.q}`).join("\n")+(qs.length>10?`\n… et ${qs.length-10} autre(s)`:"")+`\n\nTu veux y répondre maintenant ?`;
     if(await demander(txt,"Répondre maintenant","Envoyer quand même")){ allerErreur(qs[0].go); toast("Réponds Oui / Non en bas, dans le contrôle"); return; }
   }
-  /* 2) confirmation de l'envoi – 30/11/2026 : ouvertures ajoutées / supprimées depuis le dernier envoi → le dire */
-  let chg=""; try{ if(deja.length && d.clemence && d.clemence.inst){ const df=diffDossier(JSON.parse(d.clemence.inst), d), aj=df.filter(e=>e.quoi==="ajout"), sp=df.filter(e=>e.quoi==="suppression");
-    if(aj.length||sp.length) chg=`\n\n⚠ Le nombre d'ouvertures a changé depuis le dernier envoi : ${[aj.length&&`${aj.length} ajoutée(s) (${aj.map(e=>e.ou).join(", ")})`, sp.length&&`${sp.length} supprimée(s) (${sp.map(e=>e.ou).join(", ")})`].filter(Boolean).join(" et ")}. Pense à prévenir ${qui}.`; } }catch(_){}
+  /* 2) confirmation de l'envoi */
   const msg=`Envoyer « ${nom} » à ${qui}, dans ECHANGES › ${cible.nom} ?${cible===CLEMENCE.clim?"\n\n📧 Un mail la prévient juste après.":""}`
     +(deja.length?`\n\nDéjà envoyé le ${new Date(deja[deja.length-1].le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} : un nouveau PDF « modif » sera ajouté à côté.`:"")
-    +chg+(errs.length?`\n\n⚠ ${errs.length} erreur(s) non corrigée(s).`:"\n\n✓ Contrôle OK : aucune erreur.");
+    +(errs.length?`\n\n⚠ ${errs.length} erreur(s) non corrigée(s).`:"\n\n✓ Contrôle OK : aucune erreur.");
   if(!await demander(msg, deja.length?"Envoyer la modif":"Envoyer")) return;
   const b=$("#dClem"); if(b){ b.disabled=true; b.textContent="Envoi en cours…"; }
   try{
@@ -9039,7 +9022,7 @@ function vbDepuisDevis(d, dv){
   const poseTxt=/feuillure/i.test(T)?"Pose en feuillure":/applique|ITE\b/i.test(T)?"Pose en applique":/tableau/i.test(T)&&!/dimensions tableau/i.test(T)?"Pose en tableau":"";
   v.pose=poseTxt || (v.type_dim===VB_TYPE_DIM[1]?"Pose en feuillure":v.pose||"");
   v.lignes=VB.map(([li,i])=>{ const l=nouvelleLigneVB(), t=tout(li), s=t.toLowerCase();
-    l.repere=li.repere||""; l.qte=String(li.qte||1); l.L=li.L!=null?String(li.L):""; l.H=li.H!=null?String(li.H):""; l.cotes_devis=!!(li.L||li.H);
+    l.repere=li.repere||""; l.qte=String(li.qte||1); l.L=li.L!=null?String(li.L):""; l.H=li.H!=null?String(li.H):""; l.cotes_devis=!!(li.L||li.H); jaunir(l,{L:l.L, H:l.H});
     const nv=(t.match(/(\d)\s*vantau?x?/i)||[])[1];
     if(nv==="1") l.vantaux=/droite/i.test(opt(li,/ouverture/i))?C.vantaux[1]:C.vantaux[0];
     else l.vantaux=trouverDans(C.vantaux, opt(li,/vantau/i))||(nv==="2"?"2 vantaux égaux":nv?C.vantaux.find(x=>x.startsWith(nv))||l.vantaux:l.vantaux);
@@ -9152,7 +9135,7 @@ function fusionnerPremierMenuiseries(d, src, dv){
   const idm={}; d.ouvertures=JSON.parse(JSON.stringify(src.ouvertures||[])).map(o=>{ const n=uid(); idm[o.id]=n; o.id=n; o.premier=true; return o; });
   d.vr.lignes=[...d.vr.lignes.filter(l=>!l.ouv_id), ...JSON.parse(JSON.stringify((src.vr&&src.vr.lignes)||[])).filter(l=>l.ouv_id&&idm[l.ouv_id]).map(l=>({...l,id:uid(),ouv_id:idm[l.ouv_id]}))];
   relierDevis(d, dv); const pris=new Set(d.ouvertures.filter(o=>o.devis).map(o=>o.devis.i)); let ajout=0;
-  dv.lignes.forEach((li,i)=>{ if(li.genre!=="menuiserie"||estLigneVB(li)||pris.has(i)) return; const o=ouvertureDepuisDevis(d,dv,li,i); d.ouvertures.push(o); voletDepuisDevis(d,o,li); ajout++; });
+  dv.lignes.forEach((li,i)=>{ if(ficheLigneDevis(li)!=="menuiseries"||pris.has(i)) return; const o=ouvertureDepuisDevis(d,dv,li,i); d.ouvertures.push(o); voletDepuisDevis(d,o,li); ajout++; });
   return {pris:pris.size, ajout};
 }
 /* Candidats « premier métré » : métrés Devis de l'appli du même client, puis PDF du Drive (anciennes feuilles) */
@@ -9187,7 +9170,7 @@ function accessoireDepuisDevis(d, li){
 }
 /* Relier un métré déjà saisi aux lignes du devis (repère, modèle, vantaux, taille) */
 function relierDevis(d, dv){
-  const M=dv.lignes.map((li,i)=>[li,i]).filter(([li])=>li.genre==="menuiserie" && !estLigneVB(li)), libres=new Set(d.ouvertures.map(o=>o.id));
+  const M=dv.lignes.map((li,i)=>[li,i]).filter(([li])=>ficheLigneDevis(li)==="menuiseries"), libres=new Set(d.ouvertures.map(o=>o.id));
   d.ouvertures.forEach(o=>{ delete o.devis; });
   M.forEach(([li,i])=>{ const r=resumeDevis(dv,li,i), rep=li.repere||li.sous.map(x=>x.repere).find(Boolean)||""; let best=null, sc=-1e9;
     d.ouvertures.filter(o=>libres.has(o.id)).forEach(o=>{ const f=calcFab(o), Lm=f.L??num(coteTab(o,"L")), Hm=f.H??num(coteTab(o,"H"));
@@ -9214,7 +9197,7 @@ function comparerDevis(o, d, E, W){
 function comparerDevisDossier(d, E, W){
   const dv=d.devis_signe; if(!dv) return;
   const pris=new Set(d.ouvertures.filter(o=>o.devis).map(o=>o.devis.i));
-  dv.lignes.forEach((li,i)=>{ if(li.genre==="menuiserie" && !estLigneVB(li) && !pris.has(i)) E.push(`Devis signé : ligne non reprise au métré – ${libLigneDevis(li)}`); });
+  dv.lignes.forEach((li,i)=>{ if(ficheLigneDevis(li)==="menuiseries" && !pris.has(i)) E.push(`Devis signé : ligne non reprise au métré – ${libLigneDevis(li)}`); });
   d.ouvertures.filter(o=>!o.devis).forEach(o=>W.push(`Ouverture absente du devis signé : ${o.repere||"sans repère"}${numP(o)?" ("+numP(o)+")":""}`));
 }
 
@@ -9242,61 +9225,114 @@ async function lireDevisDrive(id){
   const r=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+G_JETON}});
   if(r.status===401){ G_JETON=null; throw new Error("connexion Google expirée"); } if(!r.ok) throw new Error("Drive "+r.status);
   const L=await lignesPDF(await r.arrayBuffer());
-  if(L.map(l=>l.t).join("").length<300) throw new Error("PDF scanné (photo) : pas de texte lisible. Choisis le devis ProDevis d'origine.");
+  if(L.map(l=>l.t).join("").length<300) throw new Error("ce DEVIS.pdf est scanné (photo) : pas de texte lisible, rien n'a été rempli.");
   const dv=lireDevis(L); if(!dv.lignes.some(li=>li.genre==="menuiserie")) throw new Error("aucune menuiserie trouvée dans ce PDF");
   return dv;
 }
+/* ---------- 01/12/2026 : la SEULE référence du métré définitif = « DEVIS.pdf » du dossier du client dans le Drive partagé « COMMANDES »
+   (agence › année › NOM DU CLIENT › DEVIS.pdf). Plus aucune autre source (ni « DEVIS NICOLAS », ni un autre PDF).
+   Pas de dossier, pas de DEVIS.pdf ou PDF scanné → on prévient et on ne remplit rien. Lecture seule. */
+const DV_COMMANDES_ID = "0AI-KZxfB6KRuUk9PVA";
+const estDevisRef = n => /^devis\.pdf$/i.test(String(n||"").trim());
+async function chercherDevisCommandes(nom){
+  const mots=motsClient(nom); if(!mots.length) throw new Error("renseigne d'abord le nom du client");
+  const url=q=>`https://www.googleapis.com/drive/v3/files?corpora=drive&driveId=${DV_COMMANDES_ID}&includeItemsFromAllDrives=true&supportsAllDrives=true&pageSize=50&fields=files(id,name,parents,modifiedTime,webViewLink)&q=`+encodeURIComponent(q);
+  const dossiers=(await gdrive(url(`mimeType='application/vnd.google-apps.folder' and trashed=false and (${mots.slice(0,2).map(w=>`name contains '${q_(w)}'`).join(" or ")})`))).files||[];
+  const sc=f=>{ const n=sansAcc(f.name).toUpperCase(); return mots.filter(w=>n.includes(w)).length; };
+  const C=dossiers.filter(f=>sc(f)>0 && !/^(COMMANDES?|FACTURES?|DEVIS|PHOTOS?|PLANS?)$/i.test(f.name.trim())).sort((a,b)=>sc(b)-sc(a)||String(b.modifiedTime).localeCompare(String(a.modifiedTime))).slice(0,8);
+  const nomDe=async id=>{ try{ return (await gdrive(`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=name,parents`)); }catch(e){ return null; } };
+  for(const c of C){
+    const fs=(await gdrive(url(`'${c.id}' in parents and trashed=false and mimeType='application/pdf'`))).files||[];
+    c.devis=fs.find(f=>estDevisRef(f.name))||null;
+    const p1=c.parents&&c.parents[0]?await nomDe(c.parents[0]):null, p2=p1&&p1.parents&&p1.parents[0]&&p1.parents[0]!==DV_COMMANDES_ID?await nomDe(p1.parents[0]):null;
+    c.chemin=[p2&&p2.name, p1&&p1.name].filter(Boolean).join(" › ");
+  }
+  return C;
+}
 async function ouvrirDevisSigne(nomCherche){
   const d=S.dossier, m=$("#mDevis"), z=$("#dvZone"); m.classList.add("open"); const nomC=(typeof nomCherche==="string"&&nomCherche.trim())||d.client.nom;
-  /* Devis précis donné par le CRM (?devis=<id>) : pris directement, sans recherche ni choix (une seule fois, pour ce client) */
+  const rien=msg=>{ z.innerHTML=`<p class="hint" style="color:var(--err)"><b>Rien n'a été rempli.</b> ${msg}</p>
+      <div class="row" style="gap:8px;margin-top:8px"><input id="dvNom" value="${esc(nomC||"")}" style="flex:1;font-size:17px" placeholder="Nom du dossier client"><button class="btn" id="dvChercher">Chercher à nouveau</button></div>`;
+    $("#dvChercher").onclick=()=>ouvrirDevisSigne($("#dvNom").value); };
+  if(!driveDispo()){ z.innerHTML=`<p class="hint" style="color:var(--err)">Devis signé : disponible seulement dans l'appli en ligne (foissac-fermetures.github.io)</p>`; return; }
+  try{ await demanderJeton(); }catch(e){ z.innerHTML=`<p class="hint" style="color:var(--err)">Devis signé : ${esc(e.message)}</p>`; return; }
+  /* Devis donné par le CRM (?devis=<id>) : pris seulement si c'est bien un DEVIS.pdf du Drive COMMANDES */
   const CD=window.CRM_DEVIS;
   if(CD && CD.id && typeof nomCherche!=="string" && (!CD.client || normNomCRM(CD.client)===normNomCRM(d.client.nom))){
     window.CRM_DEVIS=null;
-    if(!driveDispo()){ z.innerHTML=`<p class="hint" style="color:var(--err)">Devis signé : disponible seulement dans l'appli en ligne (foissac-fermetures.github.io)</p>`; return; }
-    try{ await demanderJeton(); }catch(e){ z.innerHTML=`<p class="hint" style="color:var(--err)">Devis signé : ${esc(e.message)}</p>`; return; }
-    return apercuDevis({id:CD.id, name:CD.nom||"Devis choisi dans le CRM", modifiedTime:new Date().toISOString(), webViewLink:`https://drive.google.com/file/d/${CD.id}/view`});
+    try{ const f=await gdrive(`https://www.googleapis.com/drive/v3/files/${CD.id}?supportsAllDrives=true&fields=id,name,driveId,modifiedTime,webViewLink`);
+      if(f.driveId===DV_COMMANDES_ID && estDevisRef(f.name)) return apercuDevis(f); }catch(e){}
   }
-  z.innerHTML=`<p class="hint">Recherche des devis de « ${esc(nomC||"?")} » dans DEVIS NICOLAS…</p>`;
+  z.innerHTML=`<p class="hint">Recherche du dossier « ${esc(nomC||"?")} » et de son DEVIS.pdf dans le Drive COMMANDES…</p>`;
   try{
-    if(!driveDispo()) throw new Error("disponible seulement dans l'appli en ligne (foissac-fermetures.github.io)");
-    await demanderJeton(); const F=await chercherDevisSignes(nomC);
-    if(!F.length){ z.innerHTML=`<p class="hint">Aucun PDF trouvé pour « ${esc(nomC)} » dans DEVIS NICOLAS. Le nom est peut-être écrit autrement sur le devis (ex. PONSARD / PONSSARD) :</p>
-      <div class="row" style="gap:8px"><input id="dvNom" value="${esc(nomC||"")}" style="flex:1;font-size:17px"><button class="btn primary" id="dvChercher">Chercher</button></div>`;
-      $("#dvChercher").onclick=()=>ouvrirDevisSigne($("#dvNom").value); return; }
-    z.innerHTML=`<p class="hint">Choisis le devis signé (le plus probable est en haut) :</p><div class="crm-liste">${F.map((x,i)=>`<button class="crm-item" data-dv="${i}"><b>${esc(nomPropre(x.name))}</b>${i===0&&x.score>0?` <span class="badge b-ok">conseillé</span>`:""}<small>modifié le ${new Date(x.modifiedTime).toLocaleDateString("fr-FR")}</small></button>`).join("")}</div>`;
-    $$("[data-dv]",z).forEach(b=>b.onclick=()=>apercuDevis(F[+b.dataset.dv]));
-  }catch(e){ z.innerHTML=`<p class="hint" style="color:var(--err)">Devis signé : ${esc(e.message)}</p>`; }
+    const C=await chercherDevisCommandes(nomC), A=C.filter(c=>c.devis);
+    if(!C.length) return rien(`Aucun dossier client « ${esc(nomC)} » dans le Drive COMMANDES. Le nom est peut-être écrit autrement :`);
+    if(!A.length) return rien(`Le dossier ${C.map(c=>`« ${esc(c.name)} »${c.chemin?` (${esc(c.chemin)})`:""}`).join(", ")} n'a pas encore de DEVIS.pdf.`);
+    if(A.length===1) return apercuDevis({...A[0].devis, name:`DEVIS.pdf – ${A[0].name}`});
+    z.innerHTML=`<p class="hint">Plusieurs dossiers clients correspondent dans le Drive COMMANDES : lequel ?</p><div class="crm-liste">${C.map((c,i)=>`<button class="crm-item" data-dvc="${i}" ${c.devis?"":"disabled style='opacity:.5'"}><b>${esc(c.name)}</b><small>${esc(c.chemin||"")} · ${c.devis?"DEVIS.pdf du "+new Date(c.devis.modifiedTime).toLocaleDateString("fr-FR"):"pas de DEVIS.pdf"}</small></button>`).join("")}</div>`;
+    $$("[data-dvc]",z).forEach(b=>b.onclick=()=>{ const c=C[+b.dataset.dvc]; if(c.devis) apercuDevis({...c.devis, name:`DEVIS.pdf – ${c.name}`}); });
+  }catch(e){ rien(`Drive : ${esc(e.message)}`); }
+}
+/* Genre de chaque ligne du devis → la fiche de l'appli qui l'accueille (ouverture des feuilles sans rien demander) */
+function ficheLigneDevis(li){
+  if(!li || li.genre!=="menuiserie") return "";
+  const t=sansAcc(li.type||"").toLowerCase();
+  if(/volet battant|persienne/.test(t)) return "vb";
+  if(/^volets? roulants?|^vr\b|bloc[- ]?baie seul/.test(t)) return "vr";
+  if(/store.*zip|\bzip\b|screen/.test(t)) return "zip";
+  if(/portail|portillon/.test(t)) return "pt";
+  if(/store banne|banne/.test(t)) return "sb";
+  if(/porte de garage|porte sectionnelle|garage/.test(t)) return "gar";
+  if(/pergola|carport/.test(t)) return "per";
+  return "menuiseries";
+}
+const jaunir = (l, champs) => { l.devis_jaune=Object.assign(l.devis_jaune||{}, Object.fromEntries(Object.entries(champs).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>[k,String(v)]))); };
+function autresDepuisDevis(d, dv){
+  const n={}, s=x=>x==null?"":String(x), opts=li=>[li.type,...(li.opts||[])].filter(Boolean).join(" · ");
+  dv.lignes.forEach((li,i)=>{ const f=ficheLigneDevis(li); if(!["vr","zip","pt","sb","gar","per"].includes(f)) return; n[f]=(n[f]||0)+1;
+    const dev={i, num:dv.num, L:li.L, H:li.H, qte:li.qte, repere:li.repere, type:li.type};
+    if(f==="vr"){ const l=nouvelleLigneVR(); Object.assign(l,{repere:li.repere||"", quantite:li.qte||1, fab_l:s(li.L), fab_h:s(li.H), option:opts(li), devis:dev}); jaunir(l,{fab_l:l.fab_l, fab_h:l.fab_h}); d.vr.lignes.push(l); }
+    if(f==="zip"){ d.zip=d.zip||nouveauZIP(); const l=nouvelleLigneZIP(); Object.assign(l,{repere:li.repere||"", qte:s(li.qte||1), L:s(li.L), H:s(li.H), obs:opts(li), devis:dev}); jaunir(l,{L:l.L, H:l.H}); d.zip.lignes.push(l); }
+    if(f==="pt"){ d.pt=d.pt||nouveauPT(); const e=nouvelElementPT(/portillon/i.test(li.type)?"PORTILLON":/coulissant/i.test(li.type)?"COULISSANT":"BATTANT"); Object.assign(e,{L:s(li.L), H:s(li.H), obs:opts(li), devis:dev}); jaunir(e,{L:e.L, H:e.H}); d.pt.elements.push(e); }
+    if(f==="sb"){ d.sb=d.sb||nouveauSB(); const l=nouvelleLigneSB(); Object.assign(l,{repere:li.repere||"", qte:s(li.qte||1), L:s(li.L), devis:dev}); jaunir(l,{L:l.L}); d.sb.lignes.push(l); }
+    if(f==="gar"){ d.gar=d.gar||nouveauGAR(); const l=nouvelleLigneGAR(); Object.assign(l,{repere:li.repere||"", qte:s(li.qte||1), LT:s(li.L), HT:s(li.H), devis:dev}); jaunir(l,{LT:l.LT, HT:l.HT}); d.gar.lignes.push(l); }
+    if(f==="per"){ d.per=d.per||nouveauPER(); const l=nouvelleLignePER(); Object.assign(l,{repere:li.repere||"", qte:s(li.qte||1), L1:s(li.L), H:s(li.H), devis:dev}); jaunir(l,{L1:l.L1, H:l.H}); d.per.lignes.push(l); }
+  });
+  Object.keys(n).forEach(f=>{ if(!(d.types||[]).includes(f)) d.types=[...(d.types||[]),f]; });
+  return n;
 }
 async function apercuDevis(fic){
   const d=S.dossier, z=$("#dvZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(nomPropre(fic.name))} »…</p>`;
   try{
     await demanderJeton(); const dv=await lireDevisDrive(fic.id); dv.fichier=nomPropre(fic.name); dv.fichier_id=fic.id; dv.lien=fic.webViewLink||""; dv.lu=new Date().toISOString();
-    const men=dv.lignes.filter(li=>li.genre==="menuiserie"&&!estLigneVB(li)), vbs=dv.lignes.filter(estLigneVB), acc=dv.lignes.filter(li=>li.genre!=="menuiserie"), deja=d.ouvertures.length+(d.vb?d.vb.lignes.filter(l=>l.L||l.H).length:0);
+    const men=dv.lignes.filter(li=>ficheLigneDevis(li)==="menuiseries"), vbs=dv.lignes.filter(li=>ficheLigneDevis(li)==="vb"), autres=dv.lignes.filter(li=>["vr","zip","pt","sb","gar","per"].includes(ficheLigneDevis(li))), acc=dv.lignes.filter(li=>li.genre!=="menuiserie"), deja=d.ouvertures.length+(d.vb?d.vb.lignes.filter(l=>l.L||l.H).length:0);
     z.innerHTML=`<p><b>Devis n° ${esc(dv.num||"?")}</b> du ${esc(dv.date||"?")} · ${esc(dv.client)} <span class="hint">${esc(dv.ref)}</span></p>
-      <p class="hint">${[men.length?`${men.length} menuiserie(s)`:"", vbs.length?`${vbs.length} volet(s) battant(s)`:"", acc.length?`${acc.length} autre(s) ligne(s)`:""].filter(Boolean).join(" + ")} :</p>
+      <p class="hint">${[men.length?`${men.length} menuiserie(s)`:"", vbs.length?`${vbs.length} volet(s) battant(s)`:"", ...Object.entries(autres.reduce((o,li)=>{ const f=ficheLigneDevis(li); o[f]=(o[f]||0)+1; return o; },{})).map(([f,n])=>`${n} ${({vr:"volet(s) roulant(s)",zip:"store(s) zip",pt:"portail / portillon",sb:"store(s) banne",gar:"porte(s) de garage",per:"pergola(s)"})[f]}`), acc.length?`${acc.length} autre(s) ligne(s)`:""].filter(Boolean).join(" + ")} :</p>
       <ol class="dv-liste">${dv.lignes.map(li=>`<li${li.genre!=="menuiserie"?' class="hint"':""}>${esc(libLigneDevis(li))}${li.sous.length?` <small>(${esc(li.sous.map(s=>s.type+" "+s.L+"×"+s.H).join(" + "))})</small>`:""}</li>`).join("")}</ol>
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
         ${deja?`<button class="btn primary" id="dvLier">Comparer avec mon métré (${deja} élément(s) déjà saisi(s))</button><button class="btn" id="dvRemplir">Remplacer mon métré par le devis</button>`
-              :`<button class="btn primary" id="dvRemplir">Remplir le métré${vbs.length&&!men.length?" (tout, cotes à confirmer)":vbs.length?" (volets : tout · menuiseries : sauf les cotes)":" (tout sauf les cotes)"}</button>`}
+              :`<button class="btn primary" id="dvRemplir">Remplir le métré (dimensions du devis en jaune, à contrôler)</button>`}
         <button class="btn" id="dvAutre">‹ Autre devis</button></div>
       <div id="dvPremier" style="margin-top:12px"><p class="hint">Recherche de ton premier métré (celui du devis)…</p></div>`;
     $("#dvAutre").onclick=ouvrirDevisSigne;
     let PM=[]; candidatsPremierMetre(d,dv).then(L=>{ PM=L; const z2=$("#dvPremier"); if(!z2) return;
       z2.innerHTML=`<p style="margin:0 0 6px"><b>Mélanger avec mon premier métré</b> <span class="hint">(feuillures, gonds, sens, observations… ; le devis signé garde le dernier mot sur les produits)</span></p>
-        <div class="crm-liste">${L.map((x,i)=>`<label class="crm-item" style="display:flex;flex-direction:row;justify-content:flex-start;gap:10px;align-items:center;text-align:left"><input type="radio" name="dvPm" value="${i}" ${i===0?"checked":""}>${esc(x.nom)}</label>`).join("")}
-        <label class="crm-item" style="display:flex;flex-direction:row;justify-content:flex-start;gap:10px;align-items:center;text-align:left"><input type="radio" name="dvPm" value="-1" ${L.length?"":"checked"}>Sans premier métré (seulement le devis)</label></div>`; });
+        <div class="crm-liste">${L.map((x,i)=>`<label class="crm-item" style="display:flex;flex-direction:row;justify-content:flex-start;gap:10px;align-items:center;text-align:left"><input type="radio" name="dvPm" value="${i}">${esc(x.nom)}</label>`).join("")}
+        <label class="crm-item" style="display:flex;flex-direction:row;justify-content:flex-start;gap:10px;align-items:center;text-align:left"><input type="radio" name="dvPm" value="-1" checked>Sans premier métré (seulement le DEVIS.pdf) – conseillé</label></div>`; });   // 01/12/2026 : la référence est le DEVIS.pdf signé
     const premierChoisi=()=>{ const r=document.querySelector("input[name=dvPm]:checked"); return r&&+r.value>=0?PM[+r.value]:null; };
     if($("#dvLier")) $("#dvLier").onclick=()=>{ d.devis_signe=dv; relierDevis(d,dv); relierDevisVB(d,dv); fermerDevis(`Métré relié au devis ${dv.num} : regarde l'onglet Contrôle`); };
     $("#dvRemplir").onclick=async()=>{
-      if(deja && !await demander(`Remplacer les ${deja} élément(s) du métré par les ${men.length+vbs.length} ligne(s) du devis ?`,"Remplacer")) return;
+      if(deja && !await demander(`Remplacer les ${deja} élément(s) du métré par les ${men.length+vbs.length+autres.length} ligne(s) du devis ?`,"Remplacer")) return;
+      /* lignes des autres fiches venant d'une lecture précédente du devis : retirées avant de relire (pas de doublons) */
+      d.vr.lignes=d.vr.lignes.filter(l=>l.ouv_id||!l.devis); ["zip","sb","gar","per"].forEach(k=>{ if(d[k]&&d[k].lignes) d[k].lignes=d[k].lignes.filter(l=>!l.devis); }); if(d.pt&&d.pt.elements) d.pt.elements=d.pt.elements.filter(e=>!e.devis);
       const anciennes=JSON.parse(JSON.stringify(d.ouvertures||[]));   // 23/11/2026 : les cotes et photos déjà prises ne sont JAMAIS perdues en relisant le devis
       if(men.length||!vbs.length){ d.ouvertures=[]; d.vr.lignes=d.vr.lignes.filter(l=>!l.ouv_id); }
       setTimeout(()=>{ try{ const n=garderMesures(d, anciennes); if(n){ save(); toast(`Cotes et photos de ${n} ouverture(s) conservées`); } }catch(e){ console.warn(e); } },0);
       d.devis_signe=dv;
       const pm=premierChoisi(); let infoPM="";
       if(pm && pm.type==="appli" && pm.src.ouvertures.length && men.length){ const r=fusionnerPremierMenuiseries(d,pm.src,dv); infoPM+=` · ${r.pris} ouverture(s) du premier métré reliées au devis${r.ajout?`, ${r.ajout} ajoutée(s) du devis`:""}`; }
-      else dv.lignes.forEach((li,i)=>{ if(estLigneVB(li)) return; if(li.genre==="menuiserie"){ const o=ouvertureDepuisDevis(d,dv,li,i); d.ouvertures.push(o); voletDepuisDevis(d,o,li); } else accessoireDepuisDevis(d,li); });
-      const nvb=vbDepuisDevis(d,dv);
+      else dv.lignes.forEach((li,i)=>{ if(li.genre==="menuiserie"){ if(ficheLigneDevis(li)!=="menuiseries") return; const o=ouvertureDepuisDevis(d,dv,li,i); d.ouvertures.push(o); voletDepuisDevis(d,o,li); } else accessoireDepuisDevis(d,li); });
+      const nvb=vbDepuisDevis(d,dv), nautres=autresDepuisDevis(d,dv);
       if(pm && nvb){ try{ let Lm, glob, src;
           if(pm.type==="appli"){ if(aVB(pm.src)){ Lm=pm.src.vb.lignes; glob={lame:pm.src.vb.lame, manutention:pm.src.vb.manutention, pose:pm.src.jours_pose}; src="métré du "+new Date(pm.src.modifie||Date.now()).toLocaleDateString("fr-FR");
             (pm.src.vb.photos||[]).forEach(p=>d.vb.photos.push(JSON.parse(JSON.stringify(p)))); } }
@@ -9305,8 +9341,9 @@ async function apercuDevis(fic){
         catch(e){ infoPM+=` · premier métré non lu : ${e.message}`; } }
       if(men.length && !(d.types||[]).includes("menuiseries")) d.types=[...(d.types||[]),"menuiseries"];
       if(!d.gamme_defaut) d.gamme_defaut=d.ouvertures[0]?.gamme||"";
-      S.tab=men.length?"ouvertures":nvb?"vb":S.tab;
-      fermerDevis([men.length?`${men.length} ouverture(s) reprises (il reste les cotes)`:"", nvb?`${nvb} volet(s) battant(s) repris, cotes à confirmer`:""].filter(Boolean).join(" · ")+` – devis ${dv.num}`+infoPM); };
+      d.ouvertures.forEach(o=>{ if(typeof repriseCotes==="function") repriseCotes(o,d); });   // dimensions du devis en cote de fabrication, cases jaunes
+      S.tab=men.length?"ouvertures":nvb?"vb":Object.keys(nautres)[0]||S.tab;
+      fermerDevis([men.length?`${men.length} ouverture(s)`:"", nvb?`${nvb} volet(s) battant(s)`:"", ...Object.entries(nautres).map(([f,n])=>`${n} ${f.toUpperCase()}`)].filter(Boolean).join(" · ")+` repris du DEVIS.pdf ${dv.num} – dimensions en jaune à contrôler`+infoPM); };
   }catch(e){ z.innerHTML=`<p class="hint" style="color:var(--err)">${esc(e.message)}</p><button class="btn" id="dvAutre">‹ Autre devis</button>`; $("#dvAutre").onclick=ouvrirDevisSigne; }
 }
 function fermerDevis(msg){ $("#mDevis").classList.remove("open"); syncVR(S.dossier); save(); renderDossier(); toast(msg); }
@@ -9540,7 +9577,7 @@ async function ouvrirDepuisLienCRM(){
     if(def){ ouvrir(def); toast(`Métré définitif de ${def.client.nom} ouvert`); return true; }   // le définitif existe déjà : on y va
     await renderHome();
     const choix=await demander(`${L[0].client.nom} a déjà ${L.length>1?L.length+" métrés":"un métré"} de devis. Que veux-tu faire ?`,"Commencer le métré définitif","Ouvrir le métré existant");
-    if(choix){ const d=await creerRendezVous(L[0].client.nom, ["menuiseries"], null, true); if(d && typeof ouvrirDevisSigne==="function") setTimeout(ouvrirDevisSigne,300); return true; }
+    if(choix){ const d=await creerRendezVous(L[0].client.nom, [], null, true); if(d && typeof ouvrirDevisSigne==="function") setTimeout(ouvrirDevisSigne,300); return true; }
     ouvrir(L[0]); if(L.length>1) toast(`${L.length} métrés pour ${nom} : le plus récent est ouvert (les autres sont dans l'accueil)`); return true; }
   // aucun métré pour ce client : la fenêtre habituelle « Nouveau rendez-vous » (devis ou métré définitif), puis remplissage depuis le fichier du CRM
   await renderHome();

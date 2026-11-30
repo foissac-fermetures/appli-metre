@@ -1663,8 +1663,41 @@ function questionsOuverture(o, d=S.dossier){
     if(cv && cm && mot(cv)!==mot(cm)) add("vr_couleur",cv+"|"+cm,`Volet « ${cv} » sur une menuiserie « ${cm} » : c'est voulu ?`,{lib:"Non, je corrige",go:vrUsine(vl)?null:"vr",champ:"volet"}); }
   if(o.gc?.etage && d && !(d.prevoir||[]).concat(d.manutention||"").some(x=>/chafaud|nacelle|chelle/i.test(x)) && (d.ouvertures||[]).find(x=>x.gc?.etage)===o)
     add("acces",String((d.prevoir||[]).length),`Ouverture à l'étage et aucun matériel d'accès prévu : pas besoin de nacelle / échafaudage / échelle ?`,{lib:"Non, j'en prévois",go:"client"});
+  /* ---- 3e série : bilans des corrections du 23 et du 30/11/2026 ---- */
+  if(o.gc?.etage && d && (d.ouvertures||[]).find(x=>x.gc?.etage)===o){   // matériel d'accès prévu, mais rien sur la hauteur à atteindre
+    const acc=String(d.manutention||"").split(/\s+\+\s+/).concat(d.prevoir||[]).map(s=>String(s).trim()).filter(s=>/chelle|chafaud|nacelle|pirl|escabeau/i.test(s));
+    if(acc.length && !acc.every(s=>/\d\s*m\b/i.test(s)) && !/\d\s*m\b/i.test(String(d.prevoir_txt||"")))
+      add("acces_haut",acc.join("|")+"|"+(d.prevoir_txt||""),`Matériel d'accès « ${acc.join(", ")} » : il suffit pour la hauteur à atteindre ? (note la hauteur dans « Autre chose à prévoir », ex. « appui à 5 m »)`,{lib:"Non, je précise",go:"client"}); }
+  if(!((o.petits_bois||[]).length || o.pb_motif || o.pb_entre) && /petits?[\s-]*bois/i.test(o.obs_libre||""))
+    add("pb_obs",o.obs_libre,`Petits-bois écrits dans l'observation, mais la case Petits bois (bloc 6) est vide : c'est voulu ?`,{lib:"Non, je remplis la case",sel:"[data-pbentre]"});
+  { const RE=recouvrementEmbrasure(o); if(RE && [RE.Lt,RE.Le,RE.Ht,RE.He].every(x=>x!=null) && (RE.Le<=RE.Lt || RE.He<=RE.Ht)){ const m=RE.mot==="embrasure"?"embrasure":"feuillure";
+    add("emb_petite",`${RE.Le}x${RE.He}|${RE.Lt}x${RE.Ht}`,`${cap(m)} ${RE.Le} × ${RE.He} égale ou plus petite que le tableau ${RE.Lt} × ${RE.Ht} : l'${m==="embrasure"?"embrasure":"ouverture en feuillure"} a bien été mesurée ?`,{lib:"Non, je la mesure",champ:"cotes."}); } }
   return Q; }
-function questionsDossier(d){ normaliser(d); return d.ouvertures.flatMap((o,i)=>questionsOuverture(o,d).map(q=>({...q, ou:`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"Ouverture "+(i+1)}`, go:{ouv:o.id}}))); }
+function questionsDossier(d){ normaliser(d); return d.ouvertures.flatMap((o,i)=>questionsOuverture(o,d).map(q=>({...q, ou:`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"Ouverture "+(i+1)}`, go:{ouv:o.id}})))
+  .concat(questionsClim(d).map(q=>({...q, ou:"Clim", go:{tab:"clim"}}))); }
+/* Questions Oui / Non de la clim (bilan du 23/11/2026) : affichées en haut de l'onglet Climatisation et avant l'envoi. d.clim.qok[clé] = valeur au moment du « Oui ». */
+const CLIM_CONDENSATS = ["Écoulement naturel","Pompe de relevage pour certaines pièces"];
+async function majClimAutres(d){ if(!d || !aClim(d)) return false; const nom=String(d.client?.nom||"").trim();
+  const L=nom?(await DB.all()).filter(x=>x.id!==d.id && String(x.client?.nom||"").trim()===nom && aClim(x)).map(x=>x.devis_nom||"autre devis clim"):[];
+  S.climAutres=S.climAutres||{}; const av=JSON.stringify(S.climAutres[d.id]||[]); S.climAutres[d.id]=L; return av!==JSON.stringify(L); }
+function questionsClim(d){ const c=d&&d.clim, Q=[]; if(!c || !aClim(d)) return Q; if(!c.tableau) c.tableau={img:"",txt:"",place:""};
+  const ok=c.qok||{}, add=(k,sig,q,non,oui)=>{ sig=String(sig); if(ok[k]===sig) return; Q.push({k,sig,q,non,oui}); };
+  const autres=(S.climAutres&&S.climAutres[d.id])||[];
+  if(c.tableau.img && autres.length) add("clim_tab_bat",autres.join("|")+"|"+c.tableau.img.length,`Autre devis clim pour ${d.client.nom} (${autres.join(", ")}) : la photo du tableau électrique est bien celle du bâtiment de CE devis ?`,{lib:"Non, je la reprends",cible:".clim-tab-card"});
+  if(c.lignes.length && !c.tableau.place) add("clim_place","",`Y a-t-il une place libre au tableau électrique pour le disjoncteur de la clim ?`,
+    {lib:"Non, petit tableau à côté",fix:()=>{ c.tableau.place=CLIM_TABLEAU_PLACE[1]; return "Noté : petit tableau indépendant à prévoir"; }}, ()=>{ c.tableau.place=CLIM_TABLEAU_PLACE[0]; return "Noté : assez de place au tableau"; });
+  const L=climLignes(d);
+  if(L.length && !c.condensats && !L.every(l=>l.pompe)) add("clim_cond","",L.some(l=>l.pompe)?`Condensats : écoulement naturel possible pour les pièces sans pompe de relevage ?`:`Condensats : écoulement naturel possible partout (pas de pompe de relevage à prévoir) ?`,
+    {lib:"Non, pompe à prévoir",fix:()=>{ c.condensats=CLIM_CONDENSATS[1]; return "Coche « Pompe de relevage » sur les pièces concernées"; }}, ()=>{ c.condensats=CLIM_CONDENSATS[0]; return "Noté : écoulement naturel"; });
+  return Q; }
+function repondreQClim(k, oui){ const d=S.dossier, c=d&&d.clim; if(!c) return; const q=questionsClim(d).find(x=>x.k===k); if(!q) return;
+  if(!oui) journaliser(d,{quoi:"question",ou:"Clim",cle:k,texte:q.q,apres:q.non.lib});
+  let msg="";
+  if(oui){ if(q.oui) msg=q.oui(); else (c.qok||(c.qok={}))[k]=q.sig; }
+  else msg=q.non.fix?q.non.fix():"Corrige ici";
+  save(); const y=scrollY; renderDossier(); scrollTo(0,y);
+  if(!oui && q.non.cible){ const el=$(q.non.cible); if(el) el.scrollIntoView({block:"center"}); }
+  if(msg) toast(msg); }
 /* ---------- Journal des corrections (19/11/2026) : ce que Nicolas corrige après un envoi, ses « Non » et les erreurs vues à l'envoi.
    Instantané pris à chaque envoi ; au renvoi (modif) on compare → entrées envoyées dans « Journal des corrections (appli métré).json » sur le Drive. ---------- */
 const JR_IGN=/^(photos|photos_corbeille|croquis|croquis_vec|croquis_fond|qok|drive|modifie|_e|_conflit|clemence|journal_attente|id|num_poseur|obs_v2)(\.|$)/;
@@ -1677,8 +1710,9 @@ function libChamp(o,p){ const m=p.match(/^cotes\.([LH])\.(\d)$/); if(m&&o) retur
 function valJ(o,p,v){ if(v===true) return "oui"; if(v===false||v==null||v==="") return "—"; if(p==="modele"&&o) return nomModele(o,v); return String(v); }
 function diffDossier(avant, d){ const now=instantaneDossier(d), E=[];
   for(const o of d.ouvertures||[]){ const a=avant.ouv?.[o.id], n=now.ouv[o.id], ou=`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"ouverture"}`; if(!a){ E.push({quoi:"ajout",ou,texte:"ouverture ajoutée après l'envoi"}); continue; }
-    for(const p of new Set([...Object.keys(a),...Object.keys(n)])){ const x=a[p]??"", y=n[p]??""; if(String(x)===String(y)) continue; E.push({quoi:"modif",ou,champ:libChamp(o,p),cle:p,avant:valJ(o,p,x),apres:valJ(o,p,y)}); } }
-  for(const id of Object.keys(avant.ouv||{})) if(!(d.ouvertures||[]).some(o=>o.id===id)) E.push({quoi:"suppression",ou:"ouverture",texte:"ouverture supprimée après l'envoi"});
+    const cleUtile=[a,n].some(z=>String(z["cle.entrouvrant"])==="true"||String(z["cle.molette"])==="true");   // 30/11/2026 : clé juste initialisée (groupe A par défaut) ≠ correction
+    for(const p of new Set([...Object.keys(a),...Object.keys(n)])){ const x=a[p]??"", y=n[p]??""; if(String(x)===String(y) || valJ(o,p,x)===valJ(o,p,y) || (/^cle\./.test(p)&&!cleUtile)) continue; E.push({quoi:"modif",ou,champ:libChamp(o,p),cle:p,avant:valJ(o,p,x),apres:valJ(o,p,y)}); } }
+  for(const id of Object.keys(avant.ouv||{})) if(!(d.ouvertures||[]).some(o=>o.id===id)) E.push({quoi:"suppression",ou:avant.ouv[id].repere||"ouverture",texte:"ouverture supprimée après l'envoi"});
   for(const l of d.vr?.lignes||[]){ const a=avant.vr?.[l.id], n=now.vr[l.id]; if(!a) continue; for(const p of Object.keys(n)) if(String(a[p]??"")!==String(n[p]??"")) E.push({quoi:"modif",ou:`Volet ${l.repere||""}`.trim(),champ:p.replace(/_/g," "),cle:"vr."+p,avant:String(a[p]??"—"),apres:String(n[p]??"—")}); }
   return E.slice(0,80); }
 function journaliser(d, e){ const L=d.journal_attente||(d.journal_attente=[]); e.le=e.le||new Date().toISOString();
@@ -1688,7 +1722,7 @@ function repondreQ(o, k, oui){ const q=questionsOuverture(o).find(x=>x.k===k); i
   if(oui){ (o.qok||(o.qok={}))[k]=q.sig; save(); majControle(); return; }
   if(q.non.go){ save(); S.tab=q.non.go; renderDossier(); scrollTo(0,0); toast(q.non.go==="vr"?"Corrige le volet roulant ici":q.non.go==="client"?"Coche le matériel d'accès dans « À prévoir pour la pose »":"Corrige ici"); return; }
   if(q.non.fix){ const msg=q.non.fix(); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); toast(msg); return; }
-  const el=q.non.champ&&$(`[data-k^="${q.non.champ}"]`); if(el){ const det=el.closest("details"); if(det) det.open=true; el.scrollIntoView({block:"center"}); el.classList.add("f-warn"); try{ el.focus(); }catch(_){} } toast("Corrige ici"); }
+  const el=(q.non.sel&&$(q.non.sel))||(q.non.champ&&$(`[data-k^="${q.non.champ}"]`)); if(el){ const det=el.closest("details"); if(det) det.open=true; el.scrollIntoView({block:"center"}); el.classList.add("f-warn"); try{ el.focus(); }catch(_){} } toast("Corrige ici"); }
 /* 26/11/2026 (Nicolas) : une grille de ventilation sur chaque menuiserie, sauf cuisine / salle de bain / WC, porte d'entrée (et cintrée)
    ou si le client n'en veut pas ; au moins une grille par pièce ; VMC double flux → aucune grille nulle part. Rien choisi → rien sur le PDF. */
 const gvAttendue = (o,d) => !estVariante(o) && !sansGV(o) && !pieceHumide(o) && !vmcDoubleFlux(d);
@@ -1781,6 +1815,7 @@ function controleLigneVR(l, v){
   if(!vrUsine(l)){
   const app=vrApplique(l,v);
   if(fL==null||fH==null) E.push(app?"Cote de fabrication manquante (ou appuyer sur « + coulisses » / « + coffre » sous la fabrication)":"Cote de fabrication manquante");
+  [["fab_l","Largeur"],["fab_h","Hauteur"]].forEach(([k,n])=>{ const t=String(l[k]||"").trim(); if(t && numFab(t)==null) E.push(`${n} de fabrication « ${t} » sans chiffre : tape la cote`); });   // 30/11/2026 : « + coulisse » envoyé sans cote
   /* 26/11/2026 : en applique, la cote peut comprendre les coulisses / le coffre → écarts admis plus grands (300 en largeur, 450 en hauteur) */
   const eL=app?300:150, eH=app?450:150;
   if(tL!=null&&fL!=null&&Math.abs(fL-tL)>eL) E.push(`Largeur : écart fabrication / tableau > ${eL} mm ?`);
@@ -1793,14 +1828,14 @@ function controleLigneVR(l, v){
   } }
   // 24/11/2026 : contrôle « multiple de 5 » supprimé (volets roulants)
   if(l.fil_droite&&l.fil_gauche) E.push("Sortie de fil cochée à droite ET à gauche ?");
-  if(vrMotorise(l,v)&&!l.fil_droite&&!l.fil_gauche) W.push("Côté de sortie de fil non coché");
+  if(vrMotorise(l,v)&&!l.fil_droite&&!l.fil_gauche) E.push("Côté de sortie du fil non coché (gauche ou droite)");   // 30/11/2026 : rouge (bilan des corrections)
   if(l.percage_tableau&&l.percage_face) E.push("Perçage coulisse : tableau ET de face ?");
   if(!vrUsine(l)&&!l.percage_tableau&&!l.percage_face) W.push("Perçage coulisse non coché");
   if(!vrUsine(l)&&vrMotorise(l,v)&&!vrSolaire(l,v)&&!l.electricite) W.push("Électricité non renseignée (VR motorisé)");
   if(l.avec_menuiserie && !l.manoeuvre_menuis) W.push("Manœuvre du volet (vendu avec la menuiserie) non choisie");
   if(l.ps_deporte && vrSolaire(l,v)){ if(num(l.ps_dist)==null) W.push("Panneau solaire déporté : distance de déport à préciser"); if(!l.ps_cote) W.push("Panneau solaire déporté : côté à préciser"); if(!l.ps_empl) W.push("Panneau solaire déporté : emplacement à préciser"); if(/^Autre/.test(l.ps_empl||"") && !l.ps_prec) W.push("Panneau solaire déporté : préciser l'emplacement « Autre »"); }
   if(l.avec_menuiserie && !l.coffre_hauteur && !/compris|en plus/i.test(l.avec_menuiserie)) E.push("Préciser si le coffre est compris dans la hauteur");
-  if(!vrUsine(l)&&!l.depose) W.push("Dépose à faire non renseignée");
+  if(!vrUsine(l)&&!l.depose) E.push("Dépose à faire non renseignée (ou « PAS DE DÉPOSE »)");   // 30/11/2026 : rouge (bilan des corrections)
   return {E,W};
 }
 /* Liste lisible des erreurs (rouges) du dossier, avec l'endroit, pour la vérification avant envoi à Clémence */
@@ -3982,6 +4017,8 @@ function renderClim(t){
       <div class="grid g4 clim-calc ${S.climCalc===i?"":"hide"}" id="climCalc${i}" style="margin-top:8px">${F.numb(k+"L","Longueur (m)",l.L)}${F.numb(k+"l","Largeur (m)",l.l)}${F.numb(k+"h","Hauteur sous plafond (m)",l.h)}<div class="hint" style="align-self:end">Le volume se calcule tout seul.</div></div></div>`; };
   const P=climLignes(d), V=climVariantes(d), tot=climUnites(c).map(u=>{ const L=P.filter(l=>l.unite===u); return L.length?`${u} : ${L.length} unité(s) int.${L.some(l=>puissanceClim(l)!=null)?` · ≈ ${String(Math.round(L.reduce((a,l)=>a+(puissanceClim(l)||0),0)*10)/10).replace(".",",")} kW`:""}`:""; }).filter(Boolean).join(" — ");
   t.innerHTML=barreLogement(d)+`${dl("dlClimMod",CLIM_MODELES)}${dl("dlClimOpt",CLIM_OPTIONS)}${dl("dlClimTps",CLIM_TEMPS)}${dl("dlClimH",CLIM_HAUTEUR)}${dl("dlClimRal",CLIM_RAL)}<datalist id="dlPiecesClim">${listePiecesDL()}</datalist>
+  ${!c.tableau.img?`<div class="card clim-rappel" style="border:2px solid #e07b00;background:#fff6e8;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:22px">📷</span><b style="flex:1;min-width:200px">Photo du tableau électrique à prendre maintenant, sur place</b><label class="btn small primary">Prendre la photo<input type="file" accept="image/*" id="tabAdd0" class="hide"></label></div>`:""}
+  ${(()=>{ const Q=questionsClim(d); return Q.length?`<div class="card ctl-q clim-q">${Q.map(q=>`<div class="ctl-qi"><span>❓ ${esc(q.q)}</span><button class="btn small" data-cqoui="${q.k}">✔ Oui</button><button class="btn small" data-cqnon="${q.k}">${esc(q.non.lib)}</button></div>`).join("")}</div>`:""; })()}
   <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><span class="hint">Autre devis clim pour ${esc(d.client.nom||"ce client")} (nouvelle version V2, V3… envoyée à part dans le Drive) :</span><span class="spacer"></span>
     <button class="btn small" data-clneuf="copie">⧉ Copier ce métré clim</button><button class="btn small" data-clneuf="vierge">+ Nouveau métré clim vierge</button>${c.lignes.length>1?`<button class="btn small" id="clSep">${S.climSep?"✕ Annuler la séparation":"✂ Séparer en plusieurs devis"}</button>`:""}</div>
   ${S.climSep?`<div class="card" style="border:2px solid var(--red,#d3232f)"><b>Séparer la clim en plusieurs devis</b> – un devis par gîte (un groupe extérieur par gîte), ou coche les pièces à mettre dans un autre devis.
@@ -4002,7 +4039,8 @@ function renderClim(t){
       <div class="row" style="grid-column:1/-1;gap:8px">${climNbUE(c)<CLIM_MAX_UE?`<button class="btn small" id="clUEAdd">+ Ajouter un groupe extérieur</button>`:`<span class="hint">${CLIM_MAX_UE} groupes maximum</span>`}
         ${climNbUE(c)>1&&!c.lignes.some(l=>l.unite===`Unité ${climNbUE(c)}`)?`<button class="btn small danger" id="clUEDel">Retirer l'unité ${climNbUE(c)}</button>`:""}</div>
       ${txt("clim.ral_ext","RAL goulottes extérieures",c.ral_ext,"dlClimRal")}${txt("clim.ral_int","RAL goulottes intérieures",c.ral_int,"dlClimRal")}</div>
-      <div class="checks" style="margin-top:10px">${F.chk("clim.dalle","Faire une dalle béton",c.dalle)}${F.chk("clim.supports","Supports muraux",c.supports)}</div></div>
+      <div class="checks" style="margin-top:10px">${F.chk("clim.dalle","Faire une dalle béton",c.dalle)}${F.chk("clim.supports","Supports muraux",c.supports)}</div>
+      <div style="margin-top:10px">${F.sel("clim.condensats","Évacuation des condensats",CLIM_CONDENSATS,c.condensats||"")}</div></div>
   </div>
   <div class="row" style="margin:14px 0 8px"><h2 style="margin:0"><span class="num">3</span> Pièces</h2><span class="hint" id="climTot">${esc(tot)}</span><span class="spacer"></span><button class="btn primary" id="clAdd">+ Ajouter une pièce</button></div>
   ${P.map(ligne).join("")||`<p class="hint">Aucune pièce. Appuie sur « + Ajouter une pièce ».</p>`}
@@ -4069,6 +4107,9 @@ function renderClim(t){
   initSketch(c, schK);
   initPhotos(c, re);
   if(!c.tableau) c.tableau={img:"",txt:"",place:""};
+  $$("[data-cqoui]").forEach(b=>b.onclick=()=>repondreQClim(b.dataset.cqoui,true)); $$("[data-cqnon]").forEach(b=>b.onclick=()=>repondreQClim(b.dataset.cqnon,false));
+  majClimAutres(d).then(ch=>{ if(ch && S.dossier===d && S.tab==="clim") re(); }).catch(()=>{});
+  const ta0=$("#tabAdd0"); if(ta0) ta0.onchange=async()=>{ const f=ta0.files[0]; if(!f) return; try{ c.tableau.img=await reduirePhoto(f); c.tableau.drive=false; save(); re(); }catch(e){ toast("Photo illisible"); } };
   const ta=$("#tabAdd"); if(ta) ta.onchange=async()=>{ const f=ta.files[0]; if(!f) return; try{ c.tableau.img=await reduirePhoto(f); c.tableau.drive=false; save(); re(); }catch(e){ toast("Photo illisible"); } };
   const td=$("#tabDel"); if(td) td.onclick=async()=>{ if(!await demander("Supprimer la photo du tableau ?","Supprimer")) return; c.tableau.img=""; save(); re(); };
   $$("[data-tabedit]").forEach(b=>b.onclick=()=>annoterPhoto(0, {photos:[c.tableau]}, re));
@@ -4108,7 +4149,7 @@ function pagesClim(d){
         ${tr("Unités intérieures",`${P.length}${V.length?` (+ ${V.length} en variante)`:""}`)}${tr("Temps de pose estimé",esc(c.temps_pose))}</table>
       <div>${ue}</div>
       <table class="pt pdt cl-t"><tr class="pdir"><th colspan="2">FINITIONS ET À PRÉVOIR</th></tr>${tr("Dalle béton",oui(c.dalle))}${tr("Supports muraux",oui(c.supports))}${tr("Goulottes extérieures",esc(c.ral_ext))}${tr("Goulottes intérieures",esc(c.ral_int))}${tr("Wi-Fi à prévoir",c.wifi?`<b>${esc(climWifiTexte(c))}</b>`:"")}
-        ${tr("Tableau électrique",c.tableau&&c.tableau.place?`<span class="${/^Non/.test(c.tableau.place)?"cl-non":"cl-oui"}">${esc(c.tableau.place)}</span>`:"")}</table>
+        ${tr("Évacuation des condensats",c.condensats?esc(c.condensats):"")}${tr("Tableau électrique",c.tableau&&c.tableau.place?`<span class="${/^Non/.test(c.tableau.place)?"cl-non":"cl-oui"}">${esc(c.tableau.place)}</span>`:"")}</table>
     </div>
     ${c.observation?`<div class="cl-obs"><b>Observation :</b> ${esc(c.observation).replace(/\n/g,"<br>")}</div>`:""}
     <div class="pst" style="margin-top:8px">PIÈCES À CLIMATISER</div><div class="cl-grille">${cartes.slice(0,3).join("")}</div></div>`;
@@ -8360,15 +8401,18 @@ async function envoyerClemence(){
     if(await demander(txt,"Corriger maintenant","Envoyer quand même")){ allerErreur(errs[0].go); toast(`Corrige les points en rouge, puis renvoie à ${qui}`); return; }
   }
   /* 1 bis) questions Oui / Non pas encore validées (19/11) */
+  try{ await majClimAutres(d); }catch(_){}
   const qs=typeof questionsDossier==="function"?questionsDossier(d):[];
   if(qs.length){
     const txt=`❓ ${qs.length} question${qs.length>1?"s":""} à valider avant d'envoyer :\n\n`+qs.slice(0,10).map(q=>`• ${q.ou} : ${q.q}`).join("\n")+(qs.length>10?`\n… et ${qs.length-10} autre(s)`:"")+`\n\nTu veux y répondre maintenant ?`;
     if(await demander(txt,"Répondre maintenant","Envoyer quand même")){ allerErreur(qs[0].go); toast("Réponds Oui / Non en bas, dans le contrôle"); return; }
   }
-  /* 2) confirmation de l'envoi */
+  /* 2) confirmation de l'envoi – 30/11/2026 : ouvertures ajoutées / supprimées depuis le dernier envoi → le dire */
+  let chg=""; try{ if(deja.length && d.clemence && d.clemence.inst){ const df=diffDossier(JSON.parse(d.clemence.inst), d), aj=df.filter(e=>e.quoi==="ajout"), sp=df.filter(e=>e.quoi==="suppression");
+    if(aj.length||sp.length) chg=`\n\n⚠ Le nombre d'ouvertures a changé depuis le dernier envoi : ${[aj.length&&`${aj.length} ajoutée(s) (${aj.map(e=>e.ou).join(", ")})`, sp.length&&`${sp.length} supprimée(s) (${sp.map(e=>e.ou).join(", ")})`].filter(Boolean).join(" et ")}. Pense à prévenir ${qui}.`; } }catch(_){}
   const msg=`Envoyer « ${nom} » à ${qui}, dans ECHANGES › ${cible.nom} ?${cible===CLEMENCE.clim?"\n\n📧 Un mail la prévient juste après.":""}`
     +(deja.length?`\n\nDéjà envoyé le ${new Date(deja[deja.length-1].le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} : un nouveau PDF « modif » sera ajouté à côté.`:"")
-    +(errs.length?`\n\n⚠ ${errs.length} erreur(s) non corrigée(s).`:"\n\n✓ Contrôle OK : aucune erreur.");
+    +chg+(errs.length?`\n\n⚠ ${errs.length} erreur(s) non corrigée(s).`:"\n\n✓ Contrôle OK : aucune erreur.");
   if(!await demander(msg, deja.length?"Envoyer la modif":"Envoyer")) return;
   const b=$("#dClem"); if(b){ b.disabled=true; b.textContent="Envoi en cours…"; }
   try{

@@ -7055,7 +7055,7 @@ const PT_DEDUCTION = 0;   // 20/11 : Nicolas – la fabrication est TOUJOURS la 
 const PT_H_MODES = ["Hauteur pilier − 130 mm","Hauteur choisie par le client"], PT_H_RETRAIT = 130;
 const nouveauPT = () => ({ ref:"", jours:"", elements:[], photos:[] });
 const nouvelElementPT = (type="BATTANT") => ({ id:uid(), type, modele:"", couleur:"", finition:"", lames:"", poignee:"", moto:"", sens:"", dim:"ENTRE PILE", inegaux:false, vantail_p:"",
-  moto_type:"", moto_marque:"", moto_modele:"", L:"", H:"", h_pilier:"", l_pilier:"", options:[], gond_pente:false, pente_l:"", pente_h:"", traverse:"", traverse_l:"", h_mode:PT_H_MODES[0], plan_resa:false, refoulement:"", refoul_cote:"", obs:"" });
+  moto_type:"", moto_marque:"", moto_modele:"", L:"", H:"", h_pilier:"", l_haut:"", l_milieu:"", l_bas:"", hp_d:"", hp_g:"", l_pilier:"", options:[], gond_pente:false, pente_l:"", pente_h:"", traverse:"", traverse_l:"", h_mode:PT_H_MODES[0], plan_resa:false, refoulement:"", refoul_cote:"", obs:"" });
 /* ---------- Fiche SAV – version 2 (21/11/2026, premier jet avec Nicolas) ----------
    Reprend la fiche SAV du 18/11 (même PDF « FICHE SAV · … » façon M. Souladier) et ajoute :
    • un « compte rendu » libre (dicté au 🎤) + bouton « 🪄 Ranger mon compte rendu » qui en tire les désordres et les pièces (par mots-clés) ;
@@ -7539,6 +7539,9 @@ function pagesVT(d, head, row){
 const aPT = d => !!(d.pt && d.pt.elements.length);
 function fabPT(e){ const L=num(e.L); if(L==null) return null; return e.dim==="ENTRE PILE" ? L-PT_DEDUCTION : L; }
 const hModePT = e => e.h_mode||PT_H_MODES[0];
+/* 01/12/2026 : au télémètre, 3 largeurs entre piliers (haut, milieu, bas) et 2 hauteurs de pile (droite, gauche) : on garde la plus petite ;
+   hauteur de fabrication = pile la plus basse − 130, sauf hauteur voulue par le client (tapée à la main) */
+function ptTexteH(e){ const hp=num(e.h_pilier), ha=hauteurAutoPT(e); return hp==null?"Hauteur fabrication : mesure les deux piles":`Pile la plus basse ${hp} − ${PT_H_RETRAIT} → hauteur fabrication : <b>${ha}</b> mm`; }
 function hauteurAutoPT(e){ return hModePT(e)===PT_H_MODES[0] && num(e.h_pilier)!=null ? num(e.h_pilier)-PT_H_RETRAIT : null; }
 function controlePT(d){
   const p=d.pt, E=[], W=[]; if(!p) return {E,W};
@@ -7640,10 +7643,12 @@ function renderPT(t){
       <div class="grid g4">
         <label class="f">Modèle<input data-k="${k}modele" value="${esc(e.modele)}" list="dlPtMod"></label>${F.sel(k+"couleur","Couleur",PT_COULEURS,e.couleur)}${F.sel(k+"finition","Finition de la couleur",PT_FINITIONS,e.finition)}${F.sel(k+"lames","Lames",PT_LAMES,e.lames)}
         ${F.sel(k+"poignee","Poignée",PT_POIGNEES,e.poignee)}${F.sel(k+"moto","Motorisation",PT_MOTO,e.moto)}${e.type!=="COULISSANT"?F.sel(k+"sens","Sens d'ouverture vue extérieure",PT_SENS,e.sens):"<div></div>"}<div></div>
-        ${F.sel(k+"dim","Dimension",PT_DIM,e.dim)}${F.numb(k+"L",e.dim==="ENTRE PILE"?"Largeur entre piliers (mm)":"Largeur fabrication (mm)",e.L)}
-        <div class="hint" style="align-self:end" id="ptFab${i}">${e.dim==="ENTRE PILE"&&f!=null?`Fabrication : <b>${f}</b> mm (= entre piliers, sans jeu)`:""}</div><div></div>
-        ${F.sel(k+"h_mode","Hauteur du portail",PT_H_MODES,hModePT(e))}${F.numb(k+"H",hModePT(e)===PT_H_MODES[0]?"Hauteur fabrication (mm) – calculée":"Hauteur voulue par le client (mm)",e.H)}
-        ${F.numb(k+"h_pilier","Hauteur pilier (mm)",e.h_pilier)}${e.type==="PORTILLON"?"<div></div>":F.numb(k+"l_pilier","Largeur pilier (mm)",e.l_pilier)}${F.numb(k+"traverse","Hauteur traverse si besoin (mm)",e.traverse)}${F.numb(k+"traverse_l","Largeur traverse si besoin (mm)",e.traverse_l)}${e.type==="COULISSANT"?F.numb(k+"refoulement","Refoulement disponible (mm)",e.refoulement)+F.sel(k+"refoul_cote","Côté du refoulement (vue intérieure)",["Gauche","Droite"],e.refoul_cote):"<div></div>"}
+        ${F.sel(k+"dim","Dimension",PT_DIM,e.dim)}${e.dim==="ENTRE PILE"
+          ? F.numb(k+"l_haut","Entre piliers en haut (mm)",e.l_haut)+F.numb(k+"l_milieu","Entre piliers au milieu (mm)",e.l_milieu)+F.numb(k+"l_bas","Entre piliers en bas (mm)",e.l_bas)
+          : F.numb(k+"L","Largeur fabrication (mm)",e.L)+"<div></div><div></div>"}
+        <div class="hint" style="grid-column:span 4" id="ptFab${i}">${e.dim==="ENTRE PILE"&&f!=null?`Largeur retenue (la plus petite) = fabrication : <b>${f}</b> mm (sans jeu)`:""}</div>
+        ${F.numb(k+"hp_d","Hauteur pile de droite (mm)",e.hp_d)}${F.numb(k+"hp_g","Hauteur pile de gauche (mm)",e.hp_g)}
+        ${F.sel(k+"h_mode","Hauteur du portail",PT_H_MODES,hModePT(e))}${hModePT(e)===PT_H_MODES[0]?`<div class="hint" style="align-self:end" id="ptH${i}">${ptTexteH(e)}</div>`:F.numb(k+"H","Hauteur voulue par le client (mm)",e.H)}${e.type==="PORTILLON"?"<div></div>":F.numb(k+"l_pilier","Largeur pilier (mm)",e.l_pilier)}${F.numb(k+"traverse","Hauteur traverse si besoin (mm)",e.traverse)}${F.numb(k+"traverse_l","Largeur traverse si besoin (mm)",e.traverse_l)}${e.type==="COULISSANT"?F.numb(k+"refoulement","Refoulement disponible (mm)",e.refoulement)+F.sel(k+"refoul_cote","Côté du refoulement (vue intérieure)",["Gauche","Droite"],e.refoul_cote):"<div></div>"}
       </div>
       ${motorisePT(e)?`<div class="pt-moto"><div class="obs-t">Motorisation ${esc(e.moto.toLowerCase())}</div><div class="grid g4">
         ${F.sel(k+"moto_marque","Marque",PT_MARQUES,e.moto_marque)}${F.sel(k+"moto_type","Type de moteur",motoTypesPT(e),e.moto_type)}
@@ -7696,10 +7701,12 @@ function majPT(k){
     if(!e.moto_modele || !L.includes(e.moto_modele) && Object.values(PT_MOTO_MODELES).flat().includes(e.moto_modele)) e.moto_modele=def||L[0]||""; save(); }
   if(m[2]==="options"){ const pot=e.options.filter(x=>PT_POTEAU_RE.test(x)); if(pot.length>1) e.options=e.options.filter(x=>!PT_POTEAU_RE.test(x)||x===pot[pot.length-1]);   // un seul type de poteau
     const P=poteauPT(e); if(P) e.l_pilier=String(P.c); save(); const y=scrollY; renderDossier(); scrollTo(0,y); return; }
-  if(["h_pilier","h_mode"].includes(m[2])){ const ha=hauteurAutoPT(e); if(ha!=null){ e.H=String(ha); save(); } }
+  if(["l_haut","l_milieu","l_bas"].includes(m[2])){ const v=[e.l_haut,e.l_milieu,e.l_bas].map(num).filter(x=>x!=null); e.L=v.length?String(Math.min(...v)):""; save(); }
+  if(["hp_d","hp_g"].includes(m[2])){ const v=[e.hp_d,e.hp_g].map(num).filter(x=>x!=null); if(v.length) e.h_pilier=String(Math.min(...v)); save(); }
+  if(["h_pilier","h_mode","hp_d","hp_g"].includes(m[2])){ const ha=hauteurAutoPT(e); if(ha!=null && hModePT(e)===PT_H_MODES[0]){ e.H=String(ha); save(); } const z=$("#ptH"+i); if(z) z.innerHTML=ptTexteH(e); }
   if(["dim","inegaux","gond_pente","moto","moto_marque","moto_type","h_mode","plan_resa"].includes(m[2])){ const y=scrollY; renderDossier(); scrollTo(0,y); return; }
   if(m[2]==="h_pilier"){ const hi=$(`[data-k="pt.elements.${i}.H"]`); if(hi && document.activeElement!==hi) hi.value=e.H||""; }
-  const z=$("#ptDes"+i); if(z) z.innerHTML=dessinPT(e); const f=fabPT(e), h=$("#ptFab"+i); if(h) h.innerHTML=e.dim==="ENTRE PILE"&&f!=null?`Fabrication : <b>${f}</b> mm (= entre piliers, sans jeu)`:"";
+  const z=$("#ptDes"+i); if(z) z.innerHTML=dessinPT(e); const f=fabPT(e), h=$("#ptFab"+i); if(h) h.innerHTML=e.dim==="ENTRE PILE"&&f!=null?`Largeur retenue (la plus petite) = fabrication : <b>${f}</b> mm (sans jeu)`:"";
 }
 /* ---------- Plan de réservation automatique (20/11/2026) ----------
    Case « Faire plan de réservation » : une page A4 paysage sur le modèle de Nicolas (Drive › 03 - Plans de réservation › Portail :

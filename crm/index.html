@@ -797,6 +797,9 @@ html.resa-open{overflow:hidden}
 @media (max-width:820px){.dashwrap{grid-template-columns:1fr}.dbk-half{grid-column:1/-1}}
 .rap-box{display:grid;gap:6px;margin:12px 16px 4px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#2563eb 10%,var(--panel));border-left:4px solid #2563eb}.rap-it{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.rap-b{display:flex;gap:6px;flex-wrap:wrap}
 .sync-ok{color:inherit}.sync-old{color:#c2410c;font-weight:600}
+.rdvh{display:grid;gap:4px;margin:6px 0 10px}.rdvh-i{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--soft);font-size:.88rem}.rdvh-i.past{opacity:.75}.rdvh-i.fut{background:color-mix(in srgb,var(--c-rdv,#2563eb) 14%,var(--panel));font-weight:600}
+@media (max-width:560px){.rdvh-i{grid-template-columns:auto 1fr}}.rdvtype{display:grid;gap:4px}
+.rv-l{display:grid}.rv-i{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line)}
 .tri-set{display:grid;gap:10px;padding:4px 16px 16px}.tri-set label{display:grid;gap:4px}.tri-set label.tri-ck{display:flex}.tri-base{font-size:.85rem;color:var(--muted);line-height:1.5}
 .mlist{display:grid}.mrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px;border-top:1px solid var(--line);align-items:start}
 .mrow.unread .msub{font-weight:800}.mav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--mc,#64748b);font-size:1rem}
@@ -3235,6 +3238,8 @@ function renderRdv(){
   const show = k => !rdvFilter || rdvFilter === k;
   const panel = (k, title, sub, col, list, emptyTxt) => `<section class="panel rpanel" style="--kc:${col}" aria-label="${esc(title)}"><details class="rgd" data-g="${k}" ${rdvClosed[k] && rdvFilter !== k ? "" : "open"}><summary class="hd"><h2><span class="chev" aria-hidden="true"></span>${esc(title)} <span class="cnt">${list.length}</span></h2><span class="sub">${esc(sub)}</span></summary>${list.length ? list.map(rdvItem).join("") : `<div class="empty">${q ? "Aucun client ne correspond." : emptyTxt}</div>`}</details></section>`;
   let html = `<div class="rsort"><span class="sub">Classer :</span><button class="btn sm" type="button" data-rsort="date" aria-pressed="${rdvSort !== "km"}">📅 Par date (les plus anciens d'abord)</button><button class="btn sm" type="button" data-rsort="km" aria-pressed="${rdvSort === "km"}">📍 Du plus près au plus loin de chez moi</button></div>`;
+  { const RV = rows.filter(r => { const s0 = suivi[r.id] || {}; return s0.revoir && !(s0.rdv && s0.rdv.d >= iso(today())) && hit(r); }).sort((a, b) => suivi[a.id].revoir.d.localeCompare(suivi[b.id].revoir.d));
+    if (RV.length && !rdvFilter) html += `<section class="panel"><div class="hd"><h2>💬 Clients à revoir <span class="cnt">${RV.length}</span></h2><span class="sub">ils veulent un nouveau rendez-vous (suivi du devis), pas encore de date</span></div><div class="rv-l">${RV.map(r => `<div class="rv-i"><span style="min-width:0"><button class="lnk" type="button" data-rvopen="${esc(r.id)}"><b>${esc(r.client)}</b></button> <span class="sub">${esc(r.lieu || "")} · à revoir depuis le ${esc(fd(suivi[r.id].revoir.d))}${amount(r) != null ? " · " + esc(eur(amount(r))) : ""}</span></span><span class="rap-b">${telLink(r.tel) ? `<a class="btn sm" href="${esc(telLink(r.tel))}">📞 Appeler</a>` : ""}<button class="btn sm pri" type="button" data-rvopen="${esc(r.id)}">📅 Prendre le RDV</button><button class="btn sm" type="button" data-rvno="${esc(r.id)}">✕ Plus besoin</button></span></div>`).join("")}</div></section>`; }
   if (show("premier")) html += panel("premier", "Premier rendez-vous", rdvSort === "km" ? "Devis à faire, pas encore de date de RDV · du plus près au plus loin de Masclat" : "Devis à faire, pas encore de date de RDV · les plus anciennes demandes d'abord", "var(--s-faire)", R, "Aucun premier RDV à fixer.");
   if (show("metre")) html += panel("metre", "Métré définitif", "Vente signée, métré à faire avant la commande", "var(--s-rel)", M, "Aucun métré en attente.");
   const SR = rows.filter(r => sansOf(r) && status(r) === "afaire" && hit(r)).sort((a, b) => sansOf(b).d.localeCompare(sansOf(a).d));
@@ -3248,6 +3253,8 @@ function renderRdv(){
   if (rdvFilter === "fixed") html = `<section class="panel rpanel" style="--kc:var(--accent)"><div class="hd"><h2>RDV fixés <span class="cnt">${fixed.length}</span></h2><span class="sub">la liste est dans la colonne de droite</span></div><div class="empty">Clique de nouveau sur « RDV fixés » pour revoir les clients à appeler.</div></section>`;
   if (!rdvFilter || rdvFilter === "premier") html += sansPanel;
   $("#rdvList").innerHTML = html || `<section class="panel"><div class="empty">Rien à afficher.</div></section>`;
+  $("#rdvList").querySelectorAll("[data-rvopen]").forEach(b => b.onclick = () => { rdvWant = "suivi"; openDossier(b.dataset.rvopen); });
+  $("#rdvList").querySelectorAll("[data-rvno]").forEach(b => b.onclick = () => revoirClient(rows.find(r => r.id === b.dataset.rvno), false));
   $("#rdvList").querySelectorAll("[data-rsort]").forEach(b => b.onclick = () => { rdvSort = b.dataset.rsort; try { localStorage.setItem("crm-rdv-tri", rdvSort); } catch(_){} renderRdv(); });
   $("#rdvList").querySelectorAll("[data-nordv]").forEach(b => b.onclick = () => noRdv(rows.find(r => r.id === b.dataset.nordv)));
   $("#rdvList").querySelectorAll("[data-metok]").forEach(b => b.onclick = async () => { const r = rows.find(x => x.id === b.dataset.metok); if (!r) return; b.disabled = true; await metreOk(r, true, "Métré définitif fait : le métré du 1er rendez-vous sert de métré définitif → devis définitif à retaper"); toast(r.client + " : métré définitif noté, Clémence le verra dans son mail"); renderAll(); });
@@ -3275,7 +3282,7 @@ function evBody(r, rv){
     "Client : " + r.client, r.tel ? "Téléphone : " + r.tel : "", r.proj ? "Projet : " + r.proj : "",
     rv.t ? "Précision : " + rv.t : "", h ? "Durée estimée : " + durLbl(rv.dur || RDV_DUR0) : "", r.fic ? "FIC du " + fd(r.fic) : "", "Rendez-vous noté depuis mon CRM Gourdon."
   ].filter(Boolean).join("\n");
-  const b = { summary: "RDV " + r.client + (projLbl(r) ? " – " + projLbl(r) : r.proj ? " – " + r.proj : ""), startTime: start, endTime: end, description: desc, calendarId: AGENDA };
+  const T0 = RT[rv.type]; const b = { summary: "RDV " + (T0 && rv.type !== "premier" ? (rv.type === "sav" ? "SAV" : T0.l.toLowerCase()) + " · " : "") + r.client + (projLbl(r) ? " – " + projLbl(r) : r.proj ? " – " + r.proj : ""), startTime: start, endTime: end, description: desc, calendarId: AGENDA };
   if (!h) b.allDay = true;
   if (rv.rap) { const st = new Date(rv.d + "T" + (h || "00:00") + ":00"), ev = new Date(addDays(rv.d, -1) + "T18:00:00"), min = Math.max(5, Math.round((st - ev) / 60000));
     b.reminders = { useDefault: false, overrides: [{ method: "popup", minutes: min }].concat(h ? [{ method: "popup", minutes: 30 }] : []) }; b.description = "📲 Envoyer le SMS de rappel la veille (rappel à 18h)\n" + b.description; }
@@ -3307,9 +3314,12 @@ async function saveRdv(r, clear){
     next.rdv = { d }; if (h) next.rdv.h = h; if (t) next.rdv.t = t;
     { const du = +(($("#rdvdur") || {}).value || 0); if (du) next.rdv.dur = du; }
     { const lq = document.querySelector('input[name="rdvlieu"]:checked'); if (lq && MAGS[lq.value]) next.rdv.lieu = lq.value; }
+    { const ty = $("#rdvtype"); if (ty && RT[ty.value]) next.rdv.type = ty.value; }
+    if (cur.rdv && cur.rdv.d < iso(today()) && cur.rdv.d !== d) next.rdvH = (cur.rdvH || []).concat([cur.rdv]);
+    if (next.rdv.type === "suivi" || next.rdv.type === "premier") delete next.revoir;
     { const rq = $("#rdvrap"); if (rq) { if (rq.checked) next.rdv.rap = true; if (rq.checked) next.smsVeille = true; else if (cur.smsVeille) next.smsVeille = false; } }
     if (oldEv) next.rdv.ev = oldEv;
-    next.log = (cur.log || []).concat([{ d: iso(today()), at: new Date().toISOString(), t: (metreStage(r) ? "RDV métré définitif fixé au " : "RDV fixé au ") + rdvLabel(next.rdv) + (rdvMag(next.rdv) ? " " + rdvMagTxt(next.rdv) : "") + (t ? " · " + t : "") }]);
+    next.log = (cur.log || []).concat([{ d: iso(today()), at: new Date().toISOString(), t: (() => { const n = rdvList(Object.assign({}, r)).filter(x => !x.cur).length + 1 + (cur.rdv && cur.rdv.d < iso(today()) && cur.rdv.d !== d ? 1 : 0), ty = RT[next.rdv.type]; return (n > 1 ? n + "e RDV" : "RDV") + (ty ? " (" + (next.rdv.type === "sav" ? "SAV / autre" : ty.l.toLowerCase()) + ")" : metreStage(r) ? " métré définitif" : "") + " fixé au "; })() + rdvLabel(next.rdv) + (rdvMag(next.rdv) ? " " + rdvMagTxt(next.rdv) : "") + (t ? " · " + t : "") }]);
   }
   next.client = r.client; next.updated = new Date().toISOString();
   saving = true;
@@ -3459,6 +3469,47 @@ async function rapDone(r, k){ const cur = suivi[r.id] || {}, rv = cur[k]; if (!r
 function wireRap(el){ if (!el) return; el.querySelectorAll("[data-rapsms]").forEach(b => b.onclick = () => { const r = rows.find(x => x.id === b.dataset.rapsms); if (!r) return; smsFor = r.id; smsTpl = "veille"; smsTo = null; openDossier(r.id); });
   el.querySelectorAll("[data-rapok]").forEach(b => b.onclick = () => { const r = rows.find(x => x.id === b.dataset.rapok); if (r) rapDone(r, b.dataset.k); });
   el.querySelectorAll(".rap-box [data-id]").forEach(b => b.onclick = () => openDossier(b.dataset.id)); }
+/* ===== Rendez-vous : types, historique numéroté, nouveau RDV depuis n'importe quelle étape ===== */
+const RT = { premier: { l: "1er RDV", i: "🤝", dur: 60, p: "" }, suivi: { l: "Suivi du devis", i: "💬", dur: 45, p: "pour faire le point sur votre devis" }, metre: { l: "Métré définitif", i: "📐", dur: 60, p: "pour le métré définitif de votre commande" }, ctrl: { l: "Contrôle avant paiement", i: "🔧", dur: 30, p: "pour le contrôle des travaux" }, sav: { l: "SAV / autre", i: "🛠️", dur: 60, p: "" } };
+function rdvTypeDef(r){ const V = (r.vente || []).filter(v => !v.ann), s0 = suivi[r.id] || {};
+  if (V.length) { if (metreStage(r) && !planOf(r) && !s0.metreok) return "metre"; try { if (payItems().some(x => x.r.id === r.id && x.solde)) return "ctrl"; } catch(_){} return "sav"; }
+  if (rdvList(r).some(x => x.d < iso(today())) || (r.pdf_devis || []).length || ["relancer", "rappeler"].includes(status(r)) || sansOf(r) || s0.revoir) return "suivi";
+  return "premier"; }
+function rdvTypeOf(r, rv){ return (rv && RT[rv.type] && rv.type) || (rv && rv === (suivi[r.id] || {}).rdvctl ? "ctrl" : "") || ""; }
+function typeSelect(r, rv){ const k = (rv && RT[rv.type] && rv.type) || rdvTypeDef(r);
+  return `<label class="rdvtype">Type de rendez-vous<select id="rdvtype">${Object.entries(RT).map(([v, t]) => `<option value="${v}" ${v === k ? "selected" : ""}>${t.i} ${t.l}</option>`).join("")}</select></label>`; }
+function rdvList(r){ const s0 = suivi[r.id] || {}, L = [];
+  (s0.rdvH || []).forEach(x => L.push(Object.assign({}, x)));
+  if (s0.rdv) L.push(Object.assign({ cur: true }, s0.rdv));
+  if (s0.rdvctl) L.push(Object.assign({ type: "ctrl", ctl: true }, s0.rdvctl));
+  if (r.r1 && !L.some(x => x.d === r.r1)) L.push({ d: r.r1, type: "premier", tab: true });
+  L.sort((a, b) => (a.d + (a.h || "")).localeCompare(b.d + (b.h || "")));
+  let n = 0; L.forEach(x => { x.n = ++n; if (!x.type) x.type = x.n === 1 ? "premier" : metreStage(r) && (r.vente || []).some(v => !v.ann && v.d <= x.d) ? "metre" : "suivi"; }); return L; }
+function rdvNum(r){ return rdvList(r).filter(x => !x.cur).length + 1; }
+function rdvHistHtml(r){ const L = rdvList(r), t = iso(today());
+  return `<div class="rdvh">${L.length ? L.map(x => { const T = RT[x.type] || RT.suivi, past = x.d < t;
+    return `<div class="rdvh-i ${past ? "past" : "fut"}"><b>RDV ${x.n}</b><span>${T.i} ${esc(T.l)}</span><span>${esc(fd(x.d))}${x.h ? " " + esc(x.h.replace(":", "h")) : ""}</span><span class="sub">${rdvMag(x) ? "🏬 " + esc(rdvMagTxt(x)) : x.tab ? "(suivi des FIC)" : "chez le client"}${x.t ? " · " + esc(x.t) : ""}</span><span>${past ? "✓" : "à venir"}</span></div>`; }).join("") : `<span class="sub">Aucun rendez-vous pour l'instant.</span>`}</div>`; }
+function rdvFormHtml(r, rv, legend, MS){ return `<fieldset class="rdvset" id="rdvset">
+          <legend>${esc(legend)}</legend>
+          ${rv?`<span class="rdvnow">RDV fixé le ${esc(fd(rv.d))}${rv.h?" · "+esc(rdvPlage(rv)):""}${rdvMag(rv)?" · 🏬 "+rdvMagTxt(rv):""}${rv.t?" · "+esc(rv.t):""}</span>`:(!MS&&r.r1?`<span class="sub">Date de 1er RDV dans le suivi des FIC : ${fd(r.r1)}</span>`:`<span class="sub">Aucun rendez-vous noté.</span>`)}
+          <div class="three">
+            <label>Jour<input type="date" id="rdvd" value="${esc((rv||{}).d||"")}"></label>
+            <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
+            ${durSelect(rv)}
+          </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
+          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
+          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
+          <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
+          <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
+        </fieldset>`; }
+async function revoirClient(r, on){ if (!r || !db || !canWrite) return; const cur = suivi[r.id] || {}, now = new Date().toISOString(), next = Object.assign({}, cur, { client: r.client, updated: now });
+  if (on === false) delete next.revoir; else next.revoir = { d: iso(today()) };
+  try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; } catch(_){}
+  if (on !== false) { rdvWant = "suivi"; openDossier(r.id); } else renderAll(); }
+let rdvWant = "";
+function rdvOpenForm(type){ const f = $("#rdvset"); if (!f) return; const d = f.closest("details"); if (d) d.open = true; const sel = $("#rdvtype"); if (sel && type) { sel.value = type; sel.dispatchEvent(new Event("change")); }
+  f.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => { const i = $("#rdvd"); if (i) i.focus(); }, 350); }
 function lieuSelect(rv){ const k = rdvMagOf(rv) ? rv.lieu : ""; return `<div class="rdvlieu"><span class="sub">Où ?</span><label><input type="radio" name="rdvlieu" value="" ${k ? "" : "checked"}> 🏠 Chez le client</label>${Object.entries(MAGS).map(([v, m]) => `<label><input type="radio" name="rdvlieu" value="${v}" ${k === v ? "checked" : ""}> 🏬 Magasin de ${m.l}</label>`).join("")}</div>`; }
 async function saveAdrC(r, val){
   if (!db || saving) return; saving = true;
@@ -3851,7 +3902,7 @@ function cmTemplates(r){
   T.envoi_plan = { l: "Envoi du plan de réservation", s: "Plan de réservation de votre portail – Foissac Fermetures",
     b: `Bonjour,\n\nVous trouverez ci-joint le plan de réservation pour la pose de votre portail.\n\nIl indique les cotes à respecter pour la préparation (piliers, seuil, fourreaux pour la motorisation le cas échéant). Merci de le transmettre à votre maçon si besoin et de me faire signe s'il y a la moindre question.\n\nPourriez-vous me retourner ce plan daté et signé, avec la mention « bon pour accord » ? Dès réception, nous pourrons passer votre commande.\n\n${SIGN}` };
   if (rv) T.confirm = { l: "Confirmation du rendez-vous", s: "Confirmation de notre rendez-vous du " + fd(rv.d),
-    b: `Bonjour,\n\nJe vous confirme notre rendez-vous du ${fd(rv.d)}${rv.h ? " à " + rv.h.replace(":", "h") : ""}${rdvMag(rv) ? " " + rdvMagPhrase(rv) : adrRdv(r) ? " à l'adresse suivante : " + adrRdv(r) : ""}.\n\nEn cas d'empêchement, n'hésitez pas à me prévenir au 06 82 19 99 10.\n\nÀ très bientôt,\n\n${SIGN}` };
+    b: `Bonjour,\n\nJe vous confirme notre rendez-vous ${RT[rv.type] && RT[rv.type].p ? RT[rv.type].p + " " : ""}du ${fd(rv.d)}${rv.h ? " à " + rv.h.replace(":", "h") : ""}${rdvMag(rv) ? " " + rdvMagPhrase(rv) : adrRdv(r) ? " à l'adresse suivante : " + adrRdv(r) : ""}.\n\nEn cas d'empêchement, n'hésitez pas à me prévenir au 06 82 19 99 10.\n\nÀ très bientôt,\n\n${SIGN}` };
   return T;
 }
 /* Outlook (logiciel sur le PC) : le message s'ouvre tout prêt dans une nouvelle fenêtre Outlook (lien mailto), envoyé depuis le compte par défaut d'Outlook */
@@ -3934,7 +3985,7 @@ function smsTemplates(r){
     libre: { l: "Message libre", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. ` },
   };
   { const px = typeof payLine === "function" ? payLine(r) : null; if (px) T.paie = { l: "Relance paiement", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. Sauf erreur de notre part, ${px.solde ? "le solde de votre facture" : "l'acompte de votre commande"} reste en attente de règlement. Pouvez-vous me dire quand vous prévoyez de le régler, et par quel moyen ? Merci.` + fin }; }
-  if (rv) T.confirm = { l: "Confirmation du rendez-vous", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. Je vous confirme notre rendez-vous ${metreStage(r) ? "pour le métré définitif de votre commande " : ""}le ${JOURS[pd(rv.d).getDay()]} ${rdvLabel(rv)}${rdvMag(rv) ? " " + rdvMagPhrase(rv) : adrRdv(r) ? " à l'adresse suivante : " + adrRdv(r) : " à votre domicile"}. En cas d'empêchement, n'hésitez pas à me prévenir.` + fin };
+  if (rv) T.confirm = { l: "Confirmation du rendez-vous", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. Je vous confirme notre rendez-vous ${RT[rv.type] && RT[rv.type].p ? RT[rv.type].p + " " : metreStage(r) ? "pour le métré définitif de votre commande " : ""}le ${JOURS[pd(rv.d).getDay()]} ${rdvLabel(rv)}${rdvMag(rv) ? " " + rdvMagPhrase(rv) : adrRdv(r) ? " à l'adresse suivante : " + adrRdv(r) : " à votre domicile"}. En cas d'empêchement, n'hésitez pas à me prévenir.` + fin };
   return T;
 }
 function smsHref(r, txt, tel){ return "sms:" + smsNumber(tel || r.tel) + "?&body=" + encodeURIComponent(txt); }
@@ -5991,6 +6042,11 @@ function renderDrawer(){
           ${v.inf&&v.inf.length?`<div class="note">${esc(v.inf.join(" · "))}</div>`:""}
         </div>`).join("")}</div>`:""}
       </section>
+      ${(() => { const MS = metreStage(r), hasV = (r.vente || []).some(v => !v.ann), other = (!MS && !hasV) || (hasV && MS && !planOf(r));
+        const rvc = myRdv(r), rvF = rvc && rvc.d >= iso(today()) ? rvc : null;
+        return `<section class="fcard" style="--fc:var(--c-rdv)" id="rdvsec"><span class="fct">📅 Rendez-vous</span>${rdvHistHtml(r)}
+          ${(suivi[r.id] || {}).revoir && !rvF ? `<div class="sanschip">💬 À revoir : le client veut un nouveau rendez-vous (noté le ${esc(fd(suivi[r.id].revoir.d))}) · <button class="lnk" type="button" data-revoirno="${esc(r.id)}">plus besoin</button></div>` : ""}
+          ${other ? `<button class="btn pri" type="button" id="rdvnew">+ Nouveau rendez-vous</button>` : `<details class="rdvmore" ${rdvWant ? "open" : ""}><summary>+ Nouveau rendez-vous</summary>${rdvFormHtml(r, rvF, rvF ? "RDV " + rdvList(r).find(x => x.cur).n + " · à venir" : "RDV " + rdvNum(r), true)}</details>`}</section>`; })()}
       ${(() => { const MS = metreStage(r), rv0 = myRdv(r), vd = venteD(r);
         const done = V0 => `<div class="sub">${r.r1 ? "1er RDV le " + fd(r.r1) + " (suivi des FIC)" : rv0 && (!vd || rv0.d < vd) ? "1er RDV le " + fd(rv0.d) : sansOf(r) ? "Devis fait sans 1er RDV" : "Pas de date de 1er RDV notée"}${r.r1t ? " · " + esc(r.r1t) : ""}</div>`;
         const rvAll = MS ? null : rdvCur(r), rv = rvAll && rvAll.d < iso(today()) ? null : rvAll, lg = rvAll && !rv ? "Nouveau rendez-vous (le précédent était le " + fd(rvAll.d) + ")" : "1er rendez-vous";
@@ -6001,7 +6057,7 @@ function renderDrawer(){
             <label>Jour<input type="date" id="rdvd" value="${esc((rv||{}).d||"")}"></label>
             <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
             ${durSelect(rv)}
-          </div>${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
+          </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
           <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
           ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
           <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
@@ -6014,7 +6070,7 @@ function renderDrawer(){
             <label>Jour<input type="date" id="rdvd" value="${esc((rv||{}).d||"")}"></label>
             <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
             ${durSelect(rv)}
-          </div>${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
+          </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
           <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
           ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
           <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
@@ -6083,7 +6139,7 @@ function renderDrawer(){
             <label>Jour<input type="date" id="rdvd" value="${esc((rv||{}).d||"")}"></label>
             <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
             ${durSelect(rv)}
-          </div>${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
+          </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
           <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
           ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
           <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
@@ -6149,6 +6205,9 @@ function renderDrawer(){
   { const ab = $("#appbox"); if (ab && r.tel && /\d{6}/.test(r.tel.replace(/\s/g, ""))) ab.innerHTML = `<div class="appbar"><button class="btn mess" type="button" data-mess="${esc(r.id)}">Messagerie</button><span class="sub">appel sans réponse ? je le note, je prépare le SMS et je le remets à demain</span></div>${appChip(r)}${app3(r)}`; }
   { const ag = $("#agol"); if (ag) { const upd = () => { const d = (di && di.value) || iso(today()); const [y, m, dd] = d.split("-").map(Number); ag.href = "https://calendar.google.com/calendar/r/week/" + y + "/" + m + "/" + dd; }; upd(); if (di) di.addEventListener("change", upd); } }
   wireAtt(r);
+  { const nb = $("#rdvnew"); if (nb) nb.onclick = () => rdvOpenForm(rdvTypeDef(r)); const rn = document.querySelector("[data-revoirno]"); if (rn) rn.onclick = () => revoirClient(r, false);
+    const ty = $("#rdvtype"), du = $("#rdvdur"); if (ty && du) ty.addEventListener("change", () => { const v = RT[ty.value] && RT[ty.value].dur; if (v && [...du.options].some(o => +o.value === v)) du.value = String(v); du.dispatchEvent(new Event("change")); });
+    if (rdvWant) { const w = rdvWant; rdvWant = ""; setTimeout(() => rdvOpenForm(w), 60); } }
   const rs2 = $("#rdvsave"); if (rs2) rs2.onclick = () => saveRdv(r, false);
   const rd2 = $("#rdvdel"); if (rd2) rd2.onclick = () => saveRdv(r, true);
 }

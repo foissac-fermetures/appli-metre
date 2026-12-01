@@ -673,7 +673,7 @@ function normFinitions(o){ const f=o.finitions||(o.finitions={});
   for(const c of ["int","ext"]){ if(!Array.isArray(f[c+"_l"])){ f[c+"_l"]=[{t:f[c]||"",c:f[c+"_cotes"]||""}]; } if(!f[c+"_l"].length) f[c+"_l"].push({t:"",c:""});
     f[c+"_l"].forEach(x=>{ const m=/\+/.test(x.t||"")?null:String(x.t||"").match(/\s+sur\s+([34])\s+côtés$/i); if(m){ x.t=x.t.slice(0,m.index); if(!x.c) x.c=m[1]+" côtés"; } }); }
   return f; }
-function texteFinitions(o,c){ return normFinitions(o)[c+"_l"].filter(x=>x.t).map(x=>x.c?`${x.t} (${x.c})`:x.t); }
+function texteFinitions(o,c){ const f=normFinitions(o), L=f[c+"_l"].filter(x=>x.t).map(x=>x.c?`${x.t} (${x.c})`:x.t), lib=String(f[c+"_libre"]||"").trim(); if(lib) L.push(lib); return L; }   // 01/12 : + case libre
 const ERP_VIDE = () => ({actif:false, effectif:"", issue:false, sens:"", ap:false, ap_type:"", groom:false, groom_type:"", pmr:true, coupe_feu:false});
 const ERP_EFFECTIFS = ["Moins de 20 personnes","20 à 50 personnes","51 à 99 personnes","100 personnes ou plus"];
 const ERP_SENS = ["Extérieure (sens de la sortie)","Intérieure"];
@@ -2975,7 +2975,8 @@ function renderOuverture(){
         <select data-k="finitions.${c}_l.${i}.t">${opts(listeFinitions(c,o.gamme),x.t,"Finition…")}</select>
         <select data-k="finitions.${c}_l.${i}.c" class="fincote">${opts(CAT.finitions_cotes.includes("4 côtés")?CAT.finitions_cotes:[...CAT.finitions_cotes.slice(0,6),"4 côtés",...CAT.finitions_cotes.slice(6)],x.c,"Côtés…")}</select>
         ${o.finitions[c+"_l"].length>1?`<button class="btn small danger" data-findel="${c}:${i}" title="Retirer">✕</button>`:""}</div>`).join("")}
-      <button class="btn small" data-finadd="${c}">+ Ajouter une finition ${c==="int"?"intérieure":"extérieure"}</button></div>`).join("")}
+      <button class="btn small" data-finadd="${c}">+ Ajouter une finition ${c==="int"?"intérieure":"extérieure"}</button>
+      <div style="margin-top:8px">${F.text(`finitions.${c}_libre`,`Autre finition ${c==="int"?"intérieure":"extérieure"} (à écrire)`,o.finitions[c+"_libre"]||"")}</div></div>`).join("")}
   </div></div>
 
   <div class="card"><h2><span class="num">10</span>Chantier et remarques</h2>
@@ -3117,7 +3118,7 @@ function casesJaunes(o){ if(!o) return []; const J=[];
   ["int","ext"].forEach(c=>{ if(couleurAPreciser(o["couleur_"+c]) && !(o["couleur_"+c+"_ref"]||"").trim()) J.push(`[data-k="couleur_${c}_ref"]`); });
   if(aOculus(o) && !num(o.oculus_h)) J.push('[data-k="oculus_h"]');
   if(cintreDe(o) && !(o.cintre&&o.cintre.Hm)) J.push('[data-k="cintre.Hm"]');
-  ["int","ext"].forEach(c=>{ const f0=(o.finitions?.[c+"_l"]||[])[0]||{}; if(!f0.t) J.push(`[data-k="finitions.${c}_l.0.t"]`); });   // 19/11 : finition int. ET ext. (« Pas de finition » suffit), pas les côtés
+  ["int","ext"].forEach(c=>{ const f0=(o.finitions?.[c+"_l"]||[])[0]||{}; if(!f0.t && !String(o.finitions?.[c+"_libre"]||"").trim()) J.push(`[data-k="finitions.${c}_l.0.t"]`); });   // 19/11 : finition int. ET ext. (« Pas de finition » suffit), pas les côtés
   return J; }
 function majControle(){
   const c=controleOuverture(S.ouv), el=$("#ctl"); if(!el) return; colorerCases(c);

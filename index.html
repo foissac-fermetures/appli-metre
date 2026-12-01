@@ -734,7 +734,7 @@ function prevoirAuto(d){ const L=[], n=x=>x>1?` (${x})`:"";
   if(d.pose_pas_vu) L.push("⚠ Chantier pas vu entièrement : vérifier sur place avant de commencer");
   const man=[d.manutention, d.vr&&d.vr.lignes.length&&d.vr.manutention, aVB(d)&&d.vb.manutention, typeof aZIP==="function"&&aZIP(d)&&d.zip.manutention, typeof aVIT==="function"&&aVIT(d)&&d.vit.manutention, typeof aPER==="function"&&aPER(d)&&d.per.manutention, typeof aGAR==="function"&&aGAR(d)&&d.gar.manutention, typeof aGCA==="function"&&aGCA(d)&&d.gca.manutention, typeof aSB==="function"&&aSB(d)&&d.sb.manutention].filter(Boolean); [...new Set(man)].forEach(m=>L.push(`Matériel d'accès : ${m}`));
   if(d.ouvertures.length){ const dep=d.ouvertures.filter(o=>!estVariante(o)&&(o.depose_totale||o.pose==="neuf_depose")).length; if(dep) L.push(`Dépose et évacuation des anciennes menuiseries${n(dep)}`);
-    { const P=plansDossier(d); if(P.length) L.push(`Plans de réservation à fournir (création d'ouverture) : ${P.map(o=>`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"?"} – ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" pour "+o.plan_resa.pour.join(", ").toLowerCase():""}`).join(" · ")}`); }
+    { const P=plansDossier(d); if(P.length) L.push(`Plans de réservation à fournir (préparés par ${planPar(d)}) : ${P.map(o=>`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"?"} – ${(planNature(o)||"création / modification d'ouverture").toLowerCase()} – ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" pour "+o.plan_resa.pour.join(", ").toLowerCase():""}`).join(" · ")}`); }
     const gros=d.ouvertures.filter(o=>(num(coteTab(o,"L"))||0)*(num(coteTab(o,"H"))||0)>=3e6).length; if(gros) L.push(`Grand châssis : prévoir ventouses / 2 personnes${n(gros)}`);
     const tp=d.ouvertures.filter(o=>o.tapee_persienne); if(tp.length) L.push(`Tapées de persienne contre le dormant : ${tp.map(o=>o.repere||("n° "+(o.num_poseur||"?"))).join(", ")}`);
     L.push("Mousse PU, silicone, compribande, cales, visserie"); }
@@ -1369,7 +1369,7 @@ function calcFab(o){
     if (forced!=null){ out[k]=forced; src="saisie manuelle"; }
     else if (ref!=null){ out[k]=ref-ded; out.auto[k]=true; src= ded ? `${src} − ${ded}` : `= ${src}`; }
     if(typeof formeDe==="function" && formeDe(o)){ const fc=formeFab(o); out[k]=fc[k]; out.auto[k]=fc[k]!=null; out.src[k]="dessin de la forme"; continue; }   // fixe de forme : fabrication = cotes du dessin
-    /* seuil encastré (coulissant / galandage) : + 40 mm sur la hauteur de fabrication (règle de Nicolas, 16/11/2026) */
+    /* seuil encastré (coulissant / galandage) : + SEUIL_ENC (50 mm depuis le 01/12/2026, avant 40) sur la hauteur de fabrication (règle de Nicolas) */
     if (k==="H" && out.auto.H && seuilEncastre(o)){ out[k]+=SEUIL_ENC; src+=` + ${SEUIL_ENC} (seuil encastré)`; }
     out.src[k]=src;
   }
@@ -1524,7 +1524,7 @@ const boutonRep = k => `<button type="button" class="btn small rep-btn" data-rep
 function lienPhotoGC(o){ const t={balconnet:"balconnet fer",barre:"barre d'appui fer",grille:"grille de défense fer"}[o.gc.type]||"garde-corps";
   const m=(o.gc.modele||"").replace(/^\d{3}\.\d+\s*/,"");
   return "https://www.google.com/search?tbm=isch&q="+encodeURIComponent(`LAHFER ${m||t}`); }
-const SEUIL_ENC = 40;
+const SEUIL_ENC = 50;   // 01/12/2026 (Nicolas) : 40 → 50 mm
 /* Compensateur sous la menuiserie (regingot, ou sous une porte pour laisser passer le carrelage) – 16/11/2026
    Sections courantes 15 × 20 et 15 × 60. On note sa hauteur et s'il est compris ou non dans la hauteur de fabrication. */
 const COMP_TYPES = ["15 × 20","15 × 60","Autre (à préciser)"];
@@ -1760,14 +1760,19 @@ document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.cl
    « Pas de dépose » d'office, plus d'alerte tableau manquant, plan de réservation à fournir (pour qui, à faire / envoyé / signé). */
 const PLAN_POUR = ["Client","Maçon","Architecte","Constructeur"];
 const PLAN_STATUTS = ["À faire","Envoyé","Signé (bon pour accord)"];
+const PLAN_NATURES = ["Création d'ouverture","Modification d'ouverture"];   // 01/12/2026 (Nicolas) : préciser l'un ou l'autre
+const planPar = (d=S.dossier) => (d&&d.metreur)||"Nicolas";              // celui qui prépare le plan = le métreur (Nicolas)
+const planNature = o => (o.plan_resa&&o.plan_resa.nature)||"";
+const planTitre = (o,d) => `${(planNature(o)||"Création / modification d'ouverture").toUpperCase()} (plan préparé par ${planPar(d)})`;
 const creationOuv = o => !!o && num((o.fab_force||{}).L)!=null && num((o.fab_force||{}).H)!=null && !["L","H"].some(k=>((o.cotes||{})[k]||[]).some(x=>String(x??"").trim()!==""));
 const planAFournir = o => creationOuv(o) && !(o.plan_resa && o.plan_resa.sans);
 const plansDossier = d => (d.ouvertures||[]).filter(o=>!estVariante(o) && planAFournir(o));
-document.addEventListener("change", ev=>{ const k=ev.target&&ev.target.dataset&&ev.target.dataset.k||""; if(S.view!=="ouverture"||!S.ouv||!/^(fab_force|cotes)\./.test(k)) return;
+document.addEventListener("change", ev=>{ const k=ev.target&&ev.target.dataset&&ev.target.dataset.k||""; if(S.view!=="ouverture"||!S.ouv) return; if(k==="plan_resa.nature"){ setTimeout(()=>{ const y=scrollY; renderOuverture(); scrollTo(0,y); },50); return; } if(!/^(fab_force|cotes)\./.test(k)) return;
   setTimeout(()=>{ const cr=creationOuv(S.ouv); if(cr===!!S.ouv._crea_aff) return; S.ouv._crea_aff=cr; try{ reglesPose(S.ouv); }catch(_){} save(); const y=scrollY; renderOuverture(); scrollTo(0,y); },50); });
 function cartePlanResa(o){ o._crea_aff=creationOuv(o); if(!o._crea_aff) return ""; const p=o.plan_resa||(o.plan_resa={pour:[],statut:PLAN_STATUTS[0],le:"",sans:false});
-  return `<div class="card" style="border:2px solid #e07b00;background:#fff6e8"><h2 style="margin-bottom:6px">🧱 Création / modification d'ouverture</h2>
+  return `<div class="card" style="border:2px solid #e07b00;background:#fff6e8"><h2 style="margin-bottom:6px">🧱 ${esc(planNature(o)||"Création / modification d'ouverture")} <span style="font-weight:400;text-transform:none">(plan préparé par ${esc(planPar())})</span></h2>
     <p class="hint" style="margin-top:0">Seule la cote de fabrication est saisie : « Pas de dépose » est coché d'office et un <b>plan de réservation</b> est à fournir.</p>
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px">${F.sel("plan_resa.nature","C'est une…",PLAN_NATURES,p.nature||"")}</div>
     <div class="row" style="gap:10px;flex-wrap:wrap;align-items:end"><div><div class="hint" style="margin-bottom:4px">Plan pour :</div>${F.multi("plan_resa.pour",PLAN_POUR,p.pour||[])}</div>
       ${F.sel("plan_resa.statut","Plan de réservation",PLAN_STATUTS,p.statut)}${F.date("plan_resa.le","Envoyé / signé le",p.le)}
       <div class="checks">${F.chk("plan_resa.sans","Pas de plan à faire pour celle-ci",p.sans)}</div></div></div>`; }
@@ -1797,7 +1802,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   const tabImp = tabImp0 || autreRef;
   if(autreRef && !tabImp0) W.push("Devis : cotes prises sur le cadre existant / l'embrasure – tableau à relever au métré définitif");
   else if(tabImp && (tL==null||tH==null)) W.push("Cotes tableau pas prises (accès impossible) : à relever au métré définitif");
-  else if(creationOuv(o)){ if(planAFournir(o) && !/Envoy|Sign/.test((o.plan_resa||{}).statut||"")) W.push(`Création d'ouverture : plan de réservation à fournir${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`); if(planAFournir(o) && !((o.plan_resa||{}).pour||[]).length) W.push("Création d'ouverture : pour qui est le plan de réservation (client, maçon, architecte) ?"); }
+  else if(creationOuv(o)){ if(planAFournir(o) && !planNature(o)) W.push("Plan de réservation : préciser création ou modification d'ouverture"); if(planAFournir(o) && !/Envoy|Sign/.test((o.plan_resa||{}).statut||"")) W.push(`${planNature(o)||"Création / modification d'ouverture"} : plan de réservation à fournir (préparé par ${planPar(d)})${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`); if(planAFournir(o) && !((o.plan_resa||{}).pour||[]).length) W.push((planNature(o)||"Création d'ouverture")+" : pour qui est le plan de réservation (client, maçon, architecte) ?"); }
   else { if(tL==null) E.push("Largeur tableau manquante"); if(tH==null) E.push("Hauteur tableau manquante"); }
   if(o.pose!=="libre" && (f.L==null||f.H==null)) (tabImp?W:E).push("Cote de fabrication incomplète");
   if(cotesARecontroler(o).length) W.push(o.reprise.src==="metre"?"Cotes reprises du métré de devis → à recontrôler sur place (cases jaunes)":`Dimensions du devis signé (${o.reprise.champs["fab_force.L"]} × ${o.reprise.champs["fab_force.H"]}) mises en cote de fabrication → à recontrôler sur place (cases jaunes)`);
@@ -1830,7 +1835,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   controleERP(o, E, W);
   if(aileRecouvrement(o)){ if(o.pose!=="tunnel") W.push("Ailes de recouvrement : prévues pour la pose en tunnel"); if(!o.delignage) W.push("Ailes de recouvrement : préciser le délignage (ou « sans délignage »)"); }
   if(o.comp&&o.comp.type){ if(compH(o)==null) E.push("Compensateur : hauteur (mm) manquante"); if(!o.comp.compris) W.push("Compensateur : préciser s'il est compris ou non dans la hauteur de fabrication"); if(o.comp.type.startsWith("Autre") && !/compensateur/i.test(o.obs_libre||"")) W.push("Compensateur « autre » : préciser la section dans les observations"); if(seuilEncastre(o)) W.push("Compensateur ET seuil encastré : vérifier"); }
-  if(seuilEncastre(o) && num(o.fab_force.H)!=null) W.push("Seuil encastré : hauteur saisie à la main, vérifier que les 40 mm sont compris");
+  if(seuilEncastre(o) && num(o.fab_force.H)!=null) W.push(`Seuil encastré : hauteur saisie à la main, vérifier que les ${SEUIL_ENC} mm sont compris`);
   if(!porte && fam!=="fixe" && fam!=="of" && tH!=null && tH>=1950 && !o.appui_bas && !aSeuil(o)) W.push("Hauteur ≥ 1950 sans seuil (porte-fenêtre ?)");
   if(sdbClair(o) && !o.clair_voulu) E.push("Salle de bain / WC en vitrage clair ? (coche « Vitrage clair à la demande du client » si c'est voulu)");
   if(o.repere && !porte && fam!=="pf" && !aSeuil(o) && !o.allege && !(tH>=1950)) W.push("Allège manquante ?");
@@ -2202,7 +2207,7 @@ const listePoignees = (o,lst) => { const md=modeleDe(o); if(!md) return lst; con
   return typeof lst[0]==="string" ? [...std,...lst.filter(x=>!std.includes(x))] : [{groupe:"Standard",items:std},...lst]; };
 const poigneeACle = o => /à cl[ée]|serrure/i.test([o.poignee_modele,o.poignee].filter(Boolean).join(" "));
 const aSeuil = o => !!(o.seuil_std || o.seuil_plat || o.seuil_type || (typeof seuilEncastre==="function" && seuilEncastre(o)));
-const seuilSansAppui = o => aSeuil(o) && !seuilEncastre(o);   // coulissant avec seuil alu encastré 40 mm : on peut AUSSI mettre un profil d'appui bas
+const seuilSansAppui = o => aSeuil(o) && !seuilEncastre(o);   // coulissant avec seuil alu encastré 50 mm : on peut AUSSI mettre un profil d'appui bas
 const sansAllege = o => aSeuil(o) || modeleDe(o)?.famille==="porte";
 const peutDormantPeri = o => !["porte","pf"].includes(modeleDe(o)?.famille);   // fenêtre, coulissant, fixe… : dormant en périphérique au lieu d'un appui
 function listeAppuis(g){ const fr=FRN(g).appuis, L=(fr ? [CAT.appui_bas[0],...fr] : listeFournisseur(CAT.appui_bas,GAMME_APPUI,g)).filter(gr=>!(typeof gr==="object" && gr.groupe==="" && (gr.items||[]).some(x=>["X","Large","STD"].includes(x))));
@@ -2874,7 +2879,7 @@ function renderOuverture(){
   <div class="card${estFixe(o)?" q-fixe":""}"><h2><span class="num">7</span>Quincaillerie, seuil et appui <small style="font-weight:400;text-transform:none">– poignées, serrures, seuil ou appui bas</small></h2><div class="grid g4">
     ${FRN(o.gamme).poignees?F.sel("poignee_modele",`Poignée ${esc(FRN(o.gamme).fournisseur||"")}`,listePoignees(o,FRN(o.gamme).poignees),o.poignee_modele):F.sel("poignee","Poignée (position / type)",listePoignees(o,CAT.poignee),o.poignee)}${FRN(o.gamme).fermeture?F.sel("fermeture","Fermeture / serrure",FRN(o.gamme).fermeture,o.fermeture):""}
     ${FRN(o.gamme).seuils?F.sel("seuil_type","Seuil (fournisseur)",FRN(o.gamme).seuils,o.seuil_type):""}${(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux)&&porteEntree(o)?F.sel("modele_porte","Modèle / panneau de porte",(L=>typeof L[0]==="string"?[PORTE_ATTENTE,...L]:[{groupe:"Pas encore choisi",items:[PORTE_ATTENTE]},...L])(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux),o.modele_porte):""}${FRN(o.gamme).sens_porte&&(modeleDe(o)?.famille==="porte")?F.sel("sens_porte","Sens d'ouverture (vue extérieure)",FRN(o.gamme).sens_porte,o.sens_porte):""}
-  </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre","Seuil encastré 4 cm (hauteur de fabrication + 40 mm)",o.seuil_encastre):""}</div>
+  </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre",`Seuil encastré ${SEUIL_ENC/10} cm (hauteur de fabrication + ${SEUIL_ENC} mm)`,o.seuil_encastre):""}</div>
   ${seuilSansAppui(o)&&!o.appui_bas?`<div class="hint" style="margin-top:8px">Seuil choisi : pas d'appui bas ni d'allège à remplir.</div>`:`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2">${F.sel("appui_bas","Profil : appui bas"+(peutDormantPeri(o)?" (ou dormant en périphérique)":""),(()=>{ const la=listeAppuis(o.gamme); return o.appui_bas&&!dansListe(la,o.appui_bas)?[...la,{groupe:"Ancienne valeur",items:[o.appui_bas]}]:la; })(),o.appui_bas)}</div></div>`}
   <div class="grid g4" style="margin-top:12px">${F.sel("comp.type","Compensateur sous la menuiserie",COMP_TYPES,o.comp.type)}
     ${o.comp.type?F.numb("comp.h","Hauteur du compensateur (mm)",o.comp.h)+`<div style="grid-column:span 2">${F.sel("comp.compris","Dans la hauteur de fabrication ?",COMP_COMPRIS,o.comp.compris)}</div>`:`<div class="hint" style="grid-column:span 3;align-self:end">Regingot, ou sous une porte pour laisser la place au carrelage.</div>`}</div>
@@ -3307,7 +3312,7 @@ function dessinMenuiserie(o, opt={}){
   if(vH!=null){ const x=X1+26; c+=line(X1+3,Y0,x+6,Y0,0.7,COT)+line(X1+3,Y1,x+6,Y1,0.7,COT)+cote(x,Y0,x,Y1,enc?`${vH} seuil compris`:ch!=null&&cCompris?`${vH} comp. compris`:String(vH));
     /* hauteur totale = hauteur de la menuiserie + épaisseur du coffre (règle de Nicolas) */
     if(coffre && hC!=null){ const x2=X1+70; c+=line(X1+3,P,x2+6,P,0.7,COT)+line(x+8,Y1,x2+6,Y1,0.7,COT)+cote(x2,P,x2,Y1,String(vH+hC)); } }
-  /* seuil encastré : la menuiserie descend de 40 mm sous le sol fini ; deux hauteurs fléchées (compris / non compris) */
+  /* seuil encastré : la menuiserie descend de SEUIL_ENC (50 mm depuis le 01/12) sous le sol fini ; deux hauteurs fléchées (compris / non compris) */
   if(enc){ const hE=Math.max(10, Math.round((Y1-Y0)*SEUIL_ENC/vH)), yS=Y1-hE, xR=X1+26+(coffre?88:44), xL=X0-26-(coffre||sbCote?44:0);
     c+=`<rect x="${X0-18}" y="${yS}" width="${X1-X0+36}" height="${hE+4}" fill="url(#hachSol)" opacity="0.55"/>`
       + line(X0-30,yS,X1+30,yS,1.6,"#5b6478","6 4")
@@ -8353,9 +8358,9 @@ function construireImpression0(d){
       </div><div>
       ${modeleDe(o)?`<div class="pmod">${imgModele(modeleDe(o),o.gamme)}<b>${esc(modeleDe(o).nom)}</b></div>`:""}
       <table class="pt">${row([["Type de pose",libellePose(o)],["Quantité",o.quantite],["Produit et gamme",o.gamme],["Profil / essence",[o.profil,o.essence].filter(Boolean).join(" – ")],["Couleur int.",texteCouleur(o,"int")],["Couleur ext.",texteCouleur(o,"ext")],["Dormant / aile",[o.dormant_aile, aileRecouvrement(o)&&o.delignage?"délignage : "+o.delignage.toLowerCase():""].filter(Boolean).join(" – ")],
-        ["Ouverture",creationOuv(o)?`CRÉATION / MODIFICATION D'OUVERTURE – cotes de fabrication seules${planAFournir(o)?` · plan de réservation ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`:""}`:""],["Dépose",[o.pas_depose&&"PAS DE DÉPOSE (aucune menuiserie à déposer)",o.deligner&&"Déligner les cochonnets",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil/appui"].filter(Boolean)],
+        ["Ouverture",creationOuv(o)?`${planTitre(o,d)} – cotes de fabrication seules${planAFournir(o)?` · plan de réservation ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`:""}`:""],["Dépose",[o.pas_depose&&"PAS DE DÉPOSE (aucune menuiserie à déposer)",o.deligner&&"Déligner les cochonnets",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil/appui"].filter(Boolean)],
         ["Vantaux G·M·D",[o.vantaux.G,o.vantaux.M,o.vantaux.D].some(Boolean)?[o.vantaux.G,o.vantaux.M,o.vantaux.D].map(x=>x||"–").join(" · "):""],["Sens vue intérieure",sensInterieur(o)],["Sens vue extérieure",sensExterieurPDF(o)],["Oculus vitré",texteOculus(o)],["Cintre",texteCintre(o)],["Vitrage",[o.vitrage,o.teinte,o.clair_voulu&&"clair à la demande du client",o.intercalaire&&"intercalaire "+o.intercalaire].filter(Boolean).join(" – ")],["Petits bois",textePB(o)],
-        ["Appui bas",o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&"ENCASTRÉ 4 cm (+40 mm compris dans la hauteur de fabrication)"].filter(Boolean)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",[o.sb&&o.sb+" mm – cote à l'axe de la traverse",o.sb_type].filter(Boolean).join(" – ")],["Poignée",[o.poignee,o.poignee_modele].filter(Boolean).join(" – ")],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",sansGV(o)?"":o.gv],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
+        ["Appui bas",o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",[o.sb&&o.sb+" mm – cote à l'axe de la traverse",o.sb_type].filter(Boolean).join(" – ")],["Poignée",[o.poignee,o.poignee_modele].filter(Boolean).join(" – ")],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",sansGV(o)?"":o.gv],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
         ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Support",o.support],["Note devis",o.obs_libre],["Note poseurs",o.obs_pose]])}</table>

@@ -153,6 +153,8 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .dot{width:26px;height:26px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
 .modal{position:fixed;inset:0;background:rgba(15,25,50,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal.open{display:flex}
+.ctldv-g{margin:10px 0;padding:8px 10px;border:1px solid #dfe3ea;border-radius:10px}.ctldv-l{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #e4e7ee}
+.ctldv-g>b+.ctldv-l{border-top:0}.ctldv-t{flex:1 1 260px}.ctldv-l.ok .ctldv-t{color:#1e8e3e}.ctldv-l.ko .ctldv-t{color:#d3232f;font-weight:700}
 .clem-bloc{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto}.clem-btn{white-space:nowrap}.clem-etat{color:#2d6a4f;font-size:12px}
 #confTxt{white-space:pre-line;max-height:60vh;overflow:auto}
 .circuit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:#fff;border:1px solid #d6dbe6;border-radius:14px}
@@ -472,9 +474,14 @@ input:disabled{background:#eef1f7;color:#4a5368}
 <!-- Choix d'un client du CRM -->
 <div class="modal" id="mDevis"><div class="box" style="max-width:680px">
   <h2>Devis signé du client</h2>
-  <p class="hint">Dossiers « DEVIS NICOLAS » (lecture seule). Le métré définitif mélange le devis signé (ce qui a été vendu) et ton premier métré (ce qui a été mesuré) ; le contrôle signale ensuite chaque écart.</p>
+  <p class="hint">DEVIS.pdf du dossier client dans le Drive COMMANDES (lecture seule). Le métré définitif mélange le devis signé (ce qui a été vendu) et ton premier métré (ce qui a été mesuré) ; le contrôle signale ensuite chaque écart.</p>
   <div id="dvZone"></div>
   <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-close>Fermer</button></div>
+</div></div>
+<div class="modal" id="mCtlDv"><div class="box" style="max-width:760px">
+  <h2>🔍 Contrôle avec le devis signé</h2>
+  <div id="ctlDvZone"></div>
+  <div class="row" style="margin-top:12px;gap:8px"><span class="spacer"></span><button class="btn hide" id="ctlDvEnvoi">📨 Envoyer quand même</button><button class="btn primary" data-close>Fermer</button></div>
 </div></div>
 <div class="modal" id="mCoul"><div class="box" style="max-width:720px">
   <h2>🎨 Aide au choix de la couleur</h2>
@@ -1624,6 +1631,87 @@ function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens, c=ensCalc
     if(md.lmax && Lp!=null && Lp>md.lmax) r.E.push(`Ensemble composé : ${p.type.toLowerCase()} (partie ${i+1}) ${Lp} > largeur maxi ${md.lmax} du fournisseur (${md.nom})`);
     if(md.hmax && Hp!=null && Hp>md.hmax) r.E.push(`Ensemble composé : ${p.type.toLowerCase()} (partie ${i+1}) hauteur ${Hp} > maxi ${md.hmax} du fournisseur (${md.nom})`); });
   return r; }; }
+/* ---------- 01/12/2026 (Nicolas) : « 🔍 Contrôler avec le devis signé » ----------
+   Compare le métré définitif au DEVIS.pdf signé déjà lu (d.devis_signe) : nombre et type de produits, dimensions (écart > 50 mm),
+   modèle / gamme / vantaux, couleurs et options. Chaque écart : ✔ OK (voulu) ou ✖ Pas OK (à corriger), gardé dans d.ctl_devis
+   (une validation ne compte plus si l'écart change). Bouton dans la carte « Devis signé » + automatiquement avant « Envoyer à Clémence ». */
+const CTLDV_ECART = 50;
+function ecartsDevis(d){
+  const dv=d.devis_signe; if(!dv) return null; const X=[];
+  const add=(cle,qui,txt,aller)=>X.push({cle,qui,txt,aller});
+  const ecDim=(cle,qui,nom,dev,met,aller)=>{ if(dev==null||met==null) return; const dl=Math.round(met-dev); if(Math.abs(dl)>CTLDV_ECART) add(cle,qui,`${nom} : devis ${dev} → métré ${met} (${dl>0?"+":""}${dl} mm)`,aller); };
+  const motR=t=>/motor|moteur|radio|filaire|\bio\b|rts|solaire|électrique|electrique/i.test(t||""), manR=t=>/manivelle|sangle|tringle|manuel/i.test(t||"");
+  /* menuiseries */
+  if(d.ouvertures.length && !d.ouvertures.some(o=>o.devis) && typeof relierDevis==="function") relierDevis(d,dv);
+  d.ouvertures.forEach((o,i)=>{ const r=o.devis, qui=o.repere||`Ouverture ${i+1}`, A={o:o.id}; if(!r) return;
+    const f=calcFab(o); ecDim(`o${o.id}L`,qui,"Largeur",r.L,f.L??num(coteTab(o,"L")),A); ecDim(`o${o.id}H`,qui,"Hauteur",r.H,f.H??num(coteTab(o,"H")),A);
+    if(r.qte && +o.quantite!==r.qte) add(`o${o.id}q`,qui,`Quantité : devis ${r.qte} → métré ${o.quantite}`,A);
+    if(r.gamme && o.gamme && o.gamme!==r.gamme) add(`o${o.id}g`,qui,`Gamme : devis ${r.gamme} → métré ${o.gamme}`,A);
+    const md=modeleDe(o), mdv=r.gamme&&r.modele?(modelesGamme(r.gamme)||[]).find(m=>m.id===r.modele):null;
+    if(r.modele && o.modele && o.modele!==r.modele && !ensActif(o)){ add(`o${o.id}m`,qui,`Modèle : devis ${r.modele_nom} → métré ${md?.nom||o.modele}`,A);
+      if(mdv && md && mdv.vantaux!==md.vantaux) add(`o${o.id}v`,qui,`Vantaux : devis ${mdv.vantaux} → métré ${md.vantaux}`,A); }
+    const sm=sensMetre(o); if(r.sens && sm && sm!==r.sens) add(`o${o.id}s`,qui,`Ouvrant principal : devis tirant ${r.sens.toLowerCase()} → métré ${sm.toLowerCase()}`,A);
+    if(r.ci && o.couleur_int && o.couleur_int!==r.ci) add(`o${o.id}ci`,qui,`Couleur intérieure : devis « ${r.ci} » → métré « ${o.couleur_int} »`,A);
+    if(r.ce && o.couleur_ext && o.couleur_ext!==r.ce) add(`o${o.id}ce`,qui,`Couleur extérieure : devis « ${r.ce} » → métré « ${o.couleur_ext} »`,A);
+    if(r.vitrage && o.vitrage && o.vitrage!==r.vitrage) add(`o${o.id}vi`,qui,`Vitrage : devis « ${r.vitrage} » → métré « ${o.vitrage} »`,A);
+    const v=vrLie(d,o);
+    if(r.vr && !v) add(`o${o.id}vr`,qui,`Volet roulant prévu au devis (${r.vr_brut}), absent du métré`,A);
+    if(!r.vr && v) add(`o${o.id}vr`,qui,`Volet roulant saisi au métré, pas prévu au devis`,A);
+    if(r.vr && v){ const td=[r.vr_brut,...(r.opts||[]).filter(x=>/^Man(o|œ)euvre/i.test(x))].join(" "), tm=v.manoeuvre_menuis||"";
+      if(tm && ((motR(td)&&manR(tm)&&!motR(tm)) || (manR(td)&&!motR(td)&&motR(tm)))) add(`o${o.id}vm`,qui,`Manœuvre du volet : devis « ${td.trim()} » → métré « ${tm} »`,A); }
+    const sdv=/soubassement/i.test(r.texte||"")||(r.opts||[]).some(x=>/soubassement/i.test(x)), smt=num(o.sb)>0||(ensActif(o)&&num(o.ens.soub_h)>0);
+    if(sdv && !smt) add(`o${o.id}sb`,qui,`Soubassement prévu au devis, pas au métré`,A); if(!sdv && smt) add(`o${o.id}sb`,qui,`Soubassement au métré, pas prévu au devis`,A);
+  });
+  if(typeof ficheLigneDevis==="function"){ const pris=new Set(d.ouvertures.filter(o=>o.devis).map(o=>o.devis.i));
+    dv.lignes.forEach((li,i)=>{ if(ficheLigneDevis(li)==="menuiseries" && !pris.has(i)) add(`dl${i}`,"Menuiseries",`Ligne du devis absente du métré : ${libLigneDevis(li)}`,{tab:"ouvertures"}); });
+    d.ouvertures.filter(o=>!o.devis).forEach(o=>add(`on${o.id}`,o.repere||"Ouverture",`Ouverture du métré absente du devis`,{o:o.id})); }
+  /* volets battants */
+  if(d.vb && (d.vb.lignes||[]).length){ if(!d.vb.lignes.some(l=>l.devis) && typeof relierDevisVB==="function") relierDevisVB(d,dv);
+    d.vb.lignes.forEach((l,i)=>{ const r=l.devis, qui=l.repere||`Volet battant ${i+1}`, A={tab:"vb"}; if(!r) return;
+      ecDim(`vb${l.id||i}L`,qui,"Largeur",r.L,num(l.L),A); ecDim(`vb${l.id||i}H`,qui,"Hauteur",r.H,num(l.H),A);
+      if(r.qte && +l.qte!==r.qte) add(`vb${l.id||i}q`,qui,`Quantité : devis ${r.qte} → métré ${l.qte}`,A); });
+    const pris=new Set(d.vb.lignes.filter(l=>l.devis).map(l=>l.devis.i));
+    dv.lignes.forEach((li,i)=>{ if(estLigneVB(li) && !pris.has(i)) add(`dvb${i}`,"Volets battants",`Volet battant du devis absent du métré : ${libLigneDevis(li)}`,{tab:"vb"}); }); }
+  /* autres fiches : volets roulants seuls, zip, portail, store banne, garage, pergola */
+  const FICHES={vr:["Volet roulant",d=>d.vr&&d.vr.lignes.filter(l=>!l.ouv_id),"fab_l","fab_h"], zip:["Store zip",d=>d.zip&&d.zip.lignes,"L","H"], pt:["Portail / portillon",d=>d.pt&&d.pt.elements,"L","H"],
+    sb:["Store banne",d=>d.sb&&d.sb.lignes,"L",null], gar:["Porte de garage",d=>d.gar&&d.gar.lignes,"LT","HT"], per:["Pergola",d=>d.per&&d.per.lignes,"L1","H"]};
+  if(typeof ficheLigneDevis==="function") Object.entries(FICHES).forEach(([f,[nom,get,kL,kH]])=>{ const L=get(d)||[], A={tab:f};
+    const nDev=dv.lignes.map((li,i)=>[li,i]).filter(([li])=>ficheLigneDevis(li)===f), pris=new Set(L.filter(l=>l.devis).map(l=>l.devis.i));
+    L.forEach((l,j)=>{ const r=l.devis, qui=l.repere||`${nom} ${j+1}`; if(!r) return;
+      ecDim(`${f}${l.id||j}L`,qui,"Largeur",r.L,num(l[kL]),A); if(kH) ecDim(`${f}${l.id||j}H`,qui,"Hauteur",r.H,num(l[kH]),A);
+      const q=l.quantite??l.qte; if(r.qte && q!=null && q!=="" && +q!==r.qte) add(`${f}${l.id||j}q`,qui,`Quantité : devis ${r.qte} → métré ${q}`,A); });
+    nDev.forEach(([li,i])=>{ if(!pris.has(i)) add(`d${f}${i}`,nom,`${nom} du devis absent du métré : ${libLigneDevis(li)}`,A); });
+    if(nDev.length) L.forEach((l,j)=>{ if(!l.devis && (num(l[kL])!=null||(kH&&num(l[kH])!=null))) add(`${f}n${l.id||j}`,l.repere||`${nom} ${j+1}`,`${nom} du métré absent du devis`,A); }); });
+  const V=d.ctl_devis||{}; X.forEach(x=>{ const v=V[x.cle]; x.etat=v&&v.txt===x.txt?v.ok:null; });
+  return X;
+}
+function ouvrirControleDevis(envoi){
+  const d=S.dossier, m=$("#mCtlDv"), z=$("#ctlDvZone"), bE=$("#ctlDvEnvoi"); m.classList.add("open");
+  bE.classList.toggle("hide",!envoi); bE.onclick=()=>{ m.classList.remove("open"); envoi&&envoi(); };
+  if(!d.devis_signe){ z.innerHTML=`<p class="hint" style="color:var(--err)">Pas encore de devis signé relié à ce métré.</p><p class="hint">Touchez « Lire le devis signé » : l'appli cherche le DEVIS.pdf du client dans le Drive COMMANDES, puis « Comparer avec mon métré ».</p><button class="btn primary" id="ctlDvLire">Lire le devis signé</button>`;
+    $("#ctlDvLire").onclick=()=>{ m.classList.remove("open"); ouvrirDevisSigne(); }; return; }
+  const aff=()=>{ const X=ecartsDevis(d), dv=d.devis_signe, nA=X.filter(x=>x.etat==null).length, nK=X.filter(x=>x.etat===false).length;
+    const grp={}; X.forEach(x=>(grp[x.qui]=grp[x.qui]||[]).push(x));
+    z.innerHTML=`<p>Devis <b>n° ${esc(dv.num||"?")}</b> du ${esc(dv.date||"?")} <span class="hint">(${esc(dv.fichier||"DEVIS.pdf")})</span></p>
+      ${!X.length?`<p style="color:var(--ok,#1e8e3e);font-weight:700">✔ Aucune différence avec le devis signé (dimensions à 50 mm près).</p>`
+      :`<p class="hint">${X.length} différence(s) · <b>${nA}</b> à valider · ${nK} « pas OK ». Dimensions : écart de plus de ${CTLDV_ECART} mm.</p>
+      <div class="ctldv">${Object.entries(grp).map(([q,L])=>`<div class="ctldv-g"><b>${esc(q)}</b>${L.map(x=>`<div class="ctldv-l ${x.etat===true?"ok":x.etat===false?"ko":""}">
+        <span class="ctldv-t">${esc(x.txt)}</span>
+        <button class="btn small ${x.etat===true?"primary":""}" data-ctlok="${esc(x.cle)}">✔ OK</button><button class="btn small ${x.etat===false?"danger":""}" data-ctlko="${esc(x.cle)}">✖ Pas OK</button>
+        ${x.etat===false&&x.aller?`<button class="btn small" data-ctlgo="${esc(x.cle)}">Corriger ›</button>`:""}</div>`).join("")}</div>`).join("")}</div>`}`;
+    const pose=(cle,ok)=>{ const x=X.find(y=>y.cle===cle); if(!x) return; d.ctl_devis=d.ctl_devis||{}; const v=d.ctl_devis[cle];
+      if(v && v.txt===x.txt && v.ok===ok) delete d.ctl_devis[cle]; else d.ctl_devis[cle]={ok, txt:x.txt, le:new Date().toISOString()}; save(); aff(); };
+    $$("[data-ctlok]",z).forEach(b=>b.onclick=()=>pose(b.dataset.ctlok,true)); $$("[data-ctlko]",z).forEach(b=>b.onclick=()=>pose(b.dataset.ctlko,false));
+    $$("[data-ctlgo]",z).forEach(b=>b.onclick=()=>{ const x=X.find(y=>y.cle===b.dataset.ctlgo); if(!x) return; m.classList.remove("open");
+      if(x.aller.o){ const o=d.ouvertures.find(y=>y.id===x.aller.o); if(o){ S.ouv=o; renderOuverture(); return; } }
+      S.tab=x.aller.tab||S.tab; S.view="dossier"; renderDossier(); });
+    bE.textContent=nA||nK?`📨 Envoyer quand même (${nA+nK} non validée(s))`:"📨 Envoyer"; };
+  aff();
+}
+/* avant « Envoyer à Clémence » d'un métré définitif relié au devis : liste des différences pas encore validées OK */
+function envoiAvecControleDevis(){ const d=S.dossier;
+  if(estDefinitif(d) && d.devis_signe){ const X=ecartsDevis(d)||[]; if(X.some(x=>x.etat!==true)){ save(); return ouvrirControleDevis(envoyerClemence); } }
+  return envoyerClemence(); }
 document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("[data-ensadd],[data-ensdel],[data-ensg],[data-ensd],[data-enspret],[data-ensfixe]"); if(!b||!S.ouv) return; const e=S.ouv.ens||(S.ouv.ens=ENS_VIDE()), P=e.parties;
   /* porte du modèle choisi (bloc 1) : habitat / lourde, 1 ou 2 vantaux, tiercés */
   const md=modeleDe(S.ouv), nm=(md&&md.nom)||"", typePorte=/lourde/i.test(nm)?"Porte lourde":"Porte habitat", vPorte=/tierc/i.test(nm)?"Tiercés":/2 vantaux/i.test(nm)?"2":"1";
@@ -2409,7 +2497,7 @@ function renderDossier0(){
   $("#tabDAO").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="dao/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim())+"&retour="+encodeURIComponent(d.id); };   // Mini DAO (voir CLAUDE.md du dépôt)
   $("#tabCRM").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="crm/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim()); };   // lien direct vers le CRM (19/11/2026, voir CLAUDE.md du dépôt)
   $$("[data-circuit]").forEach(b=>b.onclick=()=>choisirCircuit(b.dataset.circuit));
-  $("#dClem").onclick=envoyerClemence; $("#dPrint").onclick=imprimer; $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
+  $("#dClem").onclick=envoiAvecControleDevis; $("#dPrint").onclick=imprimer; $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
   const t=$("#tab"), FIC=CAT.fic;
   if(S.tab==="client"){
     const nbCom=[d.client.origine,d.client.situation,d.client.travail,d.logement.maison,d.logement.motivation1,d.logement.motivation2,d.logement.precisions,
@@ -2436,7 +2524,7 @@ function renderDossier0(){
           <p class="hint">Les écarts entre ton métré et le devis apparaissent dans l'onglet Contrôle et sur le PDF (« À vérifier »).</p>`
           :`<p class="hint">Reprend les menuiseries du devis signé (repère, produit, couleurs, vitrage, sens, volet, pose…), sauf les cotes, et les volets battants en entier (cotes à confirmer), puis compare automatiquement.</p>`}
         <div class="row" style="gap:8px"><button class="btn ${d.devis_signe?"":"primary"}" id="cDevis">${d.devis_signe?"Changer de devis / relire":"Partir du devis signé"}</button>
-        ${d.devis_signe?`<button class="btn small" id="cDevisOff">Détacher le devis</button>`:""}${d.drive&&d.drive.dossier?`<button class="btn small" id="cVersions">🕘 Versions précédentes (Drive)</button>`:""}</div></div>`:""}
+        ${d.devis_signe?`<button class="btn primary" id="cCtlDv">🔍 Contrôler avec le devis signé</button><button class="btn small" id="cDevisOff">Détacher le devis</button>`:""}${d.drive&&d.drive.dossier?`<button class="btn small" id="cVersions">🕘 Versions précédentes (Drive)</button>`:""}</div></div>`:""}
       <div class="card" style="grid-column:1/-1"><h2><span class="num">3</span>Pose <small style="font-weight:400;text-transform:none">– par partie (réglable aussi en haut de chaque onglet)</small></h2>
         ${(()=>{ const P=partiesPose(d), t=totalPose(d); if(!P.length) return `<p class="hint">Choisis d'abord ce que tu métrés (bouton « + Ajouter… ») : une ligne de pose apparaîtra pour chaque partie.</p>`;
           return `<table class="pt pose-tab"><tr><th>Partie</th><th>Combien de personnes ?</th><th>Combien de temps ?</th></tr>
@@ -2481,6 +2569,7 @@ function renderDossier0(){
       const c=await nouveauDevisClient(d, nom, []); S.dossier=c; S.tab="client"; renderDossier(); toast(`Devis « ${nom} » créé pour ${c.client.nom}`); };
     $("#cRattacher").onclick=()=>rattacherClient(d);
     if($("#cDevis")) $("#cDevis").onclick=ouvrirDevisSigne;
+    if($("#cCtlDv")) $("#cCtlDv").onclick=()=>ouvrirControleDevis();
     if($("#cVersions")) $("#cVersions").onclick=()=>versionsDrive(d);
     const rePose=()=>{ save(); const y=scrollY; renderDossier(); scrollTo(0,y); };
     $$("[data-poseq]").forEach(b=>b.onclick=()=>{ const x=b.dataset.poseq; S.dossier.equipe_pose=S.dossier.equipe_pose===x?"":x; if(x==="Sans pose") S.dossier.jours_pose=""; rePose(); });

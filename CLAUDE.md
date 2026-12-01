@@ -36,6 +36,12 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 
 - Connexion Google par redirection (19/11/2026) : `gParRedirection()` (iPad + `navigator.bluetooth` = Bluefy) → `gPartirChezGoogle()` part sur accounts.google.com et revient sur `https://foissac-fermetures.github.io/appli-metre/#access_token=…` (adresse déclarée dans le client OAuth Google Cloud). La petite fenêtre Google reste blanche dans Bluefy : ne pas supprimer.
 
+## Revue des logiciels du 01/12/2026 (à conserver)
+
+- Métré (`index.html`) : `ongletDOuverture(d)` / `retenirOnglet(d,t)` (localStorage `onglet_par_metre`) – un métré s'ouvre sur le dernier onglet utilisé, sinon `premierOnglet(d)` quand le client est rempli (M4) ; bandeau `#hBluefy` sur l'iPad hors Bluefy (M5, masquable pour la journée : `bluefy_masque`) ; `etatSyncLe()` / `majSyncLe()` « ✓ À jour il y a N min », bandeau `#hPasCo` retiré dès que la connexion revient (M6) ; `supprimerMetres()` = une seule question, le dossier Drive part à la corbeille sans 2e fenêtre, ↶ remet tout (M7).
+- CRM (`crm/import.js`, dernier bloc) : ‹ Précédent / Suivant › (et Alt + ← / →) dans la barre d'actions de la fiche ouverte depuis une liste (C6).
+- Mini DAO : Ortho automatique avec LIGNE (P4, voir PASSATION § 19).
+
 ## Nicolas
 
 Répondre en français, simplement. Avant une nouvelle fonction, lui proposer une liste d'options à cocher. Tester avant de dire que c'est fait.

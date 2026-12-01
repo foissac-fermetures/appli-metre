@@ -391,3 +391,11 @@ Options cochées : feuille dès l'ouverture, échelle fixe choisie, changer le f
 
 Test : `tests/test_v14.py` (feuille à l'ouverture, cartouche rempli à l'écran, position imprimée = position écran, 1:10 en gardant le centre, A3 portrait, ajuster au dessin, nouveau plan) + contrôle d'un ancien plan (même position imprimée qu'avant : 98,5 / 46,5 mm).
 
+
+## 19. Ortho automatique avec LIGNE (dao-v15, 01/12/2026, revue des logiciels – P4)
+
+Constat du journal d'utilisation (19/11 → 01/12) : Ortho basculé 18 fois (jusqu'à 4 fois par séance), LIGNE = outil n°1.
+- `orthoAuto` + `orthoLigneOk()` (localStorage `dao-ortho-ligne`, « oui » par défaut).
+- `startCmd("LIGNE")` : si Ortho est éteint et `orthoLigneOk()`, il s'allume (`orthoAuto=true`).
+- `endCmd()` : si `orthoAuto`, Ortho se rééteint (les autres outils gardent le réglage manuel).
+- `toggleOrtho()` pendant une LIGNE (bouton ou F8) : `orthoAuto=false` et le choix est retenu dans `dao-ortho-ligne` (« non » = plus d'Ortho automatique).

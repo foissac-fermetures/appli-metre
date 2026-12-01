@@ -190,3 +190,48 @@
   window.addEventListener("pagehide",flush);
   window.journalUsage={ log, flush };
 })();
+
+/* ---------------------------------------------------------------------------------------------
+   Revue des logiciels du 01/12/2026 (C6, projet « Réorganisation des logiciels ») : ‹ Précédent / Suivant › dans la fiche.
+   Constat : les fiches s'ouvrent depuis les listes (RDV, Clients, Prospects, Ma journée…) et sont refermées (✕) pour
+   ouvrir la carte suivante (37 fois en 15 jours, ex. séance d'appels du 26/11). Quand une fiche est ouverte depuis une
+   liste, la barre d'actions de la fiche montre ‹ et › pour passer au client d'avant / d'après de cette liste, sans la fermer.
+   Ici (et pas dans index.html) car index.html est régénéré depuis la version claude.ai du CRM.
+   --------------------------------------------------------------------------------------------- */
+(function () {
+  if (typeof renderDrawer !== "function" || typeof openDossier !== "function") return;
+  const css = document.createElement("style");
+  css.textContent = `.fnav{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
+.fnav .qab{min-width:2.4em;text-align:center}.fnav .qab[disabled]{opacity:.35;cursor:default}
+.fnav .fnn{font-size:.78rem;color:var(--muted);white-space:nowrap}`;
+  document.head.appendChild(css);
+  const existe = id => rows.some(r => r.id === id);
+  let attente = null, liste = null;
+  // clic sur une carte / une ligne d'une liste (hors fiche et hors recherche rapide) : on retient l'ordre de cette liste
+  document.addEventListener("click", e => {
+    const el = e.target.closest && e.target.closest("[data-id]"); if (!el || el.closest("#drawer,#qk")) return;
+    const boite = el.closest("#rdvList,[id^='v-'],section[id],main") || document.body;
+    const ids = []; boite.querySelectorAll("[data-id]").forEach(x => { const i = x.dataset.id; if (i && !ids.includes(i) && existe(i)) ids.push(i); });
+    attente = ids.length > 1 ? { ids, t: Date.now() } : null;
+  }, true);
+  const _open = openDossier;
+  openDossier = function (id) {
+    if (attente && Date.now() - attente.t < 2500 && attente.ids.includes(id)) liste = attente.ids;
+    else if (liste && !liste.includes(id)) liste = null;
+    attente = null;
+    return _open.apply(this, arguments);
+  };
+  function aller(pas){ if (!liste || !openId) return; const i = liste.indexOf(openId), j = i + pas; if (i < 0 || j < 0 || j >= liste.length) return;
+    if (!existe(liste[j])) { liste.splice(j, 1); return aller(pas); }
+    openDossier(liste[j]); }
+  const _render = renderDrawer;
+  renderDrawer = function () { const out = _render.apply(this, arguments);
+    try { if (liste && openId && liste.includes(openId)) { const i = liste.indexOf(openId), n = liste.length;
+        document.querySelectorAll("#drawer .fqa").forEach(f => { if (f.querySelector(".fnav")) return;
+          f.insertAdjacentHTML("beforeend", `<span class="fnav" aria-label="Client précédent / suivant de la liste"><button type="button" class="qab" data-fprec="1" ${i ? "" : "disabled"} title="Client précédent de la liste">‹</button><span class="fnn">${i + 1} / ${n}</span><button type="button" class="qab" data-fsuiv="1" ${i < n - 1 ? "" : "disabled"} title="Client suivant de la liste">Suivant ›</button></span>`); }); } } catch (_) {}
+    return out; };
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-fprec],[data-fsuiv]"); if (!b) return; e.preventDefault(); e.stopPropagation(); aller(b.dataset.fsuiv ? 1 : -1); }, true);
+  // clavier (PC) : Alt + → / Alt + ← quand une fiche ouverte depuis une liste est affichée
+  document.addEventListener("keydown", e => { if (!e.altKey || !liste || !openId || $("#drawer").hidden) return;
+    if (e.key === "ArrowRight") { e.preventDefault(); aller(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); aller(-1); } });
+})();

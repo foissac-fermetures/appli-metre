@@ -2371,7 +2371,17 @@ async function ouvrirMetreAJour(id){
     if(jetonValide()){ toast("Vérification des autres appareils…"); try{ await synchroniserMetres(false); S.syncOuv=Date.now(); }catch(e){} } }
   const d=(await DB.all()).find(x=>x.id===id); if(!d){ renderHome(); return; }
   if(d._conflit){ toast("Ce métré a été modifié sur deux appareils : choisis d'abord la bonne version"); renderHome(); return; }
-  S.dossier=d; S.tab="client"; renderDossier(); }
+  S.dossier=d; S.tab=ongletDOuverture(d); renderDossier(); }
+/* Revue des logiciels du 01/12/2026 (M4) : 71 % des ouvertures de métré étaient suivies d'un changement d'onglet.
+   Un métré s'ouvre sur l'onglet où on était la dernière fois (mémorisé sur l'appareil), sinon sur le 1er onglet de travail
+   (Ouvertures, Portail…) quand le nom du client est déjà rempli ; « Client & chantier » pour un métré encore vide. */
+const ONG_LS="onglet_par_metre";
+function ongletDOuverture(d){
+  try{ const t=(lireLS(ONG_LS,{})||{})[d.id]; if(t && t!=="controle" && ongletsVisibles(d).includes(t)) return t; }catch(e){}
+  try{ if(d.client && String(d.client.nom||"").trim()) return premierOnglet(d); }catch(e){}
+  return "client"; }
+function retenirOnglet(d,t){ try{ if(!d||!d.id||!t) return; const m=lireLS(ONG_LS,{})||{}; delete m[d.id]; m[d.id]=t;
+  const k=Object.keys(m); if(k.length>300) k.slice(0,k.length-300).forEach(x=>delete m[x]); ecrireLS(ONG_LS,m); }catch(e){} }
 /* Accueil en rubriques (23/11/2026) : « envoyé » = parti chez Clémence (ou Roxane pour la clim) avec le bouton 📨 */
 const HOME_CATS=[["dv_a","📝 Métrés de devis à envoyer",d=>!estDefinitif(d)&&!envoisClemence(d).length],["dv_e","📨 Métrés de devis envoyés",d=>!estDefinitif(d)&&envoisClemence(d).length>0],
   ["df_a","📏 Métrés définitifs à envoyer",d=>estDefinitif(d)&&!envoisClemence(d).length],["df_e","✅ Métrés définitifs envoyés",d=>estDefinitif(d)&&envoisClemence(d).length>0]];
@@ -2424,10 +2434,21 @@ async function renderHome(){
   $("#hNew").onclick=()=>nouveauRendezVous(); $("#hTablette").onclick=tabletteRejoindre; $("#hDAO").onclick=()=>{ location.href="dao/?retour=accueil"; };   // Mini DAO (voir CLAUDE.md du dépôt)
   $("#hOpen").onclick=()=>$("#fileOpen").click();
   $("#hSync").onclick=async()=>{ const b=$("#hSync"); b.disabled=true; b.textContent="…"; try{ window.__verifMaj&&window.__verifMaj(); }catch(_){} await synchroAccueil(true);   /* ☁ = métrés des autres appareils + nouvelle version de l'appli (rechargée toute seule sur l'accueil) */ const b2=$("#hSync"); if(b2){ b2.disabled=false; b2.textContent="☁"; } };
-  { const z=document.createElement("div"); z.id="hSyncLe"; z.className="hint"; z.style.cssText="text-align:right;font-size:12px;margin-top:-6px"; z.textContent=texteSyncLe(); $("#app .hb-top").after(z); }
+  { const z=document.createElement("div"); z.id="hSyncLe"; z.className="hint"; z.style.cssText="text-align:right;font-size:12px;margin-top:-6px"; z.textContent=texteSyncLe(); $("#app .hb-top").after(z); setTimeout(majSyncLe,0); }
   if(!S.syncAuto || Date.now()-S.syncAuto>120000){ S.syncAuto=Date.now(); setTimeout(()=>synchroAccueil(false),300); } else setTimeout(envoyerEnAttente,500);
-  if(driveDispo() && !jetonValide()){ const z=document.createElement("button"); z.className="btn small"; z.style.cssText="display:block;margin:4px 0 0 auto;border:2px solid #e07b00;color:#b35f00";
+  if(driveDispo() && !jetonValide()){ const z=document.createElement("button"); z.id="hPasCo"; z.className="btn small"; z.style.cssText="display:block;margin:4px 0 0 auto;border:2px solid #e07b00;color:#b35f00";
     z.textContent="⚠ Pas connecté au Drive : touche ici pour voir et envoyer les métrés de tous tes appareils"; z.onclick=()=>$("#hSync").click(); $("#hSyncLe").after(z); }
+  /* Revue du 01/12/2026 (M5) : sur l'iPad, l'appli était ouverte par 3 portes (Bluefy, icône de l'écran d'accueil, Safari), chacune avec
+     sa propre copie des métrés → 7 conflits « modifié sur deux appareils ». Hors de Bluefy, un bandeau conseille Bluefy (seul avec le télémètre). */
+  { const ua=navigator.userAgent||"", ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+    if(ipad && !navigator.bluetooth && lireLS("bluefy_masque","")!==new Date().toDateString()){
+      const z=document.createElement("div"); z.id="hBluefy";
+      z.style.cssText="margin:8px 0 0;padding:10px 12px;border:2px solid #1f5fbf;border-radius:10px;background:#eef4ff;color:#123a73;font-size:14px;line-height:1.4";
+      z.innerHTML=`📱 <b>Sur l'iPad, ouvre plutôt l'appli dans Bluefy.</b> C'est là que marche le télémètre, et tu gardes une seule copie de tes métrés (ici, c'est une autre copie : risque de « modifié sur deux appareils »).
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small primary" id="hBluefyCp">Copier l'adresse pour Bluefy</button><button class="btn small" id="hBluefyX">Masquer aujourd'hui</button></div>`;
+      ($("#hPasCo")||$("#hSyncLe")).after(z);
+      $("#hBluefyCp").onclick=async()=>{ const u=location.origin+location.pathname; try{ await navigator.clipboard.writeText(u); toast("Adresse copiée : ouvre Bluefy et colle-la dans la barre d'adresse"); }catch(e){ toast("Adresse : "+u); } };
+      $("#hBluefyX").onclick=()=>{ ecrireLS("bluefy_masque",new Date().toDateString()); z.remove(); }; } }
   $("#hCRM").onclick=()=>ouvrirCRM("nouveau");
   S.homeOuverts=S.homeOuverts||new Set();
   $$("[data-catsel]").forEach(el=>el.onclick=()=>{ ecrireLS("home_cat_sel",el.dataset.catsel); S.homeRech=""; renderHome(); });
@@ -2455,15 +2476,18 @@ async function renderHome(){
 async function supprimerMetres(L){
   const noms=L.map(d=>`${d.client.nom||"Sans nom"} (${d.variante})`).join(", ");
   const quoi=d=>contenuDevis(d)+(aPT(d)?` (${d.pt.elements.length} portail / portillon)`:"");
-  if(!await demander(L.length>1?`Supprimer ces ${L.length} métrés EN ENTIER ?\n${L.map(d=>`• ${d.client.nom||"Sans nom"} – ${quoi(d)}`).join("\n")}\n\nIls restent 30 jours dans « ♻ Métrés supprimés » en bas de l'accueil.`
-      :`Supprimer le métré EN ENTIER ?\n« ${L[0].client.nom||"Sans nom"} » – ${quoi(L[0])}\n\n(Pour retirer seulement un portail, une fenêtre…, ouvre le métré et utilise le ✕ de l'élément.)\nIl reste 30 jours dans « ♻ Métrés supprimés » en bas de l'accueil.`,"Supprimer tout le métré","Annuler")) return;
+  /* Revue du 01/12/2026 (M7) : une seule question (avant : 2 fenêtres, toujours « Confirmer » en 1 à 2 s). Le dossier Drive part aussi
+     à la corbeille du Drive ; ↶ (en haut de l'accueil) ou « ♻ Métrés supprimés » remet le métré ET sort son dossier de la corbeille. */
+  const avecDrive=driveDispo() && L.some(d=>d.drive&&d.drive.dossier);
+  const noteDrive=avecDrive?`\n${L.length>1?"Leurs dossiers":"Son dossier"} Drive ${L.length>1?"partent":"part"} aussi à la corbeille du Drive (un dossier déjà rangé dans « 2026 » est gardé).`:"";
+  if(!await demander(L.length>1?`Supprimer ces ${L.length} métrés EN ENTIER ?\n${L.map(d=>`• ${d.client.nom||"Sans nom"} – ${quoi(d)}`).join("\n")}\n${noteDrive}\nIls restent 30 jours dans « ♻ Métrés supprimés » en bas de l'accueil, et ↶ en haut les remet tout de suite.`
+      :`Supprimer le métré EN ENTIER ?\n« ${L[0].client.nom||"Sans nom"} » – ${quoi(L[0])}\n\n(Pour retirer seulement un portail, une fenêtre…, ouvre le métré et utilise le ✕ de l'élément.)${noteDrive}\nIl reste 30 jours dans « ♻ Métrés supprimés » en bas de l'accueil, et ↶ en haut le remet tout de suite.`,"Supprimer tout le métré","Annuler")) return;
   for(const d of L){ await CORB.put({...d, supprime_le:new Date().toISOString()}); await DB.del(d.id); }
   S.derSuppr=L.map(d=>d.id);   // ↶ sur l'accueil : les remettre tout de suite
   oublierMetresSupprimes(L.map(d=>d.id));   // ne revient pas à la prochaine actualisation
   const surDrive=L.filter(d=>d.drive&&d.drive.dossier);
   S.selMode=false; renderHome();
-  if(!surDrive.length || !driveDispo()){ toast(`${L.length>1?L.length+" métrés supprimés":"Métré supprimé"} · ♻ récupérable 30 jours en bas de l'accueil`); return; }
-  if(!await demander(`${surDrive.length>1?surDrive.length+" de ces métrés ont":"Ce métré a"} aussi un dossier dans ton Drive. Le mettre à la corbeille du Drive ? (récupérable 30 jours ; un dossier déjà rangé dans « 2026 » est toujours gardé)`,"Mettre à la corbeille")){ toast("Supprimé de l'appli · dossier Drive gardé"); return; }
+  if(!surDrive.length || !driveDispo()){ toast(`${L.length>1?L.length+" métrés supprimés":"Métré supprimé"} · ↶ pour annuler · ♻ récupérable 30 jours en bas de l'accueil`); return; }
   let n=0, garde=0;
   try{ await demanderJeton();
     for(const d of surDrive){
@@ -2483,7 +2507,7 @@ async function supprimerMetres(L){
           await CORB.put({...d, supprime_le:new Date().toISOString(), _drive_corbeille:true});   // pour le ressortir si on le remet
         }
       }catch(e){ if(!/Drive 404/.test(e.message)) throw e; } }
-    toast(`Supprimé · ${n} dossier(s) Drive à la corbeille${garde?` · ${garde} gardé(s) (déjà dans 2026)`:""}`);
+    toast(`Supprimé · ${n} dossier(s) Drive à la corbeille${garde?` · ${garde} gardé(s) (déjà dans 2026)`:""} · ↶ pour annuler`);
   }catch(e){ toast("Supprimé de l'appli · Drive : "+e.message); }
 }
 /* ---------- Dossier ---------- */
@@ -2530,7 +2554,7 @@ function renderDossier0(){
     <button class="btn small" id="dSave" title="Enregistrement automatique au retour à la liste. Toucher pour forcer un envoi.${d.drive?" Dernier envoi : "+new Date(d.drive.le).toLocaleString("fr-FR"):""}" aria-label="Forcer l'enregistrement dans le Drive">☁ Drive${d.drive_attente?" (en attente)":d.drive?" ✓":""}</button>
   </div>
   <div id="posePart"></div><div id="tab"></div>`;
-  $$("[data-tab]").forEach(b=>b.onclick=()=>{ S.tab=b.dataset.tab; renderDossier(); });
+  $$("[data-tab]").forEach(b=>b.onclick=()=>{ S.tab=b.dataset.tab; retenirOnglet(S.dossier,S.tab); renderDossier(); });
   $("#tabAdd").onclick=()=>ajouterAuMetre(d);
   $("#tabDAO").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="dao/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim())+"&retour="+encodeURIComponent(d.id); };   // Mini DAO (voir CLAUDE.md du dépôt)
   $("#tabCRM").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="crm/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim()); };   // lien direct vers le CRM (19/11/2026, voir CLAUDE.md du dépôt)
@@ -9759,7 +9783,7 @@ async function synchroAccueil(manuel){
     else if(r.supprimes&&r.supprimes.length) toast(`Supprimé${r.supprimes.length>1?"s":""} sur un autre appareil, retiré${r.supprimes.length>1?"s":""} ici : ${r.supprimes.join(", ")} (encore 30 jours dans la corbeille du Drive)`);
     else if(t || manuel) toast(t||"Tout est à jour");
     if(r.gardes&&r.gardes.length) setTimeout(()=>toast(`Supprimé sur un autre appareil mais modifié ici, donc gardé : ${r.gardes.join(", ")}`),3500);
-    if((r.ajoutes||r.maj||r.conflits.length||(r.supprimes&&r.supprimes.length)) && S.view==="home") renderHome(); else { const z=document.getElementById("hSyncLe"); if(z) z.textContent=texteSyncLe(); }
+    if((r.ajoutes||r.maj||r.conflits.length||(r.supprimes&&r.supprimes.length)) && S.view==="home") renderHome(); else majSyncLe();
     envoyerEnAttente();   // et dans l'autre sens : ce qui est sur cet appareil part dans le Drive
     if(manuel && r.ignores && r.ignores.length) await proposerRecuperation(r.ignores);
   }catch(e){ if(manuel) toast("Drive : "+e.message); }
@@ -9776,7 +9800,18 @@ async function proposerRecuperation(L){
   L.forEach(([fid])=>{ delete vus[fid]; delete ign[fid]; }); ecrireLS(SYNC_VUS,vus); ecrireLS(SYNC_IGN,ign);
   const r=await synchroniserMetres(false) || await synchroniserMetres(true);
   toast(r&&r.ajoutes?`${r.ajoutes} métré(s) remis : ${noms.join(", ")}`:"Remis : appuie encore sur « ☁ Actualiser » si besoin"); if(S.view==="home") renderHome(); }
-function texteSyncLe(){ const t=lireLS(SYNC_LE,null); if(!t) return "Pas encore actualisé sur cet appareil"; const d=new Date(t);
+/* Revue du 01/12/2026 (M6) : ☁ appuyé 64 fois en 15 jours, dont 36 juste après l'ouverture. L'accueil s'actualise déjà tout seul
+   (ouverture, retour sur l'accueil, toutes les 2 min, 1er toucher quand la connexion Google a expiré) : on le montre clairement,
+   « ✓ À jour il y a 3 min » en vert, recalculé toutes les 30 s ; le bandeau « Pas connecté au Drive » disparaît dès que c'est rétabli. */
+function etatSyncLe(){ const t=lireLS(SYNC_LE,null); if(!t) return {txt:"Pas encore actualisé sur cet appareil", ok:false};
+  const min=Math.floor((Date.now()-new Date(t))/60000), co=typeof jetonValide!=="function"||jetonValide();
+  if(min<60) return {txt:min<1?"✓ À jour à l'instant":`✓ À jour il y a ${min} min`, ok:co&&min<10};
+  return {txt:texteSyncLeAncien(), ok:false}; }
+function majSyncLe(){ const z=document.getElementById("hSyncLe"); if(z){ const e=etatSyncLe(); z.textContent=e.txt; z.style.color=e.ok?"#1d7a3a":""; z.style.fontWeight=e.ok?"600":""; }
+  if(typeof jetonValide==="function" && jetonValide()){ const w=document.getElementById("hPasCo"); if(w) w.remove(); } }
+setInterval(()=>{ if(document.visibilityState==="visible" && S.view==="home") majSyncLe(); }, 30000);
+function texteSyncLe(){ return etatSyncLe().txt; }
+function texteSyncLeAncien(){ const t=lireLS(SYNC_LE,null); if(!t) return "Pas encore actualisé sur cet appareil"; const d=new Date(t);
   return `Actualisé ${d.toDateString()===new Date().toDateString()?"aujourd'hui":"le "+d.toLocaleDateString("fr-FR")} à ${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}`; }
 
 /* ---------- 📲 Dessiner sur l'iPad depuis le PC (18/11/2026) ----------
@@ -9880,7 +9915,7 @@ DB.open().then(async()=>{ await normaliserTout(); recupererMetresOublies();
   /* Retour de la Mini DAO (« ↩ Retour ») : ?ouvrir=<id du métré> rouvre ce métré – voir CLAUDE.md du dépôt */
   let ouvrir=null; try{ ouvrir=new URLSearchParams(location.search).get("ouvrir"); if(ouvrir) history.replaceState(null,"",location.pathname); }catch(e){}
   const d=ouvrir ? (await DB.all()).find(x=>x.id===ouvrir) : null;
-  if(d){ S.dossier=d; S.tab="client"; renderDossier(); } else if(!(await ouvrirDepuisLienCRM())) renderHome(); });
+  if(d){ S.dossier=d; S.tab=ongletDOuverture(d); renderDossier(); } else if(!(await ouvrirDepuisLienCRM())) renderHome(); });
 /* Lien direct depuis le CRM (19/11/2026, voir CLAUDE.md du dépôt) : ?client=<nom>&retour=crm ouvre le métré le plus récent
    de ce client, ou propose d'en créer un, rempli avec le fichier du CRM. */
 const normNomCRM = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\b(M|MR|MME|MLLE|MONSIEUR|MADAME)\b/g," ").replace(/\s+/g," ").trim();
@@ -9897,7 +9932,7 @@ async function ouvrirDepuisLienCRM(){
   const ds=(await DB.all()).sort((a,b)=>(b.modifie||b.cree||"").localeCompare(a.modifie||a.cree||""));
   let L=ds.filter(d=>normNomCRM(d.client&&d.client.nom)===n);
   if(!L.length && n1.length>=3){ const M=ds.filter(d=>normNomCRM(d.client&&d.client.nom).split(" ").includes(n1)); if(new Set(M.map(cleClient)).size===1) L=M; }
-  const ouvrir=d=>{ S.dossier=d; S.tab="client"; renderDossier(); };
+  const ouvrir=d=>{ S.dossier=d; S.tab=ongletDOuverture(d); renderDossier(); };
   if(L.length){
     const def=L.find(d=>estDefinitif(d));
     if(def){ ouvrir(def); toast(`Métré définitif de ${def.client.nom} ouvert`); return true; }   // le définitif existe déjà : on y va

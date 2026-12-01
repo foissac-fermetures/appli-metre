@@ -532,6 +532,11 @@ let undoStack = [], redoStack = [];
 let view = {z:0.25, tx:120, ty:0};
 let cursorS = {x:0,y:0}, cursorW = {x:0,y:0}, snapPt = null, hasCursor=false;
 let ortho=false, snapOn=true, panMode=false;
+/* Revue des logiciels du 01/12/2026 (P4) : Ortho était allumé / éteint 18 fois en 15 jours, surtout pour l'outil Ligne.
+   Ortho s'allume tout seul avec LIGNE et s'éteint à la fin de la commande (les autres outils gardent leur réglage).
+   Si on change Ortho (bouton ou F8) pendant une LIGNE, ce choix est retenu pour les prochaines lignes, sur cet appareil. */
+let orthoAuto=false;
+const orthoLigneOk=()=>{ try{ return localStorage.getItem("dao-ortho-ligne")!=="non"; }catch(e){ return true; } };
 let cmd = null, lastCmd = null, lastOffset = 100;
 let hatchOpts = {pattern:"lignes", spacing:50, angle:45};
 let textOpts = {h:3.5, angle:0, bold:false};
@@ -1068,6 +1073,7 @@ const ALIASES = {A:"ARCFLECHE",ARC:"ARCFLECHE",ARCF:"ARCFLECHE",C3P:"CERCLE3P","
 
 function startCmd(name,quiet){
   if(cmd) endCmd(true);
+  if(name==="LIGNE" && !ortho && orthoLigneOk()){ ortho=true; orthoAuto=true; $("bOrtho").classList.add("on"); }
   if(name==="ANNULER"){ undo(); return; }
   if(name==="ZE"){ zoomExtents(); return; }
   if(name==="CARTOUCHE"){ openCart(); return; }
@@ -1115,6 +1121,7 @@ function startCmd(name,quiet){
 }
 function finishCmd(){ if(cmd){ const n=cmd.name; if(n==="DEPLACER"||n==="COPIER") selected.clear(); cmd=null; startCmd(n,true); } else endCmd(); }
 function endCmd(silent){
+  if(orthoAuto){ orthoAuto=false; ortho=false; $("bOrtho").classList.remove("on"); }
   if(cmd && cmd.name==="LIGNE" && cmd.count>0 && !silent) {}
   if(cmd && (cmd.name==="DEPLACER"||cmd.name==="COPIER")) selected.clear();
   closeTextEdit(true); cmd=null; win=null; showHatchOpts(false); showTextOpts(false); showSymOpts(false); setPrompt("Commande :"); document.querySelectorAll(".tool").forEach(b=>b.classList.remove("active")); renderAll();
@@ -1439,7 +1446,8 @@ document.addEventListener("keydown",ev=>{
 });
 
 // ---------- Boutons ----------
-function toggleOrtho(){ ortho=!ortho; $("bOrtho").classList.toggle("on",ortho); log("Ortho "+(ortho?"activé":"désactivé")); renderPreview(); }
+function toggleOrtho(){ ortho=!ortho;
+  if(cmd && cmd.name==="LIGNE"){ orthoAuto=ortho; try{ localStorage.setItem("dao-ortho-ligne", ortho?"oui":"non"); }catch(e){} } $("bOrtho").classList.toggle("on",ortho); log("Ortho "+(ortho?"activé":"désactivé")); renderPreview(); }
 function toggleSnap(){ snapOn=!snapOn; $("bSnap").classList.toggle("on",snapOn); log("Accrochage "+(snapOn?"activé":"désactivé")); snapPt=null; renderPreview(); }
 document.querySelectorAll(".tool[data-cmd]").forEach(b=>{ b.dataset.key=b.dataset.key||b.dataset.cmd; b.addEventListener("click",()=>{ if($("tools").classList.contains("editing")) return; startCmd(b.dataset.cmd); cmdIn.focus(); }); });
 $("bUndo").onclick=undo; $("bRedo").onclick=redo; $("bZE").onclick=zoomExtents;

@@ -153,6 +153,10 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .dot{width:26px;height:26px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
 .modal{position:fixed;inset:0;background:rgba(15,25,50,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal.open{display:flex}
+.ctl-ul{list-style:none;padding:0;margin:6px 0}.ctl-li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #e4e7ee}.ctl-li:first-child{border-top:0}
+.ctl-li.err .ctl-m{color:var(--err)}.ctl-li.warn .ctl-m{color:var(--warn)}.ctl-li.ok .ctl-m{color:#1e8e3e}.ctl-li.ko .ctl-m{font-weight:700}
+.ctl-m{flex:1 1 280px;cursor:pointer}.ctl-m:hover{text-decoration:underline}.ctl-fl{opacity:.6;font-weight:700}.ctl-b{display:flex;gap:6px}
+.ctl-flash{animation:ctlfl .65s 4;outline:3px solid #d3232f;outline-offset:2px}@keyframes ctlfl{50%{outline-color:transparent;box-shadow:0 0 0 8px rgba(211,35,47,.25)}}
 .ctldv-g{margin:10px 0;padding:8px 10px;border:1px solid #dfe3ea;border-radius:10px}.ctldv-l{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #e4e7ee}
 .ctldv-g>b+.ctldv-l{border-top:0}.ctldv-t{flex:1 1 260px}.ctldv-l.ok .ctldv-t{color:#1e8e3e}.ctldv-l.ko .ctldv-t{color:#d3232f;font-weight:700}
 .clem-bloc{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto}.clem-btn{white-space:nowrap}.clem-etat{color:#2d6a4f;font-size:12px}
@@ -1631,6 +1635,35 @@ function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens, c=ensCalc
     if(md.lmax && Lp!=null && Lp>md.lmax) r.E.push(`Ensemble composé : ${p.type.toLowerCase()} (partie ${i+1}) ${Lp} > largeur maxi ${md.lmax} du fournisseur (${md.nom})`);
     if(md.hmax && Hp!=null && Hp>md.hmax) r.E.push(`Ensemble composé : ${p.type.toLowerCase()} (partie ${i+1}) hauteur ${Hp} > maxi ${md.hmax} du fournisseur (${md.nom})`); });
   return r; }; }
+/* ---------- 01/12/2026 (Nicolas) : onglet Contrôle – ✔ OK / ✖ Pas OK sur chaque message, et toucher un message = aller à la case ----------
+   d.ctl_ok["<portée>|<message>"] = {ok, le}. Un message validé OK : vert dans l'onglet Contrôle, retiré des compteurs et du PDF
+   (les fonctions controle… sont enveloppées : elles l'enlèvent, sauf pendant l'affichage de l'onglet Contrôle, CTL_BRUT).
+   Si le message change (autre cote, autre couleur…), la validation ne compte plus. */
+let CTL_BRUT=false;
+const CTL_PORTEES=[["controleDossier",()=>"dos"],["controleOuverture",o=>"o"+(o&&o.id)],["controleLigneVR",l=>"vr"+(l&&l.id||"")],["controleVREntete",()=>"vre"],
+  ...["PT","VB","ZIP","VIT","PER","GAR","GCA","SB","PP","PI","RM","SAV","VT","Clim"].map(k=>["controle"+k,()=>k.toLowerCase()])];
+const ctlCle=(sc,m)=>sc+"|"+m;
+const ctlEtat=(d,sc,m)=>{ const v=((d&&d.ctl_ok)||{})[ctlCle(sc,m)]; return v?v.ok:null; };
+CTL_PORTEES.forEach(([n,sc])=>{ const f=window[n]; if(typeof f!=="function") return;
+  window[n]=function(...a){ const r=f.apply(this,a); if(CTL_BRUT||!r||!Array.isArray(r.E)) return r; const d=S.dossier; if(!d||!d.ctl_ok) return r;
+    const p=sc(...a), garder=m=>ctlEtat(d,p,m)!==true; return Object.assign({},r,{E:r.E.filter(garder),W:(r.W||[]).filter(garder)}); }; });
+/* trouver la case d'un message sur la fiche de l'ouverture (mêmes règles que le coloriage des cases) */
+function caseDuMessage(msg){
+  for(const [re,cles] of CTL_CASES){ if(!re.test(msg)) continue;
+    for(const k of cles){ const els=k.startsWith("@")?$$(k.slice(1)):$$(`[data-k^="${k}"],[data-m^="${k}"]`); const e=els.find(x=>x.offsetParent!==null)||els[0]; if(e) return e.type==="checkbox"?(e.closest(".chip")||e):e; } }
+  return null; }
+function flasher(e){ if(!e) return; const det=e.closest("details"); if(det) det.open=true; e.scrollIntoView({behavior:"smooth",block:"center"});
+  e.classList.remove("ctl-flash"); void e.offsetWidth; e.classList.add("ctl-flash"); setTimeout(()=>e.classList.remove("ctl-flash"),2600);
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type!=="checkbox") setTimeout(()=>{ try{ e.focus({preventScroll:true}); }catch(x){} },500); }
+const CTL_DOS_CASES=[[/Nom du client/,'[data-k="client.nom"]'],[/Date du RDV/,'[data-k="client.date_rdv"]'],[/Adresse du chantier/,'[data-k="adresse_chantier"]'],[/^Pose /,'.pose-tab']];
+function allerAuMessage(go, msg){ const d=S.dossier;
+  if(go.o){ const o=d.ouvertures.find(x=>x.id===go.o); if(!o) return; S.ouv=o; renderOuverture();
+    setTimeout(()=>{ const e=caseDuMessage(msg); if(e) return flasher(e); S.ctlOpen=true; majControle(); flasher($("#ctl")); },200); return; }
+  let tab=go.tab, sel=null;
+  if(go.dos){ const c=CTL_DOS_CASES.find(([re])=>re.test(msg)); sel=c&&c[1];
+    tab=c?"client":/Volets roulants/.test(msg)?"vr":/devis sign|Ouverture absente|cases jaunes|Aucune ouverture/i.test(msg)?"ouvertures":/clim/i.test(msg)?"clim":"client"; }
+  S.view="dossier"; S.tab=tab||S.tab; renderDossier(); window.scrollTo(0,0);
+  setTimeout(()=>{ const e=sel&&$(sel); if(e) flasher(e); },200); }
 /* ---------- 01/12/2026 (Nicolas) : « 🔍 Contrôler avec le devis signé » ----------
    Compare le métré définitif au DEVIS.pdf signé déjà lu (d.devis_signe) : nombre et type de produits, dimensions (écart > 50 mm),
    modèle / gamme / vantaux, couleurs et options. Chaque écart : ✔ OK (voulu) ou ✖ Pas OK (à corriger), gardé dans d.ctl_devis
@@ -2638,25 +2671,37 @@ function renderDossier0(){
   if(S.tab==="pt") renderPT(t);
   }
   if(S.tab==="controle"){
-    const cd=controleDossier(d);
-    const bloc=(titre,c)=>`<div class="card"><h2>${esc(titre)}</h2>${!c.E.length&&!c.W.length?`<span class="badge b-ok">Rien à signaler</span>`:
-      `<ul>${c.E.map(x=>`<li style="color:var(--err)">${esc(x)}</li>`).join("")}${c.W.map(x=>`<li style="color:var(--warn)">${esc(x)}</li>`).join("")}</ul>`}</div>`;
-    t.innerHTML=`<p class="hint"><span class="badge b-err">À corriger</span> bloque le métré (cotes, modèle, couleur, vantaux…) · <span class="badge b-warn">Conseillé</span> à compléter si possible (adresse, jours de pose, repère…)</p>`+bloc("Dossier",cd)+d.ouvertures.map((o,i)=>bloc(`${numP(o)||i+1+"."} ${o.repere||"Sans repère"}`,controleOuverture(o))).join("")
-      +(aPT(d)?bloc("Portail",controlePT(d)):"")
-      +(aVB(d)?bloc("Volets battants",controleVB(d)):"")
-      +(aZIP(d)?bloc("Stores zip",controleZIP(d)):"")
-      +(aVIT(d)?bloc("Vitrages",controleVIT(d)):"")
-      +(aPER(d)?bloc("Pergola / carport",controlePER(d)):"")
-      +(aGAR(d)?bloc("Portes de garage",controleGAR(d)):"")
-      +(aGCA(d)?bloc("Garde-corps alu",controleGCA(d)):"")
-      +(aSB(d)?bloc("Store banne",controleSB(d)):"")
-      +(aPP(d)?bloc("Portes palières HUET",controlePP(d)):"")
-      +(aPI(d)?bloc("Portes intérieures HUET",controlePI(d)):"")
-      +(aRM(d)?bloc("Rideaux métalliques La Toulousaine",controleRM(d)):"")
-      +(aSAV(d)?bloc("Fiche SAV",controleSAV(d)):"")
-      +(aVT(d)?bloc("Remplacement de vitrage",controleVT(d)):"")
-      +(aClim(d)?bloc("Climatisation",controleClim(d)):"")
-      +(d.vr.lignes.length?(vrSeparees(d.vr).lignes.length?bloc("Volets roulants – en-tête",controleVREntete(vrSeparees(d.vr))):"")+d.vr.lignes.map((l,i)=>bloc(`VR ${i+1}. ${l.repere||"Sans repère"}${vrUsine(l)?" (sur la menuiserie)":""}`,controleLigneVR(l,d.vr))).join(""):"");
+    const L=[]; CTL_BRUT=true;
+    const bloc=(titre,c,sc,go)=>{ const li=(m,cl)=>{ const i=L.push({sc,m,go})-1, et=ctlEtat(d,sc,m);
+        return `<li class="ctl-li ${et===true?"ok":cl}${et===false?" ko":""}"><span class="ctl-m" data-ctlgo="${i}" title="Toucher pour aller à la case">${esc(m)}${et===true?" <b>– validé</b>":et===false?" <b>– pas OK</b>":""} <span class="ctl-fl">›</span></span>
+          <span class="ctl-b"><button class="btn small ${et===true?"primary":""}" data-ctlv="${i}">✔ OK</button><button class="btn small ${et===false?"danger":""}" data-ctlx="${i}">✖ Pas OK</button></span></li>`; };
+      return `<div class="card"><h2>${esc(titre)}</h2>${!c.E.length&&!c.W.length?`<span class="badge b-ok">Rien à signaler</span>`:`<ul class="ctl-ul">${c.E.map(x=>li(x,"err")).join("")}${c.W.map(x=>li(x,"warn")).join("")}</ul>`}</div>`; };
+    let h="";
+    try{
+      h=`<p class="hint"><span class="badge b-err">À corriger</span> bloque le métré (cotes, modèle, couleur, vantaux…) · <span class="badge b-warn">Conseillé</span> à compléter si possible (adresse, jours de pose, repère…)<br>Touchez un message pour aller directement à la case. <b>✔ OK</b> = c'est voulu : le message passe en vert et sort des compteurs et du PDF · <b>✖ Pas OK</b> = à corriger.</p>`
+      +bloc("Dossier",controleDossier(d),"dos",{dos:1})+d.ouvertures.map((o,i)=>bloc(`${numP(o)||i+1+"."} ${o.repere||"Sans repère"}`,controleOuverture(o),"o"+o.id,{o:o.id})).join("")
+      +(aPT(d)?bloc("Portail",controlePT(d),"pt",{tab:"pt"}):"")
+      +(aVB(d)?bloc("Volets battants",controleVB(d),"vb",{tab:"vb"}):"")
+      +(aZIP(d)?bloc("Stores zip",controleZIP(d),"zip",{tab:"zip"}):"")
+      +(aVIT(d)?bloc("Vitrages",controleVIT(d),"vit",{tab:"vit"}):"")
+      +(aPER(d)?bloc("Pergola / carport",controlePER(d),"per",{tab:"per"}):"")
+      +(aGAR(d)?bloc("Portes de garage",controleGAR(d),"gar",{tab:"gar"}):"")
+      +(aGCA(d)?bloc("Garde-corps alu",controleGCA(d),"gca",{tab:"gca"}):"")
+      +(aSB(d)?bloc("Store banne",controleSB(d),"sb",{tab:"sb"}):"")
+      +(aPP(d)?bloc("Portes palières HUET",controlePP(d),"pp",{tab:"pp"}):"")
+      +(aPI(d)?bloc("Portes intérieures HUET",controlePI(d),"pi",{tab:"pi"}):"")
+      +(aRM(d)?bloc("Rideaux métalliques La Toulousaine",controleRM(d),"rm",{tab:"rm"}):"")
+      +(aSAV(d)?bloc("Fiche SAV",controleSAV(d),"sav",{tab:"sav"}):"")
+      +(aVT(d)?bloc("Remplacement de vitrage",controleVT(d),"vt",{tab:"vt"}):"")
+      +(aClim(d)?bloc("Climatisation",controleClim(d),"clim",{tab:"clim"}):"")
+      +(d.vr.lignes.length?(vrSeparees(d.vr).lignes.length?bloc("Volets roulants – en-tête",controleVREntete(vrSeparees(d.vr)),"vre",{tab:"vr"}):"")+d.vr.lignes.map((l,i)=>{ const o=vrUsine(l)&&d.ouvertures.find(x=>x.id===l.ouv_id);
+          return bloc(`VR ${i+1}. ${l.repere||"Sans repère"}${vrUsine(l)?" (sur la menuiserie)":""}`,controleLigneVR(l,d.vr),"vr"+(l.id||""),o?{o:o.id}:{tab:"vr"}); }).join(""):"");
+    } finally { CTL_BRUT=false; }
+    t.innerHTML=h;
+    const poser=(i,ok)=>{ const x=L[i]; if(!x) return; d.ctl_ok=d.ctl_ok||{}; const k=ctlCle(x.sc,x.m), v=d.ctl_ok[k];
+      if(v && v.ok===ok) delete d.ctl_ok[k]; else d.ctl_ok[k]={ok, le:new Date().toISOString()}; save(); const y=window.scrollY; renderDossier(); window.scrollTo(0,y); };
+    $$("[data-ctlv]",t).forEach(b=>b.onclick=()=>poser(+b.dataset.ctlv,true)); $$("[data-ctlx]",t).forEach(b=>b.onclick=()=>poser(+b.dataset.ctlx,false));
+    $$("[data-ctlgo]",t).forEach(b=>b.onclick=()=>{ const x=L[+b.dataset.ctlgo]; if(x) allerAuMessage(x.go,x.m); });
   }
   if(S.tab!=="ouvertures") majTitre();
 }
@@ -3030,7 +3075,8 @@ function majControle(){
    : `<div class="row"><b>Contrôle</b>${c.E.length?`<span class="badge b-err">${c.E.length} à corriger</span>`:""}${c.W.length?`<span class="badge b-warn">${c.W.length} conseillé(s)</span>`:""}
         <span class="hint" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${S.ctlOpen?"":esc([...c.E,...c.W][0])}</span>
         <button class="btn small" id="ctlTog">${S.ctlOpen?"Réduire":"Détails"}</button></div>
-      ${S.ctlOpen?`<ul>${c.E.map(x=>`<li class="err">${esc(x)}</li>`).join("")}${c.W.map(x=>`<li class="warn">${esc(x)}</li>`).join("")}</ul>`:""}`;
+      ${S.ctlOpen?`<ul>${c.E.map(x=>`<li class="err ctl-m" data-ctlcase="${esc(x)}">${esc(x)} <span class="ctl-fl">›</span></li>`).join("")}${c.W.map(x=>`<li class="warn ctl-m" data-ctlcase="${esc(x)}">${esc(x)} <span class="ctl-fl">›</span></li>`).join("")}</ul>`:""}`;
+  $$("[data-ctlcase]",el).forEach(li=>li.onclick=()=>{ const e=caseDuMessage(li.dataset.ctlcase); if(e) flasher(e); else toast("Pas de case précise pour ce message"); });
   $$("#repOkRow").forEach(x=>x.remove());
   if(cotesARecontroler(S.ouv).length){ el.insertAdjacentHTML("beforeend",`<div class="row" id="repOkRow" style="margin-top:6px"><span class="hint">🟨 Cotes reprises ${S.ouv.reprise.src==="metre"?"du métré de devis":"du devis signé"} : vérifie-les, corrige si besoin.</span><span class="spacer"></span><button class="btn small primary" id="cotesOk">✓ J'ai recontrôlé les cotes</button></div>`);
     $("#cotesOk").onclick=()=>{ S.ouv.reprise.ok=true; save(); majControle(); toast("Cotes confirmées"); }; }

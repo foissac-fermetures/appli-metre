@@ -671,9 +671,10 @@ function nouvelleLigneVR(){
 }
 function normFinitions(o){ const f=o.finitions||(o.finitions={});
   for(const c of ["int","ext"]){ if(!Array.isArray(f[c+"_l"])){ f[c+"_l"]=[{t:f[c]||"",c:f[c+"_cotes"]||""}]; } if(!f[c+"_l"].length) f[c+"_l"].push({t:"",c:""});
-    f[c+"_l"].forEach(x=>{ const m=/\+/.test(x.t||"")?null:String(x.t||"").match(/\s+sur\s+([34])\s+côtés$/i); if(m){ x.t=x.t.slice(0,m.index); if(!x.c) x.c=m[1]+" côtés"; } }); }
+    if(String(f[c+"_libre"]||"").trim()){ f[c+"_l"].push({t:String(f[c+"_libre"]).trim(),c:"",libre:true}); delete f[c+"_libre"]; }   // 01/12 : case libre → ligne libre
+    f[c+"_l"].forEach(x=>{ if(x.libre) return; const m=/\+/.test(x.t||"")?null:String(x.t||"").match(/\s+sur\s+([34])\s+côtés$/i); if(m){ x.t=x.t.slice(0,m.index); if(!x.c) x.c=m[1]+" côtés"; } }); }
   return f; }
-function texteFinitions(o,c){ const f=normFinitions(o), L=f[c+"_l"].filter(x=>x.t).map(x=>x.c?`${x.t} (${x.c})`:x.t), lib=String(f[c+"_libre"]||"").trim(); if(lib) L.push(lib); return L; }   // 01/12 : + case libre
+function texteFinitions(o,c){ return normFinitions(o)[c+"_l"].filter(x=>String(x.t||"").trim()).map(x=>x.c?`${x.t} (${x.c})`:x.t); }
 const ERP_VIDE = () => ({actif:false, effectif:"", issue:false, sens:"", ap:false, ap_type:"", groom:false, groom_type:"", pmr:true, coupe_feu:false});
 const ERP_EFFECTIFS = ["Moins de 20 personnes","20 à 50 personnes","51 à 99 personnes","100 personnes ou plus"];
 const ERP_SENS = ["Extérieure (sens de la sortie)","Intérieure"];
@@ -1876,8 +1877,8 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   if(o.gamme==="ALU - LALOI" && !o.vitrage) W.push("Vitrage LALOI non choisi");
   if(o.gamme==="ALU - WIBAIE" && !o.vitrage) W.push("Vitrage WIBAIE non choisi");
   normFinitions(o);
-  if(o.gamme && o.finitions.int_l.some(x=>!dansListe(listeFinitions("int",o.gamme),x.t))) W.push("Finition intérieure d'un autre fournisseur que la gamme choisie");
-  if(o.gamme && o.finitions.ext_l.some(x=>!dansListe(listeFinitions("ext",o.gamme),x.t))) W.push("Finition extérieure d'un autre fournisseur que la gamme choisie");
+  if(o.gamme && o.finitions.int_l.some(x=>!x.libre&&!dansListe(listeFinitions("int",o.gamme),x.t))) W.push("Finition intérieure d'un autre fournisseur que la gamme choisie");
+  if(o.gamme && o.finitions.ext_l.some(x=>!x.libre&&!dansListe(listeFinitions("ext",o.gamme),x.t))) W.push("Finition extérieure d'un autre fournisseur que la gamme choisie");
   if(o.gamme && (o.couleur_int||o.couleur_ext) && !couleurDansGamme(o)) W.push("Couleur hors de la gamme choisie (variante ?)");
   comparerDevis(o, d, E, W);
   return {E,W};
@@ -2972,11 +2973,11 @@ function renderOuverture(){
   <div class="card"><h2><span class="num">9</span>Finitions</h2><div class="grid g2 finis">
     ${["int","ext"].map(c=>`<div><div class="hint" style="font-weight:700;color:var(--navy);margin-bottom:6px">${c==="int"?"INTÉRIEURES":"EXTÉRIEURES"}</div>
       ${o.finitions[c+"_l"].map((x,i)=>`<div class="finrow">
-        <select data-k="finitions.${c}_l.${i}.t">${opts(listeFinitions(c,o.gamme),x.t,"Finition…")}</select>
+        ${x.libre?`<input data-k="finitions.${c}_l.${i}.t" value="${esc(x.t||"")}" placeholder="Finition à écrire (ex. tapée alu 40 mm à la couleur)">`:`<select data-k="finitions.${c}_l.${i}.t">${opts(listeFinitions(c,o.gamme),x.t,"Finition…")}</select>`}
         <select data-k="finitions.${c}_l.${i}.c" class="fincote">${opts(CAT.finitions_cotes.includes("4 côtés")?CAT.finitions_cotes:[...CAT.finitions_cotes.slice(0,6),"4 côtés",...CAT.finitions_cotes.slice(6)],x.c,"Côtés…")}</select>
         ${o.finitions[c+"_l"].length>1?`<button class="btn small danger" data-findel="${c}:${i}" title="Retirer">✕</button>`:""}</div>`).join("")}
       <button class="btn small" data-finadd="${c}">+ Ajouter une finition ${c==="int"?"intérieure":"extérieure"}</button>
-      <div style="margin-top:8px">${F.text(`finitions.${c}_libre`,`Autre finition ${c==="int"?"intérieure":"extérieure"} (à écrire)`,o.finitions[c+"_libre"]||"")}</div></div>`).join("")}
+      <button class="btn small" data-finlibre="${c}">✏️ Ajouter une finition à écrire</button></div>`).join("")}
   </div></div>
 
   <div class="card"><h2><span class="num">10</span>Chantier et remarques</h2>
@@ -3002,6 +3003,8 @@ function renderOuverture(){
     <div class="hint" style="margin-top:6px">Dessine au stylet (Apple Pencil), au doigt ou à la souris. Avec l'Apple Pencil, « Stylet seulement » s'active tout seul : tu peux poser la main. « ✍︎ Texte au stylet » : touche le dessin et écris, l'iPad le transforme en texte.</div></details>
 
   <div class="controls"><div class="ctl" id="ctl"></div></div>`;
+  $$("[data-finlibre]").forEach(b=>b.onclick=()=>{ const L=o.finitions[b.dataset.finlibre+"_l"]; if(L.length===1&&!L[0].t&&!L[0].c) L.pop(); L.push({t:"",c:"",libre:true}); save(); const y=scrollY; renderOuverture(); scrollTo(0,y);
+    setTimeout(()=>{ const e=$$(`[data-k^="finitions.${b.dataset.finlibre}_l."]`).filter(x=>x.tagName==="INPUT").pop(); if(e) e.focus(); },50); });
   $$("[data-finadd]").forEach(b=>b.onclick=()=>{ o.finitions[b.dataset.finadd+"_l"].push({t:"",c:""}); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
   /* numéros 1 2 3 4 du repère (Chambre 2…) – 19/11 */
   $$("[data-repnum]").forEach(b=>b.onclick=()=>{ const n=b.dataset.repnum, r=(o.repere||"").trim().replace(/\s+\d$/,""), deja=new RegExp(`\\s${n}$`).test(o.repere||"");
@@ -3118,7 +3121,7 @@ function casesJaunes(o){ if(!o) return []; const J=[];
   ["int","ext"].forEach(c=>{ if(couleurAPreciser(o["couleur_"+c]) && !(o["couleur_"+c+"_ref"]||"").trim()) J.push(`[data-k="couleur_${c}_ref"]`); });
   if(aOculus(o) && !num(o.oculus_h)) J.push('[data-k="oculus_h"]');
   if(cintreDe(o) && !(o.cintre&&o.cintre.Hm)) J.push('[data-k="cintre.Hm"]');
-  ["int","ext"].forEach(c=>{ const f0=(o.finitions?.[c+"_l"]||[])[0]||{}; if(!f0.t && !String(o.finitions?.[c+"_libre"]||"").trim()) J.push(`[data-k="finitions.${c}_l.0.t"]`); });   // 19/11 : finition int. ET ext. (« Pas de finition » suffit), pas les côtés
+  ["int","ext"].forEach(c=>{ const f0=(o.finitions?.[c+"_l"]||[])[0]||{}; if(!(o.finitions?.[c+"_l"]||[]).some(x=>String(x.t||"").trim())) J.push(`[data-k="finitions.${c}_l.0.t"]`); });   // 19/11 : finition int. ET ext. (« Pas de finition » suffit), pas les côtés
   return J; }
 function majControle(){
   const c=controleOuverture(S.ouv), el=$("#ctl"); if(!el) return; colorerCases(c);
@@ -8307,7 +8310,7 @@ $("#varGo").onclick=async()=>{
 function changerGammeOuv(o, g){ o.gamme=g; if(!dansListe(listeDormants(o),o.dormant_aile)) o.dormant_aile="";
     if(!dansListe(listeAppuis(g),o.appui_bas)) o.appui_bas=""; appliquerRegles(o);
     if(!dansListe(listeVitrages(g),o.vitrage)) o.vitrage=""; if(!listeModeles(g)||!listeModeles(g).some(gr=>gr.items.some(m=>m.id===o.modele))) o.modele=""; if(!dansListe(listeGV(g),o.gv)) o.gv=""; if(o.cylindre && !(listeCylindres(g)||[]).includes(o.cylindre)) o.cylindre=""; if(o.semi_fixe && !(listeSemiFixe(g)||[]).includes(o.semi_fixe)) o.semi_fixe=""; if(o.elarg) for(const k in o.elarg) if(o.elarg[k] && !(listeElarg(g)||[]).includes(o.elarg[k])) o.elarg[k]=""; o.petits_bois=(o.petits_bois||[]).filter(x=>listePetitsBois(g).includes(x));
-    normFinitions(o); for(const c of ["int","ext"]) o.finitions[c+"_l"].forEach(x=>{ if(!dansListe(listeFinitions(c,g),x.t)) x.t=""; });
+    normFinitions(o); for(const c of ["int","ext"]) o.finitions[c+"_l"].forEach(x=>{ if(!x.libre && !dansListe(listeFinitions(c,g),x.t)) x.t=""; });
     ["couleur_int","couleur_ext"].forEach(k=>{ if(o[k] && !plat(groupesCouleur(g,k.slice(8))).includes(o[k])) o[k]=""; }); }
 
 /* ---------- Autre métré clim pour le même client (V2, V3…) ---------- */

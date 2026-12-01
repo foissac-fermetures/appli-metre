@@ -723,6 +723,7 @@ function prevoirAuto(d){ const L=[], n=x=>x>1?` (${x})`:"";
   if(d.pose_pas_vu) L.push("⚠ Chantier pas vu entièrement : vérifier sur place avant de commencer");
   const man=[d.manutention, d.vr&&d.vr.lignes.length&&d.vr.manutention, aVB(d)&&d.vb.manutention, typeof aZIP==="function"&&aZIP(d)&&d.zip.manutention, typeof aVIT==="function"&&aVIT(d)&&d.vit.manutention, typeof aPER==="function"&&aPER(d)&&d.per.manutention, typeof aGAR==="function"&&aGAR(d)&&d.gar.manutention, typeof aGCA==="function"&&aGCA(d)&&d.gca.manutention, typeof aSB==="function"&&aSB(d)&&d.sb.manutention].filter(Boolean); [...new Set(man)].forEach(m=>L.push(`Matériel d'accès : ${m}`));
   if(d.ouvertures.length){ const dep=d.ouvertures.filter(o=>!estVariante(o)&&(o.depose_totale||o.pose==="neuf_depose")).length; if(dep) L.push(`Dépose et évacuation des anciennes menuiseries${n(dep)}`);
+    { const P=plansDossier(d); if(P.length) L.push(`Plans de réservation à fournir (création d'ouverture) : ${P.map(o=>`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"?"} – ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" pour "+o.plan_resa.pour.join(", ").toLowerCase():""}`).join(" · ")}`); }
     const gros=d.ouvertures.filter(o=>(num(coteTab(o,"L"))||0)*(num(coteTab(o,"H"))||0)>=3e6).length; if(gros) L.push(`Grand châssis : prévoir ventouses / 2 personnes${n(gros)}`);
     const tp=d.ouvertures.filter(o=>o.tapee_persienne); if(tp.length) L.push(`Tapées de persienne contre le dormant : ${tp.map(o=>o.repere||("n° "+(o.num_poseur||"?"))).join(", ")}`);
     L.push("Mousse PU, silicone, compribande, cales, visserie"); }
@@ -737,7 +738,7 @@ function prevoirAuto(d){ const L=[], n=x=>x>1?` (${x})`:"";
     L.push("Cales de vitrage, joints / silicone, gants anti-coupure, protection des sols"); if(v.lignes.some(l=>/Mastic/.test(l.parclose||""))) L.push("Mastic à vitrer + pointes (menuiserie bois ancienne)");
     if(v.lignes.some(l=>/Cassé|Fêlé/.test(l.degat||""))) L.push("Évacuation du verre cassé (caisse / bâche)"); if(v.provisoire==="À faire en urgence") L.push("⚠ Mise en sécurité provisoire à faire en urgence (contreplaqué / film)"); }
   return L; }
-const PREVOIR_ROUGE = /^(Matériel d'accès|Carton et accessoires)/;   // en rouge et gras sur le PDF (18/11/2026)
+const PREVOIR_ROUGE = /^(Matériel d'accès|Carton et accessoires|Plans de réservation)/;   // en rouge et gras sur le PDF (18/11/2026)
 const prevoirTout = d => [...prevoirAuto(d), ...(d.prevoir||[]).filter(x=>!prevoirAuto(d).some(y=>nrm(y).includes(nrm(x)))), ...String(d.prevoir_txt||"").split("\n").map(s=>s.trim()).filter(Boolean)];
 function migrerPose(d){
   const E={"Tout seul":"1 personne","Seul":"1 personne","A 2":"2 personnes","A 3":"3 personnes","A 4":"4 personnes"};
@@ -825,7 +826,7 @@ const cotesARecontroler=o=>o&&o.reprise&&!o.reprise.ok ? COTE_CLES(o).filter(k=>
 function lignesVRPDF(d,o){ const l=vrLie(d,o); if(!l) return []; if(!l.avec_menuiserie) return [["Volet roulant","Oui"]];
   const typ=String(l.avec_menuiserie).replace(/\s*\(([^)]*)\)\s*/," – $1").trim(), ch=l.coffre_hauteur&&!String(l.avec_menuiserie).includes(l.coffre_hauteur)?l.coffre_hauteur:"";
   const fil=[l.fil_coffre&&("sortie de fil "+String(l.fil_coffre).toLowerCase()), l.fil_droite&&"sortie de fil à droite", l.fil_gauche&&"sortie de fil à gauche"].filter(Boolean).join(", ");
-  return [["Volet roulant",[typ,ch].filter(Boolean).join(" – ")],["Vendu avec la menuiserie","Oui"],["Coffre",l.couleur_coffre||""],["Coulisses",l.couleur_coulisses||""],["Tablier",l.couleur_tablier||""],
+  return [["Volet roulant",[typ,ch].filter(Boolean).join(" – ")],["Vendu avec la menuiserie","Oui"],["Coffre",l.coffre_peint?`PEINT À LA COULEUR (option) – ${l.couleur_coffre||""}`:(l.couleur_coffre||"")],["Coulisses",l.couleur_coulisses||""],["Tablier",l.couleur_tablier||""],
     ["Motorisation",[l.manoeuvre_menuis,fil].filter(Boolean).join(" – ")],["Option volet",l.option||""]]; }
 /* hauteur du coffre : choix « coffre compris… » puis le texte du volet intégré (ex. Laloi « hauteur 205 mm »), sinon 195 */
 const hauteurCoffreVR = l => { const m=String((l&&l.coffre_hauteur)||"").match(/(\d{2,4})\s*mm/) || String((l&&l.avec_menuiserie)||"").match(/(\d{2,4})\s*mm/); return m?+m[1]:null; };
@@ -1301,6 +1302,7 @@ function reglesPose(o){ let ch=false;
   if(o.renovation && o.depose_totale){ o.depose_totale=false; ch=true; }
   /* 01/12/2026 : « Pas de dépose » (aucune menuiserie à déposer) = mêmes calculs que la dépose totale ; jamais avec la dépose totale ni la rénovation */
   if(o.pas_depose && (o.renovation || o.pose==="neuf_depose")){ o.pas_depose=false; ch=true; }
+  if(creationOuv(o) && !o.pas_depose && !o.depose_totale && !o.renovation && !o._pd_auto){ o.pas_depose=true; o._pd_auto=true; ch=true; }   // 01/12 : création d'ouverture
   return ch; }
 const sansAncienCadre = o => !!(o.depose_totale || o.pas_depose);
 function libellePose(o){ const P=CAT.poses[o.pose]; return [P?.nom, o.renovation&&"rénovation (sur cadre existant)", o.applique_neuf&&"en applique"].filter(Boolean).join(" · "); }
@@ -1615,6 +1617,23 @@ document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.cl
   else if(b.dataset.ensdel!=null) P.splice(+b.dataset.ensdel,1);
   else { const i=+(b.dataset.ensg??b.dataset.ensd), j=b.dataset.ensg!=null?i-1:i+1; if(P[j]) [P[i],P[j]]=[P[j],P[i]]; }
   save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
+
+/* ---------- Création / modification d'ouverture (01/12/2026, Nicolas) ----------
+   Seule la cote de fabrication est tapée (aucune cote tableau / embrasure) = ouverture créée ou modifiée par le maçon :
+   « Pas de dépose » d'office, plus d'alerte tableau manquant, plan de réservation à fournir (pour qui, à faire / envoyé / signé). */
+const PLAN_POUR = ["Client","Maçon","Architecte","Constructeur"];
+const PLAN_STATUTS = ["À faire","Envoyé","Signé (bon pour accord)"];
+const creationOuv = o => !!o && num((o.fab_force||{}).L)!=null && num((o.fab_force||{}).H)!=null && !["L","H"].some(k=>((o.cotes||{})[k]||[]).some(x=>String(x??"").trim()!==""));
+const planAFournir = o => creationOuv(o) && !(o.plan_resa && o.plan_resa.sans);
+const plansDossier = d => (d.ouvertures||[]).filter(o=>!estVariante(o) && planAFournir(o));
+document.addEventListener("change", ev=>{ const k=ev.target&&ev.target.dataset&&ev.target.dataset.k||""; if(S.view!=="ouverture"||!S.ouv||!/^(fab_force|cotes)\./.test(k)) return;
+  setTimeout(()=>{ const cr=creationOuv(S.ouv); if(cr===!!S.ouv._crea_aff) return; S.ouv._crea_aff=cr; try{ reglesPose(S.ouv); }catch(_){} save(); const y=scrollY; renderOuverture(); scrollTo(0,y); },50); });
+function cartePlanResa(o){ o._crea_aff=creationOuv(o); if(!o._crea_aff) return ""; const p=o.plan_resa||(o.plan_resa={pour:[],statut:PLAN_STATUTS[0],le:"",sans:false});
+  return `<div class="card" style="border:2px solid #e07b00;background:#fff6e8"><h2 style="margin-bottom:6px">🧱 Création / modification d'ouverture</h2>
+    <p class="hint" style="margin-top:0">Seule la cote de fabrication est saisie : « Pas de dépose » est coché d'office et un <b>plan de réservation</b> est à fournir.</p>
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:end"><div><div class="hint" style="margin-bottom:4px">Plan pour :</div>${F.multi("plan_resa.pour",PLAN_POUR,p.pour||[])}</div>
+      ${F.sel("plan_resa.statut","Plan de réservation",PLAN_STATUTS,p.statut)}${F.date("plan_resa.le","Envoyé / signé le",p.le)}
+      <div class="checks">${F.chk("plan_resa.sans","Pas de plan à faire pour celle-ci",p.sans)}</div></div></div>`; }
 function controleOuverture(o, d=S.dossier){ const Wpb=[];
   try{ const aPBx=x=>(x.petits_bois||[]).length>0 || !!x.pb_motif || !!x.pb_entre, fen=x=>{ const m=modeleDe(x); return !m || m.famille!=="porte"; };
     if(d && fen(o) && !aPBx(o)){ const autres=(d.ouvertures||[]).filter(x=>x!==o && fen(x)); if(autres.length>=2 && autres.every(aPBx)) Wpb.push("Petits bois : toutes les autres fenêtres en ont, pas celle-ci – oubli ?"); } }catch(e){}
@@ -1641,6 +1660,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   const tabImp = tabImp0 || autreRef;
   if(autreRef && !tabImp0) W.push("Devis : cotes prises sur le cadre existant / l'embrasure – tableau à relever au métré définitif");
   else if(tabImp && (tL==null||tH==null)) W.push("Cotes tableau pas prises (accès impossible) : à relever au métré définitif");
+  else if(creationOuv(o)){ if(planAFournir(o) && !/Envoy|Sign/.test((o.plan_resa||{}).statut||"")) W.push(`Création d'ouverture : plan de réservation à fournir${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`); if(planAFournir(o) && !((o.plan_resa||{}).pour||[]).length) W.push("Création d'ouverture : pour qui est le plan de réservation (client, maçon, architecte) ?"); }
   else { if(tL==null) E.push("Largeur tableau manquante"); if(tH==null) E.push("Hauteur tableau manquante"); }
   if(o.pose!=="libre" && (f.L==null||f.H==null)) (tabImp?W:E).push("Cote de fabrication incomplète");
   if(cotesARecontroler(o).length) W.push(o.reprise.src==="metre"?"Cotes reprises du métré de devis → à recontrôler sur place (cases jaunes)":`Dimensions du devis signé (${o.reprise.champs["fab_force.L"]} × ${o.reprise.champs["fab_force.H"]}) mises en cote de fabrication → à recontrôler sur place (cases jaunes)`);
@@ -1845,6 +1865,9 @@ function couleurVRDepuis(o){ const c=o.couleur_ext||o.couleur_int||""; if(!c) re
 /* Volets posés sur la menuiserie (monobloc…) : tout est sur la fiche de l'ouverture → pas d'onglet ni de page « Volets roulants » pour eux (18/11/2026) */
 const vrSeparees = v => ({...v, lignes:((v&&v.lignes)||[]).filter(l=>!vrUsine(l))});
 const VR_COUL = [["couleur_tablier","Couleur tablier"],["couleur_coulisses","Couleur coulisses"],["couleur_coffre","Couleur coffre"]];
+/* 01/12/2026 (Nicolas) : coffre des monoblocs posés sur la menuiserie = BLANC en standard ; très rarement peint à la couleur (case « coffre peint ») */
+const COFFRE_STD = "Blanc";
+const couleurVRAuto = (l, c, cm) => c==="couleur_coffre" && l && l.avec_menuiserie && !l.coffre_peint ? COFFRE_STD : cm;
 /* Pose par volet (23/11/2026) : l.type_pose vide = comme l'en-tête */
 const vrPose = (l, v) => (l && l.type_pose) || (v && v.type_pose) || "";
 const vrApplique = (l,v) => /^applique/.test(vrPose(l,v)) && !vrUsine(l);
@@ -2144,6 +2167,7 @@ document.addEventListener("input", e=>{
 document.addEventListener("change", e=>{ if(e.target.matches("select[data-k],select[data-dk]")) e.target.dispatchEvent(new Event("input",{bubbles:true})); });
 
 function refreshLive(k){
+  { const m=String(k).match(/^vr\.lignes\.(\d+)\.coffre_peint$/); if(m){ const l=S.dossier.vr.lignes[+m[1]]; if(l){ const o=S.ouv||(S.dossier.ouvertures||[]).find(x=>x.id===l.ouv_id), v2=l.coffre_peint?(o?couleurVRDepuis(o):l.couleur_tablier):COFFRE_STD; l.couleur_coffre=v2; l._auto_couleur_coffre=v2; save(); try{ renderVRInline(); }catch(_){ renderDossier(); } } return; } }
   if(S.view==="ouverture" && /^ens\./.test(k)){ if(/^ens\.actif$|\.(type|vantaux)$/.test(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     const r=$("#ensRes"); if(r) r.innerHTML=dessinEnsemble(S.ouv); const ds=$("#dessin"); if(ds) ds.innerHTML=dessinMenuiserie(S.ouv); try{ majControle(); }catch(_){} save(); return; }
   if(S.view==="ouverture"){
@@ -2163,7 +2187,7 @@ function refreshLive(k){
     if(String(k).startsWith("gc.")||k==="allege") majGC();
     if(String(k).endsWith(".avec_menuiserie")){ syncVR(S.dossier); renderVRInline(); }
     if((k==="couleur_ext"||k==="couleur_int") && (couleurAPreciser(S.ouv[k]) !== !!$(`[data-k="${k}_ref"]`))){ const y=scrollY; renderOuverture(); scrollTo(0,y); }
-    if(k==="couleur_ext"||k==="couleur_int"){ const l=vrLie(S.dossier,S.ouv); if(l){ const cm=couleurVRDepuis(S.ouv); VR_COUL.forEach(([c])=>{ if(!l[c]||l[c]===l["_auto_"+c]) { l[c]=cm; l["_auto_"+c]=cm; } }); save(); renderVRInline(); } }
+    if(k==="couleur_ext"||k==="couleur_int"){ const l=vrLie(S.dossier,S.ouv); if(l){ const cm=couleurVRDepuis(S.ouv); VR_COUL.forEach(([c])=>{ const v2=couleurVRAuto(l,c,cm); if(!l[c]||l[c]===l["_auto_"+c]) { l[c]=v2; l["_auto_"+c]=v2; } }); save(); renderVRInline(); } }
     majFab(); majControle(); majVRInline(); const ds=$("#dessin"); if(ds) ds.innerHTML=dessinMenuiserie(S.ouv);
   } else if(S.view==="dossier"){ majTitre(); if(String(k).startsWith("vr.")) majVR(); if(String(k).startsWith("clim.")) majClim(k);
     if(String(k).startsWith("pt.")) majPT(k);
@@ -2677,6 +2701,7 @@ function renderOuverture(){
       ${F.sel("elarg.gauche","À gauche",listeElarg(o.gamme),(o.elarg||{}).gauche)}${F.sel("elarg.haut","En haut",listeElarg(o.gamme),(o.elarg||{}).haut)}${F.sel("elarg.droite","À droite",listeElarg(o.gamme),(o.elarg||{}).droite)}
     </div></div>`:""}</div>
 
+  ${cartePlanResa(o)}
   ${carteEnsemble(o)}
   <div class="card"><h2><span class="num">4</span>Ouvrants</h2><div class="grid g4">
     <label class="f">Répartition vantaux (G · M · D)<div class="vantaux">${["G","M","D"].map(k=>`<select data-k="vantaux.${k}">${opts(sansOB(o)?CAT.vantail.filter(x=>!/OB/.test(x)):CAT.vantail,o.vantaux[k],k)}</select>`).join("")}</div></label>
@@ -2819,7 +2844,7 @@ function renderVRInline(){
       <span class="spacer"></span><button class="btn primary" id="vrLieAdd">+ Ajouter un volet roulant</button></div>`;
     $("#vrLieAdd").onclick=()=>{ ajouterVRLie(d,o); save(); renderVRInline(); }; return; }
   const i=d.vr.lignes.indexOf(l), k=`vr.lignes.${i}`, tp=C.types_pose.find(p=>p.id===vrPose(l,v));
-  { const cm=couleurVRDepuis(o); let ch=false; VR_COUL.forEach(([c])=>{ if(!l[c] && (v[c]||cm)){ l[c]=v[c]||cm; l["_auto_"+c]=l[c]; ch=true; } }); if(ch) DB.put(d,true); }   // pré-rempli : couleur générale des volets, sinon couleur de la menuiserie
+  { const cm=couleurVRDepuis(o); let ch=false; VR_COUL.forEach(([c])=>{ if(!l[c] && (v[c]||cm)){ l[c]=couleurVRAuto(l,c,v[c]||cm); l["_auto_"+c]=l[c]; ch=true; } }); if(ch) DB.put(d,true); }   // pré-rempli : couleur générale des volets, sinon couleur de la menuiserie
   const html=`<div class="row" style="margin-bottom:10px"><h2 style="margin:0">Volet roulant de cette ouverture</h2><span id="vrInBadge"></span><span class="spacer"></span>
       <button class="btn small danger" id="vrLieDel">Retirer le volet</button></div>
     <div class="hint" style="margin-bottom:10px">Repère, quantité et cotes tableau repris de la menuiserie : <b>${esc(o.repere||"?")} · × ${esc(o.quantite)} · tableau <span id="vrInTab">${esc(coteTab(o,"L")||"?")} × ${esc(coteTab(o,"H")||"?")}</span></b>.
@@ -2828,6 +2853,7 @@ function renderVRInline(){
     ${listeVRMenuis(o.gamme)?`<div class="grid g2" style="margin-bottom:12px">${F.sel(`${k}.avec_menuiserie`,`Volet vendu avec la menuiserie ${fournisseurGamme(o.gamme)}`,listeVRMenuis(o.gamme),l.avec_menuiserie).replace('<option value="">—</option>','<option value="">Non – volet indépendant</option>')}${l.avec_menuiserie&&listeManoeuvreVR(o.gamme)?F.sel(`${k}.manoeuvre_menuis`,"Manœuvre du volet roulant",listeManoeuvreVR(o.gamme),l.manoeuvre_menuis):""}
       ${l.avec_menuiserie?`<div style="grid-column:1/-1">${F.sel(`${k}.coffre_hauteur`,"Dimensions : le coffre est-il compris dans la hauteur ?",listeCoffreVR(o.gamme),l.coffre_hauteur)}</div>`:""}</div>`:""}
     <div class="grid g3" style="margin-bottom:12px">${VR_COUL.map(([c,lab])=>{ const lst=CAT.vr.couleurs, val=l[c]||"", connu=dansListe(lst,val); return F.sel(`${k}.${c}`,lab,connu||!val?lst:[...lst,{groupe:"Couleur de la menuiserie",items:[val]}],val); }).join("")}</div>
+    ${l.avec_menuiserie?`<div class="checks" style="margin:-4px 0 12px">${F.chk(`${k}.coffre_peint`,"Coffre peint à la couleur de la menuiserie (option, rare – sinon coffre blanc standard)",l.coffre_peint)}</div>`:""}
     <div class="grid g4">
       ${vrUsine(l)?`<div class="hint" style="grid-column:span 2;align-self:center">Fabrication : <b>cotes données par l'usine</b> (volet vendu avec la menuiserie), rien à saisir.</div>`:`<label class="f">Fabrication – largeur <span class="fabhint" id="vrInFl"></span><input data-k="${k}.fab_l" inputmode="decimal" value="${esc(l.fab_l)}">${btnPlusVR(l,d.vr,i,"L")}</label>
       <label class="f">Fabrication – hauteur <span class="fabhint" id="vrInFh"></span><input data-k="${k}.fab_h" inputmode="decimal" value="${esc(l.fab_h)}">${btnPlusVR(l,d.vr,i,"H")}</label>`}
@@ -8174,7 +8200,7 @@ function construireImpression0(d){
       </div><div>
       ${modeleDe(o)?`<div class="pmod">${imgModele(modeleDe(o),o.gamme)}<b>${esc(modeleDe(o).nom)}</b></div>`:""}
       <table class="pt">${row([["Type de pose",libellePose(o)],["Quantité",o.quantite],["Produit et gamme",o.gamme],["Profil / essence",[o.profil,o.essence].filter(Boolean).join(" – ")],["Couleur int.",texteCouleur(o,"int")],["Couleur ext.",texteCouleur(o,"ext")],["Dormant / aile",[o.dormant_aile, aileRecouvrement(o)&&o.delignage?"délignage : "+o.delignage.toLowerCase():""].filter(Boolean).join(" – ")],
-        ["Dépose",[o.pas_depose&&"PAS DE DÉPOSE (aucune menuiserie à déposer)",o.deligner&&"Déligner les cochonnets",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil/appui"].filter(Boolean)],
+        ["Ouverture",creationOuv(o)?`CRÉATION / MODIFICATION D'OUVERTURE – cotes de fabrication seules${planAFournir(o)?` · plan de réservation ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`:""}`:""],["Dépose",[o.pas_depose&&"PAS DE DÉPOSE (aucune menuiserie à déposer)",o.deligner&&"Déligner les cochonnets",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil/appui"].filter(Boolean)],
         ["Vantaux G·M·D",[o.vantaux.G,o.vantaux.M,o.vantaux.D].some(Boolean)?[o.vantaux.G,o.vantaux.M,o.vantaux.D].map(x=>x||"–").join(" · "):""],["Sens vue intérieure",sensInterieur(o)],["Sens vue extérieure",sensExterieurPDF(o)],["Oculus vitré",texteOculus(o)],["Cintre",texteCintre(o)],["Vitrage",[o.vitrage,o.teinte,o.clair_voulu&&"clair à la demande du client",o.intercalaire&&"intercalaire "+o.intercalaire].filter(Boolean).join(" – ")],["Petits bois",textePB(o)],
         ["Appui bas",o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&"ENCASTRÉ 4 cm (+40 mm compris dans la hauteur de fabrication)"].filter(Boolean)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",[o.sb&&o.sb+" mm",o.sb_type].filter(Boolean).join(" – ")],["Poignée",[o.poignee,o.poignee_modele].filter(Boolean).join(" – ")],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",sansGV(o)?"":o.gv],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([

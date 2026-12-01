@@ -1617,7 +1617,13 @@ function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens, c=ensCalc
 }
 { const _co=controleOuverture; controleOuverture=function(o,d=S.dossier){ const r=_co(o,d); if(!ensActif(o)) return r;
   const hors=/^(Modèle de menuiserie non choisi|Répartition des vantaux non renseignée|Plusieurs vantaux mais pas d'ouvrant principal|Le modèle a \d+ vantail)/;   // l'ensemble remplace modèle et vantaux
-  r.E=r.E.filter(x=>!hors.test(x)); r.W=r.W.filter(x=>!hors.test(x)); controleEnsemble(o,r.E,r.W); return r; }; }
+  const maxi=/^(Largeur|Hauteur) \d+ > maximum \d+ du fournisseur/;   // 01/12 (Nicolas) : en ensemble, le maxi fournisseur se contrôle sur la porte seule, pas sur tout l'ensemble
+  r.E=r.E.filter(x=>!hors.test(x)&&!maxi.test(x)); r.W=r.W.filter(x=>!hors.test(x)&&!maxi.test(x)); controleEnsemble(o,r.E,r.W);
+  const md=modeleDe(o), c=ensCalc(o);
+  if(md && md.famille==="porte") o.ens.parties.forEach((p,i)=>{ if(!/Porte /.test(p.type)) return; const Lp=c.lar[i], Hp=c.Hp;
+    if(md.lmax && Lp!=null && Lp>md.lmax) r.E.push(`Ensemble composé : ${p.type.toLowerCase()} (partie ${i+1}) ${Lp} > largeur maxi ${md.lmax} du fournisseur (${md.nom})`);
+    if(md.hmax && Hp!=null && Hp>md.hmax) r.E.push(`Ensemble composé : ${p.type.toLowerCase()} (partie ${i+1}) hauteur ${Hp} > maxi ${md.hmax} du fournisseur (${md.nom})`); });
+  return r; }; }
 document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("[data-ensadd],[data-ensdel],[data-ensg],[data-ensd],[data-enspret],[data-ensfixe]"); if(!b||!S.ouv) return; const e=S.ouv.ens||(S.ouv.ens=ENS_VIDE()), P=e.parties;
   /* porte du modèle choisi (bloc 1) : habitat / lourde, 1 ou 2 vantaux, tiercés */
   const md=modeleDe(S.ouv), nm=(md&&md.nom)||"", typePorte=/lourde/i.test(nm)?"Porte lourde":"Porte habitat", vPorte=/tierc/i.test(nm)?"Tiercés":/2 vantaux/i.test(nm)?"2":"1";

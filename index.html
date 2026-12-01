@@ -4532,6 +4532,19 @@ const vbCouleurTexte = v => [v.couleur, vbRalAPreciser(v.couleur)&&v.couleur_ral
 const VB_TYPE_DIM = ["Dimensions tableau sans feuillure","Dimensions fond de feuillure"];
 const VB_MAX = { "Volet battant PVC plein (2400 × 3580)":[2400,3580], "Volet battant PVC à cadre soudé":[2400,3580], "Volet battant bois plein":[2400,3580], "Volet battant ALU plein (2400 × 3000)":[2400,3000] };
 const nouveauVB = () => ({ matiere:"", type:"", couleur:"", essence:"", gonds:"", barre:"", ferrage:"", lame:"", pose:"", arrets:false, arret_type:"", manutention:"", type_dim:VB_TYPE_DIM[0], lignes:[], photos:[] });
+/* 01/12/2026 (Nicolas) : volets battants – la flèche du cintre se calcule toute seule = hauteur tableau − naissance du cintre.
+   Si on tape la flèche à la main, on la garde (l.cintre_f_auto=false) ; si on la vide, le calcul reprend. */
+function vbFlecheAuto(l){ const H=num(l.H), n=num(l.cintre_n);
+  if(l.cintre_f!=="" && !l.cintre_f_auto) return false;   // flèche tapée à la main (ou ancien métré) : on n'y touche pas
+  const f = H!=null && n!=null && H>n ? String(Math.round(H-n)) : "";
+  if(f===l.cintre_f) return false;
+  l.cintre_f=f; l.cintre_f_auto=f!==""; return true; }
+document.addEventListener("input", ev=>{ const k=(ev.target&&ev.target.dataset&&ev.target.dataset.k)||"", m=k.match(/^vb\.lignes\.(\d+)\.(H|cintre_n|cintre_f)$/); if(!m) return;
+  setTimeout(()=>{ const d=S.dossier, l=d&&d.vb&&d.vb.lignes[+m[1]]; if(!l) return;
+    if(m[2]==="cintre_f"){ l.cintre_f_auto = l.cintre_f===""; return; }   // vidée : le calcul reprendra (en quittant la case ou en changeant une cote)
+    if(vbFlecheAuto(l)){ const e=document.querySelector(`[data-k="vb.lignes.${m[1]}.cintre_f"]`); if(e && e!==ev.target) e.value=l.cintre_f; save(); } },0); });
+document.addEventListener("change", ev=>{ const k=(ev.target&&ev.target.dataset&&ev.target.dataset.k)||"", m=k.match(/^vb\.lignes\.(\d+)\.cintre_f$/); if(!m) return;
+  setTimeout(()=>{ const d=S.dossier, l=d&&d.vb&&d.vb.lignes[+m[1]]; if(l && l.cintre_f==="" && vbFlecheAuto(l)){ ev.target.value=l.cintre_f; save(); } },0); });
 const nouvelleLigneVB = () => ({ id:uid(), repere:"", qte:"1", vantaux:"2 vantaux égaux", L:"", H:"", f_l:"", f_p:"", f_cotes:"", cintre_n:"", cintre_f:"", allege:"", sens_g:false, sens_d:false, espagnolette:"", options:[], obs:"",
   g:{A_g:"",A_d:"",B_g:"",B_d:"",C_g:"",C_d:"",D_g:"",D_d:"",R_g:"",R_d:"",gond:"",obs:""} });
 const aVB = d => !!(d.vb && (d.vb.lignes.length || d.vb.type));
@@ -4759,7 +4772,7 @@ function renderVB(t){
         ${F.numb(k+"L","Tableau – largeur (mm)",l.L)}${F.numb(k+"H","Tableau – hauteur (mm)",l.H)}${F.numb(k+"allege","Hauteur d'allège (mm)",l.allege)}
         <div class="checks" style="align-self:end"><span class="hint" style="width:100%">Espagnolette sur l'ouvrant (vue int.)</span>${F.chk(k+"sens_g","Gauche",l.sens_g)}${F.chk(k+"sens_d","Droite",l.sens_d)}</div>
         <label class="f vb-fh"><span>Feuillure – largeur <span class="vb-fl">⟷</span> (mm)</span><input data-k="${k}f_l" inputmode="decimal" value="${esc(l.f_l)}" placeholder="⟷"></label><label class="f vb-fv"><span>Feuillure – profondeur <span class="vb-fl">↕</span> (mm)</span><input data-k="${k}f_p" inputmode="decimal" value="${esc(l.f_p)}" placeholder="↕"></label>${F.sel(k+"f_cotes","Feuillure – côtés",l.f_cotes&&!VB_FEUILLURES.includes(l.f_cotes)?[l.f_cotes,...VB_FEUILLURES]:VB_FEUILLURES,l.f_cotes)}<div></div>
-        ${F.numb(k+"cintre_n","Naissance du cintre (mm)",l.cintre_n)}${F.numb(k+"cintre_f","Valeur de la flèche (mm)",l.cintre_f)}<div style="grid-column:span 2">${F.sel(k+"espagnolette","Espagnolette",C.espagnolette||[],l.espagnolette)}</div>
+        ${F.numb(k+"cintre_n","Naissance du cintre (mm)",l.cintre_n)}${F.numb(k+"cintre_f","Valeur de la flèche (mm) – auto : hauteur − naissance",l.cintre_f)}<div style="grid-column:span 2">${F.sel(k+"espagnolette","Espagnolette",C.espagnolette||[],l.espagnolette)}</div>
       </div>
       <div class="grid g4 vb-poseL" style="margin-top:8px"><div style="grid-column:span 2">${vbSelDef(k+"pose","Pose de ce volet",VB_POSES,l.pose||"",v.pose)}</div>${F.sel(k+"gonds","Gonds de ce volet",C.gonds||[],l.gonds||"")}${F.sel(k+"sg","Sur gonds existants",["Non","Oui"],l.sg||"")}${F.sel(k+"arret","Arrêts de vent",[...new Set([...(C.arrets||[]).filter(x=>!/^sans/i.test(x)),"Sans arrêts",...(l.arret&&!(C.arrets||[]).includes(l.arret)?[l.arret]:[])])],l.arret||"")}${vbSelDef(k+"type_dim","Type de dimensions",VB_TYPE_DIM,l.type_dim||"",v.type_dim===VB_TYPE_DIM[1]?"fond de feuillure":"tableau")}</div>
       <div class="hint" style="margin:8px 0 4px">Options</div>${F.multi(k+"options",VB_OPTIONS,l.options)}

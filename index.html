@@ -4750,6 +4750,15 @@ function marquerJaunesDevis(){ const d=S.dossier; if(!d) return;
 (()=>{ let t=null; const obs=new MutationObserver(()=>{ clearTimeout(t); t=setTimeout(()=>{ try{ marquerJaunesDevis(); }catch(e){ console.warn("jaunes devis",e); } },150); });
   const go=()=>{ obs.observe(document.querySelector("main")||document.body,{childList:true,subtree:true}); };
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",go); else go(); })();
+/* 01/12/2026 (Nicolas) : repérer les vitrages SP10 dans les listes (affichage seulement : la valeur enregistrée ne change pas).
+   SP10 = SP510 = feuilleté 44.6 (2 verres de 4 mm + 6 films PVB), retardateur d'effraction classe P5A (EN 356). */
+const SP10_RE = /44[.,]\s?6|\bSP\s?-?\s?510\b|\bP5A\b/i;
+function marquerSP10(){
+  document.querySelectorAll('select[data-k*="vitrage"] option, select[data-k*="vitr"] option').forEach(op=>{
+    if(op.dataset.sp10 || !op.value) return; op.dataset.sp10="1";
+    const v=op.value; if(SP10_RE.test(v) && !/\bSP\s?10\b/i.test(v)){ op.setAttribute("value",v); op.textContent = op.textContent+" (SP10)"; } });
+}
+(()=>{ let t=null; new MutationObserver(()=>{ clearTimeout(t); t=setTimeout(()=>{ try{ marquerSP10(); }catch(e){} },100); }).observe(document.getElementById("app")||document.body,{childList:true,subtree:true}); })();
 function attacherAideCouleur(){
   document.querySelectorAll("main [data-k]").forEach(el=>{ const k=el.dataset.k||""; if(el.dataset.aideCoul || !/(couleur|coloris|teinte|^coul_)|(^|_)ral$/i.test(k.split(".").pop()) || AIDE_COUL_EXCLU.test(k)) return;
     if(!(el.tagName==="SELECT" || (el.tagName==="INPUT" && (el.type==="text"||!el.type||el.type==="search")))) return;

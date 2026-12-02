@@ -803,6 +803,9 @@ html.resa-open{overflow:hidden}
 .sq{border-left:4px solid #dc2626}.sq-card{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--sc);border-radius:10px;margin-bottom:8px}.sq-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sq-h select{margin-left:auto;font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit}
 .sq-b{display:flex;gap:6px;flex-wrap:wrap}.sq-f{display:grid;gap:10px;padding:12px;border-radius:10px;background:color-mix(in srgb,#dc2626 6%,var(--panel));border:1px dashed color-mix(in srgb,#dc2626 40%,var(--line))}.sq-f label{display:grid;gap:4px}.sq-f textarea,.sq-f input:not([type=checkbox]):not([type=radio]),.sq-f select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;min-width:0}
 .sq-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.sq-row>label{flex:1;min-width:130px}.sq-f label.sq-ck{display:flex;gap:8px;align-items:center}.sq-ck input{width:18px;height:18px}#sqrdv{display:grid;gap:8px}#sqrdv[hidden]{display:none}
+.cvq-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.cvq-bar .eyebrow{margin-right:4px}.cvq-more{position:relative}.cvq-more>summary{list-style:none;cursor:pointer}.cvq-more>summary::-webkit-details-marker{display:none}
+.cvq-menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px -12px rgba(0,0,0,.35);min-width:180px}
+.cvq-p{display:grid;gap:10px;border-left:4px solid var(--accent)}.cvq-p textarea,.cvq-p input[type=text],.cvq-p input[type=date],.cvq-p select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;min-width:0}.cvq-p label{display:grid;gap:4px}.cvq-p label.sq-ck,.cvq-p .rdvlieu label{display:flex}
 .tri-set{display:grid;gap:10px;padding:4px 16px 16px}.tri-set label{display:grid;gap:4px}.tri-set label.tri-ck{display:flex}.tri-base{font-size:.85rem;color:var(--muted);line-height:1.5}
 .mlist{display:grid}.mrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px;border-top:1px solid var(--line);align-items:start}
 .mrow.unread .msub{font-weight:800}.mav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--mc,#64748b);font-size:1rem}
@@ -4064,7 +4067,7 @@ function mailChanges0(){
   const since = sinceInfo(), byId = new Map(rows.map(r => [r.id, r])), out = [];
   Object.entries(suivi).forEach(([id, s]) => {
     const ev = [];
-    (s.log || []).forEach(e => { if (evAfter(e, since)) ev.push({ ts: evTs(e), d: e.d, txt: logLine(e.t) }); });
+    (s.log || []).forEach(e => { if (!e.priv && evAfter(e, since)) ev.push({ ts: evTs(e), d: e.d, txt: logLine(e.t) }); });
     (s.relances || []).forEach(e => { if (evAfter(e, since)) ev.push({ ts: evTs(e), d: e.d, txt: "Relancé par " + modeTxt(e.mode) + (e.t ? " : " + e.t : "") }); });
     ((s.paie || {}).rel || []).forEach(e => { if (evAfter(e, since)) ev.push({ kind: "paie", ts: evTs(e), d: e.d, txt: "Relance paiement (" + ({ tel: "appel", mess: "messagerie, message laissé", sms: "SMS", mail: "mail" }[e.mode] || e.mode) + ")" + ([e.res, e.prevu ? "paiement prévu le " + fd(e.prevu) : "", e.moyen ? "par " + e.moyen.toLowerCase() : "", e.note].filter(Boolean).length ? " : " + [e.res, e.prevu ? "paiement prévu le " + fd(e.prevu) : "", e.moyen ? "par " + e.moyen.toLowerCase() : "", e.note].filter(Boolean).join(" · ") : "") }); });
     ((s.paie || {}).hist || []).forEach(e => { if (evAfter(e, since)) ev.push({ kind: "paie", ts: evTs(e), d: e.d, txt: e.t }); });
@@ -4601,6 +4604,65 @@ function wireSavQuick(r){ const el = $("#cvsav"); if (!el) return;
   agWire($("#sqrdv"), $("#sqd"));
   const sv = $("#sqsave"); if (sv) sv.onclick = () => { sv.disabled = true; savQuickSave(r).finally(() => { sv.disabled = false; }); };
   const cc = $("#sqcancel"); if (cc) cc.onclick = () => { cvSav = null; cvSavDraft = null; renderCv(); }; }
+/* ===== Actions rapides de la Fiche client : RDV, note d'appel, relance faite, tâche, paiement, SAV ===== */
+let cvQ = null;   // { rid, k }
+const CVQ = { rdv: "📅 RDV", note: "📞 Note d'appel", rel: "🔁 Relance faite", tache: "✅ Tâche", pay: "💶 Paiement", sav: "🛠️ SAV" };
+function cvqOrder(r){ const hasV = (r.vente || []).some(v => !v.ann); let unpaid = false; try { unpaid = payItems().some(x => x.r.id === r.id); } catch(_){}
+  if (!hasV) return [["rdv", "rel", "note", "tache"], ["sav", "pay"]];
+  if (unpaid) return [["pay", "sav", "rdv", "note"], ["rel", "tache"]];
+  const fin = (r.vente || []).every(v => v.ann || v.et === "solde"); if (fin) return [["sav", "rdv", "note"], ["tache", "pay", "rel"]];
+  return [["rdv", "note", "tache", "sav"], ["pay", "rel"]]; }
+function cvqBar(r){ const [M, X] = cvqOrder(r), on = k => !!(k === "sav" ? cvSav === r.id : cvQ && cvQ.rid === r.id && cvQ.k === k);
+  const b = k => `<button class="btn sm cvq-b ${on(k) ? "pri" : ""}" type="button" data-cvq="${k}" aria-pressed="${on(k)}">${CVQ[k]}</button>`;
+  return `<div class="cvq-bar"><span class="eyebrow">Le client appelle ?</span>${M.map(b).join("")}<details class="cvq-more"><summary class="btn sm" aria-label="Autres actions">⋯</summary><div class="cvq-menu">${X.map(b).join("")}</div></details></div>`; }
+function cvqPanel(r){ if (!cvQ || cvQ.rid !== r.id) return ""; const k = cvQ.k, t = iso(today()), close = `<button class="btn" type="button" data-cvqx>Fermer</button>`;
+  const clem = (id, on) => `<label class="sq-ck"><input type="checkbox" id="${id}" ${on ? "checked" : ""}> Prévenir Clémence (dans son mail)</label>`;
+  let h = "";
+  if (k === "rdv") { const rvc = myRdv(r), rvF = rvc && rvc.d >= t ? rvc : null;
+    h = rdvFormHtml(r, rvF, rvF ? "Rendez-vous à venir : le modifier" : "Nouveau rendez-vous · RDV " + rdvNum(r), true).replace('id="agday"', 'id="agday" data-agday').replace('id="agol"', 'id="agol" data-agol') + `<div class="sq-b">${close}</div>`; }
+  if (k === "rdvok") { const rv = myRdv(r) || {}; h = `<b>✓ Rendez-vous du ${esc(rdvLabel(rv))} enregistré${rdvMag(rv) ? " " + esc(rdvMagTxt(rv)) : ""}</b><div class="sq-b"><button class="btn pri" type="button" data-cvqconf>💬 Envoyer la confirmation par SMS</button>${close}</div>`; }
+  if (k === "note") h = `<b>📞 Ce que le client vient de dire</b><textarea id="cvqn" rows="3" placeholder="Ex. : il réfléchit, rappeler après les fêtes"></textarea>
+      <div class="sq-row"><label>Prochaine action<select id="cvqa"><option value="">Aucune</option><option>Rappeler le client</option><option>Relancer le devis</option><option>Envoyer un document</option><option>Autre</option></select></label><label>Pour le<input type="date" id="cvqd" value="${esc(workDays(t, 2))}"></label></div>
+      ${clem("cvqc", true)}<div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer la note</button>${close}</div>`;
+  if (k === "rel") h = `<b>🔁 Relance faite</b><div class="rdvlieu"><span class="sub">Comment ?</span>${[["tel", "📞 Téléphone"], ["mess", "📵 Répondeur"], ["sms", "💬 SMS"], ["mail", "✉️ Mail"]].map(([v, l], i) => `<label><input type="radio" name="cvqm" value="${v}" ${i ? "" : "checked"}> ${l}</label>`).join("")}</div>
+      <div class="sq-row"><label>Relancé le<input type="date" id="cvqrd" value="${esc(t)}" max="${esc(t)}"></label><label>Prochaine relance le<input type="date" id="cvqnx" value="${esc(addDays(t, RELANCE_J))}"></label></div>
+      <label>Ce qu'il a répondu<input type="text" id="cvqrt" placeholder="Ex. : attend un 2e devis, rappeler semaine prochaine"></label>
+      <div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer la relance</button>${close}</div>`;
+  if (k === "tache") h = `<b>✅ Nouvelle tâche</b><input type="text" id="cvqtn" placeholder="Ex. : commander la pièce, envoyer le plan à l'architecte"><div class="sq-row"><label>Pour le<input type="date" id="cvqtd" value="${esc(workDays(t, 2))}"></label></div>
+      ${clem("cvqtc", false)}<div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Ajouter la tâche</button>${close}</div>`;
+  if (k === "pay") h = `<b>💶 Paiement</b><div class="rdvlieu"><label><input type="radio" name="cvqp" value="promesse" checked> 🗓️ Il paiera le…</label><label><input type="radio" name="cvqp" value="recu"> ✓ Paiement reçu</label><label><input type="radio" name="cvqp" value="attente"> ⏳ Il attend quelque chose avant de payer</label></div>
+      <div class="sq-row"><label>Date<input type="date" id="cvqpd" value="${esc(workDays(t, 5))}"></label><label>Moyen<select id="cvqpm"><option value="">—</option><option>Chèque</option><option>Virement</option><option>Carte</option><option>Espèces</option></select></label></div>
+      <label>Précision<input type="text" id="cvqpt" placeholder="Ex. : solde après le réglage du volet"></label>
+      ${clem("cvqpc", true)}<div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer</button>${close}</div>`;
+  return `<section class="cv-card cv-wide cvq-p" id="cvqp">${h}</section>`; }
+async function cvqLog(r, txt, priv, extra){ const cur = suivi[r.id] || {}, now = new Date().toISOString(), next = Object.assign({}, cur, extra || {}, { client: r.client, updated: now, log: (cur.log || []).concat([Object.assign({ d: iso(today()), at: now, t: txt }, priv ? { priv: true } : {})]) });
+  await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; }
+async function cvqSave(r){ if (!db || !canWrite) return toast("Enregistrement impossible dans cette vue"); const k = cvQ.k, V = {};
+  document.querySelectorAll("#cvqp input, #cvqp select, #cvqp textarea").forEach(e => { if (e.id) V[e.id] = e.type === "checkbox" ? e.checked : e.value; else if (e.type === "radio" && e.checked) V["radio:" + e.name] = e.value; });   // tout lire avant le 1er enregistrement (la fiche se redessine ensuite)
+  const g = id => String(V[id] || "").trim(), ck = id => !!V[id];
+  try {
+    if (k === "note") { const n = g("cvqn"), a = g("cvqa"); if (!n && !a) return toast("Écris ce que le client a dit");
+      await cvqLog(r, "Appel : " + (n || a), !ck("cvqc")); if (a) await tAdd({ rid: r.id, client: r.client, type: "autre", note: a + (n ? " – " + n : ""), due: g("cvqd"), clem: ck("cvqc"), from: "appel" }); toast("Note d'appel enregistrée" + (a ? " · tâche « " + a + " » créée" : "")); }
+    if (k === "rel") { const d = g("cvqrd") || iso(today()), mode = V["radio:cvqm"] || "tel", t = g("cvqrt"), nx = g("cvqnx");
+      const cur = suivi[r.id] || {}, next = Object.assign({}, cur, { relances: (cur.relances || []).concat([{ d, mode, t, at: new Date().toISOString() }]), client: r.client, updated: new Date().toISOString() });
+      next.next = nx || addDays(d, RELANCE_J); await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast("Relance du " + fd(d) + " par " + modeTxt(mode) + " enregistrée · prochaine le " + fd(next.next)); }
+    if (k === "tache") { const n = g("cvqtn"); if (!n) return toast("Écris la tâche"); await tAdd({ rid: r.id, client: r.client, type: "autre", note: n, due: g("cvqtd"), clem: ck("cvqtc"), from: "fiche" }); toast("Tâche ajoutée pour le " + fd(g("cvqtd") || iso(today()))); }
+    if (k === "pay") { const v = V["radio:cvqp"] || "promesse", d = g("cvqpd"), m = g("cvqpm"), t = g("cvqpt");
+      const lbl = v === "recu" ? "Paiement reçu" + (d ? " le " + fd(d) : "") : v === "attente" ? "Paiement en attente" + (t ? " : " + t : "") : "Promesse de paiement" + (d ? " pour le " + fd(d) : "");
+      await payLog(r, { mode: "tel", res: "", prevu: v === "promesse" ? d : "", moyen: m, note: [lbl, t].filter(Boolean).join(" · ") });
+      await cvqLog(r, lbl + (m ? " (" + m.toLowerCase() + ")" : "") + (t && v !== "attente" ? " · " + t : ""), !ck("cvqpc")); }
+    cvQ = null; renderAll();
+  } catch(e){ toast("Pas enregistré, réessaie"); } }
+function wireCvq(r){ const el = $("#cvres") || document; document.querySelectorAll("[data-cvq]").forEach(b => b.onclick = () => { const k = b.dataset.cvq; const det = b.closest("details"); if (det) det.open = false;
+    if (k === "sav") { cvQ = null; cvSav = cvSav === r.id ? null : r.id; cvSavDraft = { rid: r.id }; renderCv(); setTimeout(() => { const p = $("#sqpb"); if (p) { p.scrollIntoView({ block: "center" }); p.focus(); } }, 40); return; }
+    cvSav = null; cvQ = cvQ && cvQ.rid === r.id && cvQ.k === k ? null : { rid: r.id, k }; renderCv(); setTimeout(() => { const p = $("#cvqp"); if (p) { p.scrollIntoView({ block: "nearest", behavior: "smooth" }); const i = p.querySelector("textarea,input[type=text],#rdvd"); if (i) i.focus(); } }, 40); });
+  const p = $("#cvqp"); if (!p) return;
+  p.querySelectorAll("[data-cvqx]").forEach(b => b.onclick = () => { cvQ = null; renderCv(); });
+  const sv = p.querySelector("[data-cvqsave]"); if (sv) sv.onclick = () => { sv.disabled = true; cvqSave(r).finally(() => { sv.disabled = false; }); };
+  const cf = p.querySelector("[data-cvqconf]"); if (cf) cf.onclick = () => { cvQ = null; smsFor = r.id; smsTpl = "confirm"; smsTo = null; openDossier(r.id); };
+  if (cvQ.k === "rdv") { agWire(p, p.querySelector("#rdvd")); const ty = p.querySelector("#rdvtype"), du = p.querySelector("#rdvdur"); if (ty && du) { const setD = () => { const v = RT[ty.value] && RT[ty.value].dur; if (v && [...du.options].some(o => +o.value === v)) du.value = String(v); }; ty.addEventListener("change", setD); if (!(myRdv(r) && myRdv(r).d >= iso(today()))) setD(); }
+    const rs = p.querySelector("#rdvsave"); if (rs) rs.onclick = async () => { rs.disabled = true; await saveRdv(r, false); rs.disabled = false; const rv = myRdv(r); if (rv && rv.d >= iso(today())) { cvQ = { rid: r.id, k: "rdvok" }; renderCv(); } };
+    const rd = p.querySelector("#rdvdel"); if (rd) rd.onclick = async () => { await saveRdv(r, true); cvQ = null; renderCv(); }; } }
 function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel && rows.find(x => x.id === cvSel); if (!r) { el.innerHTML = ""; return; }
   const s = suivi[r.id] || {}, st = status(r), V = (r.vente || []).filter(v => !v.ann), rv = rdvCur(r) || myRdv(r), T = tOf(r).sort((a, b) => String(a.done ? "z" : a.due).localeCompare(String(b.done ? "z" : b.due)));
   const SV = Object.entries(csav).filter(([, v]) => v && v.rid === r.id).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
@@ -4611,7 +4673,7 @@ function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel &
   const docs = [].concat((r.pdf_devis || []).map(p => ["Devis", p]), (r.pdf_metres || []).map(p => ["Métré", p]), (r.pdf_cde || []).map(p => ["Signé / commande", p]), (r.pdf_mdef || []).map(p => ["Métré définitif", p])).sort((a, b) => String(b[1][2] || "").localeCompare(String(a[1][2] || ""))).slice(0, 12);
   const HEAD = `<div class="cv-head"><div style="min-width:0"><span class="eyebrow">${esc(r.lieu || "")}${r.fic ? " · premier contact le " + fd(r.fic) + "/" + yOf(r) : ""}${r.src ? " · " + esc(r.src) : ""}</span><h2>${esc(r.client)}</h2>
       <div class="cv-pills"><span class="pill ${ST[st].c}">${ST[st].l}</span>${nextPill(r)}</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${tl2(r.tel)}${mailOf(r) ? `<a class="btn sm" href="${esc(outlookHref([mailOf(r)], [], "", "Bonjour,\n\n\n" + SIGN))}">✉ Écrire</a>` : ""}<button class="btn sm" type="button" id="cvsavb" style="border-color:#dc2626;color:#b91c1c">🛠️ SAV</button><button class="btn sm" type="button" data-id="${esc(r.id)}">Ouvrir la fiche complète</button><button class="btn sm" type="button" id="cvord">${cvEdit ? "✓ Terminé" : "⇅ Ranger les blocs"}</button></div></div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${tl2(r.tel)}${mailOf(r) ? `<a class="btn sm" href="${esc(outlookHref([mailOf(r)], [], "", "Bonjour,\n\n\n" + SIGN))}">✉ Écrire</a>` : ""}<button class="btn sm" type="button" data-id="${esc(r.id)}">Ouvrir la fiche complète</button><button class="btn sm" type="button" id="cvord">${cvEdit ? "✓ Terminé" : "⇅ Ranger les blocs"}</button></div></div>`;
   const B = {
     recap: `${recapBox(r)}`,
     chan: `${cvChantier(r)}`,
@@ -4632,7 +4694,7 @@ function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel &
   };
   const order = cvOrderNow(), hid = (cvCfg.hidden || []);
   const SQ = (cvSav === r.id || Object.values(csav).some(x => x.st !== "regle" && projGroup(r).some(g => g.id === x.rid))) ? savQuickHtml(r) : "";
-  el.innerHTML = HEAD + ctMainBanner(r) + SQ + (cvEdit ? `<div class="cv-edit-tip">Range les blocs avec ▲ ▼, masque ceux qui ne te servent pas. Ton ordre est gardé sur tous tes appareils.</div>` : "") + `<div class="cv-grid">` + order.map((k, i) => { const html = String(B[k] || "").trim(), lbl = (CV_BLOCKS.find(x => x[0] === k) || [, k])[1], off = hid.includes(k);
+  el.innerHTML = HEAD + cvqBar(r) + cvqPanel(r) + ctMainBanner(r) + SQ + (cvEdit ? `<div class="cv-edit-tip">Range les blocs avec ▲ ▼, masque ceux qui ne te servent pas. Ton ordre est gardé sur tous tes appareils.</div>` : "") + `<div class="cv-grid">` + order.map((k, i) => { const html = String(B[k] || "").trim(), lbl = (CV_BLOCKS.find(x => x[0] === k) || [, k])[1], off = hid.includes(k);
       if (!cvEdit && (off || !html)) return "";
       const bar = cvEdit ? `<div class="cv-ebar"><b>${esc(lbl)}</b><span style="flex:1"></span><button class="btn sm" type="button" data-cvmv="${k}" data-d="-1" ${i ? "" : "disabled"} aria-label="Monter">▲</button><button class="btn sm" type="button" data-cvmv="${k}" data-d="1" ${i < order.length - 1 ? "" : "disabled"} aria-label="Descendre">▼</button><button class="btn sm" type="button" data-cvwide="${k}" title="Pleine largeur ou en colonne">${cvWide(k) ? "⇥ En colonne" : "⇔ Pleine largeur"}</button><button class="btn sm" type="button" data-cvhide="${k}">${off ? "👁 Afficher" : "Masquer"}</button></div>` : "";
       return `<div class="cv-blk ${cvWide(k) ? "cv-wide" : ""} ${off ? "cv-off" : ""}" data-blk="${k}">${bar}${html || (cvEdit ? `<div class="cv-card"><span class="sub">(vide pour ce client)</span></div>` : "")}</div>`; }).join("") + `</div>`;
@@ -4643,7 +4705,7 @@ function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel &
   el.querySelectorAll("[data-cvwide]").forEach(b => b.onclick = () => { const k = b.dataset.cvwide, W = (cvCfg.wide || CV_WIDE).slice(), i = W.indexOf(k); if (i >= 0) W.splice(i, 1); else W.push(k); cvCfgSave(Object.assign({}, cvCfg, { wide: W, order: cvOrderNow() })); });
   el.querySelectorAll("[data-cvhide]").forEach(b => b.onclick = () => { const k = b.dataset.cvhide, H = (cvCfg.hidden || []).slice(), i = H.indexOf(k); if (i >= 0) H.splice(i, 1); else H.push(k); cvCfgSave(Object.assign({}, cvCfg, { hidden: H, order: cvOrderNow() })); });
   try { wireProj(r); } catch(e){ console.warn(e); }
-  try { wireSavQuick(r); const sb = $("#cvsavb"); if (sb) sb.onclick = () => { cvSav = cvSav === r.id ? null : r.id; cvSavDraft = { rid: r.id }; renderCv(); setTimeout(() => { const p = $("#sqpb"); if (p) { p.scrollIntoView({ block: "center" }); p.focus(); } }, 40); }; } catch(e){ console.warn(e); }
+  try { wireSavQuick(r); wireCvq(r); } catch(e){ console.warn(e); }
   try { wireCtFound($("#cvct"), r, x => { ctFormFor = Object.assign({ rid: r.id }, x); openDossier(r.id); }); } catch(e){ console.warn(e); }
   try { wireCvMails(r); } catch(e){ console.warn(e); }
   try { if (!(openId && document.querySelector("#drawer #cncard"))) wireCall(r); } catch(e){ console.warn(e); }

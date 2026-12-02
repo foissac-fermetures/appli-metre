@@ -2917,7 +2917,7 @@ function payRdvOf(r){ return (suivi[r.id] || {}).rdvctl || null; }
 function payRdvForm(r){ const c = payRdvOf(r), fut = c && c.d >= iso(today());
   return `<div class="pfrdv" ${fut ? "" : "hidden"}><span class="eyebrow">📅 RDV avant paiement</span>${fut ? `<span class="sub">Prévu le ${esc(fd(c.d))}${c.h ? " à " + esc(c.h.replace(":", "h")) : ""}${rdvMag(c) ? " · " + esc(rdvMagTxt(c)) : ""}${c.t ? " · " + esc(c.t) : ""}</span>` : ""}
     <div class="pfrg"><label>Jour<input type="date" class="pfrd" value="${esc(fut ? c.d : "")}"></label><label>Heure<input type="time" class="pfrh" value="${esc(fut ? c.h || "" : "")}" step="300"></label>
-      <label>Durée<select class="pfrdu">${[30, 45, 60, 90].map(n => `<option value="${n}" ${(fut ? c.dur : 30) === n ? "selected" : ""}>${n < 60 ? n + " min" : n / 60 + " h" + (n % 60 ? "30" : "")}</option>`).join("")}</select></label></div>
+      <label>Durée<select class="pfrdu">${[30, 45, 60, 90].map(n => `<option value="${n}" ${(fut ? c.dur : 30) === n ? "selected" : ""}>${n < 60 ? n + " min" : n / 60 + " h" + (n % 60 ? "30" : "")}</option>`).join("")}</select></label></div>${AG_HTML}
     <div class="rdvlieu"><span class="sub">Où ?</span><label><input type="radio" name="pfrl-${esc(r.id)}" value="" ${fut && rdvMag(c) ? "" : "checked"}> 🏠 Chez le client</label>${Object.entries(MAGS).map(([v, m]) => `<label><input type="radio" name="pfrl-${esc(r.id)}" value="${v}" ${fut && c.lieu === v ? "checked" : ""}> 🏬 ${m.l}</label>`).join("")}</div>
     <label>Motif<input type="text" class="pfrt" value="${esc(fut ? c.t || "" : "Contrôle des travaux avant paiement du solde")}"></label>
     <label class="rdvlieu"><input type="checkbox" class="pfrcal" checked> Ajouter à mon agenda Google</label>
@@ -2990,6 +2990,7 @@ function wirePayForm(box, x){
   box.querySelector(".pfmail").addEventListener("click", () => { if (!mailOf(x.r)) return; setTimeout(() => payLog(x.r, { mode: "mail", note: "mail de relance envoyé depuis Outlook" }), 300); });
   { const rb = box.querySelector(".pfrdvb"), rf = box.querySelector(".pfrdv"); if (rb && rf) rb.onclick = () => { rf.hidden = false; rf.scrollIntoView({ block: "nearest", behavior: "smooth" }); const d = rf.querySelector(".pfrd"); if (d) d.focus(); };
     const g = box.querySelector(".pfrgo"); if (g) g.onclick = () => { g.disabled = true; payRdvSave(x.r, rf); };
+    if (rf) agWire(rf, rf.querySelector(".pfrd"));
     const dl = box.querySelector(".pfrdel"); if (dl) dl.onclick = () => payRdvSave(x.r, rf, true); }
   box.querySelector(".pfsms").onclick = () => { smsFor = x.r.id; smsTpl = "paie"; openDossier(x.r.id); setTimeout(() => { const b = $("#smsbox"); if (b) { cardReveal(b); b.scrollIntoView({ block: "center" }); } }, 80); payLog(x.r, { mode: "sms", note: "SMS de relance préparé" }); };
 }
@@ -4544,6 +4545,14 @@ function wireProj(r){ const el = $("#cvproj"); if (!el) return; const M = () => 
   el.querySelectorAll("[data-pjsel]").forEach(s => s.onchange = () => mv(s.dataset.pjsel, s.value));
   el.querySelectorAll("[data-pjsg]").forEach(b => b.onclick = () => { const n = M(); n.sg = n.sg || {}; n.sg[b.dataset.r] = b.dataset.pjsg; n.ok = n.ok || {}; n.ok[b.dataset.pjsg] = 1; projSave(n); toast("Devis signé noté"); });
   el.querySelectorAll("[data-pjunsg]").forEach(b => b.onclick = () => { const n = M(); if (n.sg) delete n.sg[b.dataset.pjunsg]; projSave(n); }); }
+/* Agenda dans tous les formulaires de RDV : « Ce jour-là dans ton agenda » + bouton « Ouvrir mon agenda » à la semaine du jour choisi */
+const AG_HTML = `<div class="agday" data-agday></div><div class="agopen"><a class="btn" data-agol href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">📅 Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>`;
+function agWire(box, di){ if (!box || !di) return; const el = box.querySelector("[data-agday]"), ag = box.querySelector("[data-agol]");
+  const upd = () => { const d = di.value || iso(today()); const [y, m, dd] = d.split("-").map(Number); if (ag) ag.href = "https://calendar.google.com/calendar/r/week/" + y + "/" + m + "/" + dd;
+    if (!el) return; if (!di.value) { el.innerHTML = ""; return; }
+    if (agendaState !== "ok") { el.innerHTML = `<span class="sub">${esc(agendaMsg || "Agenda en cours de lecture…")}</span>`; return; }
+    const L = agendaDay(di.value); el.innerHTML = L.length ? `<span class="eyebrow">Ce jour-là dans ton agenda</span>${L.map(e => `<div class="agi"><b>${esc(e.h ? e.h.replace(":", "h") + (e.f ? " – " + e.f.replace(":", "h") : "") : "journée")}</b> ${esc(e.summary)}${e.lieu ? ` <span class="sub">· ${esc(e.lieu)}</span>` : ""}</div>`).join("")}` : `<span class="sub">Rien dans ton agenda ce jour-là.</span>`; };
+  di.addEventListener("change", upd); di.addEventListener("input", upd); upd(); }
 /* ===== SAV rapide depuis la Fiche client : demande + RDV SAV + Clémence + suivi ===== */
 let cvSav = null;   // id du client dont le formulaire SAV est ouvert
 const SAVQ_ST = [["nouveau", "Nouvelle demande"], ["planif", "RDV pris"], ["piece", "Pièce commandée"], ["regle", "Réglé"]];
@@ -4562,7 +4571,7 @@ function savQuickHtml(r){ const G = projGroup(r), open = cvSav === r.id, L = Obj
         <label class="sq-ck"><input type="checkbox" id="squrg" ${f.urgent ? "checked" : ""}> Urgent</label></div>
       <label>Ce qu'il y a à faire<textarea id="sqpb" rows="3" placeholder="Ex. : le volet roulant du salon ne descend plus, le moteur force">${esc(f.pb || "")}</textarea></label>`}
       <label class="sq-ck"><input type="checkbox" id="sqrdvc" ${f.sid || f.rdvOn ? "checked" : ""}> 📅 Prendre un RDV pour ce SAV</label>
-      <div id="sqrdv" ${f.sid || f.rdvOn ? "" : "hidden"}><div class="sq-row"><label>Jour<input type="date" id="sqd"></label><label>Heure<input type="time" id="sqh" step="300"></label><label>Durée<select id="sqdu">${[30, 45, 60, 90, 120].map(n => `<option value="${n}" ${n === 60 ? "selected" : ""}>${n < 60 ? n + " min" : Math.floor(n / 60) + " h" + (n % 60 ? "30" : "")}</option>`).join("")}</select></label></div>
+      <div id="sqrdv" ${f.sid || f.rdvOn ? "" : "hidden"}><div class="sq-row"><label>Jour<input type="date" id="sqd"></label><label>Heure<input type="time" id="sqh" step="300"></label><label>Durée<select id="sqdu">${[30, 45, 60, 90, 120].map(n => `<option value="${n}" ${n === 60 ? "selected" : ""}>${n < 60 ? n + " min" : Math.floor(n / 60) + " h" + (n % 60 ? "30" : "")}</option>`).join("")}</select></label></div>${AG_HTML}
         <div class="rdvlieu"><span class="sub">Où ?</span><label><input type="radio" name="sql" value="" checked> 🏠 Chez le client</label>${Object.entries(MAGS).map(([v, m]) => `<label><input type="radio" name="sql" value="${v}"> 🏬 ${m.l}</label>`).join("")}</div>
         <label class="sq-ck"><input type="checkbox" id="sqrap" ${(suivi[r.id] || {}).smsVeille ? "checked" : ""}> 📲 SMS de rappel la veille</label><label class="sq-ck"><input type="checkbox" id="sqcal" checked> Ajouter à mon agenda Google</label></div>
       ${f.sid ? "" : `<label class="sq-ck"><input type="checkbox" id="sqclem" checked> Prévenir Clémence (dans son mail)</label>`}
@@ -4589,6 +4598,7 @@ function wireSavQuick(r){ const el = $("#cvsav"); if (!el) return;
   el.querySelectorAll("[data-sqmore]").forEach(b => b.onclick = () => { csavEdit = { rid: b.dataset.rid, id: b.dataset.sqmore }; openDossier(b.dataset.rid); });
   el.querySelectorAll("[data-sqsms]").forEach(b => b.onclick = () => { const x = csav[b.dataset.sqsms]; if (!x) return; smsFor = x.rid; smsTpl = "savconf"; smsTo = null; openDossier(x.rid); });
   const rc = $("#sqrdvc"); if (rc) rc.onchange = () => { $("#sqrdv").hidden = !rc.checked; };
+  agWire($("#sqrdv"), $("#sqd"));
   const sv = $("#sqsave"); if (sv) sv.onclick = () => { sv.disabled = true; savQuickSave(r).finally(() => { sv.disabled = false; }); };
   const cc = $("#sqcancel"); if (cc) cc.onclick = () => { cvSav = null; cvSavDraft = null; renderCv(); }; }
 function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel && rows.find(x => x.id === cvSel); if (!r) { el.innerHTML = ""; return; }

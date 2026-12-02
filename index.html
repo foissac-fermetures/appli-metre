@@ -6019,7 +6019,7 @@ function majPER(k){ const v=S.dossier&&S.dossier.per; if(!v) return; const m=Str
   if(m[2]==="config"){ const c=perC(l); if(c&&c.L2f) l.L2=String(c.L2f); if(c&&c.L1p&&l.L1&&!c.L1p.includes(num(l.L1))) l.L1=""; }
   save(); const y=scrollY; renderDossier(); scrollTo(0,y); }
 
-/* ---------- Dessin : vue de dessus (poteaux, mur, lames) + vue de face (hauteur) ---------- */
+/* ---------- Dessin : vue de dessus (mur, lames) + vue de face (poteaux, hauteur) ---------- */
 function dessinPER(l, cls="pdessin"){
   const RED="#d3232f", NAVY="#1b2f5e", GR="#8a93a6", p=perP(l), c=perC(l); if(!c) return "";
   const L1=num(l.L1), L2=perL2(l), H=num(l.H), W=250, X=40, Y=40, r=(L1&&L2)?Math.max(0.3,Math.min(1,L2/L1)):0.55, Dh=Math.round(W*r);
@@ -6034,8 +6034,7 @@ function dessinPER(l, cls="pdessin"){
   /* poteaux : côté avant (et arrière si autoportant), répartis */
   const np=c.p||2, front=c.ad?np:Math.ceil(np/2), back=c.ad?0:np-front, ret=c.retrait?Math.min(Dh*0.3,(num(l.avancee)||1000)/(L2||3000)*Dh):0, Wp=c.box?W*(1-(c.box/(L1||c.L1p[0]))):W;
   const post=(x,y)=>`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="${NAVY}"/>`;
-  for(let k=0;k<front;k++){ const x=X+(front===1?Wp/2:Wp*k/(front-1)); s+=post(Math.min(Math.max(x,X+5),X+W-5), Y+Dh-5-ret); }
-  for(let k=0;k<back;k++){ const x=X+(back===1?Wp/2:Wp*k/(back-1)); s+=post(Math.min(Math.max(x,X+5),X+W-5), Y+5+(c.retrait?ret:0)); }
+  /* 02/12/2026 (Nicolas) : plus de petits carrés « poteaux » sur la vue de dessus (les poteaux restent sur la vue de face) */
   if(c.orient&&l.orient) s+=`<text x="${X+W/2}" y="${Y+Dh/2}" text-anchor="middle" font-family="Arial" font-size="10" fill="${RED}">lames ${l.orient.toLowerCase()}</text>`;
   s+=`<line x1="${X}" y1="${Y+Dh+18}" x2="${X+W}" y2="${Y+Dh+18}" stroke="${RED}"/>${pill(X+W/2,Y+Dh+18,L1!=null?"L1 "+L1:"L1 ?",false)}`;
   s+=`<line x1="${X-18}" y1="${Y}" x2="${X-18}" y2="${Y+Dh}" stroke="${RED}"/>${pill(X-18,Y+Dh/2,L2!=null?"L2 "+L2:"L2 ?",true)}`;

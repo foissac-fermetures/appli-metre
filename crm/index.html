@@ -800,6 +800,9 @@ html.resa-open{overflow:hidden}
 .rdvh{display:grid;gap:4px;margin:6px 0 10px}.rdvh-i{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--soft);font-size:.88rem}.rdvh-i.past{opacity:.75}.rdvh-i.fut{background:color-mix(in srgb,var(--c-rdv,#2563eb) 14%,var(--panel));font-weight:600}
 @media (max-width:560px){.rdvh-i{grid-template-columns:auto 1fr}}.rdvtype{display:grid;gap:4px}
 .rv-l{display:grid}.rv-i{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line)}
+.sq{border-left:4px solid #dc2626}.sq-card{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--sc);border-radius:10px;margin-bottom:8px}.sq-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sq-h select{margin-left:auto;font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit}
+.sq-b{display:flex;gap:6px;flex-wrap:wrap}.sq-f{display:grid;gap:10px;padding:12px;border-radius:10px;background:color-mix(in srgb,#dc2626 6%,var(--panel));border:1px dashed color-mix(in srgb,#dc2626 40%,var(--line))}.sq-f label{display:grid;gap:4px}.sq-f textarea,.sq-f input:not([type=checkbox]):not([type=radio]),.sq-f select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;min-width:0}
+.sq-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.sq-row>label{flex:1;min-width:130px}.sq-f label.sq-ck{display:flex;gap:8px;align-items:center}.sq-ck input{width:18px;height:18px}#sqrdv{display:grid;gap:8px}#sqrdv[hidden]{display:none}
 .tri-set{display:grid;gap:10px;padding:4px 16px 16px}.tri-set label{display:grid;gap:4px}.tri-set label.tri-ck{display:flex}.tri-base{font-size:.85rem;color:var(--muted);line-height:1.5}
 .mlist{display:grid}.mrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px;border-top:1px solid var(--line);align-items:start}
 .mrow.unread .msub{font-weight:800}.mav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--mc,#64748b);font-size:1rem}
@@ -3457,13 +3460,15 @@ function nextWork(d){ let x = addDays(d, 1); while ([0, 6].includes(new Date(x +
 function rapList(){ const t = iso(today()), lim = nextWork(t), out = [];
   Object.entries(suivi).forEach(([id, s]) => { const r = rows.find(x => x.id === id); if (!r) return;
     [["rdv", s.rdv], ["rdvctl", s.rdvctl]].forEach(([k, rv]) => { if (rv && rv.rap && rv.d > t && rv.d <= lim && rv.rapOk !== rv.d) out.push({ r, k, rv }); }); });
+  Object.entries(csav).forEach(([id, x]) => { const rv = x.rdv, r = rows.find(y => y.id === x.rid); if (r && rv && rv.rap && rv.d > t && rv.d <= lim && rv.rapOk !== rv.d && x.st !== "regle") out.push({ r, k: "sav:" + id, rv }); });
   return out.sort((a, b) => (a.rv.d + (a.rv.h || "")).localeCompare(b.rv.d + (b.rv.h || ""))); }
 function rapTxt(r, rv){ const JN = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], dd = new Date(rv.d + "T12:00:00"), dem = rv.d === addDays(iso(today()), 1);
   return "Bonjour, c'est Nicolas de Foissac Fermetures. Petit rappel : nous avons rendez-vous " + (dem ? "demain " : "") + JN[dd.getDay()] + " " + fd(rv.d) + (rv.h ? " à " + rv.h.replace(":", "h") : "") + (rdvMag(rv) ? " " + rdvMagPhrase(rv) : adrRdv(r) ? " chez vous" : "") + ". En cas d'empêchement, merci de me prévenir. À bientôt, Nicolas – Foissac Fermetures"; }
 function rapHtml(){ const L = rapList(); if (!L.length) return "";
   return `<div class="rap-box"><b>📲 SMS de rappel à envoyer</b>${L.map(x => { const to = (ctRdv(x.r) || {}).tel || x.r.tel; return `<div class="rap-it"><span style="min-width:0">${x.rv.d === addDays(iso(today()), 1) ? "Demain" : fd(x.rv.d)}${x.rv.h ? " " + esc(x.rv.h.replace(":", "h")) : ""} : RDV <button class="lnk" type="button" data-id="${esc(x.r.id)}"><b>${esc(x.r.client)}</b></button>${rdvMag(x.rv) ? " · " + esc(rdvMagTxt(x.rv)) : ""}</span>
     <span class="rap-b"><button class="btn sm pri" type="button" data-rapsms="${esc(x.r.id)}">Envoyer le SMS de rappel</button><button class="btn sm" type="button" data-rapok="${esc(x.r.id)}" data-k="${x.k}">✓ Fait</button></span></div>`; }).join("")}</div>`; }
-async function rapDone(r, k){ const cur = suivi[r.id] || {}, rv = cur[k]; if (!rv || !db || !canWrite) return; const now = new Date().toISOString(), next = Object.assign({}, cur, { updated: now });
+async function rapDone(r, k){ if (String(k).startsWith("sav:")) { const id = k.slice(4), x = csav[id]; if (x && x.rdv) await savQuickSet(id, { rdv: Object.assign({}, x.rdv, { rapOk: x.rdv.d }) }, "SMS de rappel envoyé pour le RDV SAV du " + fd(x.rdv.d)); toast("Rappel noté comme envoyé"); return; }
+  const cur = suivi[r.id] || {}, rv = cur[k]; if (!rv || !db || !canWrite) return; const now = new Date().toISOString(), next = Object.assign({}, cur, { updated: now });
   next[k] = Object.assign({}, rv, { rapOk: rv.d }); next.log = (cur.log || []).concat([{ d: iso(today()), at: now, t: "SMS de rappel envoyé pour le RDV du " + fd(rv.d) }]);
   try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast("Rappel noté comme envoyé"); renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } }
 function wireRap(el){ if (!el) return; el.querySelectorAll("[data-rapsms]").forEach(b => b.onclick = () => { const r = rows.find(x => x.id === b.dataset.rapsms); if (!r) return; smsFor = r.id; smsTpl = "veille"; smsTo = null; openDossier(r.id); });
@@ -3482,6 +3487,7 @@ function rdvList(r){ const s0 = suivi[r.id] || {}, L = [];
   (s0.rdvH || []).forEach(x => L.push(Object.assign({}, x)));
   if (s0.rdv) L.push(Object.assign({ cur: true }, s0.rdv));
   if (s0.rdvctl) L.push(Object.assign({ type: "ctrl", ctl: true }, s0.rdvctl));
+  try { savRdvList(r).filter(x => x.rid === r.id || projGroup(r).length < 2).forEach(x => L.push(x)); } catch(_){}
   if (r.r1 && !L.some(x => x.d === r.r1)) L.push({ d: r.r1, type: "premier", tab: true });
   L.sort((a, b) => (a.d + (a.h || "")).localeCompare(b.d + (b.h || "")));
   let n = 0; L.forEach(x => { x.n = ++n; if (!x.type) x.type = x.n === 1 ? "premier" : metreStage(r) && (r.vente || []).some(v => !v.ann && v.d <= x.d) ? "metre" : "suivi"; }); return L; }
@@ -3980,7 +3986,9 @@ function smsTemplates(r){
     relance: { l: "Relance du devis", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. Je reviens vers vous au sujet du devis${r.remise ? " remis le " + fd(r.remise) : " que je vous ai envoyé"}. Avez-vous pu y réfléchir ? Je reste disponible pour en parler ou l'ajuster.` + fin },
     rdv: { l: "Prise de rendez-vous", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon, suite à votre demande. Je souhaiterais passer chez vous pour voir le projet et prendre les mesures. Quelles seraient vos disponibilités ?` + fin },
     metre: { l: "Métré après signature", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. Merci pour votre commande. Je dois passer chez vous pour le métré définitif avant de lancer la fabrication. Quand seriez-vous disponible ?` + fin },
-    ...(() => { const s0 = suivi[r.id] || {}, rv0 = [s0.rdv, s0.rdvctl].find(v => v && v.d > iso(today())); return rv0 ? { veille: { l: "Rappel du RDV (la veille)", t: rapTxt(r, rv0) } } : {}; })(),
+    ...(() => { const sx = Object.values(csav).filter(x => x.rid === r.id && x.rdv && x.rdv.d >= iso(today()) && x.st !== "regle").sort((a, b) => a.rdv.d.localeCompare(b.rdv.d))[0]; if (!sx) return {}; const rv = sx.rdv;
+      return { savconf: { l: "Confirmation du RDV SAV", t: `Bonjour, c'est Nicolas de Foissac Fermetures. Je vous confirme notre rendez-vous pour le SAV (${(sx.produit || "").toLowerCase()}) le ${JOURS[pd(rv.d).getDay()]} ${rdvLabel(rv)}${rdvMag(rv) ? " " + rdvMagPhrase(rv) : adrRdv(r) ? " à l'adresse suivante : " + adrRdv(r) : " à votre domicile"}. En cas d'empêchement, merci de me prévenir. À bientôt, Nicolas – Foissac Fermetures` } }; })(),
+    ...(() => { const s0 = suivi[r.id] || {}, sx = Object.values(csav).find(x => x.rid === r.id && x.rdv && x.rdv.d > iso(today()) && x.st !== "regle"), rv0 = [s0.rdv, s0.rdvctl, sx && sx.rdv].find(v => v && v.d > iso(today())); return rv0 ? { veille: { l: "Rappel du RDV (la veille)", t: rapTxt(r, rv0) } } : {}; })(),
     rappel: { l: "Je n'ai pas pu vous joindre", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. J'ai essayé de vous joindre au sujet de votre projet. Pouvez-vous me rappeler ou me dire quand vous joindre ?` + fin },
     libre: { l: "Message libre", t: `Bonjour, c'est Nicolas de Foissac Fermetures à Gourdon. ` },
   };
@@ -3995,7 +4003,7 @@ function smsDests(r){ const L = [], seen = new Set(), add = (l, t) => { const k 
   String(r.tel || "").split(/\s*(?:\/|;|,|\bou\b|\bet\b|\n)\s*/).forEach((t, i) => add(r.client + (i ? " (2e numéro)" : ""), t));
   ctOf(r).forEach(c => add([c.lien, c.nom].filter(Boolean).join(" · ") || "Contact", c.tel)); return L; }
 function smsPick(r){ const D = smsDests(r); if (smsTo && smsTo.rid === r.id && D.some(d => d.t === smsTo.t)) return smsTo.t;
-  const c = ["confirm", "rdv", "rappel", "veille"].includes(smsTpl) ? ctRdv(r) : null; const hit = c && D.find(d => String(d.t).replace(/\D/g, "").slice(-9) === String(c.tel || "").replace(/\D/g, "").slice(-9)); return hit ? hit.t : D[0] ? D[0].t : r.tel; }
+  const c = ["confirm", "rdv", "rappel", "veille", "savconf"].includes(smsTpl) ? ctRdv(r) : null; const hit = c && D.find(d => String(d.t).replace(/\D/g, "").slice(-9) === String(c.tel || "").replace(/\D/g, "").slice(-9)); return hit ? hit.t : D[0] ? D[0].t : r.tel; }
 function smsBox(r){
   const T = smsTemplates(r); if (!T[smsTpl]) smsTpl = "relance";
   const txt = T[smsTpl].t, D = smsDests(r), to = smsPick(r);
@@ -4536,6 +4544,53 @@ function wireProj(r){ const el = $("#cvproj"); if (!el) return; const M = () => 
   el.querySelectorAll("[data-pjsel]").forEach(s => s.onchange = () => mv(s.dataset.pjsel, s.value));
   el.querySelectorAll("[data-pjsg]").forEach(b => b.onclick = () => { const n = M(); n.sg = n.sg || {}; n.sg[b.dataset.r] = b.dataset.pjsg; n.ok = n.ok || {}; n.ok[b.dataset.pjsg] = 1; projSave(n); toast("Devis signé noté"); });
   el.querySelectorAll("[data-pjunsg]").forEach(b => b.onclick = () => { const n = M(); if (n.sg) delete n.sg[b.dataset.pjunsg]; projSave(n); }); }
+/* ===== SAV rapide depuis la Fiche client : demande + RDV SAV + Clémence + suivi ===== */
+let cvSav = null;   // id du client dont le formulaire SAV est ouvert
+const SAVQ_ST = [["nouveau", "Nouvelle demande"], ["planif", "RDV pris"], ["piece", "Pièce commandée"], ["regle", "Réglé"]];
+function savRdvList(r){ const G = new Set(projGroup(r).map(x => x.id)); return Object.entries(csav).map(([id, x]) => Object.assign({ sid: id }, x)).filter(x => G.has(x.rid) && x.rdv && x.rdv.d).map(x => Object.assign({ type: "sav", sav: x.sid, t: (x.produit || "SAV") + (x.pb ? " – " + x.pb.slice(0, 40) : "") }, x.rdv)); }
+function savQuickHtml(r){ const G = projGroup(r), open = cvSav === r.id, L = Object.entries(csav).map(([id, x]) => Object.assign({ id }, x)).filter(x => G.some(g => g.id === x.rid)).sort((a, b) => (b.d || "").localeCompare(a.d || ""));
+  const act = L.filter(x => x.st !== "regle"), t = iso(today());
+  const cards = act.map(x => `<div class="sq-card" style="--sc:${csStatus(x.st).c}"><div class="sq-h"><b>🛠️ ${esc(x.produit || "SAV")}</b>${x.urgent ? `<span class="pill" style="background:#fee2e2;color:#b91c1c">urgent</span>` : ""}<select data-sqst="${esc(x.id)}" aria-label="État du SAV">${SAVQ_ST.map(([k, l]) => `<option value="${k}" ${(x.st === k || (k === "nouveau" && !SAVQ_ST.some(s => s[0] === x.st))) ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      ${x.pb ? `<div>${esc(x.pb)}</div>` : ""}<div class="sub">ouvert le ${esc(fd(x.d))}${G.length > 1 ? " · " + esc(projLbl(G.find(g => g.id === x.rid) || r, true)) : ""}${x.garantie ? " · " + esc(x.garantie === "oui" ? "sous garantie" : x.garantie === "non" ? "hors garantie" : "garantie à vérifier") : ""}${x.rdv && x.rdv.d ? " · 📅 RDV " + (x.rdv.d < t ? "passé le " : "le ") + esc(fd(x.rdv.d)) + (x.rdv.h ? " " + esc(x.rdv.h.replace(":", "h")) : "") + (rdvMag(x.rdv) ? " " + esc(rdvMagTxt(x.rdv)) : "") : ""}${x.piece ? " · pièce : " + esc(x.piece) : ""}</div>
+      <div class="sq-b"><button class="btn sm pri" type="button" data-sqok="${esc(x.id)}">✓ Réglé</button>${!(x.rdv && x.rdv.d >= t) ? `<button class="btn sm" type="button" data-sqrdv="${esc(x.id)}">📅 Prendre le RDV</button>` : `<button class="btn sm" type="button" data-sqsms="${esc(x.id)}">💬 SMS de confirmation</button>`}<button class="btn sm" type="button" data-sqmore="${esc(x.id)}" data-rid="${esc(x.rid)}">Plus de détails (pièce, fournisseur…)</button></div></div>`).join("");
+  const f = open ? (cvSavDraft || {}) : null;
+  return `<section class="cv-card cv-wide sq" style="--cc:#dc2626" id="cvsav"><h3>🛠️ SAV${act.length ? " · " + act.length + " en cours" : ""}${L.length > act.length ? ` <span class="sub">(${L.length - act.length} réglé${L.length - act.length > 1 ? "s" : ""})</span>` : ""}</h3>${cards}
+    ${open ? `<div class="sq-f"><b>${f.sid ? "RDV pour ce SAV" : "Nouvelle demande de SAV"}</b>
+      ${f.sid ? "" : `${G.length > 1 ? `<label>Chantier concerné<select id="sqrid">${G.map(g => `<option value="${esc(g.id)}" ${g.id === (f.rid || r.id) ? "selected" : ""}>${esc(projLbl(g, true))}${adrChantier(g) ? " – " + esc(adrChantier(g)) : ""}</option>`).join("")}</select></label>` : ""}
+      <div class="sq-row"><label>Produit concerné<select id="sqprod">${CSAV_PROD.map(p => `<option ${f.produit === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+        <label>Garantie<select id="sqgar"><option value="verif">À vérifier</option><option value="oui" ${f.garantie === "oui" ? "selected" : ""}>Oui</option><option value="non" ${f.garantie === "non" ? "selected" : ""}>Non</option></select></label>
+        <label class="sq-ck"><input type="checkbox" id="squrg" ${f.urgent ? "checked" : ""}> Urgent</label></div>
+      <label>Ce qu'il y a à faire<textarea id="sqpb" rows="3" placeholder="Ex. : le volet roulant du salon ne descend plus, le moteur force">${esc(f.pb || "")}</textarea></label>`}
+      <label class="sq-ck"><input type="checkbox" id="sqrdvc" ${f.sid || f.rdvOn ? "checked" : ""}> 📅 Prendre un RDV pour ce SAV</label>
+      <div id="sqrdv" ${f.sid || f.rdvOn ? "" : "hidden"}><div class="sq-row"><label>Jour<input type="date" id="sqd"></label><label>Heure<input type="time" id="sqh" step="300"></label><label>Durée<select id="sqdu">${[30, 45, 60, 90, 120].map(n => `<option value="${n}" ${n === 60 ? "selected" : ""}>${n < 60 ? n + " min" : Math.floor(n / 60) + " h" + (n % 60 ? "30" : "")}</option>`).join("")}</select></label></div>
+        <div class="rdvlieu"><span class="sub">Où ?</span><label><input type="radio" name="sql" value="" checked> 🏠 Chez le client</label>${Object.entries(MAGS).map(([v, m]) => `<label><input type="radio" name="sql" value="${v}"> 🏬 ${m.l}</label>`).join("")}</div>
+        <label class="sq-ck"><input type="checkbox" id="sqrap" ${(suivi[r.id] || {}).smsVeille ? "checked" : ""}> 📲 SMS de rappel la veille</label><label class="sq-ck"><input type="checkbox" id="sqcal" checked> Ajouter à mon agenda Google</label></div>
+      ${f.sid ? "" : `<label class="sq-ck"><input type="checkbox" id="sqclem" checked> Prévenir Clémence (dans son mail)</label>`}
+      <div class="sq-b"><button class="btn pri" type="button" id="sqsave">💾 Enregistrer${f.sid ? " le RDV" : " le SAV"}</button><button class="btn" type="button" id="sqcancel">Annuler</button></div></div>` : ""}
+  </section>`; }
+let cvSavDraft = null;
+async function savQuickSave(r){ if (!db || !canWrite) return toast("Enregistrement impossible dans cette vue"); const q = id => $("#" + id), now = new Date().toISOString(), d0 = iso(today()), f = cvSavDraft || {};
+  let id = f.sid, v;
+  if (!id) { const pb = (q("sqpb").value || "").trim(); if (!pb) return toast("Écris ce qu'il y a à faire"); const rid = q("sqrid") ? q("sqrid").value : r.id, rr = rows.find(x => x.id === rid) || r;
+    id = "s" + Date.now().toString(36); v = { rid, client: rr.client, d: d0, st: "nouveau", produit: q("sqprod").value, garantie: q("sqgar").value === "verif" ? "" : q("sqgar").value, urgent: q("squrg").checked, pb, clem: q("sqclem").checked, updated: now, ud: d0, at: now, hist: [{ d: d0, at: now, t: "SAV ouvert : " + q("sqprod").value + " – " + pb }] }; }
+  else v = Object.assign({}, csav[id], { updated: now, ud: d0 });
+  const rr = rows.find(x => x.id === v.rid) || r; let msg = "";
+  if (q("sqrdvc").checked) { const d = q("sqd").value; if (!d) return toast("Choisis le jour du RDV SAV"); const lq = document.querySelector('input[name="sql"]:checked'), rv = { d, h: q("sqh").value, dur: +q("sqdu").value || 60, type: "sav", t: v.produit + (v.pb ? " – " + v.pb.slice(0, 60) : "") };
+    if (lq && MAGS[lq.value]) rv.lieu = lq.value; if (q("sqrap").checked) rv.rap = true;
+    v.rdv = rv; v.st = v.st === "nouveau" ? "planif" : v.st; v.inter = d; v.hist = (v.hist || []).concat([{ d: d0, at: now, t: "RDV SAV fixé au " + rdvLabel(rv) + (rdvMag(rv) ? " " + rdvMagTxt(rv) : "") }]);
+    if (q("sqcal").checked) { try { const b = evBody(rr, rv); b.summary = "RDV SAV · " + rr.client + " – " + (v.produit || "") + (rdvMag(rv) ? " (" + rdvMagTxt(rv) + ")" : ""); b.description = "SAV : " + (v.pb || "") + "\n" + b.description; const p = await agendaCall("create_event", b); rv.ev = evId(p) || ""; msg = " et ajouté à ton agenda"; } catch(e){ msg = " · agenda : " + agendaErr(e); } } }
+  try { await db.collection("sav").doc(id).set(v); csav[id] = v; cvSav = null; cvSavDraft = null; toast((f.sid ? "RDV SAV enregistré" : "SAV enregistré") + msg + (v.clem ? " · Clémence sera prévenue" : "")); renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } }
+async function savQuickSet(id, patch, txt){ const x = csav[id]; if (!x || !db || !canWrite) return; const now = new Date().toISOString(), d0 = iso(today()), v = Object.assign({}, x, patch, { updated: now, ud: d0, hist: (x.hist || []).concat([{ d: d0, at: now, t: txt }]) });
+  try { await db.collection("sav").doc(id).set(v); csav[id] = v; renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } }
+function wireSavQuick(r){ const el = $("#cvsav"); if (!el) return;
+  el.querySelectorAll("[data-sqst]").forEach(s => s.onchange = () => savQuickSet(s.dataset.sqst, { st: s.value }, "Statut : " + csStatus(s.value).l));
+  el.querySelectorAll("[data-sqok]").forEach(b => b.onclick = () => { savQuickSet(b.dataset.sqok, { st: "regle" }, "SAV réglé"); toast("SAV réglé"); });
+  el.querySelectorAll("[data-sqrdv]").forEach(b => b.onclick = () => { cvSav = r.id; cvSavDraft = { sid: b.dataset.sqrdv }; renderCv(); setTimeout(() => { const i = $("#sqd"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } }, 40); });
+  el.querySelectorAll("[data-sqmore]").forEach(b => b.onclick = () => { csavEdit = { rid: b.dataset.rid, id: b.dataset.sqmore }; openDossier(b.dataset.rid); });
+  el.querySelectorAll("[data-sqsms]").forEach(b => b.onclick = () => { const x = csav[b.dataset.sqsms]; if (!x) return; smsFor = x.rid; smsTpl = "savconf"; smsTo = null; openDossier(x.rid); });
+  const rc = $("#sqrdvc"); if (rc) rc.onchange = () => { $("#sqrdv").hidden = !rc.checked; };
+  const sv = $("#sqsave"); if (sv) sv.onclick = () => { sv.disabled = true; savQuickSave(r).finally(() => { sv.disabled = false; }); };
+  const cc = $("#sqcancel"); if (cc) cc.onclick = () => { cvSav = null; cvSavDraft = null; renderCv(); }; }
 function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel && rows.find(x => x.id === cvSel); if (!r) { el.innerHTML = ""; return; }
   const s = suivi[r.id] || {}, st = status(r), V = (r.vente || []).filter(v => !v.ann), rv = rdvCur(r) || myRdv(r), T = tOf(r).sort((a, b) => String(a.done ? "z" : a.due).localeCompare(String(b.done ? "z" : b.due)));
   const SV = Object.entries(csav).filter(([, v]) => v && v.rid === r.id).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
@@ -4546,7 +4601,7 @@ function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel &
   const docs = [].concat((r.pdf_devis || []).map(p => ["Devis", p]), (r.pdf_metres || []).map(p => ["Métré", p]), (r.pdf_cde || []).map(p => ["Signé / commande", p]), (r.pdf_mdef || []).map(p => ["Métré définitif", p])).sort((a, b) => String(b[1][2] || "").localeCompare(String(a[1][2] || ""))).slice(0, 12);
   const HEAD = `<div class="cv-head"><div style="min-width:0"><span class="eyebrow">${esc(r.lieu || "")}${r.fic ? " · premier contact le " + fd(r.fic) + "/" + yOf(r) : ""}${r.src ? " · " + esc(r.src) : ""}</span><h2>${esc(r.client)}</h2>
       <div class="cv-pills"><span class="pill ${ST[st].c}">${ST[st].l}</span>${nextPill(r)}</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${tl2(r.tel)}${mailOf(r) ? `<a class="btn sm" href="${esc(outlookHref([mailOf(r)], [], "", "Bonjour,\n\n\n" + SIGN))}">✉ Écrire</a>` : ""}<button class="btn sm" type="button" data-id="${esc(r.id)}">Ouvrir la fiche complète</button><button class="btn sm" type="button" id="cvord">${cvEdit ? "✓ Terminé" : "⇅ Ranger les blocs"}</button></div></div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${tl2(r.tel)}${mailOf(r) ? `<a class="btn sm" href="${esc(outlookHref([mailOf(r)], [], "", "Bonjour,\n\n\n" + SIGN))}">✉ Écrire</a>` : ""}<button class="btn sm" type="button" id="cvsavb" style="border-color:#dc2626;color:#b91c1c">🛠️ SAV</button><button class="btn sm" type="button" data-id="${esc(r.id)}">Ouvrir la fiche complète</button><button class="btn sm" type="button" id="cvord">${cvEdit ? "✓ Terminé" : "⇅ Ranger les blocs"}</button></div></div>`;
   const B = {
     recap: `${recapBox(r)}`,
     chan: `${cvChantier(r)}`,
@@ -4566,7 +4621,8 @@ function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel &
     autres: `${REL.length ? `<section class="cv-card" style="--cc:#64748b"><h3>Autres dossiers de ce client</h3>${REL.map(x => `<div class="cv-li"><button class="lnk" type="button" data-cvgo="${esc(x.id)}"><b>${esc(x.client)}</b></button><span class="sub">${x.fic ? "FIC du " + esc(fd(x.fic)) + "/" + yOf(x) : ""}${venteD(x) ? " · vente du " + esc(fd(venteD(x))) : ""} · ${esc(ST[status(x)].l)}</span></div>`).join("")}</section>` : ""}`
   };
   const order = cvOrderNow(), hid = (cvCfg.hidden || []);
-  el.innerHTML = HEAD + ctMainBanner(r) + (cvEdit ? `<div class="cv-edit-tip">Range les blocs avec ▲ ▼, masque ceux qui ne te servent pas. Ton ordre est gardé sur tous tes appareils.</div>` : "") + `<div class="cv-grid">` + order.map((k, i) => { const html = String(B[k] || "").trim(), lbl = (CV_BLOCKS.find(x => x[0] === k) || [, k])[1], off = hid.includes(k);
+  const SQ = (cvSav === r.id || Object.values(csav).some(x => x.st !== "regle" && projGroup(r).some(g => g.id === x.rid))) ? savQuickHtml(r) : "";
+  el.innerHTML = HEAD + ctMainBanner(r) + SQ + (cvEdit ? `<div class="cv-edit-tip">Range les blocs avec ▲ ▼, masque ceux qui ne te servent pas. Ton ordre est gardé sur tous tes appareils.</div>` : "") + `<div class="cv-grid">` + order.map((k, i) => { const html = String(B[k] || "").trim(), lbl = (CV_BLOCKS.find(x => x[0] === k) || [, k])[1], off = hid.includes(k);
       if (!cvEdit && (off || !html)) return "";
       const bar = cvEdit ? `<div class="cv-ebar"><b>${esc(lbl)}</b><span style="flex:1"></span><button class="btn sm" type="button" data-cvmv="${k}" data-d="-1" ${i ? "" : "disabled"} aria-label="Monter">▲</button><button class="btn sm" type="button" data-cvmv="${k}" data-d="1" ${i < order.length - 1 ? "" : "disabled"} aria-label="Descendre">▼</button><button class="btn sm" type="button" data-cvwide="${k}" title="Pleine largeur ou en colonne">${cvWide(k) ? "⇥ En colonne" : "⇔ Pleine largeur"}</button><button class="btn sm" type="button" data-cvhide="${k}">${off ? "👁 Afficher" : "Masquer"}</button></div>` : "";
       return `<div class="cv-blk ${cvWide(k) ? "cv-wide" : ""} ${off ? "cv-off" : ""}" data-blk="${k}">${bar}${html || (cvEdit ? `<div class="cv-card"><span class="sub">(vide pour ce client)</span></div>` : "")}</div>`; }).join("") + `</div>`;
@@ -4577,6 +4633,7 @@ function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel &
   el.querySelectorAll("[data-cvwide]").forEach(b => b.onclick = () => { const k = b.dataset.cvwide, W = (cvCfg.wide || CV_WIDE).slice(), i = W.indexOf(k); if (i >= 0) W.splice(i, 1); else W.push(k); cvCfgSave(Object.assign({}, cvCfg, { wide: W, order: cvOrderNow() })); });
   el.querySelectorAll("[data-cvhide]").forEach(b => b.onclick = () => { const k = b.dataset.cvhide, H = (cvCfg.hidden || []).slice(), i = H.indexOf(k); if (i >= 0) H.splice(i, 1); else H.push(k); cvCfgSave(Object.assign({}, cvCfg, { hidden: H, order: cvOrderNow() })); });
   try { wireProj(r); } catch(e){ console.warn(e); }
+  try { wireSavQuick(r); const sb = $("#cvsavb"); if (sb) sb.onclick = () => { cvSav = cvSav === r.id ? null : r.id; cvSavDraft = { rid: r.id }; renderCv(); setTimeout(() => { const p = $("#sqpb"); if (p) { p.scrollIntoView({ block: "center" }); p.focus(); } }, 40); }; } catch(e){ console.warn(e); }
   try { wireCtFound($("#cvct"), r, x => { ctFormFor = Object.assign({ rid: r.id }, x); openDossier(r.id); }); } catch(e){ console.warn(e); }
   try { wireCvMails(r); } catch(e){ console.warn(e); }
   try { if (!(openId && document.querySelector("#drawer #cncard"))) wireCall(r); } catch(e){ console.warn(e); }

@@ -158,7 +158,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .pd-l{display:flex;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid #eceff4;cursor:pointer}.pd-l input{width:22px;height:22px;flex:none}
 .pd-lib{width:180px;flex:none;color:#6b7280;font-size:13px}.pd-v{flex:1;font-weight:600}.pd-l.fait .pd-v,.pd-tab tr.fait td{color:#9aa3af;text-decoration:line-through}
 .pd-chg{background:#fff4c2;color:#7a5b00;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;text-decoration:none!important;display:inline-block}.pd-tva{color:#d3232f}
-.pd-tab td,.pd-tab th{padding:6px 8px}.pd-tab input{width:20px;height:20px}
+.pd-tab td,.pd-tab th{padding:6px 8px}.pd-tvabox{margin:10px 0;padding:10px 12px;border:1.5px solid #f2c4c7;background:#fff7f7;border-radius:10px}.pd-tvabox select{margin-left:6px}.pd-tvabox ul{margin:6px 0 4px 18px;padding:0}.pd-tab input{width:20px;height:20px}
 .consrow{display:flex;gap:6px;align-items:center;margin:4px 0}.consrow input{flex:1}
 .ctl-ul{list-style:none;padding:0;margin:6px 0}.ctl-li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #e4e7ee}.ctl-li:first-child{border-top:0}
 .ctl-li.err .ctl-m{color:var(--err)}.ctl-li.warn .ctl-m{color:var(--warn)}.ctl-li.ok .ctl-m{color:#1e8e3e}.ctl-li.ko .ctl-m{font-weight:700}
@@ -1679,7 +1679,7 @@ const PD_BIBLI = {"ALU - WIBAIE":"WIBAIE - MENUISERIES ALU 2026-12","ALU - LALOI
 const PD_EXACT = new Set(["ALU - WIBAIE"]);   // fournisseurs dont les listes ont été relevées mot pour mot dans ProDevis
 const PD_GAMME_WIBAIE = {of:"Menuiseries : Frappes",pf:"Menuiseries : Frappes",porte:"Menuiseries : Frappes",fixe:"Menuiseries : Frappes",soufflet:"Menuiseries : Frappes",coulissant:"Menuiseries : Coulissants",galandage:"Menuiseries : Galandages"};
 const PD_POSE_WIBAIE = {tunnel:"Pose en plein tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en tunnel affleurant",neuf:"Pose en applique avec doublage",neuf_depose:"Pose en applique avec doublage"};
-/* Tarifs de pose HT (Nicolas, 03/12/2026). tva:10 = TVA 10 % ; sinon TVA du devis. */
+/* Tarifs de pose HT (Nicolas, 03/12/2026). La TVA est calculée par tvaMenuiserie / tvaAutre (règles officielles), plus par ce tableau. */
 const TARIFS_POSE = {
   f1:{lib:"Pose fenêtre 1 vantail",pu:150}, f2:{lib:"Pose fenêtre 2 vantaux",pu:200}, f3:{lib:"Pose fenêtre 3 vantaux",pu:250},
   pf12:{lib:"Pose porte-fenêtre 1 ou 2 vantaux",pu:200}, pf3:{lib:"Pose porte-fenêtre 3 vantaux",pu:260},
@@ -1688,10 +1688,28 @@ const TARIFS_POSE = {
   gare:{lib:"Pose porte de garage enroulable",pu:350,tva:10}, gars:{lib:"Pose porte de garage sectionnelle",pu:500,tva:10},
   ptm:{lib:"Pose portail manuel",pu:400,tva:10}, ptmo:{lib:"Pose portail motorisé",pu:500,tva:10}, pti:{lib:"Pose portillon",pu:250,tva:10},
   sb:{lib:"Pose store banne",pu:350,tva:10}, mou:{lib:"Pose moustiquaire",pu:80,tva:10}, ins:{lib:"Pose Insectifix",pu:80,tva:10} };
-function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui)=>{ q=Math.max(1,num(q)||1); const x=L.find(y=>y.k===k); if(x){ x.q+=q; x.qui.push(qui); } else L.push({k,q,qui:[qui],...TARIFS_POSE[k]}); };
+/* ---------- 03/12/2026 : TVA d'après les textes officiels (recherche Internet de Claude, à faire valider par Nicolas) ----------
+   impots.gouv.fr / economie.gouv.fr / BOFiP BOI-TVA-LIQ-30-20-95 (09/09/2026) / arrêté du 4/12/2024 (CAPEB) :
+   • 20 % : logement achevé depuis moins de 2 ans, construction neuve / agrandissement > 10 %, local qui n'est pas d'habitation.
+   • 5,5 % (art. 278-0 bis A CGI) : remplacement de fenêtres / portes-fenêtres avec Uw ≤ 1,3 et Sw ≥ 0,3 (ou Uw ≤ 1,7 et Sw ≥ 0,36) ;
+     porte d'entrée donnant sur l'extérieur Ud ≤ 1,7 ; volets isolants ΔR > 0,22 ; protections solaires mobiles conformes.
+   • 10 % (art. 279-0 bis) : autres travaux d'amélioration – menuiserie sans remplacement (création d'ouverture) ou hors critères,
+     volets, portes de garage, portails et clôtures, motorisations, stores, moustiquaires. */
+const TVA_SOURCES = "impots.gouv.fr, economie.gouv.fr, BOFiP BOI-TVA-LIQ-30-20-95, arrêté du 4 décembre 2024";
+const logementTVAok = d => d.tva_logement!=="non";
+function tvaMenuiserie(d,o){ if(!logementTVAok(d)) return {t:20, pq:"logement neuf, de moins de 2 ans ou local qui n'est pas d'habitation"};
+  const md=modeleDe(o), f=md&&md.famille;
+  if(f==="porte") return {t:5.5, pq:"porte donnant sur l'extérieur avec Ud ≤ 1,7 (sinon 10 %)"};
+  if(creationOuv(o)) return {t:10, pq:"création d'ouverture : ce n'est pas le remplacement d'une menuiserie existante"};
+  return {t:5.5, pq:"remplacement d'une menuiserie existante, Uw ≤ 1,3 et Sw ≥ 0,3 (ou Uw ≤ 1,7 et Sw ≥ 0,36) – sinon 10 %"}; }
+function tvaAutre(d,k){ if(!logementTVAok(d)) return {t:20, pq:"logement neuf, de moins de 2 ans ou local qui n'est pas d'habitation"};
+  if(["vr","vb","per"].includes(k)) return {t:10, pq:"10 % (5,5 % possible si volet isolant ΔR > 0,22 ou protection solaire conforme – à vérifier sur la fiche fournisseur)"};
+  return {t:10, pq:"travaux d'amélioration d'un logement de plus de 2 ans"}; }
+const tvaTxt = t => String(t).replace(".",",")+" %";
+function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui,tv)=>{ q=Math.max(1,num(q)||1); tv=tv||tvaAutre(d,k); const x=L.find(y=>y.k===k&&y.tva===tv.t); if(x){ x.q+=q; x.qui.push(qui); } else L.push({k,q,qui:[qui],...TARIFS_POSE[k],tva:tv.t,pq:tv.pq}); };
   d.ouvertures.filter(o=>!estVariante(o)).forEach(o=>{ const md=modeleDe(o), f=md&&md.famille, v=md?md.vantaux||1:0, qui=o.repere||numP(o)||"?";
     const k = f==="of" ? (v<=1?"f1":v===2?"f2":"f3") : f==="pf" ? (v<=2?"pf12":"pf3") : f==="coulissant"?"cs" : f==="galandage"?"ga" : f==="porte"?"pe" : null;
-    if(k) add(k,o.quantite,qui); else aC.push(`${qui} (${md?md.nom:"modèle non choisi"})`);
+    if(k) add(k,o.quantite,qui,tvaMenuiserie(d,o)); else aC.push(`${qui} (${md?md.nom:"modèle non choisi"})`);
     const t=[o.accessoires,o.obs_libre,...(o.options||[])].join(" "); if(/insectifix/i.test(t)) add("ins",o.quantite,qui); else if(/moustiquaire/i.test(t)) add("mou",o.quantite,qui); });
   (d.vr&&d.vr.lignes||[]).forEach(l=>add("vr",l.qte||l.quantite,l.repere||"VR"));
   if(aVB(d)) d.vb.lignes.forEach(l=>add(/persienn/i.test([d.vb.type,l.obs,(l.options||[]).join(" ")].join(" "))?"per":"vb",l.qte,l.repere||"VB"));
@@ -1711,12 +1729,19 @@ function pdLignesOuv(d,o){ const md=modeleDe(o), f=calcFab(o), wib=o.gamme==="AL
     ["seu","Seuil",T([o.seuil_std&&"Seuil standard",o.seuil_plat&&"Seuil plat",seuilEncastre(o)&&"Seuil encastré",o.seuil_type]),2], ["ela","Élargisseurs",texteElarg(o),2],
     ["vit","Vitrage",T([o.vitrage,o.teinte,o.intercalaire&&"intercalaire "+o.intercalaire]),2], ["pb","Petits bois",textePB(o),2], ["sb","Soubassement",T([o.sb&&o.sb+" mm",o.sb_type]),2],
     ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
-    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",o.obs_libre,2]
+    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",o.obs_libre,2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]
   ].filter(x=>String(x[2]||"").trim()); }
 function pdOrdre(d){ const O=d.ouvertures.slice(); const g=o=>PD_BIBLI[o.gamme]||o.gamme||"~"; return O.map((o,i)=>({o,i})).sort((a,b)=>g(a.o).localeCompare(g(b.o))||(estVariante(a.o)-estVariante(b.o))||a.i-b.i).map(x=>x.o); }
 function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d), tvaD=d.tva||"TVA du devis";
   let prev={}, bibPrec="", h=`<div class="card"><h2><span class="num">📋</span>Saisie du devis dans ProDevis</h2>
     <p class="hint">Dans l'ordre des écrans de ProDevis, menuiseries rangées par bibliothèque. Cochez chaque ligne tapée (gardé dans le métré). <span class="pd-chg">change</span> = différent de la menuiserie précédente de la même bibliothèque : si vous dupliquez la ligne dans ProDevis, ne retouchez que ça.</p>
+    <div class="pd-tvabox"><label><b>TVA :</b> logement achevé depuis plus de 2 ans, à usage d'habitation ?
+      <select id="pdLog"><option value="oui" ${logementTVAok(d)?"selected":""}>Oui → 5,5 % / 10 %</option><option value="non" ${logementTVAok(d)?"":"selected"}>Non (neuf, moins de 2 ans, local pro) → 20 %</option></select></label>
+      <details><summary>Les règles de TVA appliquées</summary><ul>
+        <li><b>5,5 %</b> : remplacement de fenêtres / portes-fenêtres / coulissants avec Uw ≤ 1,3 et Sw ≥ 0,3 (ou Uw ≤ 1,7 et Sw ≥ 0,36) ; porte d'entrée donnant sur l'extérieur avec Ud ≤ 1,7 ; volets isolants (ΔR &gt; 0,22) ou protections solaires conformes.</li>
+        <li><b>10 %</b> : les autres travaux d'amélioration d'un logement de plus de 2 ans – menuiserie posée sans remplacer une existante (création d'ouverture) ou hors critères, volets, portes de garage, portails, portillons, motorisations, stores, moustiquaires.</li>
+        <li><b>20 %</b> : logement de moins de 2 ans, construction neuve ou agrandissement, local qui n'est pas d'habitation, matériel acheté par le client.</li>
+        <li>Plus d'attestation à faire signer au client depuis le 1er mars 2025.</li></ul><small class="hint">Sources : ${TVA_SOURCES}. Vérifiez Uw / Sw / Ud sur la fiche du fournisseur.</small></details></div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="pdPrint">🖨 Imprimer le récap</button><button class="btn small" id="pdRaz">Tout décocher</button>
     <span class="hint" id="pdAvance"></span></div></div>`;
   O.forEach((o,n)=>{ const bib=PD_BIBLI[o.gamme]||o.gamme||"Gamme non choisie"; if(bib!==bibPrec){ h+=`<h3 class="pd-bib">📚 ${esc(bib)}${PD_EXACT.has(o.gamme)?` <small class="pd-ex">mots exacts ProDevis</small>`:""}</h3>`; prev={}; bibPrec=bib; }
@@ -1728,13 +1753,13 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
   /* fin de liste */
   const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports","per"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
   const nPieces=d.ouvertures.filter(o=>!estVariante(o)).reduce((s,o)=>s+(num(o.quantite)||1),0), dep=d.ouvertures.filter(o=>!estVariante(o)&&(o.depose_totale||o.pose==="neuf_depose")).length;
-  const tot={}; P.L.forEach(x=>{ const t=x.tva?x.tva+" %":tvaD; tot[t]=(tot[t]||0)+x.q*x.pu; });
+  const tot={}; P.L.forEach(x=>{ const t=tvaTxt(x.tva); tot[t]=(tot[t]||0)+x.q*x.pu; });
   h+=`<div class="card"><h2><span class="num">+</span>Fin du devis</h2>
     ${autres.map(([n,lib,k])=>`<label class="pd-l ${ok["z:"+k]?"fait":""}"><input type="checkbox" data-pdok="z:${k}" ${ok["z:"+k]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${n} ligne(s) – voir l'onglet de la fiche</span></label>`).join("")}
     ${dep?`<label class="pd-l ${ok["z:dep"]?"fait":""}"><input type="checkbox" data-pdok="z:dep" ${ok["z:dep"]?"checked":""}><span class="pd-lib">Dépose totale</span><span class="pd-v">${dep} menuiserie(s)</span></label>`:""}
     <div class="pd-et">Pose (tarifs HT)</div>
     <table class="pt pd-tab"><tr><th></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>
-    ${P.L.map(x=>`<tr class="${ok["p:"+x.k]?"fait":""}"><td><input type="checkbox" data-pdok="p:${x.k}" ${ok["p:"+x.k]?"checked":""}></td><td>${esc(x.lib)}<br><small class="hint">${esc(x.qui.join(", "))}</small></td><td>${x.q}</td><td>${x.pu} €</td><td>${x.tva?`<b class="pd-tva">${x.tva} %</b>`:esc(tvaD)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}
+    ${P.L.map(x=>`<tr class="${ok["p:"+x.k]?"fait":""}"><td><input type="checkbox" data-pdok="p:${x.k}" ${ok["p:"+x.k]?"checked":""}></td><td>${esc(x.lib)}<br><small class="hint">${esc(x.qui.join(", "))}</small></td><td>${x.q}</td><td>${x.pu} €</td><td><b class="pd-tva" title="${esc(x.pq||"")}">${tvaTxt(x.tva)}</b></td><td>${x.q*x.pu} €</td></tr>`).join("")}
     ${Object.entries(tot).map(([t,v])=>`<tr><td></td><td colspan="4" style="text-align:right">Total pose TVA ${esc(t)}</td><td><b>${v} €</b></td></tr>`).join("")}</table>
     ${P.aC.length?`<p class="hint" style="color:var(--warn)">Pose sans tarif (à chiffrer à la main) : ${esc(P.aC.join(" · "))}</p>`:""}
     <div class="pd-et">Contrôle avant de valider le devis</div>
@@ -1744,12 +1769,12 @@ function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=to
   $$("[data-pdok]",t).forEach(c=>c.onchange=()=>{ d.pd_ok=d.pd_ok||{}; if(c.checked) d.pd_ok[c.dataset.pdok]=true; else delete d.pd_ok[c.dataset.pdok]; c.closest(".pd-l,tr")?.classList.toggle("fait",c.checked); save(); maj(); });
   $$("[data-pdcp]",t).forEach(b=>b.onclick=ev=>{ ev.preventDefault(); const v=b.dataset.pdcp; (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast(`${v} copié`),()=>toast(`À taper : ${v}`)); });
   $("#pdRaz").onclick=()=>{ if(!confirm("Tout décocher ?")) return; d.pd_ok={}; save(); renderDossier(); };
-  $("#pdPrint").onclick=()=>imprimerSaisiePD(d); maj(); }
+  $("#pdPrint").onclick=()=>imprimerSaisiePD(d); $("#pdLog").onchange=e=>{ d.tva_logement=e.target.value; save(); const y=scrollY; renderDossier(); scrollTo(0,y); }; maj(); }
 function imprimerSaisiePD(d){ const O=pdOrdre(d), P=posesChiffrees(d);
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Saisie ProDevis – ${esc(d.client.nom||"")}</title><style>body{font:11px Arial,sans-serif;margin:12mm}h1{font-size:15px;margin:0 0 6px}h2{font-size:12px;margin:12px 0 4px;color:#1b2f5e}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 4px;vertical-align:top;text-align:left}th{background:#eef1f7}.c{width:14px;text-align:center;font-size:13px}</style></head><body>
     <h1>Saisie ProDevis – ${esc(d.client.nom||"")} ${d.devis_nom?"· "+esc(d.devis_nom):""}</h1>
     ${O.map((o,n)=>`<h2>${n+1}. ${esc(o.repere||"")} ${esc(numP(o))}${estVariante(o)?" (variante)":""}</h2><table>${pdLignesOuv(d,o).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
-    <h2>Pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${esc(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${x.tva?x.tva+" %":esc(d.tva||"devis")}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
+    <h2>Pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${esc(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
     ${P.aC.length?`<p>Pose à chiffrer à la main : ${esc(P.aC.join(" · "))}</p>`:""}</body></html>`;
   const f=document.createElement("iframe"); f.style.cssText="position:absolute;width:0;height:0;border:0"; document.body.appendChild(f);
   f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close(); setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ toast("Impression impossible sur cet appareil"); } setTimeout(()=>f.remove(),60000); },300); }

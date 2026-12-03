@@ -276,6 +276,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 input.f-err,select.f-err,.chip.f-err,.modgrid.f-err,#chgPose.f-err{border-color:#d3232f!important;background:#fdecec!important;box-shadow:0 0 0 2px rgba(211,35,47,.25)}
 .chip.f-todo,button.f-todo,summary.f-todo{background:#fff9d6!important;border-color:#e0b800!important;box-shadow:0 0 0 2px rgba(224,184,0,.3)}
 input.f-todo,select.f-todo{border-color:#e0b800!important;background:#fff9d6!important;box-shadow:0 0 0 2px rgba(224,184,0,.3)}
+body.ctl-rouge :is(input,select,textarea,.chip,button,summary,.modgrid,#chgPose):is(.f-err,.f-warn,.f-todo){border-color:#d3232f!important;background:#ffd9dc!important;box-shadow:0 0 0 3px rgba(211,35,47,.45)!important;color:#8a0f18}
 input.f-warn,select.f-warn,.chip.f-warn,.modgrid.f-warn{border-color:#e08a00!important;background:#fff4e0!important;box-shadow:0 0 0 2px rgba(224,138,0,.25)}
 .modgrid.f-err,.modgrid.f-warn{border:2px solid;border-radius:10px;padding:4px} .pb-det>summary,.acc-det>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:10px;flex-wrap:wrap} .acc-det{border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:6px} .acc-det[open]{border-color:var(--navy)}
 .fo-bloc{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)} .fo-grid{display:flex;flex-wrap:wrap;gap:6px}
@@ -2559,7 +2560,7 @@ function ajouterCartePlans(){ const d=S.dossier; if(S.view!=="dossier" || !d || 
 function mailDepuisLienCRM(){ const m=window.CRM_MAIL, d=S.dossier; if(!m||!d||!d.client) return;
   if(normNomCRM(d.client.nom)!==normNomCRM(m.client) && !normNomCRM(d.client.nom).split(" ").includes(normNomCRM(m.client).split(" ")[0])) return;
   if(!String(d.client.email||"").trim()){ d.client.email=m.mail; save(); } window.CRM_MAIL=null; }
-function renderDossier(){ try{ mailDepuisLienCRM(); }catch(e){} renderDossier0.apply(this, arguments); try{ ajouterCartePlans(); }catch(e){ console.warn("plans", e); } try{ barreVariantes(); }catch(e){ console.warn("variantes", e); } try{ boutonsVarLignes(); }catch(e){ console.warn("variantes lignes", e); } }
+function renderDossier(){ document.body.classList.remove("ctl-rouge"); try{ mailDepuisLienCRM(); }catch(e){} renderDossier0.apply(this, arguments); try{ ajouterCartePlans(); }catch(e){ console.warn("plans", e); } try{ barreVariantes(); }catch(e){ console.warn("variantes", e); } try{ boutonsVarLignes(); }catch(e){ console.warn("variantes lignes", e); } }
 function renderDossier0(){
   S.view="dossier"; S.ouv=null; const d=normaliser(S.dossier); syncVR(d); S.derSuppr=null;
   if(HIST.id!==d.id) histInit(d); else histNoter();   // changements faits sans save() : comptent aussi comme une action
@@ -2607,7 +2608,7 @@ function renderDossier0(){
       </div></div>
       <div class="card"><h2><span class="num">2</span>Le chantier</h2>
         ${F.area("adresse_chantier","Adresse du chantier",d.adresse_chantier)}
-        <div class="row" style="gap:8px;margin-top:8px"><button class="btn small" id="cNav">Itinéraire Google Maps</button><button class="btn small" id="cWaze">Itinéraire Waze</button><button class="btn small" id="cTel">Appeler le client</button></div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn small primary" id="cMaPos">📍 Ma position</button><button class="btn small" id="cNav">Itinéraire Google Maps</button><button class="btn small" id="cWaze">Itinéraire Waze</button><button class="btn small" id="cTel">Appeler le client</button></div>
         <div class="checks" style="margin-top:10px">${F.chk("erp","Établissement recevant du public (mairie, restaurant, commerce…)",d.erp)}</div>
         <div style="margin-top:12px">${F.area("observations","Observations générales",d.observations)}</div>
         <div style="margin-top:12px">${F.area("notes_client","Notes / suivi client",d.notes_client)}</div>
@@ -2672,6 +2673,7 @@ function renderDossier0(){
     $$('[data-k^="concurrents."]').forEach(inp=>inp.addEventListener("change",()=>{ const n=concurrentsConnus().length; memoriserConcurrents(d.concurrents); if(concurrentsConnus().length!==n){ const dl=$("#dlConc"); if(dl) dl.innerHTML=concurrentsConnus().map(x=>`<option value="${esc(x)}">`).join(""); } }));
     $$("[data-concdel]").forEach(b=>b.onclick=e=>{ e.preventDefault(); oublierConcurrent(b.dataset.concdel); S.comOpen=true; renderDossier(); });
     if($("#cDevisOff")) $("#cDevisOff").onclick=async()=>{ if(!await demander("Détacher le devis signé ? La comparaison s'arrête (le métré reste tel quel).","Détacher")) return; delete d.devis_signe; d.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; }); save(); renderDossier(); };
+    $("#cMaPos").onclick=()=>adresseMaPosition(d);
     $("#cNav").onclick=()=>itineraire(d.adresse_chantier); $("#cWaze").onclick=()=>itineraire(d.adresse_chantier,"waze");
     $("#cTel").onclick=()=>{ const t=String(d.client.telephone||"").replace(/[^\d+]/g,""); if(t) location.href="tel:"+t; else toast("Pas de téléphone"); };
   }
@@ -3118,6 +3120,25 @@ const CTL_CASES = [
   [/[Dd]ormant|Ailes de recouvrement/,["dormant_aile","delignage"]],[/[Vv]itrage/,["vitrage"]],[/Grille de ventilation/,["gv"]],[/Petits bois/,["petits_bois"]],
   [/[Cc]ylindre/,["cylindre","cle."]],[/semi-fixe/,["semi_fixe"]],[/Soubassement/,["sb"]],[/Élargisseur/,["elarg."]],
   [/Appui à \d+ mm/,["allege","gc.appui_h","gc.deja_pose","gc.client_pose"]],[/^Garde-corps/,["gc.modele","gc.finition","gc.L","gc.H","gc.fixation","@.gc-grid"]],[/^Forme|^Pignon|^Plein cintre|^Triangle décalé|partie plate/,["forme."]] ];
+/* 03/12/2026 (Nicolas) : « 📍 Ma position » – le GPS de l'appareil + la Base Adresse Nationale (api-adresse.data.gouv.fr, gratuite, sans compte)
+   remplissent l'adresse du chantier (n°, rue, code postal, ville). On peut annuler avec ↶. */
+function adresseMaPosition(d){
+  if(!navigator.geolocation){ toast("Cet appareil ne donne pas sa position"); return; }
+  toast("📍 Recherche de votre position…");
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const {latitude:la, longitude:lo, accuracy:pr}=pos.coords;
+    try{ const r=await fetch(`https://api-adresse.data.gouv.fr/reverse/?lon=${lo}&lat=${la}&limit=1`); const j=await r.json(); const f=j.features&&j.features[0];
+      if(!f){ toast("Aucune adresse trouvée à cet endroit"); return; }
+      const p=f.properties, adr=[p.name, [p.postcode,p.city].filter(Boolean).join(" ")].filter(Boolean).join("\n");
+      d.adresse_chantier=adr; save(); const e=$('[data-k="adresse_chantier"]'); if(e){ e.value=adr; e.dispatchEvent(new Event("input",{bubbles:true})); }
+      toast(`📍 ${adr.replace("\n",", ")}${pr>60?` (précision ± ${Math.round(pr)} m : vérifiez le numéro)`:""}`);
+    }catch(x){ toast("Pas de réseau : impossible de trouver l'adresse"); } },
+  err=>toast(err.code===1?"Position refusée : autorisez la localisation pour ce site dans les réglages de l'iPad":"Position introuvable, réessayez dehors ou près d'une fenêtre"),
+  {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+}
+function casesRouges(){ return $$(".f-err,.f-warn,.f-todo").filter(e=>e.offsetParent!==null || e.closest("details:not([open])")).filter(e=>!e.closest("#ctl")); }
+function caseRougeSuivante(){ const L=casesRouges(); if(!L.length){ toast("✔ Plus aucune case à remplir"); return; }
+  S.ctlIdx=((S.ctlIdx??-1)+1)%L.length; flasher(L[S.ctlIdx]); }
 function colorerCases(c){
   $$(".f-err,.f-warn").forEach(x=>x.classList.remove("f-err","f-warn"));
   const marque=(msg,cl)=>{ CTL_CASES.forEach(([re,cles])=>{ if(!re.test(msg)) return; cles.forEach(k=>{
@@ -3145,13 +3166,15 @@ function majControle(){
   el.innerHTML = !c.E.length&&!c.W.length ? `<span class="badge b-ok">Contrôle OK</span> <span class="hint">Aucune anomalie détectée sur cette ouverture.</span>`
    : `<div class="row"><b>Contrôle</b>${c.E.length?`<span class="badge b-err">${c.E.length} à corriger</span>`:""}${c.W.length?`<span class="badge b-warn">${c.W.length} conseillé(s)</span>`:""}
         <span class="hint" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${S.ctlOpen?"":esc([...c.E,...c.W][0])}</span>
-        <button class="btn small" id="ctlTog">${S.ctlOpen?"Réduire":"Détails"}</button></div>
+        ${S.ctlOpen?`<button class="btn small danger" id="ctlNext">Case suivante ›</button>`:""}<button class="btn small" id="ctlTog">${S.ctlOpen?"Réduire":"Détails"}</button></div>
       ${S.ctlOpen?`<ul>${c.E.map(x=>`<li class="err ctl-m" data-ctlcase="${esc(x)}">${esc(x)} <span class="ctl-fl">›</span></li>`).join("")}${c.W.map(x=>`<li class="warn ctl-m" data-ctlcase="${esc(x)}">${esc(x)} <span class="ctl-fl">›</span></li>`).join("")}</ul>`:""}`;
   $$("[data-ctlcase]",el).forEach(li=>li.onclick=()=>{ const e=caseDuMessage(li.dataset.ctlcase); if(e) flasher(e); else toast("Pas de case précise pour ce message"); });
   $$("#repOkRow").forEach(x=>x.remove());
   if(cotesARecontroler(S.ouv).length){ el.insertAdjacentHTML("beforeend",`<div class="row" id="repOkRow" style="margin-top:6px"><span class="hint">🟨 Cotes reprises ${S.ouv.reprise.src==="metre"?"du métré de devis":"du devis signé"} : vérifie-les, corrige si besoin.</span><span class="spacer"></span><button class="btn small primary" id="cotesOk">✓ J'ai recontrôlé les cotes</button></div>`);
     $("#cotesOk").onclick=()=>{ S.ouv.reprise.ok=true; save(); majControle(); toast("Cotes confirmées"); }; }
-  const t=$("#ctlTog"); if(t) t.onclick=()=>{ S.ctlOpen=!S.ctlOpen; majControle(); };
+  document.body.classList.toggle("ctl-rouge", !!S.ctlOpen);   // 03/12 (Nicolas) : Détails ouverts = toutes les cases à remplir / corriger en rouge
+  const t=$("#ctlTog"); if(t) t.onclick=()=>{ S.ctlOpen=!S.ctlOpen; S.ctlIdx=-1; majControle(); if(S.ctlOpen) caseRougeSuivante(); };
+  const nx=$("#ctlNext"); if(nx) nx.onclick=()=>caseRougeSuivante();
   const md=modeleDe(S.ouv), pret=Object.values(S.ouv.vantaux||{}).some(Boolean) || ["fixe","porte"].includes(md?.famille) || !!formeDe(S.ouv);   // 19/11 : pas pendant la saisie des cotes
   const Q=pret?questionsOuverture(S.ouv):[];
   if(Q.length){ el.insertAdjacentHTML("beforeend",`<div class="ctl-q">${Q.map(q=>`<div class="ctl-qi"><span>❓ ${esc(q.q)}</span><button class="btn small" data-qoui="${q.k}">✔ Oui</button><button class="btn small" data-qnon="${q.k}">${esc(q.non.lib)}</button></div>`).join("")}</div>`);

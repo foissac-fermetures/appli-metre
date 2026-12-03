@@ -311,6 +311,15 @@
         const r = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: { raw: b64url(mime({ to: i.to, cc: i.cc, subject: i.subject, body: i.body, attachments: atts })) } }) });
         return { draft: r };
       },
+      async threads_meta(i) {   // lecture seule : pour chaque fil, qui a écrit le dernier mail et quand (mails sans réponse)
+        if (!hasRead()) { wantRead = true; banner(); const e = new Error("Autorise la lecture des mails avec le bouton bleu en haut de la page."); e.code = "consent_required"; throw e; }
+        const ids = [...new Set(i.ids || [])].slice(0, 60), out = [];
+        async function one(id) { const t = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/threads/" + encodeURIComponent(id) + "?format=metadata&metadataHeaders=From");
+          const L = (t.messages || []).map(m => ({ from: (((m.payload && m.payload.headers) || []).find(h => /^from$/i.test(h.name)) || {}).value || "", date: +m.internalDate, labels: m.labelIds || [] })).sort((a, b) => a.date - b.date);
+          return { id, n: L.length, msgs: L }; }
+        for (let k = 0; k < ids.length; k += 8) { const part = await Promise.all(ids.slice(k, k + 8).map(id => one(id).catch(() => null))); part.forEach(x => x && out.push(x)); }
+        return { threads: out };
+      },
       async list_messages(i) {   // lecture seule : les mails reçus récents, avec un extrait du texte
         if (!hasRead()) { wantRead = true; banner(); const e = new Error("Autorise la lecture des mails avec le bouton bleu en haut de la page, puis clique à nouveau sur Actualiser."); e.code = "consent_required"; throw e; }
         const q = i.query || "in:inbox newer_than:14d", max = Math.min(100, i.max || 60);

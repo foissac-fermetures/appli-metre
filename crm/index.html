@@ -5,7 +5,7 @@
 <link rel="icon" href="icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CRM">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<script src="shim.js?v=20261203b"></script>
+<script src="shim.js?v=20261203c"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});</script>
 </head><body>
 <title>Mes dossiers Gourdon</title>
@@ -765,6 +765,10 @@ html.resa-open{overflow:hidden}
 .mstat b{font-size:1.05rem}
 .tri-list{display:grid;gap:12px;padding:4px 16px 16px}.tri-card,.tri-cr{display:grid;gap:10px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--mc);border-radius:12px;background:var(--panel)}
 .tri-hd{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}.tri-who{font-weight:700}.tri-sub{color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}.tri-dt{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.tri-qa{display:grid;gap:8px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#db2777 6%,var(--panel));border:1px solid color-mix(in srgb,#db2777 30%,var(--line))}.qa-l{display:grid;gap:4px;font-size:13px}.qa-l span{overflow-wrap:anywhere}.qa-l input{width:100%;min-width:0}
+.tri-bref{font-weight:600;line-height:1.4;overflow-wrap:anywhere}.tri-plus summary{cursor:pointer;font-size:12.5px;color:var(--muted)}.tri-plus .tri-dg{margin-top:6px}
+.sr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.sr-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.sr-ex{font-style:italic;overflow-wrap:anywhere}@media(max-width:700px){.sr-row{grid-template-columns:1fr}.sr-act{justify-content:flex-start}}
+.cl-box{margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:8px 12px}.cl-box summary{cursor:pointer;font-weight:600}.cl-in{display:grid;gap:8px;margin-top:8px}.cl-in textarea{width:100%;min-width:0}.cl-list{display:grid;gap:6px}.cl-it{display:grid;grid-template-columns:auto minmax(0,2fr) minmax(0,1.2fr) auto;gap:6px;align-items:center}.cl-it input:not([type]),.cl-it select{min-width:0;width:100%}.cl-ft{display:flex;gap:6px;flex-wrap:wrap}@media(max-width:700px){.cl-it{grid-template-columns:auto 1fr}.cl-it select,.cl-it input[type=date]{grid-column:2}}
 .tri-dg{margin:0;padding-left:18px;display:grid;gap:4px;line-height:1.45;overflow-wrap:anywhere}.tri-prop{display:grid;gap:6px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--mc) 5%,var(--panel));border:1px dashed color-mix(in srgb,var(--mc) 35%,var(--line))}
 .tri-ck{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0 4px 8px;border-left:3px solid var(--cc,#64748b)}.tri-ck input{width:18px;height:18px;flex:none}.tri-ck span{min-width:0;overflow-wrap:anywhere}
 .tri-rv{padding:8px 12px;border-radius:10px;font-size:.92rem}.tri-rv.ok{background:color-mix(in srgb,#16a34a 10%,var(--panel))}.tri-rv.ko{background:color-mix(in srgb,#f59e0b 14%,var(--panel))}
@@ -1970,6 +1974,11 @@ const TT = {
   envoi:        { l: "Envoyer au client",             c: "#22c55e", next: null },
   commande:     { l: "Passer la commande",            c: "#f97316", next: null },
   relance:      { l: "Relancer le client",            c: "#eab308", next: null },
+  metre:        { l: "Faire le métré",                c: "#7c3aed", next: null },
+  metre_revoir: { l: "Revoir le métré",               c: "#a855f7", next: null },
+  valider:      { l: "Valider le devis",              c: "#16a34a", next: null },
+  repondre:     { l: "Répondre à l'équipe",           c: "#db2777", next: null },
+  paiement:     { l: "Point paiement",                c: "#ca8a04", next: null },
   autre:        { l: "Autre",                         c: "#94a3b8", next: null },
 };
 const SUBL = { devis: "le devis", plan: "le plan de réservation" };
@@ -5046,6 +5055,40 @@ function mailClientOf(a, n, text){
   if (!text) return null;
   for (const [k, L] of Object.entries(N)) { if (k === "__lieux" || k.length < 5 || N.__lieux.has(k) || MAIL_EXCL.test(k)) continue; const re = new RegExp("[^A-Z]" + k + "[^A-Z]"); if (re.test(T)) { const r = L.slice().sort((x, y) => String(y.fic || y.vd || "").localeCompare(String(x.fic || x.vd || "")))[0]; return { r, how: "nom cité dans le mail" }; } }
   return null; }
+/* ===== Tâches d'après l'objet des mails de l'équipe (« FAIRE METRE POUR X », « REVOIR METRE X », « QUESTION DEVIS X »…) ===== */
+const MAIL_TACHE = [
+  [/\b(REVOIR|CORRIGER|MODIFIER|REPRENDRE|VERIFIER) (LE |TON |MON |LES )?METRES?\b/, "metre_revoir", "📏", "Revoir le métré", 1],
+  [/\b(FAIRE|PRENDRE|PASSER|ALLER) (LE |UN |LES |FAIRE )?(METRES?|COTES)\b|\bMETRES? A FAIRE\b/, "metre", "📏", "Faire le métré", 3],
+  [/\bVALIDER\b|\bA VALIDER\b/, "valider", "✅", "Valider le devis", 1],
+  [/\bQUESTIONS?\b/, "repondre", "❓", "Répondre aux questions de {who}", 1],
+  [/\bDEVIS DEF\b/, "valider", "📝", "Contrôler le devis définitif", 1],
+  [/\bMETRES? DEF\b/, "metre_revoir", "📏", "Regarder le métré définitif", 1],
+  [/\bPOINT PAIEMENT\b|\bRELANCES? PAIEMENT\b|\bATT(ENTE)? SOLDE\b|\bPAIEMENT\b/, "paiement", "💶", "Point paiement", 2],
+  [/\b(PASSER (LA )?(COMMANDE|CDE)|A COMMANDER)\b/, "commande", "📦", "Passer la commande", 2],
+  [/\b(A VOIR AVEC|A VOIR|RAPPELER|APPELER)\b/, "autre", "👀", "{subject}", 1] ];
+const MT_MOTS = /\b(RE|TR|FWD?|REVOIR|CORRIGER|MODIFIER|REPRENDRE|VERIFIER|FAIRE|PRENDRE|PASSER|ALLER|LE|LA|LES|UN|UNE|TON|MON|METRES?|COTES|A|POUR|DE|DU|DES|EN|STP|SVP|MERCI|VALIDER|QUESTIONS?|DEVIS|DEF|DOSSIER|REF|POINT|PAIEMENT|RELANCES?|ATT|ATTENTE|SOLDE|COMMANDE|CDE|COMMANDER|VOIR|AVEC|RAPPELER|APPELER|ME|PVC|ALU|VARIANTE|ET|CHEZ|MR|MME|M|URGENT|FENSTAR|LALOI|MEO|PORTEO|SYBAIE|CHANTIER|JEUDI|LUNDI|MARDI|MERCREDI|VENDREDI|SAMEDI|FRED|CLEMENCE|OCEANE|NICO|NICOLAS|[0-9.,€]+)\b/g;
+function mailTacheOf(subject, o){ const S = upAscii(String(subject || "").replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, "")); if (!S.trim()) return null;
+  const R = MAIL_TACHE.find(x => x[0].test(S)); if (!R) return null; const r = o.client, who = String(o.team || o.n || "l'équipe").split(/[\s(]/)[0];
+  const nom = r ? r.client : S.replace(MT_MOTS, " ").replace(/[^A-Z ]+/g, " ").replace(/\s+/g, " ").trim();
+  const base = R[3].replace("{who}", who).replace("{subject}", String(subject || "").replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, "").trim().toLowerCase().replace(/^./, c => c.toUpperCase()));
+  return { k: "tache", ico: R[2], c: (TT[R[1]] || {}).c || "#94a3b8", tt: R[1], note: base, nom, due: workDays(iso(today()), R[4]), l: "Tâche : " + base + (R[3].includes("{subject}") ? "" : nom ? " – " + nom : "") + (!r && nom ? " (pas de fiche trouvée)" : "") + " · pour le " + fd(workDays(iso(today()), R[4])) }; }
+/* ===== Les questions posées dans un mail, une par ligne ===== */
+function mailQuestions(clean){ let t = String(clean || "").replace(/\r/g, "").replace(/\s*\n\s*\?/g, " ?");
+  t = t.replace(/\n(?!\s*\n|\s*[-•*–]|\s*\d+[.)]\s)/g, " ");
+  const out = [];
+  t.split(/\n+/).forEach(line => { const P = line.match(/[^.!?\n]*\?+/g) || []; P.forEach(q => { q = q.replace(/^[\s•*–\-\d.)]+/, "").replace(/\s+/g, " ").trim(); if (!q) return;
+    if (out.length && (q.length < 22 || /^(ou|et|sinon|ou bien)\b/i.test(q))) { out[out.length - 1] += " " + q; return; } out.push(q); }); });
+  return out.filter(q => q.length >= 12 && q.length <= 400 && !MS_JUNK.test(sansAcc(q)) && !/^(ca va|comment vas|vous allez bien)/i.test(sansAcc(q))).slice(0, 6); }
+let qaAns = {};
+function qaFilled(o){ const A = qaAns[o.m.id] || []; return (o.qs || []).some((q, i) => String(A[i] || "").trim()); }
+function qaPrenom(o){ return o.cat === "team" ? String(o.team || "").split(/[\s(]/)[0] : ""; }
+function qaText(o){ const A = qaAns[o.m.id] || [], L = (o.qs || []).map((q, i) => [q, String(A[i] || "").trim()]).filter(x => x[1]), tu = o.cat === "team";
+  const court = q => { q = q.replace(/\s*\?+$/, ""); return q.length > 110 ? q.slice(0, 107) + "…" : q; };
+  const corps = L.length === 1 && (o.qs || []).length === 1 ? L[0][1].replace(/^./, c => c.toUpperCase()) : L.map(([q, a]) => "- " + court(q) + " : " + a).join("\n");
+  if (tu) return (qaPrenom(o) ? qaPrenom(o) + ",\n\n" : "") + corps + "\n\nNicolas";
+  return "Bonjour,\n\n" + (L.length > 1 ? "Pour répondre à vos questions :\n" : "") + corps + "\n\n" + SIGN; }
+function qaHtml(o){ if (!(o.qs || []).length) return ""; const A = qaAns[o.m.id] || [];
+  return `<div class="tri-qa"><span class="eyebrow">❓ ${o.qs.length > 1 ? o.qs.length + " questions" : "1 question"} dans ce mail : tape tes réponses, je prépare le brouillon</span>${o.qs.map((q, i) => `<label class="qa-l"><span>${esc(q)}</span><input data-qa="${esc(o.m.id)}" data-qi="${i}" value="${esc(A[i] || "")}" placeholder="ta réponse (quelques mots suffisent)"></label>`).join("")}</div>`; }
 const M_SIG = [
   ["sav", "🔧 SAV / problème", "#dc2626", /ne (fonctionne|marche|ferme|s'ouvre|descend|monte|remonte)\s*(plus|pas)|bloqu|cass[ée]|fuite|en panne|d[ée]fectu|sous garantie|\bsav\b|r[ée]paration|d[ée]fault|ray[ée]|abim|infiltration|bruit anormal/],
   ["rdv", "📅 RDV / rappel", "#7c3aed", /rendez[- ]vous|\brdv\b|vos disponibilit|me rappeler|rappelez[- ]moi|pouvez[- ]vous (m'appeler|me contacter|passer)|quand pouvez[- ]vous|passer (nous )?voir/],
@@ -5067,7 +5110,7 @@ function mailAna(m, forceR){
   if (o.sig.includes("signe") === false && pdfs.some(x => /sign|bon.?pour|bpa|accord|bc\b/i.test(x.name))) o.sig.push("signe");
   if (o.cat !== "pub") { const c = mailClientOf(o.cat === "autre" ? a : "", o.cat === "autre" ? n : "", o.cat === "autre" ? "" : m.subject + "\n" + clean); if (c) { o.client = c.r; o.how = c.how; if (o.cat === "autre") o.cat = "client"; }
     else if (o.cat === "autre") { const c2 = mailClientOf("", "", m.subject + "\n" + clean); if (c2) { o.client = c2.r; o.how = c2.how; } } }
-  if (o.how === "nom cité dans le mail") o.weak = true;
+  if (o.how === "nom cité dans le mail") { const k0 = o.client && upAscii(o.client.client).split(/[^A-Z]+/).filter(x => x.length >= 4 && !MAIL_EXCL.test(x))[0]; o.weak = !(o.cat === "team" && k0 && new RegExp("\\b" + k0 + "\\b").test(upAscii(m.subject))); }
   if (forceR) { o.client = forceR; o.weak = false; if (o.cat === "autre" || o.cat === "pub" && mailOf(forceR) && o.a === mailOf(forceR).toLowerCase()) o.cat = "client"; }
   // numéros vus dans le mail
   const tels = (clean.match(/(?:\+33\s?|0)[1-9](?:[ .\-]?\d{2}){4}/g) || []).map(t => t.replace(/\D/g, "").slice(-9)).filter((t, i, A) => A.indexOf(t) === i && !OUR_TELS.includes(t));
@@ -5083,6 +5126,8 @@ function mailAna(m, forceR){
   if (r && o.sig.includes("rdv") && o.cat === "client") { const due = (typeof cnDate === "function" && cnDate(quote(reOf("rdv")))) || workDays(iso(today()), 1); o.props.push({ k: "rdv", ico: "📅", c: "#7c3aed", l: "Tâche : rappeler " + r.client + " pour le RDV (" + fd(due) + ")", d: quote(reOf("rdv")), due }); }
   if (r && o.sig.includes("pay") && o.cat === "client") o.props.push({ k: "pay", ico: "💶", c: "#ca8a04", l: "Noter dans le dossier " + r.client + " : paiement / facture", d: quote(reOf("pay")) });
   if (r && (o.cat === "client") && tels.length) { const known = [r.tel, ...ctOf(r).map(c => c.tel)].join(" ").replace(/\D/g, " "); const nt = tels.find(t => !known.replace(/\s/g, "|").includes(t) && !String(r.tel || "").replace(/\D/g, "").endsWith(t)); if (nt) o.props.push({ k: "tel", ico: "📞", c: "#2563eb", l: "Ajouter le " + ctTel("0" + nt) + " aux contacts de " + r.client, d: ((clean.split(/(?<=[.!?])\s+|\n+/).find(x => x.replace(/\D/g, "").includes(nt)) || "").trim().slice(0, 220)), tel: "0" + nt }); }
+  if (o.cat === "team") { const T = mailTacheOf(m.subject, o); if (T) o.props.push(T); }
+  o.qs = o.cat === "pub" ? [] : mailQuestions(clean);
   if (!r && o.cat === "autre" && (o.sig.includes("devis") || o.sig.includes("rdv"))) o.props.push({ k: "new", ico: "🆕", c: "#f97316", l: "Nouvelle demande de " + n + " : créer la fiche client", d: clean.replace(/\s+/g, " ").slice(0, 200) });
   o.props = o.props.filter(p => !done(p.k)).map(p => Object.assign(p, { key: key(p.k) }));
   return o; }
@@ -5099,6 +5144,7 @@ async function mailDo(o, p, quiet){ const r = o.client, m = o.m, dm = fd(iso(new
     else if (p.k === "savnote") { const v = Object.assign({}, csav[p.sid]), now = new Date().toISOString(); v.notes = (v.notes ? v.notes + "\n" : "") + dm + " – " + o.four + " : " + p.d; v.hist = (v.hist || []).concat({ d: iso(today()), at: now, t: "Réponse de " + o.four + " (mail du " + dm + ")" }).slice(-30); v.updated = now; v.ud = iso(today());
       await db.collection("sav").doc(p.sid).set(v); csav[p.sid] = v; toast("Ajouté au SAV de " + r.client); }
     else if (p.k === "liv" || p.k === "signe" || p.k === "pay") { await suiviLog(r, (p.k === "liv" ? "🚚 " : p.k === "signe" ? "✍️ " : "💶 ") + p.l.replace(/^Noter dans le dossier [^:]+: /, "") + " – mail du " + dm + " : « " + m.subject + " »"); toast("Noté dans le dossier de " + r.client); }
+    else if (p.k === "tache") { await tAdd({ rid: r ? r.id : null, client: r ? r.client : p.nom || "", type: p.tt, note: p.note + " – mail de " + (o.team || o.n) + " du " + dm + " : « " + m.subject + " »", due: p.due, from: "mail" }); toast("Tâche créée" + (r ? " pour " + r.client : "")); }
     else if (p.k === "rdv") { await tAdd({ rid: r.id, client: r.client, type: "relance", note: "Mail du " + dm + " : " + p.d, due: p.due, from: "mail" }); toast("Tâche créée"); }
     else if (p.k === "tel") { const L = ctOf(r).concat([{ lien: o.a === (mailOf(r) || "").toLowerCase() ? "Autre numéro du client" : "", nom: o.n, tel: ctTel(p.tel), note: "vu dans le mail du " + dm, rdv: false, d: iso(today()) }]); await ctSave(r, L); toast("Numéro ajouté aux contacts de " + r.client); }
     else if (p.k === "new") { openNewClient(null); setTimeout(() => { const d = $("#ncsmsd"); if (d) d.open = true; const t = $("#ncsms"); if (t) { t.value = o.n + "\n" + o.a + "\n" + o.clean; smsFill(); } const ml = $("#ncmail"); if (ml && !ml.value) ml.value = o.a; }, 60); }
@@ -5140,6 +5186,8 @@ const TRI_STOP = new Set("bonjour bonsoir merci cordialement cordialt pouvez vot
 function triMots(t){ return [...new Set(sansAcc(t).split(/[^a-z]+/).filter(w => w.length >= 5 && !TRI_STOP.has(w)).map(w => w.replace(/s$/, "")))]; }
 function triParOf(o, ALL){ const m = o.m, st = (gmMeta.s || {})[m.id + ":done"], pas = (gmMeta.s || {})[m.id + ":pas"];
   if (st && /^par:/.test(st.k)) return { who: st.k.slice(4), d: st.d, how: "noté à la main" };
+  if (!pas && o.cat === "team") { const me = ALL.filter(x => x.threadId === m.threadId && x.id !== m.id && x.date > m.date && MAIL_ME.test(mailAddr(x.from).a)).sort((a, b) => a.date - b.date)[0];
+    if (me) return { who: "toi", at: me.date, how: "tu as déjà répondu", d: mailClean(me.body).replace(/\s+/g, " ").slice(0, 160) }; }
   if (pas || o.cat === "team" || o.cat === "pub") return null;
   const rep = ALL.filter(x => x.threadId === m.threadId && x.id !== m.id && x.date > m.date && triWhoAddr(x.from)).sort((a, b) => a.date - b.date)[0];
   if (rep) { const who = triWhoAddr(rep.from); return { who, at: rep.date, how: who === "toi" ? "tu as déjà répondu" : "a répondu dans le fil", d: mailClean(rep.body).replace(/\s+/g, " ").slice(0, 160) }; }
@@ -5157,16 +5205,23 @@ function triSort(A){ const re = triRe(), R = { tt: [], cr: [], info: [], hors: [
   A.forEach(o => { const m = o.m; o.par = triParOf(o, ALL); const st = triDone(m);
     if (st && (!/^par:/.test(st.k) || (gmMeta.s || {})[m.id + ":vu"])) { R.done.push(o); return; } if (o.par) { R.eq.push(o); return; }
     const txt = sansAcc(m.subject + " " + o.clean.slice(0, 4000)), rel = o.cat !== "pub" && (!!o.client || !!o.four || re.test(txt));
+    if (o.cat === "team" && !o.props.length && !o.qs.length && MAIL_LIRE.test(upAscii(m.subject))) { R.cr.push(o); return; }
     if (!rel) { R.hors.push(o); return; }
     const ask = ["sav", "rdv", "signe", "devis"].some(k => o.sig.includes(k)) && (o.cat === "client" || o.cat === "autre");
-    o.rv = RV[m.id] || null;
-    if (o.cat === "team" && o.clean.length > 600) R.cr.push(o);
+    o.rv = RV[m.id] || null; const tache = o.props.some(p => p.k === "tache"), lire = !tache && !o.qs.length && (MAIL_LIRE.test(upAscii(m.subject)) || triNbDest(m) >= 5);
+    if (tache || o.qs.length && o.cat === "team") R.tt.push(o);
+    else if (lire && !ask) R.cr.push(o);
+    else if (o.cat === "team" && o.clean.length > 600) R.cr.push(o);
     else if (o.props.length || ask) R.tt.push(o);
     else if (o.clean.length > 600 || o.cat === "team" || o.cat === "four") R.cr.push(o);
     else R.info.push(o); });
   const eqT = new Set(R.eq.concat(R.done.filter(o => o.par)).map(o => o.m.threadId)); ["tt", "cr", "info", "hors"].forEach(k => R[k] = R[k].filter(o => !(o.cat === "team" && eqT.has(o.m.threadId))));
   Object.values(R).forEach(L => L.sort((x, y) => y.m.date - x.m.date)); return R; }
+const MAIL_LIRE = /\b(CR|C\.R|COMPTE[- ]?RENDU|HAUSSE|TARIFS?|TARIFAIRE|BS|BULLETINS?|PAIE|NOTE DE SERVICE|NEWSLETTER|POUR INFO|INFO|PLANNING|CONGES|FERMETURE|REUNION|INVITATION|ORDRE DU JOUR)\b/;
+function triNbDest(m){ return String((m.to || "") + "," + (m.cc || "")).split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x => mailAddr(x).a).filter(a => a && !MAIL_ME.test(a)).length; }
 function triRep(o){ const v = o.rv;
+  if (qaFilled(o)) return { l: "Mes réponses aux questions", txt: qaText(o), k: "ar" };
+  if (o.cat === "team") return { l: "C'est noté", txt: (qaPrenom(o) ? qaPrenom(o) + ",\n\n" : "") + "C'est noté, merci.\n\nNicolas", k: "ar" };
   if (v && v.fit) { const quand = fd(v.day) + (v.at != null ? " à " + hTxt(v.at) : ""); return { l: "Confirmer le RDV du " + quand, txt: "Bonjour,\n\nC'est d'accord pour le " + quand + ", je passerai chez vous comme convenu.\n\nÀ bientôt,\n\n" + SIGN }; }
   const k = mailTplFor(o); return { l: MAIL_TPL[k][0], txt: MAIL_TPL[k][1] + SIGN, k }; }
 function triRvHtml(o){ const v = o.rv; if (!v) return "";
@@ -5186,19 +5241,19 @@ function triCard(o){ const m = o.m, r = o.client, P = o.props.filter(p => p.k !=
     ${r ? `<div class="mchips"><button class="mchip" type="button" data-id="${esc(r.id)}" style="--cc:#2563eb" title="${esc(o.how || "")}">👤 ${esc(r.client)}${o.weak ? " ?" : ""}</button>${nextStep(r) && nextStep(r).l !== "Terminé" ? nextPill(r).replace('class="nxp ', 'class="nxp nxp-sm ') : ""}${o.sig.map(k => { const s = M_SIG.find(x => x[0] === k); return `<span class="mchip" style="--cc:${s[2]}">${s[1]}</span>`; }).join("")}</div>` : `<div class="mchips">${o.sig.map(k => { const s = M_SIG.find(x => x[0] === k); return `<span class="mchip" style="--cc:${s[2]}">${s[1]}</span>`; }).join("")}</div>`}
     ${triCc(m).length ? `<div class="tri-cc">📨 Aussi envoyé à <b>${esc(triCc(m).join(", "))}</b> : si l'une d'elles s'en est occupée, clique « Déjà traité par… » en bas.</div>` : ""}
     <ul class="tri-dg">${(dg.length ? dg : [o.clean.replace(/\s+/g, " ").slice(0, 240) || m.snippet]).map(t => `<li>${esc(t)}</li>`).join("")}</ul>
-    ${triRvHtml(o)}
+    ${triRvHtml(o)}${qaHtml(o)}
     <div class="tri-prop"><span class="eyebrow">Ce que je te propose</span>
       ${o.weak && P.length ? `<span class="sub">⚠️ Client deviné d'après un nom cité dans le mail : vérifie avant de cocher.</span>` : ""}${P.map(p => `<label class="tri-ck" style="--cc:${p.c}"><input type="checkbox" data-tp="${esc(p.key)}" ${o.weak ? "" : "checked"}><span>${p.ico} ${esc(p.l)}</span></label>`).join("")}
       ${nw ? `<div class="tri-ck" style="--cc:${nw.c}"><span>${nw.ico} ${esc(nw.l)}</span><button class="btn sm" type="button" data-tnew="${esc(nw.key)}">Créer la fiche</button></div>` : ""}
-      ${o.cat !== "pub" ? `<label class="tri-ck" style="--cc:#475569"><input type="checkbox" data-trep="${esc(m.id)}" ${repOn ? "checked" : ""}><span>↩ Préparer la réponse « ${esc(edit ? "texte modifié" : rep.l)} » en brouillon Gmail <small class="sub">(rien n'est envoyé)</small></span></label>` : ""}
+      ${o.cat !== "pub" ? `<label class="tri-ck" style="--cc:#475569"><input type="checkbox" data-trep="${esc(m.id)}" ${repOn || qaFilled(o) ? "checked" : ""}><span>↩ Préparer la réponse « <span class="trep-l">${esc(edit ? "texte modifié" : rep.l)}</span> » en brouillon Gmail <small class="sub">(rien n'est envoyé)</small></span></label>` : ""}
       ${!P.length && !nw && o.cat === "pub" ? `<span class="sub">Rien à ranger.</span>` : ""}</div>
     ${edit ? mailRepHtml(m) : ""}
     <footer class="tri-ft"><button class="btn pri" type="button" data-tok="${esc(m.id)}">✓ Valider</button><button class="btn sm" type="button" data-mrep="${esc(m.id)}">✎ Modifier la réponse</button><button class="btn sm" type="button" data-tfw="${esc(m.id)}">↪ Faire suivre</button><button class="btn sm" type="button" data-tign="${esc(m.id)}">✕ Ignorer</button>${triParBtns(o)}${r ? `<button class="btn sm" type="button" data-id="${esc(r.id)}">Ouvrir la fiche</button>` : ""}<a class="btn sm" href="${esc(gmLink(m))}" target="_blank" rel="noopener">Voir dans Gmail</a></footer></article>`; }
 function triCrCard(o){ const m = o.m, dg = triDigest(o, true), r = o.client;
   return `<article class="tri-cr" style="--mc:${CAT[o.cat][1]}"><header class="tri-hd"><div style="min-width:0"><div class="tri-who">${esc(triWho(o))}${r ? ` · <button class="lnk" type="button" data-id="${esc(r.id)}">${esc(r.client)}</button>` : ""}</div><div class="tri-sub">${esc(m.subject || "(sans objet)")}</div></div><span class="tri-dt">${esc(triDate(m))}</span></header>
-    <ul class="tri-dg">${(dg.length ? dg : [o.clean.replace(/\s+/g, " ").slice(0, 300)]).map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+    ${(() => { const D = dg.length ? dg : [o.clean.replace(/\s+/g, " ").slice(0, 300)]; return `<div class="tri-bref">📖 ${esc(D[0].length > 170 ? D[0].slice(0, 167) + "…" : D[0])}</div>${D.length > 1 ? `<details class="tri-plus"><summary>Voir l'essentiel (${D.length} lignes)</summary><ul class="tri-dg">${D.map(t => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}`; })()}
     ${o.props.filter(p => p.k !== "new").length ? `<div class="tri-prop"><span class="eyebrow">À ranger dans le CRM ?</span>${o.props.filter(p => p.k !== "new").map(p => `<label class="tri-ck" style="--cc:${p.c}"><input type="checkbox" data-tp="${esc(p.key)}" ${o.weak ? "" : "checked"}><span>${p.ico} ${esc(p.l)}</span></label>`).join("")}</div>` : ""}
-    <footer class="tri-ft"><button class="btn sm pri" type="button" ${o.props.filter(p => p.k !== "new").length ? `data-tok="${esc(m.id)}"` : `data-tlu="${esc(m.id)}"`}>Lu ✓</button><a class="btn sm" href="${esc(gmLink(m))}" target="_blank" rel="noopener">Lire en entier dans Gmail</a><button class="btn sm" type="button" data-tfw="${esc(m.id)}">↪ Faire suivre</button></footer></article>`; }
+    <footer class="tri-ft"><button class="btn sm pri" type="button" ${o.props.filter(p => p.k !== "new").length ? `data-tok="${esc(m.id)}"` : `data-tlu="${esc(m.id)}"`}>Vu ✓</button><a class="btn sm" href="${esc(gmLink(m))}" target="_blank" rel="noopener">Lire en entier dans Gmail</a><button class="btn sm" type="button" data-tfw="${esc(m.id)}">↪ Faire suivre</button></footer></article>`; }
 function mailRepHtml(m){ return `<div class="mrep"><select id="mrtpl">${Object.entries(MAIL_TPL).map(([k, [l]]) => `<option value="${k}" ${k === mailRep.tpl ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
       <textarea id="mrtxt" rows="8">${esc(mailRep.txt)}</textarea><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pri sm" type="button" id="mrgm">Brouillon dans Gmail</button><a class="btn sm" id="mrol" href="#">Ouvrir dans Outlook</a><button class="btn sm" type="button" id="mrno">Annuler</button></div><span class="sub">Rien n'est envoyé : le brouillon attend ta relecture. Tu peux aussi juste modifier le texte puis cliquer « ✓ Valider ».</span></div>`; }
 async function mailUnmark(key){ if (!db || !canWrite) return; const cur = Object.assign({}, gmMeta.s || {}); delete cur[key]; const next = Object.assign({}, gmMeta, { s: cur }); try { await db.doc("meta/gmail_lus").set(next); gmMeta = next; } catch(_){ toast("Pas enregistré, réessaie"); } }
@@ -5209,10 +5264,11 @@ async function triValider(o, card){ const btn = card.querySelector("[data-tok]")
   for (const p of o.props.filter(p => p.k !== "new")) { if (on.has(p.key)) { await mailDo(o, p, true); done.push(p); } else skip.push(p.key); }
   if (skip.length) await mailMark(skip, "ign");
   const rc = card.querySelector("[data-trep]"); let draft = "";
-  if (rc && rc.checked) { const txt = mailRep && mailRep.id === o.m.id ? (($("#mrtxt") || {}).value || mailRep.txt) : triRep(o).txt;
+  card.querySelectorAll("[data-qa]").forEach(i => { (qaAns[o.m.id] = qaAns[o.m.id] || [])[+i.dataset.qi] = i.value; });
+  if (rc && (rc.checked || qaFilled(o))) { const txt = mailRep && mailRep.id === o.m.id ? (($("#mrtxt") || {}).value || mailRep.txt) : triRep(o).txt;
     try { await triReply(o, txt); draft = " · brouillon prêt dans Gmail"; }
     catch(e){ draft = " · ⚠️ brouillon pas créé (" + (e && e.code === "consent_required" ? "autorise Gmail avec le bandeau bleu" : String((e && e.message) || e).slice(0, 60)) + ")"; } }
-  if (mailRep && mailRep.id === o.m.id) mailRep = null;
+  if (mailRep && mailRep.id === o.m.id) mailRep = null; delete qaAns[o.m.id];
   await mailMark(o.m.id + ":done", "ok"); toast((done.length ? done.length + " info" + (done.length > 1 ? "s rangées" : " rangée") : "Mail traité") + draft); renderAll(); renderMails(); }
 /* ===== « ↪ Faire suivre » : je rédige le mail de transfert (motifs tout prêts, gratuit), brouillon Gmail avec les pièces jointes ===== */
 const FW_MOTIFS = [
@@ -5275,6 +5331,58 @@ function fwRender(){ const S = fwState; let ov = $("#fwov"); if (!S) { if (ov) o
       await mailMark(o.m.id + ":done", "par:toi"); await mailMark(o.m.id + ":vu", "ok");
       fwState = null; fwRender(); toast("Brouillon prêt dans Gmail" + (o.client ? " · noté dans le dossier " + o.client.client : "")); renderAll(); }
     catch(e){ b.disabled = false; b.textContent = "📝 Mettre en brouillon dans Gmail"; g("fwmsg").textContent = "⚠️ " + (e && e.code === "consent_required" ? "Autorise Gmail avec le bandeau bleu en haut, puis reclique." : "Brouillon impossible : " + String((e && e.message) || e).slice(0, 120)); } }; }
+/* ===== ⏳ Mails envoyés restés sans réponse depuis 7 jours ===== */
+let srData = { at: null, L: [] };
+try { const c = JSON.parse(localStorage.getItem("crm-sr") || "null"); if (c && c.L) srData = c; } catch(_){}
+const SR_INT = /@foissacfermetures\.fr$|^foissac\.?fermetures@gmail\.com$|no-?reply|notification|mailer-daemon/i;
+function srDest(m){ return String((m.to || "") + "," + (m.cc || "")).split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x => mailAddr(x)).filter(x => x.a && !SR_INT.test(x.a)); }
+async function srLoad(mcp){ const r = await mcp.callTool("Gmail", "list_messages", { query: "in:sent newer_than:30d older_than:7d", max: 40 });
+  const byT = {}; ((r.payload || r).messages || []).forEach(m => { const D = srDest(m); if (!D.length || /mise a jour (analyse|suivi)/i.test(sansAcc(m.subject))) return; if (!byT[m.threadId] || byT[m.threadId].date < m.date) byT[m.threadId] = Object.assign({}, m, { D }); });
+  const ids = Object.keys(byT); if (!ids.length) { srData = { at: new Date().toISOString(), L: [] }; return; }
+  const t = await mcp.callTool("Gmail", "threads_meta", { ids }), lim = Date.now() - 7 * 864e5, L = [];
+  ((t.payload || t).threads || []).forEach(th => { const last = th.msgs[th.msgs.length - 1]; if (!last || !MAIL_ME.test(mailAddr(last.from).a) || last.date > lim) return; const m = byT[th.id]; if (!m) return;
+    L.push({ tid: th.id, id: m.id, msgId: m.msgId, to: m.D.map(x => x.a), nom: m.D[0].n || m.D[0].a, subject: m.subject, date: last.date, body: mailClean(m.body).slice(0, 400) }); });
+  srData = { at: new Date().toISOString(), L: L.sort((a, b) => a.date - b.date) }; try { localStorage.setItem("crm-sr", JSON.stringify(srData)); } catch(_){} }
+function srList(){ return (srData.L || []).filter(x => !(gmMeta.s || {})["sr:" + x.tid]); }
+function srClient(x){ try { const c = mailClientOf(x.to[0], x.nom, ""); return c && c.how !== "nom cité dans le mail" ? c.r : null; } catch(_){ return null; } }
+function srTxt(x){ return "Bonjour,\n\nJe me permets de revenir vers vous au sujet de mon mail du " + fd(iso(new Date(x.date))) + " (« " + String(x.subject || "").replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, "") + " »).\n\nAvez-vous pu en prendre connaissance ? Je reste à votre disposition si besoin.\n\nDans l'attente de votre retour, je vous souhaite une bonne journée.\n\n" + SIGN; }
+function srHtml(){ const L = srList(); if (!L.length) return "";
+  return `<section class="panel" id="tri-s-sr"><details class="rgd" open><summary class="hd"><h2><span class="chev" aria-hidden="true"></span>⏳ Sans réponse depuis 7 jours <span class="cnt">${L.length}</span></h2><span class="sub">tes mails à des clients ou fournisseurs restés sans réponse (30 derniers jours)</span></summary><div class="mlist">${L.map(x => { const r = srClient(x), j = Math.floor((Date.now() - x.date) / 864e5);
+    return `<div class="sr-row"><div style="min-width:0"><div><b>${esc(x.nom)}</b>${r ? ` · <button class="lnk" type="button" data-id="${esc(r.id)}">${esc(r.client)}</button>` : ""} · ${esc(x.subject || "(sans objet)")}</div><div class="sub">Envoyé le ${esc(fd(iso(new Date(x.date))))} · <b style="color:${j >= 14 ? "var(--s-lost)" : "#ea580c"}">pas de réponse depuis ${j} jours</b></div>${x.body ? `<div class="sub sr-ex">« ${esc(x.body.replace(/\s+/g, " ").slice(0, 160))} »</div>` : ""}</div>
+      <div class="sr-act"><button class="btn sm pri" type="button" data-srrel="${esc(x.tid)}">📝 Relancer (brouillon)</button><button class="btn sm" type="button" data-srok="${esc(x.tid)}">Plus besoin</button><a class="btn sm" href="https://mail.google.com/mail/u/0/#all/${esc(x.tid)}" target="_blank" rel="noopener">Voir dans Gmail</a></div></div>`; }).join("")}</div></details></section>`; }
+function srWire(box){
+  box.querySelectorAll("[data-srok]").forEach(b => b.onclick = async () => { await mailMark("sr:" + b.dataset.srok, "ign"); toast("D'accord, je ne te le montre plus"); renderMails(); });
+  box.querySelectorAll("[data-srrel]").forEach(b => b.onclick = async () => { const x = (srData.L || []).find(y => y.tid === b.dataset.srrel); if (!x) return; b.disabled = true; b.textContent = "⏳ Je prépare…";
+    try { const mcp = await claude.use("mcp"); await mcp.callTool("Gmail", "reply_draft", { to: x.to, subject: /^re\s?:/i.test(x.subject) ? x.subject : "RE: " + x.subject, body: srTxt(x), threadId: x.tid, inReplyTo: x.msgId });
+      await mailMark("sr:" + x.tid, "rel"); const r = srClient(x); if (r) { try { await suiviLog(r, "📨 Relance par mail préparée (pas de réponse au mail du " + fd(iso(new Date(x.date))) + " : « " + x.subject + " »)"); } catch(_){} }
+      toast("Brouillon de relance prêt dans Gmail (rien n'est envoyé)"); renderAll(); renderMails(); }
+    catch(e){ b.disabled = false; b.textContent = "📝 Relancer (brouillon)"; toast(e && e.code === "consent_required" ? "Autorise Gmail avec le bandeau bleu en haut, puis reclique" : "Brouillon impossible : " + String((e && e.message) || e).slice(0, 80)); } }); }
+/* ===== 🤖 Coller la liste de tâches préparée par Claude (« traite mes mails ») ===== */
+let clState = { open: false, txt: "", items: null };
+function clParse(txt){ const out = [];
+  String(txt || "").split(/\n+/).forEach(line => { let l = line.replace(/^\s*([-*•]|\d+[.)]|\[[ x]\])\s*/i, "").replace(/^\[[ x]\]\s*/i, "").trim(); if (!l || /^#|^(tache|tâche)\s*[|;]/i.test(l) || /^-{3,}/.test(l)) return;
+    const P = l.split(/\s*[|;]\s*/).map(x => x.trim()).filter(Boolean); let due = "", cli = null, note = "";
+    const di = P.findIndex(x => /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(x)); if (di >= 0) { const [j, mo, y] = P[di].split("/"); const yy = y ? (y.length === 2 ? "20" + y : y) : String(today().getFullYear()); due = yy + "-" + mo.padStart(2, "0") + "-" + j.padStart(2, "0"); if (!y && due < addDays(iso(today()), -30)) due = (+yy + 1) + due.slice(4); P.splice(di, 1); }
+    let ci = -1; P.forEach((x, i) => { if (cli) return; const c = mailClientOf("", x, ""); if (c) { cli = c.r; ci = i; } }); if (ci >= 0 && P.length > 1) P.splice(ci, 1);
+    note = P.sort((a, b) => b.length - a.length)[0] || l; if (!cli) { const c = mailClientOf("", "", note); if (c) cli = c.r; }
+    const T = MAIL_TACHE.find(x => x[0].test(upAscii(note))); out.push({ on: true, note, rid: cli ? cli.id : "", due: due || workDays(iso(today()), 2), type: T && T[1] !== "autre" ? T[1] : "autre" }); });
+  return out.slice(0, 40); }
+function clPasteHtml(){ const S = clState;
+  return `<details class="cl-box" id="clbox" ${S.open ? "open" : ""}><summary>🤖 Coller la liste de tâches de Claude</summary><div class="cl-in"><span class="sub">Quand Claude a traité tes mails (« traite mes mails »), il te donne une liste. Colle-la ici : je crée les tâches sur les bonnes fiches.</span>
+    ${S.items ? `<div class="cl-list">${S.items.map((x, i) => `<div class="cl-it"><input type="checkbox" data-clon="${i}" ${x.on ? "checked" : ""} aria-label="Créer cette tâche"><input data-clnote="${i}" value="${esc(x.note)}"><select data-clrid="${i}"><option value="">— sans client —</option>${rows.slice().sort((a, b) => String(a.client).localeCompare(b.client)).map(r => `<option value="${esc(r.id)}" ${r.id === x.rid ? "selected" : ""}>${esc(r.client)}</option>`).join("")}</select><input type="date" data-cldue="${i}" value="${esc(x.due)}"></div>`).join("") || `<span class="sub">Je n'ai trouvé aucune tâche dans ce texte.</span>`}</div>
+      <div class="cl-ft"><button class="btn pri" type="button" id="clgo" ${S.items.length ? "" : "disabled"}>✓ Créer ${S.items.filter(x => x.on).length} tâche${S.items.filter(x => x.on).length > 1 ? "s" : ""}</button><button class="btn sm" type="button" id="clback">← Modifier le texte</button></div>`
+      : `<textarea id="cltxt" rows="6" placeholder="Revoir le métré (poignées noires) | LAPORTE CAMILLE | 05/12&#10;Répondre à Océane sur le coffre | RIOUX">${esc(S.txt)}</textarea><div class="cl-ft"><button class="btn pri" type="button" id="clread">Lire la liste</button></div>`}</div></details>`; }
+function clPasteWire(rc){ const S = clState, g = id => rc.querySelector("#" + id), bx = g("clbox"); if (!bx) return;
+  bx.ontoggle = () => { S.open = bx.open; };
+  if (g("clread")) g("clread").onclick = () => { S.txt = g("cltxt").value; S.items = clParse(S.txt); renderMails(); };
+  if (g("clback")) g("clback").onclick = () => { S.items = null; renderMails(); };
+  rc.querySelectorAll("[data-clon]").forEach(i => i.onchange = () => { S.items[+i.dataset.clon].on = i.checked; const n = S.items.filter(x => x.on).length; g("clgo").textContent = "✓ Créer " + n + " tâche" + (n > 1 ? "s" : ""); });
+  rc.querySelectorAll("[data-clnote]").forEach(i => i.oninput = () => { S.items[+i.dataset.clnote].note = i.value; });
+  rc.querySelectorAll("[data-clrid]").forEach(i => i.onchange = () => { S.items[+i.dataset.clrid].rid = i.value; });
+  rc.querySelectorAll("[data-cldue]").forEach(i => i.onchange = () => { S.items[+i.dataset.cldue].due = i.value; });
+  if (g("clgo")) g("clgo").onclick = async () => { const b = g("clgo"); b.disabled = true; let n = 0;
+    for (const x of S.items.filter(x => x.on && x.note.trim())) { const r = rows.find(y => y.id === x.rid); if (await tAdd({ rid: r ? r.id : null, client: r ? r.client : "", type: x.type, note: x.note.trim() + " (liste de Claude)", due: x.due || workDays(iso(today()), 2), from: "claude" })) n++; }
+    toast(n + " tâche" + (n > 1 ? "s créées" : " créée")); clState = { open: false, txt: "", items: null }; renderAll(); renderMails(); }; }
 function renderMails(){ const box = $("#mlbody"), rc = $("#mrecap"); if (!box || !rc) return; mailFournIx = null; mailNameIx = null;
   const A = mailsList.filter(m => !MAIL_ME.test(mailAddr(m.from).a)).map(m => mailAna(m)), R = triSort(A);
   const tn = $("#tmail-n"); if (tn) tn.textContent = R.tt.length || "";
@@ -5282,19 +5390,22 @@ function renderMails(){ const box = $("#mlbody"), rc = $("#mrecap"); if (!box ||
   else if (mailErr) rc.innerHTML = mailNeedRead ? `<div class="empty" style="display:grid;gap:12px;justify-items:center"><span>Pour lire tes mails, Google doit d'abord donner l'autorisation au CRM (une seule fois). Le CRM ne peut ni envoyer ni supprimer de mail.</span><button class="btn pri" type="button" data-gread>🔓 Autoriser la lecture de mes mails</button><span class="sub" data-greadmsg></span></div>` : `<div class="empty" style="color:var(--s-lost)">${esc(mailErr)}</div>`;
   else if (!mailsList.length) rc.innerHTML = `<div class="empty">${mailBusy ? "Je lis tes mails…" : "Clique sur « Actualiser » : je lis tes mails et je te prépare ton tri du jour."}</div>`;
   else rc.innerHTML = `<div class="sub">${mailBusy ? "Actualisation en cours… · " : ""}${A.length} mails depuis ${$("#mper") ? $("#mper").value : 7} jours${mailAt ? " · actualisé " + (iso(today()) === iso(new Date(mailAt)) ? "aujourd'hui à " + new Date(mailAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h") : "le " + fd(iso(new Date(mailAt)))) : ""}</div>
-      <div class="mstat tri-bar">${[["tt", "#dc2626", "🔴", R.tt.length, "à traiter"], ["cr", "#2563eb", "📋", R.cr.length, R.cr.length > 1 ? "comptes rendus" : "compte rendu"], ["eq", "#0d9488", "✅", R.eq.length, "pris en charge par l'équipe"], ["info", "#64748b", "🗂️", R.info.length, "pour info"], ["hors", "#94a3b8", "🗞️", R.hors.length, "hors menuiserie"], ["done", "#16a34a", "✓", R.done.length, "déjà traités"]].filter(x => x[3] || x[0] === "tt").map(x => `<button type="button" class="tri-go" data-tgo="${x[0]}" style="--mc:${x[1]}" ${x[3] ? "" : "disabled"}>${x[2]} <b>${x[3]}</b> ${x[4]}</button>`).join("")}</div>
+      <div class="mstat tri-bar">${[["tt", "#dc2626", "🔴", R.tt.length, "à traiter"], ["cr", "#2563eb", "📖", R.cr.length, "à lire seulement"], ["sr", "#ea580c", "⏳", srList().length, "sans réponse"], ["eq", "#0d9488", "✅", R.eq.length, "pris en charge par l'équipe"], ["info", "#64748b", "🗂️", R.info.length, "pour info"], ["hors", "#94a3b8", "🗞️", R.hors.length, "hors menuiserie"], ["done", "#16a34a", "✓", R.done.length, "déjà traités"]].filter(x => x[3] || x[0] === "tt").map(x => `<button type="button" class="tri-go" data-tgo="${x[0]}" style="--mc:${x[1]}" ${x[3] ? "" : "disabled"}>${x[2]} <b>${x[3]}</b> ${x[4]}</button>`).join("")}</div>
       ${!R.tt.length && !R.cr.length ? `<div class="tri-ok">🎉 Rien à traiter dans ta partie menuiserie. Bonne journée !</div>` : ""}`;
   let h = "";
   if (mailsList.length && !mailErr) {
     if (R.tt.length) h += `<section class="panel" id="tri-s-tt"><div class="hd"><h2>🔴 À traiter <span class="cnt">${R.tt.length}</span></h2><span class="sub">lis, décoche ce qui ne va pas, puis « ✓ Valider » : je range dans le CRM et je prépare la réponse</span></div><div class="tri-list">${R.tt.map(triCard).join("")}</div></section>`;
-    if (R.cr.length) h += `<section class="panel" id="tri-s-cr"><div class="hd"><h2>📋 Comptes rendus condensés <span class="cnt">${R.cr.length}</span></h2><span class="sub">l'essentiel en quelques lignes</span></div><div class="tri-list">${R.cr.map(triCrCard).join("")}</div></section>`;
+    if (R.cr.length) h += `<section class="panel" id="tri-s-cr"><div class="hd"><h2>📖 À lire seulement <span class="cnt">${R.cr.length}</span></h2><span class="sub">comptes rendus, tarifs, infos de l'équipe : rien à faire, l'essentiel en une ligne</span><button class="btn sm" type="button" data-tall="cr">Tout marquer vu</button></div><div class="tri-list">${R.cr.map(triCrCard).join("")}</div></section>`;
     if (R.eq.length) h += `<section class="panel" id="tri-s-eq"><details class="rgd" open><summary class="hd"><h2><span class="chev" aria-hidden="true"></span>✅ Déjà pris en charge <span class="cnt">${R.eq.length}</span></h2><span class="sub">par Clémence, Océane… ou par toi : rien à refaire</span></summary><div class="mlist">${R.eq.map(o => { const q = o.par, n = o.props.filter(p => p.k !== "new").length; return `<div class="tri-eq"><div style="min-width:0"><div><b>${esc(triWho(o))}</b> · ${esc(o.m.subject || "(sans objet)")}${o.client ? ` · <button class="lnk" type="button" data-id="${esc(o.client.id)}">${esc(o.client.client)}</button>` : ""}</div><div class="tri-eqp">${esc(triParTxt(q))}</div>${q.d && q.how !== "noté à la main" ? `<div class="sub">« ${esc(q.d)} »</div>` : ""}${n ? `<div class="sub">Il reste ${n} info${n > 1 ? "s" : ""} à ranger dans le CRM : clique « Remettre à trier » si tu veux les ranger.</div>` : ""}</div><div class="tri-ft"><button class="btn sm pri" type="button" data-tvu="${esc(o.m.id)}">Vu ✓</button><button class="btn sm" type="button" data-tpas="${esc(o.m.id)}">Remettre à trier</button><a class="btn sm" href="${esc(gmLink(o.m))}" target="_blank" rel="noopener">Gmail</a></div></div>`; }).join("")}</div></details></section>`;
+    h += srHtml();
     const fold = (k, t, L, open, all) => L.length ? `<section class="panel" id="tri-s-${k}"><details class="rgd" ${open ? "open" : ""}><summary class="hd"><h2><span class="chev" aria-hidden="true"></span>${t} <span class="cnt">${L.length}</span></h2>${all ? `<button class="btn sm" type="button" data-tall="${k}">Tout marquer vu</button>` : ""}</summary><div class="mlist">${L.map(o => k === "done" ? `<div class="tri-dn"><span>${esc(triWho(o))} · ${esc(o.m.subject || "(sans objet)")}${o.par ? ` <small class="sub">${esc(triParTxt(o.par))}</small>` : ""}</span><span class="sub">${esc(triDate(o.m))}</span><button class="lnk sub" type="button" data-tun="${esc(o.m.id)}">Remettre à trier</button></div>` : mailRow(o)).join("")}</div></details></section>` : "";
     h += fold("info", "🗂️ Pour info (menuiserie, rien à faire)", R.info, false, true) + fold("hors", "🗞️ Hors menuiserie (masqués)", R.hors, false, true) + fold("done", "✓ Déjà traités", R.done, false, false);
     h += `<section class="panel"><details class="rgd"><summary class="hd"><h2><span class="chev" aria-hidden="true"></span>⚙️ Les mots de ma partie</h2></summary><div class="tri-set"><span class="sub">Un mail compte pour toi s'il parle d'un client, d'un fournisseur, ou contient un de ces mots :</span><div class="tri-base">${esc(TRI_BASE)}</div>
       <label>Mots en plus (séparés par des virgules)<input id="trimots" value="${esc(gmMeta.mots || "")}" placeholder="ex : Laloi, Fenstar, menuisier"></label><label class="tri-ck"><input type="checkbox" id="triclim" ${gmMeta.clim ? "checked" : ""}><span>Compter aussi la climatisation</span></label><div><button class="btn sm pri" type="button" id="trisave">Enregistrer</button></div></div></details></section>`; }
-  box.innerHTML = h;
+  box.innerHTML = h; rc.insertAdjacentHTML("beforeend", clPasteHtml());
   const byId = id => A.find(x => x.m.id === id);
+  box.querySelectorAll("[data-qa]").forEach(i => i.oninput = () => { (qaAns[i.dataset.qa] = qaAns[i.dataset.qa] || [])[+i.dataset.qi] = i.value; const c = i.closest(".tri-card"), ck = c && c.querySelector("[data-trep]"); if (ck && i.value.trim()) ck.checked = true; const lb = c && c.querySelector(".trep-l"); if (lb) lb.textContent = qaFilled({ m: { id: i.dataset.qa }, qs: [...c.querySelectorAll("[data-qa]")] }) ? "Mes réponses aux questions" : lb.textContent; });
+  srWire(box); clPasteWire(rc);
   rc.querySelectorAll("[data-tgo]").forEach(b => b.onclick = () => { const sec = document.getElementById("tri-s-" + b.dataset.tgo); if (!sec) return; const dt = sec.querySelector("details"); if (dt) dt.open = true;
     sec.scrollIntoView({ behavior: "smooth", block: "start" }); sec.classList.remove("tri-flash"); void sec.offsetWidth; sec.classList.add("tri-flash"); const f = sec.querySelector(".tri-card,.tri-cr,.tri-eq,.mrow,.tri-dn"); if (f) setTimeout(() => { const t = f.querySelector("button,a"); if (t) t.focus({ preventScroll: true }); }, 450); });
   box.querySelectorAll("[data-id]").forEach(b => b.onclick = e => { e.preventDefault(); openDossier(b.dataset.id); });
@@ -5310,7 +5421,7 @@ function renderMails(){ const box = $("#mlbody"), rc = $("#mrecap"); if (!box ||
   box.querySelectorAll("[data-tun]").forEach(b => b.onclick = async () => { await mailUnmark(b.dataset.tun + ":done"); await mailMark(b.dataset.tun + ":pas", "ok"); renderMails(); });
   box.querySelectorAll("[data-tall]").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const L = R[b.dataset.tall] || []; if (L.length) { await mailMark(L.map(o => o.m.id + ":done"), "vu"); toast(L.length + " mails marqués vus"); renderMails(); } });
   box.querySelectorAll("[data-mtask]").forEach(b => b.onclick = async () => { const o = byId(b.dataset.mtask); if (!o || !o.client) return; if (await tAdd({ rid: o.client.id, client: o.client.client, type: "autre", note: "Suite au mail du " + fd(iso(new Date(o.m.date))) + " : « " + o.m.subject + " »", from: "mail" })) { toast("Tâche créée pour " + o.client.client); renderAll(); } });
-  box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => { const o = byId(b.dataset.mrep); if (!o) return; const x = triRep(o); mailRep = { id: o.m.id, tpl: x.k || mailTplFor(o), txt: x.txt }; renderMails(); });
+  box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => { const o = byId(b.dataset.mrep); if (!o) return; const cd = b.closest(".tri-card"); if (cd) cd.querySelectorAll("[data-qa]").forEach(i => { (qaAns[o.m.id] = qaAns[o.m.id] || [])[+i.dataset.qi] = i.value; }); const x = triRep(o); mailRep = { id: o.m.id, tpl: x.k || mailTplFor(o), txt: x.txt }; renderMails(); });
   const ts = $("#trisave"); if (ts) ts.onclick = async () => { if (!db || !canWrite) return; const next = Object.assign({}, gmMeta, { mots: ($("#trimots").value || "").trim(), clim: $("#triclim").checked }); try { await db.doc("meta/gmail_lus").set(next); gmMeta = next; toast("Mots enregistrés"); renderMails(); } catch(_){ toast("Pas enregistré, réessaie"); } };
   if (mailRep) { const o = byId(mailRep.id); const sel = $("#mrtpl"), ta = $("#mrtxt");
     if (o && sel && ta) { const subj = /^re\s?:/i.test(o.m.subject) ? o.m.subject : "RE: " + o.m.subject;
@@ -5325,6 +5436,7 @@ async function mailsRefresh(){ if (mailBusy) return; const b = $("#mref"); mailB
     mailsList = ((r.payload || r).messages || []).sort((x, y) => y.date - x.date); mailAt = new Date().toISOString(); mailRep = null;
     try { const rc = await mcp.callTool("Gmail", "list_messages", { query: "newer_than:" + days + "d -in:inbox (from:foissacfermetures.fr OR from:foissac.fermetures@gmail.com)", max: 50 }); mailsCtx = ((rc.payload || rc).messages || []).map(m => Object.assign({}, m, { body: String(m.body || "").slice(0, 2500), att: [] })); } catch(_){ mailsCtx = []; }
     try { localStorage.setItem("crm-mails", JSON.stringify({ L: mailsList, at: mailAt, C: mailsCtx })); } catch(_){ try { localStorage.setItem("crm-mails", JSON.stringify({ L: mailsList.map(m => Object.assign({}, m, { body: m.body.slice(0, 1500) })), at: mailAt })); } catch(__){} }
+    try { await srLoad(mcp); } catch(e){ console.warn("sans réponse", e); }
     toast(mailsList.length + " mails lus");
     try { const byR = {}; mailsList.forEach(m => { const o = mailAna(m); if (!o.client || o.cat === "pub") return; const keyN = upAscii(o.client.client).split(/[^A-Z]+/).find(x => x.length >= 4); const strong = o.how === "même adresse mail" || o.how === "même nom" || (keyN && new RegExp("\\b" + keyN + "\\b").test(upAscii(m.subject))); if (strong) (byR[o.client.id] = byR[o.client.id] || []).push(m); });
       for (const [rid, L] of Object.entries(byR)) { const r = rows.find(x => x.id === rid); if (r) await cvSaveDigest(r, L); } } catch(e){ console.warn(e); }

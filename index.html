@@ -693,8 +693,11 @@ const ERP_GROOM = ["Ferme-porte à bras compas","Ferme-porte à glissière","Fer
 const GC_VIDE = () => ({deja_pose:false, type:"", modele:"", L:"", H:"", finition:"", fixation:"", losange:false, etage:false, appui_h:"", zsp:false, zsp_h:"", epais:false});
 /* ---------- Pose : équipe + durée, une seule fois pour tout le métré (17/11/2026) ---------- */
 const EQUIPES_POSE = ["Sans pose","1 personne","2 personnes","3 personnes","4 personnes","5 personnes","6 personnes"];
-const DUREES_POSE = ["¼ h (15 min)","30 min","45 min","1 h","2 h","3 h","4 h – ½ journée","5 h","6 h","7 h","8 h – 1 journée","1 jour ½","2 jours","2 jours ½","3 jours","3 jours ½","4 jours","4 jours ½","1 semaine","1 semaine 1 jour","1 semaine 2 jours","1 semaine 3 jours"];
-const heuresPose = t => { const s=String(t||""); let m; if(/^¼ h/.test(s)) return 0.25; m=s.match(/^(\d+) min/); if(m) return Math.round(+m[1]/60*100)/100; m=s.match(/^(\d+) h/); if(m) return +m[1]; m=s.match(/semaine(?: (\d+) jours?)?/); if(m) return 40+(+(m[1]||0))*8; m=s.match(/^(\d+) jours?( ½)?/); return m? (+m[1]+(m[2]?0.5:0))*8 : 0; };
+const DUREES_POSE = ["15 min","30 min","45 min","1 h","2 h","3 h","½ journée","5 h","6 h","7 h","1 journée","1 jour ½","2 jours","2 jours ½","3 jours","3 jours ½","4 jours","4 jours ½","1 semaine","1 semaine 1 jour","1 semaine 2 jours","1 semaine 3 jours"];
+/* 03/12/2026 (Nicolas) : libellés des durées « ¼ h (15 min) » → « 15 min », « 4 h – ½ journée » → « ½ journée », « 8 h – 1 journée » → « 1 journée » */
+const DUREES_NOUV = {"¼ h (15 min)":"15 min","4 h – ½ journée":"½ journée","8 h – 1 journée":"1 journée"};
+function majDurees(x){ if(!x||typeof x!=="object") return; for(const k in x){ const v=x[k]; if(typeof v==="string"){ if(DUREES_NOUV[v]) x[k]=DUREES_NOUV[v]; } else if(v&&typeof v==="object" && !/^(photos|croquis|devis_signe)$/.test(k)) majDurees(v); } }
+const heuresPose = t => { const s=String(t||""); let m; if(/^¼ h/.test(s)) return 0.25; if(/^½ journée/.test(s)) return 4; if(/^1 journée/.test(s)) return 8; m=s.match(/^(\d+) min/); if(m) return Math.round(+m[1]/60*100)/100; m=s.match(/^(\d+) h/); if(m) return +m[1]; m=s.match(/semaine(?: (\d+) jours?)?/); if(m) return 40+(+(m[1]||0))*8; m=s.match(/^(\d+) jours?( ½)?/); return m? (+m[1]+(m[2]?0.5:0))*8 : 0; };
 const nbPoseurs = e => +(String(e||"").match(/^(\d)/)||[])[1]||0;
 const textePoseGlobal = d => d.equipe_pose==="Sans pose" ? "Sans pose" : [d.equipe_pose, d.jours_pose, d.pose_pas_vu?"⚠ chantier pas vu":""].filter(Boolean).join(" · ");
 /* ---------- Temps de pose PAR PARTIE (25/11/2026, demande de Nicolas) ----------
@@ -706,7 +709,7 @@ const partiesPose = d => { let v=[]; try{ v=ongletsVisibles(d); }catch(e){} retu
 const posePart = (d,k) => Object.assign({eq:"",duree:""}, (d.pose_p||{})[k]||{});
 const poseParParties = d => !!d.pose_p && Object.values(d.pose_p).some(p=>p&&(p.eq||p.duree));
 function dureeHeures(t){ const s=String(t||"").trim(); let m; if(!s) return 0;
-  if(/^¼ h/.test(s)) return 0.25; if((m=s.match(/^(\d+) min/))) return m[1]/60;
+  if(/^¼ h/.test(s)) return 0.25; if(/^½ journée/.test(s)) return 4; if(/^1 journée/.test(s)) return 8; if((m=s.match(/^(\d+) min/))) return m[1]/60;
   if((m=s.match(/^(\d+) semaines?(?: (\d+) jours?)?/))) return m[1]*40+(+m[2]||0)*8;
   if((m=s.match(/^(\d+) jours?( ½)?(?: (\d+(?:[.,]\d+)?) h)?/))) return (+m[1]+(m[2]?0.5:0))*8+(m[3]?parseFloat(m[3].replace(",",".")):0);
   if((m=s.match(/^(\d+) h(?: (\d+))?/))) return +m[1]+(+m[2]||0)/60;
@@ -774,9 +777,9 @@ function migrerPose(d){
   const E={"Tout seul":"1 personne","Seul":"1 personne","A 2":"2 personnes","A 3":"3 personnes","A 4":"4 personnes"};
   if(d.equipe_pose==="Attention pas vu le chantier"){ d.equipe_pose=""; d.pose_pas_vu=true; }
   if(E[d.equipe_pose]) d.equipe_pose=E[d.equipe_pose];
-  const J={"1/2 JOURS":"4 h – ½ journée","1 JOURS":"8 h – 1 journée","1 JOURS 1/2":"1 jour ½","2 JOURS":"2 jours","2 JOURS 1/2":"2 jours ½","3 JOURS":"3 jours","3 JOURS 1/2":"3 jours ½","4 JOURS":"4 jours","4 JOURS 1/2":"4 jours ½","1 SEMAINE":"1 semaine"};
+  const J={"1/2 JOURS":"½ journée","1 JOURS":"1 journée","1 JOURS 1/2":"1 jour ½","2 JOURS":"2 jours","2 JOURS 1/2":"2 jours ½","3 JOURS":"3 jours","3 JOURS 1/2":"3 jours ½","4 JOURS":"4 jours","4 JOURS 1/2":"4 jours ½","1 SEMAINE":"1 semaine"};
   if(d.jours_pose==="Sans pose"){ d.jours_pose=""; d.equipe_pose="Sans pose"; } else if(J[d.jours_pose]) d.jours_pose=J[d.jours_pose];
-  const V={"1/2 h":"1 h","1 h":"1 h","1 h 1/2":"2 h","2 h":"2 h","2 h 1/2":"3 h","3 h":"3 h","3 h 1/2":"4 h – ½ journée","1/2 jour":"4 h – ½ journée","1 jour":"8 h – 1 journée"};
+  const V={"1/2 h":"1 h","1 h":"1 h","1 h 1/2":"2 h","2 h":"2 h","2 h 1/2":"3 h","3 h":"3 h","3 h 1/2":"½ journée","1/2 jour":"½ journée","1 jour":"1 journée"};
   if(d.vr && d.vr.duree){ if(d.vr.duree==="Sans pose"){ if(!d.equipe_pose) d.equipe_pose="Sans pose"; } else if(!d.jours_pose && V[d.vr.duree]) d.jours_pose=V[d.vr.duree]; d.vr.duree_ancienne=d.vr.duree; d.vr.duree=""; }
 }
 /* Métré définitif (23/11/2026) : les cotes ne doivent jamais être vides. Reprises du métré de devis (ouverture « premier »),
@@ -861,7 +864,7 @@ function lignesVRPDF(d,o){ const l=vrLie(d,o); if(!l) return []; if(!l.avec_menu
 /* hauteur du coffre : choix « coffre compris… » puis le texte du volet intégré (ex. Laloi « hauteur 205 mm »), sinon 195 */
 const hauteurCoffreVR = l => { const m=String((l&&l.coffre_hauteur)||"").match(/(\d{2,4})\s*mm/) || String((l&&l.avec_menuiserie)||"").match(/(\d{2,4})\s*mm/); return m?+m[1]:null; };
 function migrerPlusVR(d){ (d.vr&&d.vr.lignes||[]).forEach(l=>{ [["plus_coulisses","L"],["plus_coffre","H"]].forEach(([k,K])=>{ if(l[k]){ const [f,t,suf]=VR_PLUS[K]; if(!plusVR(l,K)){ const b=numFab(l[f])??num(l[t]); l[f]=(b!=null?b+" ":"")+suf; } } delete l[k]; }); }); }
-function normaliser(d){ try{ migrerPlusVR(d); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} (d.vr&&d.vr.lignes||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(/hauteur 168 mm/.test(l[k]||"")) l[k]=l[k].replace("hauteur 168 mm","hauteur 205 mm"); }); });   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
+function normaliser(d){ try{ majDurees(d); }catch(e){} try{ migrerPlusVR(d); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} (d.vr&&d.vr.lignes||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(/hauteur 168 mm/.test(l[k]||"")) l[k]=l[k].replace("hauteur 168 mm","hauteur 205 mm"); }); });   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
   migrerPose(d); try{ migrerPoseParties(d); }catch(e){} (d.ouvertures||[]).forEach(o=>["fermeture","profil"].forEach(k=>{ if(typeof o[k]==="string" && /G63|G75/.test(o[k])) o[k]=o[k].replace("6 points","5 points"); }));   /* 26/11/2026 : GardenGate G63/G75 = serrure 5 points */
   (d.ouvertures||[]).forEach(o=>["poignee_modele","poignee","accessoires_poignee"].forEach(k=>{ if(typeof o[k]==="string" && /F9$/.test(o[k])) o[k]=o[k]+" (inox)"; })); if(d.vb) migrerVB(d.vb); d.ouvertures.forEach(nettoyerOuv); if(!d.vr) d.vr=nouveauVR(); d.ouvertures.forEach(migrerObs); d.ouvertures.forEach(o=>{ if(o.semi_fixe && modeleDe(o) && !aSemiFixe(o)) o.semi_fixe=""; }); d.ouvertures.forEach(o=>{ o.comp=Object.assign(COMP_VIDE(), o.comp||{}); }); if(d.clim && !d.clim.tableau) d.clim.tableau={img:"",txt:"",place:""}; d.ouvertures.forEach(o=>{ o.gc=Object.assign(GC_VIDE(), o.gc||{}); o.erp=Object.assign(ERP_VIDE(), o.erp||{}); }); d.ouvertures.forEach((o,i)=>{ if(o.num_poseur===undefined) o.num_poseur=String(i+1); if(!Array.isArray(o.photos)) o.photos=[]; }); d.ouvertures.forEach(o=>repriseCotes(o,d)); if(!d.equipe_pose && d.vr.equipe) d.equipe_pose={"Seul":"Tout seul"}[d.vr.equipe]||d.vr.equipe; d.ouvertures.forEach(o=>{ normFinitions(o); if(typeof reglesPose==='function') reglesPose(o); }); return d; }
 /* Volet roulant lié à une ouverture : repère, quantité et cotes tableau suivent la fiche ouverture */
@@ -7594,7 +7597,7 @@ function padSignature(obj, key){
 }
 const caseSignature = (obj,key,titre,sous) => `<div class="sig-box"><div class="row" style="margin-bottom:4px"><b>${titre}</b><span class="spacer"></span><button class="btn small" data-sigclr="${key}">Effacer</button></div>
   ${sous?`<div class="hint" style="margin:-2px 0 4px">${sous}</div>`:""}<canvas id="sig_${key}" class="sig-cv"></canvas><div class="hint" data-sigle="${key}">${obj[key+"_le"]?"Signé le "+new Date(obj[key+"_le"]).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):""}</div></div>`;
-const SAV_DUREES = ["30 min","1 h","1 h 30","2 h","3 h","4 h – ½ journée","5 h","6 h","8 h – 1 journée","1 jour ½","2 jours","3 jours"];
+const SAV_DUREES = ["30 min","1 h","1 h 30","2 h","3 h","½ journée","5 h","6 h","1 journée","1 jour ½","2 jours","3 jours"];
 const savDur = v => /^\d+([.,]\d+)?$/.test(String(v))?v+" h":v;
 const savPast = (path, list, val, lab) => `<div class="grp sav-grp">${lab?`<span>${lab}</span>`:""}<div class="checks">${list.map(x=>{ const [v,t]=Array.isArray(x)?x:[x,x]; return `<button type="button" class="chip${val===v?" on":""}" data-savp="${path}" data-v="${esc(v)}">${esc(t)}</button>`; }).join("")}</div></div>`;
 function renderSAV(t){

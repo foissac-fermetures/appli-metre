@@ -5,7 +5,7 @@
 <link rel="icon" href="icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CRM">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<script src="shim.js?v=20261203"></script>
+<script src="shim.js?v=20261203b"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});</script>
 </head><body>
 <title>Mes dossiers Gourdon</title>
@@ -4639,7 +4639,14 @@ try { ficQ = JSON.parse(localStorage.getItem("crm-fic-q") || "[]"); } catch(_){ 
 const ficSaveQ = () => { try { localStorage.setItem("crm-fic-q", JSON.stringify(ficQ)); } catch(_){} };
 const ficUp = s => String(s ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 const ficSerial = d => d ? Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000) : null;
-const ficDate = d => d.slice(0, 10);   // AAAA-MM-JJ : reconnu comme une date quel que soit le réglage du tableau
+const ficDate = d => ficSerial(d.slice(0, 10));   // vraie date (numéro de jour) : affichée en jj/mm/aaaa grâce au format posé ensuite
+async function ficSid(fid, tab){ if (!ficSheetIds[fid]) { const m = await ficApi("meta", { id: fid }); ficSheetIds[fid] = Object.fromEntries((m.sheets || []).map(x => [x.properties.title, x.properties.sheetId])); } return ficSheetIds[fid][tab]; }
+async function ficFmtDates(fid, tab, cells){ if (!cells.length) return; const sid = await ficSid(fid, tab); if (sid != null) await ficApi("dates", { id: fid, sheetId: sid, cells }); }
+/* réparation : les dates écrites en « 2026-12-03 » (texte) sont remises en vraies dates jj/mm/aaaa */
+const ficFixedTabs = {};
+async function ficRepair(fid, tab, V, hi, end, col){ const k = fid + "|" + tab; if (ficFixedTabs[k]) return; ficFixedTabs[k] = 1; const data = [], cells = [];
+  ["DATE FIC", "DATE R1"].map(col).filter(c => c >= 0).forEach(c => { for (let i = hi + 1; i < end; i++) { const v = (V[i] || [])[c]; if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { data.push({ range: "'" + tab + "'!" + ficCol(c) + (i + 1), values: [[ficSerial(v.trim())]] }); cells.push({ row: i, col: c }); } } });
+  if (data.length) { await ficApi("update", { id: fid, data }); await ficFmtDates(fid, tab, cells); } }
 const ficCol = n => { let s = ""; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 function ficTxt(e){ const t = e.t || "", dd = fd(e.d || iso(today())) + " ";
   let m;
@@ -4695,7 +4702,7 @@ async function ficApply(r, ops){
   const H = (V[hi] || []).map(ficUp), col = n => H.indexOf(n); let end = V.length;
   for (let i = hi + 1; i < V.length; i++) { const a = ficUp((V[i] || [])[0]); if (a === "CLIENT" || a === "NRB" || a.includes("ANALYSE DES FIC")) { end = i; break; } }
   const lastCol = H.reduce((m, h, i) => h ? i : m, 0); const data = [];
-  if (isNew) { const k0 = ficUp(r.client).split(" ")[0], s0 = ficSerial(r.fic), dc0 = col("DATE FIC");
+  if (isNew) { try { await ficRepair(fid, tab, V, hi, end, col); } catch(_){} const k0 = ficUp(r.client).split(" ")[0], s0 = ficSerial(r.fic), dc0 = col("DATE FIC");
     for (let i = hi + 1; i < end; i++) { const a = ficUp((V[i] || [])[0]); if (a && a.split(" ")[0] === k0 && (dc0 < 0 || !s0 || Math.abs(Math.round(+(V[i] || [])[dc0]) - s0) <= 3)) return tab + " ligne " + (i + 1) + " (déjà dans le tableau)"; }   // déjà saisi (par Clémence ou toi) : pas de doublon
     let last = hi; for (let i = hi + 1; i < end; i++) if ((V[i] || []).some(v => String(v ?? "").trim())) last = i;
     const tgt = last + 1, free = i => !(V[i] || []).some(v => String(v ?? "").trim());
@@ -4705,7 +4712,7 @@ async function ficApply(r, ops){
     if (col("CODE POSTAL") >= 0) { put("ADRESSE", cm ? cm[1] : r.adr); put("CODE POSTAL", cm ? cm[2] : ""); put("LIEU", cm ? upAscii(cm[3]) : r.lieu); }
     else { put("ADRESSE", cm ? cm[1] : r.adr); put("LIEU", cm ? cm[2] + " " + upAscii(cm[3]) : r.lieu); }   // sans colonne CODE POSTAL : LIEU = « 46350 MASCLAT » (comme le bloc de Simon)
     put("CONNAISSANCE", r.src); put("PROJET", r.proj); put("COMMERCIAL", "NICO");
-    await ficApi("update", { id: fid, data }); return tab + " ligne " + (tgt + 1); }
+    await ficApi("update", { id: fid, data }); if (col("DATE FIC") >= 0) await ficFmtDates(fid, tab, [{ row: tgt, col: col("DATE FIC") }]); return tab + " ligne " + (tgt + 1); }
   const key = ficUp(r.client).split(" ")[0], ser = ficSerial(r.fic), dc = col("DATE FIC");
   let cand = []; for (let i = hi + 1; i < end; i++) { const a = ficUp((V[i] || [])[0]); if (a && a.split(" ")[0] === key) cand.push(i); }
   if (cand.length > 1 && dc >= 0 && ser) { const c2 = cand.filter(i => Math.round(+(V[i] || [])[dc]) === ser); if (c2.length) cand = c2; }
@@ -4715,11 +4722,11 @@ async function ficApply(r, ops){
   const ri = cand[0], row = V[ri] || [];
   const nc = ["CONCLUSION", "INFORMATIONS", "INFORMATION"].map(col).find(c => c >= 0), notes = ops.filter(o => o.k === "note").map(o => o.t);
   if (notes.length) { if (nc == null) throw new Error("pas de colonne CONCLUSION dans " + tab); const cur = String(row[nc] ?? "").trim(); data.push({ range: "'" + tab + "'!" + ficCol(nc) + (ri + 1), values: [[(cur ? cur + " · " : "") + notes.join(" · ")]] }); }
-  const r1 = ops.find(o => o.k === "r1"), c1 = col("DATE R1"); if (r1 && c1 >= 0 && !String(row[c1] ?? "").trim()) data.push({ range: "'" + tab + "'!" + ficCol(c1) + (ri + 1), values: [[ficDate(r1.d)]] });
-  if (data.length) await ficApi("update", { id: fid, data });
+  const r1 = ops.find(o => o.k === "r1"), c1 = col("DATE R1"), r1w = r1 && c1 >= 0 && !String(row[c1] ?? "").trim(); if (r1w) data.push({ range: "'" + tab + "'!" + ficCol(c1) + (ri + 1), values: [[ficDate(r1.d)]] });
+  if (data.length) await ficApi("update", { id: fid, data }); if (r1w) await ficFmtDates(fid, tab, [{ row: ri, col: c1 }]);
+  try { await ficRepair(fid, tab, V, hi, end, col); } catch(_){}
   const co = ops.filter(o => o.k === "color").pop();
-  if (co) { if (!ficSheetIds[fid]) { const m = await ficApi("meta", { id: fid }); ficSheetIds[fid] = Object.fromEntries((m.sheets || []).map(x => [x.properties.title, x.properties.sheetId])); }
-    const sid = ficSheetIds[fid][tab]; if (sid != null) await ficApi("color", { id: fid, sheetId: sid, row: ri, c0: 0, c1: lastCol + 1, rgb: FIC_RGB[co.c] }); }
+  if (co) { const sid = await ficSid(fid, tab); if (sid != null) await ficApi("color", { id: fid, sheetId: sid, row: ri, c0: 0, c1: lastCol + 1, rgb: FIC_RGB[co.c] }); }
   return tab + " ligne " + (ri + 1); }
 function ficPanel(){ const el = $("#ficbox"); if (!el) return; const on = !!(ficMeta && ficMeta.since), ok = window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets(), P = ficQ.filter(q => !q.err), E = ficQ.filter(q => q.err);
   if (!window.CRM_ONLINE) { el.innerHTML = ""; return; }

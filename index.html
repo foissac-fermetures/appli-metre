@@ -1675,10 +1675,30 @@ function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens, c=ensCalc
    2. menuiseries rangées par bibliothèque, badge « change » quand une valeur diffère de la précédente de la même bibliothèque ;
    3. mots exacts ProDevis (Wibaie relevé le 01/12 ; autres fournisseurs à relever) ;
    4. récap imprimable ; 5. fin de liste : autres fiches, dépose, POSE CHIFFRÉE (tarifs de Nicolas, TVA 10 % où il l'a dit) et contrôle des quantités. */
-const PD_BIBLI = {"ALU - WIBAIE":"WIBAIE - MENUISERIES ALU 2026-12","ALU - LALOI":"LALOI MENUISERIES 2026-03"};
-const PD_EXACT = new Set(["ALU - WIBAIE"]);   // fournisseurs dont les listes ont été relevées mot pour mot dans ProDevis
-const PD_GAMME_WIBAIE = {of:"Menuiseries : Frappes",pf:"Menuiseries : Frappes",porte:"Menuiseries : Frappes",fixe:"Menuiseries : Frappes",soufflet:"Menuiseries : Frappes",coulissant:"Menuiseries : Coulissants",galandage:"Menuiseries : Galandages"};
-const PD_POSE_WIBAIE = {tunnel:"Pose en plein tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en tunnel affleurant",neuf:"Pose en applique avec doublage",neuf_depose:"Pose en applique avec doublage"};
+/* Fournisseurs prioritaires de Nicolas (03/12/2026) : LALOI (alu), PORTEO (PVC), MILLET-SYBAIE (bois), GARDENGATE (portes d'entrée, portails, pergolas, carports).
+   Noms exacts relevés dans ProDevis (03_Catalogue/ProDevis_sources, 14-15/11 et 01/12/2026). cote : ce que ProDevis attend (« Dimensions tableau » ou fabrication). */
+const PD_CFG = {
+  "ALU - WIBAIE": { bib:"WIBAIE - MENUISERIES ALU 2026-12", cote:"fab",
+    gamme:md=>({coulissant:"Menuiseries : Coulissants",galandage:"Menuiseries : Galandages"})[md.famille]||"Menuiseries : Frappes",
+    pose:{tunnel:"Pose en plein tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en tunnel affleurant",neuf:"Pose en applique avec doublage",neuf_depose:"Pose en applique avec doublage"}, reno:"Pose en rénovation" },
+  "ALU - LALOI": { bib:"LALOI MENUISERIES 2026-03", cote:"fab", typeCote:"Dimensions fabrication",
+    gamme:md=>md.famille==="coulissant"?"Coulissant CL32":md.famille==="galandage"?"Galandage CL32":/lourde|usage intensif/i.test(md.nom)?"Porte à usage intensif PL67":"Ouvrant caché FR67",
+    pose:{tunnel:"Pose en tunnel",feuillure:"Pose en tunnel (pas de « feuillure » chez Laloi : à vérifier)",embrasure:"Pose en tunnel",neuf:"Pose en applique",neuf_depose:"Pose en applique"}, reno:"Pose en rénovation" },
+  "PVC - REHAU PORTEO": { bib:"PORTES-EO - MENUISERIES PVC 2026 V2", cote:"tab", typeCote:"Dimensions tableau",
+    gamme:md=>md.famille==="coulissant"?"PVC - Menuiseries coulissantes":md.famille==="porte"&&!/service/i.test(md.nom)?"PVC - Portes d'entrée":"PVC - Menuiseries à frappe",
+    pose:{tunnel:"Pose en tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en tunnel",neuf:"Pose en applique",neuf_depose:"Pose en rénovation en dépose totale"}, reno:"Pose en rénovation" },
+  "BOIS - MILLET-SYBAIE": { bib:"SYBAIE - MENUISERIES BOIS SYLE 2026-07 V2", cote:"tab", typeCote:"Dimensions tableau",
+    gamme:md=>({coulissant:"Coulissants",galandage:"Galandages",porte:"Portes de service"})[md.famille]||(/oeil|œil/i.test(md.nom)?"Oeil de boeuf":"Menuiseries simples"),
+    pose:{tunnel:"Pose en tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en embrasure",neuf:"Pose en applique",neuf_depose:"Pose en rénovation dépose totale"}, reno:"Pose en rénovation sur dormant existant" },
+  "ALU - GARDENGATE (portes d'entrée)": { bib:"GARDENGATE - PORTES ALUMINIUM 2026-06", cote:"tab", typeCote:"Dimensions tableau",
+    gamme:md=>/G75|monobloc/i.test(md.nom)?"Porte d'entrée aluminium Monobloc G75":"Porte d'entrée aluminium Panneau G63",
+    pose:{tunnel:"Pose en tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en tunnel affleurant",neuf:"Pose en applique",neuf_depose:"Pose en applique"}, reno:"Pose en rénovation" } };
+const PD_BIBLI = Object.fromEntries(Object.entries(PD_CFG).map(([g,c])=>[g,c.bib]));
+const PD_EXACT = new Set(Object.keys(PD_CFG));
+function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.renovation) return c.reno; return c.pose[o.pose]||libellePose(o); }
+function pdCotes(o){ const c=PD_CFG[o.gamme], f=calcFab(o);
+  if(c&&c.cote==="tab"&&!creationOuv(o)){ const L=num(coteTab(o,"L")), H=num(coteTab(o,"H")); return {L,H,lib:"Largeur × hauteur (tableau)"}; }
+  return {L:f.L,H:f.H,lib:c&&c.cote==="tab"?"Largeur × hauteur (fabrication – création d'ouverture)":"Largeur × hauteur (fabrication)"}; }
 /* Tarifs de pose HT (Nicolas, 03/12/2026). La TVA est calculée par tvaMenuiserie / tvaAutre (règles officielles), plus par ce tableau. */
 const TARIFS_POSE = {
   f1:{lib:"Pose fenêtre 1 vantail",pu:150}, f2:{lib:"Pose fenêtre 2 vantaux",pu:200}, f3:{lib:"Pose fenêtre 3 vantaux",pu:250},
@@ -1717,13 +1737,13 @@ function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui,tv)=>{ q=Math.max(1,
   if(aPT(d)) d.pt.elements.forEach(e=>add(e.type==="PORTILLON"?"pti":/lectr|solaire/i.test(e.moto||"")?"ptmo":"ptm",1,e.type==="PORTILLON"?"Portillon":"Portail"));
   if(aSB(d)) d.sb.lignes.forEach(l=>add("sb",l.qte,l.repere||"Store"));
   return {L, aC}; }
-function pdLignesOuv(d,o){ const md=modeleDe(o), f=calcFab(o), wib=o.gamme==="ALU - WIBAIE", vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||"");
+function pdLignesOuv(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||"");
   return [
-    ["bib","Bibliothèque",PD_BIBLI[o.gamme]||o.gamme,1], ["gam","Gamme",wib&&md?PD_GAMME_WIBAIE[md.famille]||"":"",1], ["pro","Produit",md?md.nom:"",1],
-    ["dim","Largeur × hauteur",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",o.quantite||"1",2],
+    ["bib","Bibliothèque",PD_BIBLI[o.gamme]||o.gamme,1], ["gam","Gamme",cfg&&md?cfg.gamme(md):"",1], ["pro","Produit",/GARDENGATE/.test(o.gamme||"")&&typeof modelePorteTexte==="function"&&modelePorteTexte(o)?`Modèle ${modelePorteTexte(o)}`:(md?md.nom:""),1],
+    ["dim",cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["tc","Type de cote",cfg&&cfg.typeCote||"",2], ["qte","Quantité",o.quantite||"1",2],
     ["sens","Ouverture / sens",typeof sensInterieur==="function"?sensInterieur(o):"",2],
     ["ci","Couleur intérieure",texteCouleur(o,"int"),2], ["ce","Couleur extérieure",texteCouleur(o,"ext"),2],
-    ["pose","Pose",wib&&PD_POSE_WIBAIE[o.pose]?(o.renovation?"Pose en rénovation":PD_POSE_WIBAIE[o.pose]):libellePose(o),2],
+    ["pose","Pose",pdPose(o),2],
     ["dor","Dormant / doublage",o.dormant_aile,2], ["dep","Dépose",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["all","Hauteur d'allège",o.allege,2], ["fi","Habillages intérieurs",texteFinitions(o,"int").join(" + "),2], ["fe","Habillages extérieurs",texteFinitions(o,"ext").join(" + "),2],
     ["seu","Seuil",T([o.seuil_std&&"Seuil standard",o.seuil_plat&&"Seuil plat",seuilEncastre(o)&&"Seuil encastré",o.seuil_type]),2], ["ela","Élargisseurs",texteElarg(o),2],
@@ -1747,11 +1767,11 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
   O.forEach((o,n)=>{ const bib=PD_BIBLI[o.gamme]||o.gamme||"Gamme non choisie"; if(bib!==bibPrec){ h+=`<h3 class="pd-bib">📚 ${esc(bib)}${PD_EXACT.has(o.gamme)?` <small class="pd-ex">mots exacts ProDevis</small>`:""}</h3>`; prev={}; bibPrec=bib; }
     const L=pdLignesOuv(d,o);
     h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">${n+1} / ${O.length}</span><b>${esc(o.repere||"Sans repère")}</b> <span class="hint">${esc(numP(o))}${estVariante(o)?" · variante":""}</span></div>
-      ${L.map(([k,lib,v,etape],j)=>{ const id=o.id+":"+k, chg=prev[k]!=null&&prev[k]!==v&&etape===2; const f=k==="dim"?calcFab(o):null;
+      ${L.map(([k,lib,v,etape],j)=>{ const id=o.id+":"+k, chg=prev[k]!=null&&prev[k]!==v&&etape===2; const f=k==="dim"?pdCotes(o):null;
         return `${j&&etape!==L[j-1][3]?`<div class="pd-et">Détails du produit</div>`:j===0?`<div class="pd-et">Choisir</div>`:""}<label class="pd-l ${ok[id]?"fait":""}"><input type="checkbox" data-pdok="${esc(id)}" ${ok[id]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)}${chg?` <span class="pd-chg">change</span>`:""}</span>${f?`<button class="btn small" data-pdcp="${f.L}">Copier L</button><button class="btn small" data-pdcp="${f.H}">Copier H</button>`:""}</label>`; }).join("")}</div>`;
     L.forEach(([k,,v])=>prev[k]=v); });
   /* fin de liste */
-  const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports","per"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
+  const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon (GardenGate : pas de bibliothèque ProDevis, ligne libre)","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports (GardenGate : pas de bibliothèque ProDevis, ligne libre)","per"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
   const nPieces=d.ouvertures.filter(o=>!estVariante(o)).reduce((s,o)=>s+(num(o.quantite)||1),0), dep=d.ouvertures.filter(o=>!estVariante(o)&&(o.depose_totale||o.pose==="neuf_depose")).length;
   const tot={}; P.L.forEach(x=>{ const t=tvaTxt(x.tva); tot[t]=(tot[t]||0)+x.q*x.pu; });
   h+=`<div class="card"><h2><span class="num">+</span>Fin du devis</h2>

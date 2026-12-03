@@ -2862,7 +2862,7 @@ function chanNext(c){
     if (k === "commande") return "Passer commande";
     if (k === "livraison") { const w = weekOf(c.v); return w != null ? "Livraison " + weekLabel(w) : "Attendre la livraison"; }
     if (k === "pose") { const np = nextPose(c.r), lp = !np && lastPose(c.r); if (lp) return "Au planning le " + fd(lp.d) + " · vérifier"; return np ? "Pose " + JOURS[pd(np.d).getDay()] + " " + fd(np.d) + " · " + np.worker.charAt(0) + np.worker.slice(1).toLowerCase() : "Planifier la pose"; }
-    if (k === "solde") { const x = payLine(c.r, c.v); return !x ? "Relancer le paiement" : x.wait ? "Retenue : faire le SAV" : x.ret && x.ret.savDone ? "SAV fait · relancer le reste" : "Impayé depuis " + x.days + " j"; }
+    if (k === "solde") { const x = payLine(c.r, c.v); return !x ? "Relancer le paiement" : x.wait ? (x.etape ? "Attend la fin de la pose" : "Retenue : faire le SAV") : x.ret && x.ret.savDone ? "SAV fait · relancer le reste" : "Impayé depuis " + x.days + " j"; }
     return "";
 }
 function chanFrise(k){ const STEPN = { metre: 1, commande: 2, livraison: 3, pose: 4, solde: 5 }, order = ["metre","commande","livraison","pose","solde"]; const n = STEPN[k]; return `<span class="frise" role="img" aria-label="Étape ${n} sur 5 : ${esc(ET[k].l)}">${order.map((s2, i) => `${i ? `<span class="fl" style="background:${i < n ? ET[s2].col : "var(--line)"}"></span>` : ""}<span class="fd ${i + 1 === n ? "cur" : ""}" style="background:${i < n ? ET[s2].col : "var(--line)"}">${i + 1 === n ? n : ""}</span>`).join("")}</span>`; }
@@ -2915,17 +2915,23 @@ function payItems(){
     const poseLbl = P.pose ? "posé le " + fd(P.pose) : lp ? "posé le " + fd(lp.d) + " (planning)" : pose ? "livré S" + String(wk).padStart(2, "0") + " · pose estimée vers le " + fd(pose) : "signé le " + fd(v.d) + " · date de pose inconnue";
     // retenue : le client garde une partie en attendant le SAV (manquant, abîmé, finitions)
     const savs = csavOf(r), savOpen = savs.filter(z => z.st !== "regle"), savDoneD = savs.filter(z => z.st === "regle").map(z => (z.updated || z.d || "").slice(0, 10)).sort().pop() || (P.savok || null);
-    const retAuto = solde && /RETENUE|RESTE A PAYER|SAV|MANQUE|CASSE|AB[IÎ]M|FINITION/i.test(inf);
+    const infA = upAscii(inf), ech1 = /\b(1 ?(ERE|ER|E)?|PREMIERE)\s*ECHEANCE\b/.test(infA) && !/\b(2 ?(EME|E|ND|NDE)?|DEUXIEME|SECONDE|DERNIERE)\s*ECHEANCE\s*(OK|PAYEE?|REGLEE?)\b/.test(infA);
+    const retAuto = solde && !ech1 && !P.etape && /RETENUE|RESTE A PAYER|SAV|MANQUE|CASSE|AB[IÎ]M|FINITION/i.test(inf);
     const mm = inf.match(/(\d+(?:[.,]\d+)?)\s?(?:€|E\b|EUROS?)/i), retM = P.ret && P.ret.m ? P.ret.m : mm ? parseFloat(mm[1].replace(",", ".")) : 0;
     const ret = solde && (P.ret || retAuto || savOpen.length) && !(P.ret && P.ret.non) ? { m: retM, motif: (P.ret && P.ret.motif) || "", savOpen: savOpen.length, savDone: savOpen.length ? null : savDoneD } : null;
-    const wait = !!(ret && !ret.savDone);
+    // paiement en plusieurs fois : « 1ère échéance OK » ou une partie pas encore posée (« tableau pas prêt, le client nous le dira »)
+    const pend = (v.it || []).filter(it => /LIVR\..*(PAS PRET|DEBUT D.?ANNEE|LE DIRA|PLUS TARD|\+ ?TARD|REPORTE|ATT CDE|A COMMANDER|EN ATTENTE)/.test(upAscii(it)));
+    const etape = solde && !P.etapeFin && (P.etape || ech1 || pend.length) ? { ech1, pend: pend.map(it => it.replace(/\s*·\s*livr\.\s*/i, " : ")) } : null;
+    const wait = !!(ret && !ret.savDone) || !!etape;
     const since = ret && ret.savDone ? ret.savDone : solde ? (pose || v.d) : v.d;
     const days = Math.max(0, -diffDays(since)), late = P.prevu && P.prevu < iso(today()) ? -diffDays(P.prevu) : 0;
-    return Object.assign(x, { key: r.id + "|" + x.c.i, r, v, solde, since, pose, poseLbl, sinceLbl: solde ? poseLbl : "signé le " + fd(v.d), inf, days, P, rel, late, ret, wait, last: rel[rel.length - 1] || null });
+    return Object.assign(x, { etape, key: r.id + "|" + x.c.i, r, v, solde, since, pose, poseLbl, sinceLbl: solde ? poseLbl : "signé le " + fd(v.d), inf, days, P, rel, late, ret, wait, last: rel[rel.length - 1] || null });
   });
 }
 function weekMonday(w){ const y = new Date().getFullYear(), now = isoWeek(new Date()), yy = w > now + 8 ? y - 1 : y; const j4 = new Date(yy, 0, 4), d = j4.getDay() || 7; const m = new Date(yy, 0, 4 - d + 1 + (w - 1) * 7); return iso(m); }
+function payWaitTxt(x){ return x.etape ? "attend la fin de la pose (paiement en plusieurs fois)" : "retenue en attente du SAV"; }
 function payNote(x){ const P = x.P;
+  if (x.etape && !P.res) return "Paiement en plusieurs fois" + (x.etape.ech1 ? " · 1ère échéance réglée" : "") + " · le reste après la dernière pose" + (x.etape.pend.length ? " (reste à poser : " + x.etape.pend.join(" ; ") + ")" : "") + (x.inf ? " · Récap : " + x.inf : "");
   if (x.wait && !P.res) return "Retenue" + (x.ret.m ? " de " + eur(x.ret.m) : "") + " en attente du SAV" + (x.ret.savOpen ? " (" + x.ret.savOpen + " SAV en cours)" : "") + (x.ret.motif ? " · " + x.ret.motif : "") + (x.inf ? " · Récap : " + x.inf : "");
   if (x.ret && x.ret.savDone && !P.res) return "SAV fait le " + fd(x.ret.savDone) + " → relancer le reste" + (x.ret.m ? " (" + eur(x.ret.m) + ")" : "");
   if (!P || (!P.res && !P.prevu)) return x.inf ? "Récap : " + x.inf : "";
@@ -2976,9 +2982,10 @@ function payForm(x){ const r = x.r, P = x.P, m = mailOf(r) || "";
       <label>Il paiera par<select class="pfmoy"><option value="">—</option>${PAY_MOY.map(x2 => `<option ${P.moyen === x2 ? "selected" : ""}>${x2}</option>`).join("")}</select></label></div>
     ${listMan("paie")}
     <label class="pfck"><input type="checkbox" class="pffin" ${payAtEnd(x.r) ? "checked" : ""}> Pas d'acompte : ce client paie tout à la fin du chantier${PUBLIC_RX.test(upAscii(x.r.client)) ? " (organisme public)" : ""}</label>
-    ${x.solde ? `<div class="payx"><span class="eyebrow">Pose et retenue</span><div class="payg">
+    ${x.solde ? `<div class="payx"><span class="eyebrow">Pose et retenue</span>
+      <label class="pfck" style="display:block;margin:4px 0 8px"><input type="checkbox" class="pfetape" ${x.etape ? "checked" : ""}> <b>Paiement en plusieurs fois</b> : il reste une partie à poser, le solde ne sera dû qu'après la dernière pose (décoche quand tout est posé)${x.etape && x.etape.pend.length ? `<span class="sub" style="display:block">Reste à poser d'après le récap des ventes : ${esc(x.etape.pend.join(" ; "))}</span>` : ""}</label><div class="payg">
       <label>Date de pose réelle<input type="date" class="pfpose" value="${esc(P.pose || "")}" max="${iso(today())}"></label>
-      <label class="pfck"><input type="checkbox" class="pfret" ${x.ret ? "checked" : ""}> Le client garde une retenue en attendant le SAV</label>
+      <label class="pfck"><input type="checkbox" class="pfret" ${x.ret && !x.etape ? "checked" : ""}> Le client garde une retenue en attendant le SAV</label>
       <label>Montant retenu (€)<input type="number" class="pfretm" min="0" step="1" value="${esc(x.ret && x.ret.m ? x.ret.m : "")}" placeholder="ex. 100"></label>
       <label>Pourquoi<select class="pfretw"><option value="">—</option>${["Pièce manquante", "Produit abîmé / cassé", "Finitions à faire", "Réglage à faire", "Autre"].map(z => `<option ${(P.ret || {}).motif === z ? "selected" : ""}>${z}</option>`).join("")}</select></label>
       ${x.ret && !x.ret.savOpen ? `<label>SAV fait le<input type="date" class="pfsavok" value="${esc(P.savok || (x.ret.savDone || ""))}" max="${iso(today())}"></label>` : ""}</div>
@@ -3005,6 +3012,12 @@ async function savePayInfo(r, info){
   const next = Object.assign({}, cur, { paie: P, client: r.client, updated: now });
   try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast("Pose et retenue enregistrées"); renderAll(); } catch(_){ toast("Pas enregistré"); }
 }
+async function setPayEtape(r, on){
+  if (!db || !canWrite) return; const cur = suivi[r.id] || {}, P = Object.assign({}, cur.paie || {});
+  if (on) { P.etape = true; delete P.etapeFin; } else { P.etapeFin = iso(today()); delete P.etape; }
+  P.hist = (P.hist || []).concat([{ d: iso(today()), at: new Date().toISOString(), t: on ? "Paiement en plusieurs fois : le solde sera dû après la dernière pose" : "Dernière pose faite : le solde est à encaisser" }]);
+  const next = Object.assign({}, cur, { paie: P, client: r.client, updated: new Date().toISOString() });
+  try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast(on ? r.client + " : en attente de la fin de la pose" : r.client + " : solde à encaisser"); renderAll(); } catch(_){ toast("Pas enregistré"); } }
 async function setPayFin(r, on){
   if (!db || !canWrite) return; const cur = suivi[r.id] || {}, P = Object.assign({}, cur.paie || {});
   const auto = PUBLIC_RX.test(upAscii(r.client)); if (on === auto) delete P.fin; else P.fin = on;
@@ -3015,6 +3028,7 @@ async function setPayFin(r, on){
 function wirePayForm(box, x){
   wireLists(box);
   { const f = box.querySelector(".pffin"); if (f) f.onchange = () => setPayFin(x.r, f.checked); }
+  { const f = box.querySelector(".pfetape"); if (f) f.onchange = () => setPayEtape(x.r, f.checked); }
   { const b = box.querySelector(".pfinfo"); if (b) b.onclick = () => savePayInfo(x.r, { pose: box.querySelector(".pfpose").value, ret: box.querySelector(".pfret").checked, retm: +box.querySelector(".pfretm").value || 0, retw: box.querySelector(".pfretw").value, savok: (box.querySelector(".pfsavok") || {}).value || "" });
     ["pfretm", "pfretw"].forEach(k => { const el = box.querySelector("." + k); if (el) el.addEventListener("input", () => { box.querySelector(".pfret").checked = true; }); }); }
   const mode = () => (box.querySelector('input[name="pfm"]:checked') || {}).value || "tel";
@@ -3036,18 +3050,18 @@ function renderPay(){
   const PF = { solde: x => x.solde && !x.wait, wait: x => x.wait, acompte: x => !x.solde, late: x => x.late };
   const kb = (k, kc, lbl, n, sub) => `<button type="button" class="kpi kpib ${payFilt === k ? "on" : ""}" data-pfilt="${k}" style="--kc:${kc}" aria-pressed="${payFilt === k}" title="${payFilt === k ? "Cliquer pour tout revoir" : "Afficher seulement ceux-là"}"><span class="eyebrow">${lbl}</span><span class="v num">${n}</span><span class="s">${sub}</span></button>`;
   $("#paystrip").innerHTML = kb("solde", "var(--late)", "Solde à encaisser", sold, "chantier" + (sold > 1 ? "s" : "") + " posé" + (sold > 1 ? "s" : ""))
-    + kb("wait", "var(--s-att)", "Retenue · attend le SAV", waitN, "pas à relancer pour l'instant")
+    + kb("wait", "var(--s-att)", "En attente · SAV ou fin de pose", waitN, "pas à relancer pour l'instant")
     + kb("acompte", "var(--s-rel)", "Acompte manquant", all2.filter(x => !x.solde).length, "commande" + (all2.filter(x => !x.solde).length > 1 ? "s" : "") + " signée" + (all2.filter(x => !x.solde).length > 1 ? "s" : ""))
     + kb("late", "var(--s-lost)", "Promesse dépassée", lateN, "date prévue passée") + `
     <div class="kpi" style="cursor:default;--kc:var(--wood)"><span class="eyebrow">Montant des chantiers</span><span class="v num">${eur(tot)}</span><span class="s">HT concernés</span></div>`;
   const L = payFilt && PF[payFilt] ? L0.filter(PF[payFilt]) : L0;
   const rank = x => x.wait ? 3 : x.late ? 0 : !x.P.prevu ? 1 : 2;
   L.sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? a.P.prevu.localeCompare(b.P.prevu) : b.days - a.days));
-  $("#payTitle").innerHTML = (payFilt ? esc({ solde: "Soldes à encaisser", wait: "Retenues en attente du SAV", acompte: "Acomptes manquants", late: "Promesses dépassées" }[payFilt]) + " · " + L.length + ` <button class="lnk sub" type="button" id="pfall">tout voir</button>` : "Paiements à relancer · " + L.length);
+  $("#payTitle").innerHTML = (payFilt ? esc({ solde: "Soldes à encaisser", wait: "En attente (SAV ou fin de pose)", acompte: "Acomptes manquants", late: "Promesses dépassées" }[payFilt]) + " · " + L.length + ` <button class="lnk sub" type="button" id="pfall">tout voir</button>` : "Paiements à relancer · " + L.length);
   $("#paystrip").querySelectorAll("[data-pfilt]").forEach(b => b.onclick = () => { payFilt = payFilt === b.dataset.pfilt ? "" : b.dataset.pfilt; payOpen = null; renderPay(); });
   { const a = $("#pfall"); if (a) a.onclick = () => { payFilt = ""; renderPay(); }; }
   el.innerHTML = L.length ? L.map((x, i) => { const n = payNote(x), lr = x.last;
-    const sep = x.wait && (i === 0 || !L[i - 1].wait) ? `<div class="paysep">Retenues en attente du SAV · le client paiera le reste une fois le SAV fait</div>` : "";
+    const sep = x.wait && (i === 0 || !L[i - 1].wait) ? `<div class="paysep">En attente · le client paiera le reste une fois le SAV fait ou la dernière pose terminée</div>` : "";
     return sep + `<div class="payr${x.wait ? " wait" : ""} ${x.late ? "late" : ""} ${payOpen === x.key ? "open" : ""}" data-pid="${esc(x.key)}">
       <div class="payrh" role="button" tabindex="0">
         <span style="min-width:0"><b>${esc(x.r.client)}</b> ${pdfBadge(Object.assign({}, x.r, { pdf_devis: [], pdf_metres: [] }))}${payRdvOf(x.r) && payRdvOf(x.r).d >= iso(today()) ? `<span class="pj-tag">📅 RDV contrôle le ${esc(fd(payRdvOf(x.r).d))}${payRdvOf(x.r).h ? " " + esc(payRdvOf(x.r).h.replace(":", "h")) : ""}</span>` : ""}<span class="sub" style="display:block">${esc(x.solde ? "Solde à régler" : "Acompte non versé")} · ${esc(x.sinceLbl)} · ${eur(x.v.ht)} HT${x.v.ac ? " · acompte " + eur(x.v.ac) + " versé" : ""}</span></span>
@@ -4146,7 +4160,7 @@ function mailText(list){
   const part = k => list.map(c => ({ c, ev: c.ev.filter(e => (e.kind || "") === k) })).filter(o => o.ev.length);
   const F = part(""), S = part("sav"), T = part("tache"), Pp = part("paie");
   const payBlock = ({ c, ev }) => { const r = c.r, x = r && typeof payLine === "function" ? payLine(r) : null;
-    const info = x ? [x.solde ? "solde à régler" : "acompte non versé", eur(x.v.ht) + " HT", x.v.ac ? "acompte " + eur(x.v.ac) + " versé" : "", x.sinceLbl, x.wait ? "retenue en attente du SAV" : x.days + " j sans paiement"].filter(Boolean).join(" – ") : "";
+    const info = x ? [x.solde ? "solde à régler" : "acompte non versé", eur(x.v.ht) + " HT", x.v.ac ? "acompte " + eur(x.v.ac) + " versé" : "", x.sinceLbl, x.wait ? payWaitTxt(x) : x.days + " j sans paiement"].filter(Boolean).join(" – ") : "";
     return "■ " + c.client + (info ? " – " + info : "") + (r && r.tel ? " – " + r.tel : "") + "\n" + ev.map(evLine).join("\n"); };
   const ficBlock = ({ c, ev }) => { const r = c.r; const where = r ? (r.hors_fic ? "pas de ligne dans le suivi des FIC (vente sans FIC " + yOf(r) + ")" : "tableau " + yOf(r) + ", onglet " + MOIS[r.m].toUpperCase() + (r.fic ? ", FIC du " + fd(r.fic) : "")) : "";
     return "■ " + c.client + (r && aliasOf(r) ? " (devis au nom de " + aliasOf(r) + ")" : "") + (where ? " – " + where : "") + (r && r.tel ? " – " + r.tel : "") + "\n" + ev.map(evLine).join("\n"); };
@@ -4172,7 +4186,7 @@ function mailCompta(list){
   const Pp = list.map(c => ({ c, ev: c.ev.filter(e => e.kind === "paie") })).filter(o => o.ev.length);
   if (!Pp.length) return null;
   const blk = ({ c, ev }) => { const r = c.r, x = r && typeof payLine === "function" ? payLine(r) : null;
-    const info = x ? [x.solde ? "solde à régler" : "acompte non versé", eur(x.v.ht) + " HT", x.v.ac ? "acompte " + eur(x.v.ac) + " versé" : "", x.sinceLbl, x.wait ? "retenue en attente du SAV" : x.days + " j sans paiement"].filter(Boolean).join(" – ") : "";
+    const info = x ? [x.solde ? "solde à régler" : "acompte non versé", eur(x.v.ht) + " HT", x.v.ac ? "acompte " + eur(x.v.ac) + " versé" : "", x.sinceLbl, x.wait ? payWaitTxt(x) : x.days + " j sans paiement"].filter(Boolean).join(" – ") : "";
     return "■ " + c.client + (info ? " – " + info : "") + (r && r.tel ? " – " + r.tel : "") + "\n" + ev.map(evLine).join("\n"); };
   return { subject: "Relances paiement – dossiers Nicolas" + per, body: "Bonjour Delphine,\n\nVoici les relances paiement que j'ai faites (" + Pp.length + " client" + (Pp.length > 1 ? "s" : "") + ") :\n\n" + Pp.map(blk).join("\n\n") + "\n\nMerci beaucoup,\nNicolas", n: Pp.length };
 }
@@ -4344,7 +4358,7 @@ function cvChantier(r){ let C = []; try { C = chantiers().filter(c => c.r.id ===
         ${done ? `<div class="cv-next">✅ Chantier terminé et soldé</div>` : `<div class="cv-next">➡️ ${esc(chanNext(c))}${unpaid ? " · " + esc(unpaid.split(" · ")[0]) : ""}</div>`}
         <dl class="cv-chi"><div><dt>Montant</dt><dd>${esc(eur(c.v.ht))} HT</dd></div><div><dt>Signé le</dt><dd>${esc(fd(c.v.d))}</dd></div>${c.v.ac ? `<div><dt>Acompte versé</dt><dd>${esc(eur(c.v.ac))} TTC</dd></div>` : ""}
           ${w != null && n <= 2 && !done ? `<div><dt>Livraison</dt><dd>${esc(weekLabel(w))}</dd></div>` : ""}${np ? `<div><dt>Pose prévue</dt><dd>${esc(JOURS[pd(np.d).getDay()] + " " + fd(np.d))}${np.worker ? " · " + esc(np.worker.charAt(0) + np.worker.slice(1).toLowerCase()) : ""}</dd></div>` : lp ? `<div><dt>Posé le</dt><dd>${esc(fd(lp.d))}</dd></div>` : ""}
-          ${x ? `<div><dt>Paiement</dt><dd>${esc(x.wait ? "retenue en attente du SAV" : x.days + " j sans paiement")}${payNote(x) ? " · " + esc(payNote(x)) : ""}</dd></div>` : ""}</dl>
+          ${x ? `<div><dt>Paiement</dt><dd>${esc(x.wait ? payWaitTxt(x) : x.days + " j sans paiement")}${payNote(x) ? " · " + esc(payNote(x)) : ""}</dd></div>` : ""}</dl>
         ${(c.v.it || []).length ? `<div class="sub">${(c.v.it || []).map(esc).join(" · ")}</div>` : ""}</section>`; }).join("")}</div>`; }
 /* Les PDF et documents Google s'ouvrent dans une fenêtre à part : la fermer ne ferme pas le CRM */
 document.addEventListener("click", e => { if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;

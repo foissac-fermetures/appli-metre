@@ -778,6 +778,7 @@ html.resa-open{overflow:hidden}
 .ml2-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.ml2-m{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml2-det{min-width:0;display:grid;gap:10px}.ml2-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.ml2-card>*{border-bottom:0!important}.ml2-back{display:none;justify-self:start}.ml2-empty{padding:28px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:860px){.ml2{grid-template-columns:1fr}.ml2-list{position:static;max-height:none}.ml2-det{display:none}.ml2.ml2-open .ml2-list{display:none}.ml2.ml2-open .ml2-det{display:grid}.ml2-back{display:inline-flex}}
+.tri-met{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .tri-qa{display:grid;gap:8px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#db2777 6%,var(--panel));border:1px solid color-mix(in srgb,#db2777 30%,var(--line))}.qa-l{display:grid;gap:4px;font-size:13px}.qa-l span{overflow-wrap:anywhere}.qa-l input{width:100%;min-width:0}
 .tri-bref{font-weight:600;line-height:1.4;overflow-wrap:anywhere}.tri-plus summary{cursor:pointer;font-size:12.5px;color:var(--muted)}.tri-plus .tri-dg{margin-top:6px}
 .sr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.sr-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.sr-ex{font-style:italic;overflow-wrap:anywhere}@media(max-width:700px){.sr-row{grid-template-columns:1fr}.sr-act{justify-content:flex-start}}
@@ -5080,8 +5081,13 @@ function mailClientOf(a, n, text){
   const N = mailNames(), U = " " + upAscii(n || "") + " ", T = " " + upAscii(text || "").slice(0, 900) + " ";
   for (const [k, L] of Object.entries(N)) { if (k === "__lieux" || MAIL_EXCL.test(k)) continue; const re = new RegExp("[^A-Z]" + k + "[^A-Z]"); if (re.test(U)) { const r = L.slice().sort((x, y) => String(y.fic || y.vd || "").localeCompare(String(x.fic || x.vd || "")))[0]; return { r, how: "même nom" }; } }
   if (!text) return null;
-  for (const [k, L] of Object.entries(N)) { if (k === "__lieux" || k.length < 5 || N.__lieux.has(k) || MAIL_EXCL.test(k)) continue; const re = new RegExp("[^A-Z]" + k + "[^A-Z]"); if (re.test(T)) { const r = L.slice().sort((x, y) => String(y.fic || y.vd || "").localeCompare(String(x.fic || x.vd || "")))[0]; return { r, how: "nom cité dans le mail" }; } }
-  return null; }
+  // nom cité : l'objet du mail compte d'abord, puis le nombre de mots du nom retrouvés (LAPORTE + CAMILLE), puis le dossier le plus récent
+  const S0 = " " + upAscii(String(text).split("\n")[0]) + " ", rec = r => String(r.fic || r.vd || ""), has = (w, X) => new RegExp("[^A-Z]" + w + "[^A-Z]").test(X); let best = null;
+  for (const [k, L] of Object.entries(N)) { if (k === "__lieux" || k.length < 5 || N.__lieux.has(k) || MAIL_EXCL.test(k) || !has(k, T)) continue; const inS = has(k, S0);
+    for (const r of L) { const W = upAscii(r.client).split(/[^A-Z]+/).filter(w => w.length >= 3 && w !== k && !/^(ET|LES|DES|MME|MR|SCI|SARL|SAS)$/.test(w));
+      const sc = (inS ? 100 : 0) + W.filter(w => has(w, inS ? S0 : T)).length * 10 + W.filter(w => has(w, T)).length;
+      if (!best || sc > best.sc || sc === best.sc && rec(r) > rec(best.r)) best = { sc, r }; } }
+  return best ? { r: best.r, how: "nom cité dans le mail" } : null; }
 /* ===== Tâches d'après l'objet des mails de l'équipe (« FAIRE METRE POUR X », « REVOIR METRE X », « QUESTION DEVIS X »…) ===== */
 const MAIL_TACHE = [
   [/\b(REVOIR|CORRIGER|MODIFIER|REPRENDRE|VERIFIER) (LE |TON |MON |LES )?METRES?\b/, "metre_revoir", "📏", "Revoir le métré", 1],
@@ -5266,6 +5272,7 @@ function triCard(o){ const m = o.m, r = o.client, P = o.props.filter(p => p.k !=
   return `<article class="tri-card" data-tc="${esc(m.id)}" style="--mc:${CAT[o.cat][1]}">
     <header class="tri-hd"><div style="min-width:0"><div class="tri-who">${esc(triWho(o))}</div><div class="tri-sub">${esc(m.subject || "(sans objet)")}</div></div><span class="tri-dt">${esc(triDate(m))}</span></header>
     ${r ? `<div class="mchips"><button class="mchip" type="button" data-id="${esc(r.id)}" style="--cc:#2563eb" title="${esc(o.how || "")}">👤 ${esc(r.client)}${o.weak ? " ?" : ""}</button>${nextStep(r) && nextStep(r).l !== "Terminé" ? nextPill(r).replace('class="nxp ', 'class="nxp nxp-sm ') : ""}${o.sig.map(k => { const s = M_SIG.find(x => x[0] === k); return `<span class="mchip" style="--cc:${s[2]}">${s[1]}</span>`; }).join("")}</div>` : `<div class="mchips">${o.sig.map(k => { const s = M_SIG.find(x => x[0] === k); return `<span class="mchip" style="--cc:${s[2]}">${s[1]}</span>`; }).join("")}</div>`}
+    ${r && (o.props.some(p => p.k === "tache" && /^metre/.test(p.tt)) || /\bMETRES?\b/.test(upAscii(m.subject))) ? `<div class="tri-met"><a class="btn pri" href="../?client=${encodeURIComponent(r.client)}&retour=crm" target="_blank" rel="noopener">📏 Ouvrir le métré de ${esc(r.client)}</a><span class="sub">dans l'appli de métré${(m.att || []).some(a => !a.inline && /pdf$/i.test(a.name || a.mime || "")) ? " · les annotations de " + esc(String(o.team || o.n).split(/[\s(]/)[0]) + " sont dans la pièce jointe (« Voir dans Gmail »)" : ""}</span></div>` : ""}
     ${triCc(m).length ? `<div class="tri-cc">📨 Aussi envoyé à <b>${esc(triCc(m).join(", "))}</b> : si l'une d'elles s'en est occupée, clique « Déjà traité par… » en bas.</div>` : ""}
     ${(() => { const D = (dg.length ? dg : [o.clean.replace(/\s+/g, " ").slice(0, 240) || m.snippet]).filter(t => String(t || "").trim()); return D.length ? `<ul class="tri-dg">${D.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<div class="sub">Mail sans texte : tout est dans l'objet.</div>`; })()}
     ${triRvHtml(o)}${qaHtml(o)}

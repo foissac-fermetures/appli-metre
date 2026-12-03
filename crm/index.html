@@ -806,6 +806,7 @@ html.resa-open{overflow:hidden}
 .cvq-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.cvq-bar .eyebrow{margin-right:4px}.cvq-more{position:relative}.cvq-more>summary{list-style:none;cursor:pointer}.cvq-more>summary::-webkit-details-marker{display:none}
 .cvq-menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px -12px rgba(0,0,0,.35);min-width:180px}
 .cvq-p{display:grid;gap:10px;border-left:4px solid var(--accent)}.cvq-p textarea,.cvq-p input[type=text],.cvq-p input[type=date],.cvq-p select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;min-width:0}.cvq-p label{display:grid;gap:4px}.cvq-p label.sq-ck,.cvq-p .rdvlieu label{display:flex}
+.fc-t{display:grid;gap:4px}.fc-r{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;font-size:.9rem}.fc-r.fc-d{background:color-mix(in srgb,#f59e0b 12%,var(--panel))}.fc-b{display:flex;gap:4px;flex-wrap:wrap}@media (max-width:640px){.fc-r{grid-template-columns:1fr}}
 .ficbox{display:grid;gap:4px}.ficbox:empty{display:none}.ficerr div{margin-top:4px}
 .tri-set{display:grid;gap:10px;padding:4px 16px 16px}.tri-set label{display:grid;gap:4px}.tri-set label.tri-ck{display:flex}.tri-base{font-size:.85rem;color:var(--muted);line-height:1.5}
 .mlist{display:grid}.mrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px;border-top:1px solid var(--line);align-items:start}
@@ -4682,6 +4683,7 @@ async function ficRun(){ if (ficBusy || !ficQ.some(q => !q.err)) { ficPanel(); r
   const okN = ficQ.filter(q => q.doneAt).length; if (okN) toast("📝 " + okN + " dossier" + (okN > 1 ? "s" : "") + " mis à jour dans le tableau des FIC");
   ficQ = ficQ.filter(q => !q.doneAt); ficSaveQ(); ficBusy = false; ficPanel(); }
 async function ficApply(r, ops){
+  if (ops.length && ops[0].k === "fix") return ficFix(r, ops[0]);
   const fid = r.fid || ((!r.y || r.y === 2026) ? SOURCES.fic.id : null); if (!fid) throw new Error("tableau de l'année " + r.y + " introuvable");
   const isNew = ops.some(o => o.k === "new"), mo = isNew ? +String(r.fic || iso(today())).slice(5, 7) : r.m, tab = (!isNew && r.tab) || FIC_TABS[(mo || 1) - 1];
   const res = await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" }); const V = res.values || [];
@@ -4726,16 +4728,65 @@ function ficPanel(){ const el = $("#ficbox"); if (!el) return; const on = !!(fic
   el.querySelectorAll("[data-ficre]").forEach(x => x.onclick = () => { const q = E[+x.dataset.ficre]; if (q) { delete q.err; ficSaveQ(); ficKick(); } });
   el.querySelectorAll("[data-ficno]").forEach(x => x.onclick = () => { const q = E[+x.dataset.ficno]; if (!q) return; ficQ = ficQ.filter(y => y !== q); ficSaveQ();
     const cur = suivi[q.rid]; if (cur && db) { const next = Object.assign({}, cur, q.mark); db.collection("suivi").doc(q.rid).set(next).then(() => { suivi[q.rid] = next; }).catch(() => {}); } ficPanel(); }); }
+/* ---- corriger le tableau : fiche modifiée dans le CRM (auto) + « 🔍 Comparer avec le tableau » ---- */
+const FIC_FL = [["CLIENT", "Nom"], ["TELEPHONE", "Téléphone"], ["ADRESSE", "Adresse"], ["CODE POSTAL", "Code postal"], ["LIEU", "Lieu"], ["CONNAISSANCE", "Connaissance"], ["PROJET", "Projet"]];
+function ficFields(r, cpCol){ const cm = String(r.adr || "").match(/^(.*?)[,\s]*\b(\d{5})\s+(.+)$/), F = { CLIENT: r.client || "", TELEPHONE: r.tel || "", CONNAISSANCE: r.src || "", PROJET: r.proj || "" };
+  if (cpCol) { F.ADRESSE = cm ? cm[1] : (r.adr || ""); F["CODE POSTAL"] = cm ? cm[2] : ""; F.LIEU = cm ? upAscii(cm[3]) : (r.lieu || ""); }
+  else { F.ADRESSE = cm ? cm[1] : (r.adr || ""); F.LIEU = cm ? cm[2] + " " + upAscii(cm[3]) : (r.lieu || ""); }
+  return F; }
+const ficSame = (h, a, b) => h === "TELEPHONE" ? String(a ?? "").replace(/\D/g, "").slice(-9) === String(b ?? "").replace(/\D/g, "").slice(-9) : ficUp(a) === ficUp(b);
+async function ficFind(r, name){ const fid = r.fid || ((!r.y || r.y === 2026) ? SOURCES.fic.id : null); if (!fid) throw new Error("tableau de l'année " + r.y + " introuvable");
+  const tab = r.tab || FIC_TABS[(r.m || +String(r.fic || "").slice(5, 7) || 1) - 1];
+  const V = (await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" })).values || [];
+  const hi = V.findIndex(x => x && ficUp(x[0]) === "CLIENT"); if (hi < 0) throw new Error("onglet " + tab + " : ligne de titres introuvable");
+  const H = (V[hi] || []).map(ficUp), col = n => H.indexOf(n); let end = V.length;
+  for (let i = hi + 1; i < V.length; i++) { const a = ficUp((V[i] || [])[0]); if (a === "CLIENT" || a === "NRB" || a.includes("ANALYSE DES FIC")) { end = i; break; } }
+  const key = ficUp(name || r.client).split(" ")[0], ser = ficSerial(r.fic), dc = col("DATE FIC"); let cand = [];
+  for (let i = hi + 1; i < end; i++) { const a = ficUp((V[i] || [])[0]); if (a && a.split(" ")[0] === key) cand.push(i); }
+  if (cand.length > 1 && dc >= 0 && ser) { const c2 = cand.filter(i => Math.abs(Math.round(+(V[i] || [])[dc]) - ser) <= 3); if (c2.length) cand = c2; }
+  if (cand.length > 1 && r.sr && cand.includes(r.sr - 1)) cand = [r.sr - 1];
+  if (!cand.length) throw new Error("« " + (name || r.client) + " » introuvable dans l'onglet " + tab);
+  if (cand.length > 1) throw new Error("plusieurs lignes « " + (name || r.client) + " » dans " + tab);
+  const row = V[cand[0]] || [], cA = col("ADRESSE"), cL = col("LIEU"), cp = col("CODE POSTAL") >= 0;
+  const sw = !cp && cA >= 0 && cL >= 0 && /^\d|\b(RTE|ROUTE|AV|AVENUE|RUE|CHEMIN|IMPASSE|ALLEE|LIEU[- ]DIT|BD|PLACE|LD|HAMEAU)\b/i.test(String(row[cL] ?? "")) && /\b\d{5}\b/.test(String(row[cA] ?? ""));   // ADRESSE et LIEU inversés sur cette ligne : on respecte l'inversion
+  const colF = h => sw && h === "ADRESSE" ? cL : sw && h === "LIEU" ? cA : col(h);
+  return { fid, tab, V, H, col: colF, ri: cand[0], row, cp, sw }; }
+async function ficFix(r, op){ const L = await ficFind(r, op.name), O = ficFields(op.old, L.cp), N = ficFields(op.nw, L.cp), data = [], warn = [];
+  FIC_FL.forEach(([h, lbl]) => { const c = L.col(h); if (c < 0 || !(h in N) || ficSame(h, O[h], N[h])) return; const cur = L.row[c];
+    if (!String(cur ?? "").trim() || ficSame(h, cur, O[h])) data.push({ range: "'" + L.tab + "'!" + ficCol(c) + (L.ri + 1), values: [[N[h]]] });
+    else warn.push(lbl.toLowerCase() + " différent dans le tableau (« " + String(cur).slice(0, 40) + " »)"); });
+  if (data.length) await ficApi("update", { id: L.fid, data });
+  if (warn.length) ficQ.push({ rid: r.id, client: r.client, ops: [], err: warn.join(", ") + " : à vérifier avec 🔍 Comparer avec le tableau" });
+  return L.tab + " ligne " + (L.ri + 1); }
+function ficFixQueue(old, nw){ if (!ficMeta || !ficMeta.since) return; const A = ficFields(old, true), B = ficFields(nw, true);
+  if (!Object.keys(B).some(h => !ficSame(h, A[h], B[h]))) return;
+  ficQ.push({ rid: nw.id, client: nw.client, ops: [{ k: "fix", name: old.client, old: { client: old.client, tel: old.tel, adr: old.adr, lieu: old.lieu, src: old.src, proj: old.proj }, nw: { client: nw.client, tel: nw.tel, adr: nw.adr, lieu: nw.lieu, src: nw.src, proj: nw.proj } }], mark: {} }); ficSaveQ(); ficKick(); }
+async function ficCompare(r){ let ov = $("#ficcmp"); if (!ov) { ov = document.createElement("div"); ov.id = "ficcmp"; ov.className = "fw-ov"; document.body.appendChild(ov); }
+  const close = () => ov.remove(), box = h => { ov.innerHTML = `<div class="fw-box" role="dialog" aria-modal="true" aria-label="Comparer avec le tableau"><div class="fw-hd"><b>🔍 ${esc(r.client)} : CRM et tableau des FIC</b><button class="btn sm" type="button" id="fcx" aria-label="Fermer">✕</button></div>${h}</div>`; $("#fcx").onclick = close; ov.onclick = e => { if (e.target === ov) close(); }; };
+  if (!(window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets())) { box(`<span class="sub">Active d'abord « 📝 Écrire dans le tableau des FIC » (en bas à gauche).</span>`); return; }
+  box(`<span class="sub">Je lis le tableau…</span>`);
+  let L; try { L = await ficFind(r); } catch(e){ box(`<span class="sub" style="color:var(--s-lost)">${esc(String(e.message || e))}</span>`); return; }
+  const C = ficFields(r, L.cp), lines = FIC_FL.filter(([h]) => L.col(h) >= 0 && h in C).map(([h, lbl]) => ({ h, lbl, crm: C[h], tab: L.row[L.col(h)] ?? "" }));
+  const diff = lines.filter(x => !ficSame(x.h, x.crm, x.tab));
+  box(`<span class="sub">Onglet ${esc(L.tab)}, ligne ${L.ri + 1}${L.sw ? " · adresse et lieu sont inversés sur cette ligne : je les compare quand même" : ""}${diff.length ? " · " + diff.length + " différence" + (diff.length > 1 ? "s" : "") : " · tout est identique ✓"}</span>
+    <div class="fc-t">${lines.map((x, i) => { const d = !ficSame(x.h, x.crm, x.tab); return `<div class="fc-r ${d ? "fc-d" : ""}"><b>${esc(x.lbl)}</b><span><span class="sub">CRM</span> ${esc(x.crm || "—")}</span><span><span class="sub">Tableau</span> ${esc(String(x.tab) || "—")}</span>${d ? `<span class="fc-b"><button class="btn sm pri" type="button" data-fcfix="${i}" ${x.crm ? "" : "disabled"}>Corriger le tableau</button><button class="btn sm" type="button" data-fckeep="${i}">Garder le tableau</button></span>` : `<span class="sub">✓</span>`}</div>`; }).join("")}</div>`);
+  ov.querySelectorAll("[data-fcfix]").forEach(b => b.onclick = async () => { const x = lines[+b.dataset.fcfix]; b.disabled = true; try { await ficApi("update", { id: L.fid, data: [{ range: "'" + L.tab + "'!" + ficCol(L.col(x.h)) + (L.ri + 1), values: [[x.crm]] }] }); toast(x.lbl + " corrigé dans le tableau"); ficCompare(r); } catch(e){ toast("Pas écrit : " + String(e.message || e).slice(0, 80)); b.disabled = false; } });
+  ov.querySelectorAll("[data-fckeep]").forEach(b => b.onclick = async () => { const x = lines[+b.dataset.fckeep], m = (manual || {})[r.id];
+    if (!m) { toast("Le CRM reprendra la valeur du tableau à la prochaine mise à jour depuis le Drive"); b.closest(".fc-r").classList.remove("fc-d"); b.parentElement.remove(); return; }
+    const v = String(x.tab), nm = Object.assign({}, m, { updated: new Date().toISOString() });
+    if (x.h === "TELEPHONE") nm.tel = v; else if (x.h === "PROJET") nm.proj = v; else if (x.h === "CONNAISSANCE") nm.src = v; else if (x.h === "CLIENT") nm.client = upAscii(v);
+    else if (x.h === "LIEU") nm.lieu = upAscii(v.replace(/^\d{5}\s*/, "")); else if (x.h === "ADRESSE") { const cm = String(m.adr || "").match(/(\d{5}\s+.+)$/); nm.adr = v + (cm ? ", " + cm[1] : ""); }
+    try { await db.collection("clients").doc(m.id).set(nm); manual[m.id] = nm; toast(x.lbl + " repris du tableau dans le CRM"); renderAll(); ficCompare(rows.find(y => y.id === r.id) || nm); } catch(_){ toast("Pas enregistré, réessaie"); } }); }
 setInterval(() => { if (ficQ.some(q => !q.err)) ficKick(); }, 60000);
 /* ===== Actions rapides de la Fiche client : RDV, note d'appel, relance faite, tâche, paiement, SAV ===== */
 let cvQ = null;   // { rid, k }
-const CVQ = { perdu: "❌ Plus besoin / perdu", rdv: "📅 RDV", note: "📞 Note d'appel", rel: "🔁 Relance faite", tache: "✅ Tâche", pay: "💶 Paiement", sav: "🛠️ SAV" };
+const CVQ = { cmp: "🔍 Comparer avec le tableau", perdu: "❌ Plus besoin / perdu", rdv: "📅 RDV", note: "📞 Note d'appel", rel: "🔁 Relance faite", tache: "✅ Tâche", pay: "💶 Paiement", sav: "🛠️ SAV" };
 function cvqOrder(r){ const hasV = (r.vente || []).some(v => !v.ann); let unpaid = false; try { unpaid = payItems().some(x => x.r.id === r.id); } catch(_){}
   if (!hasV) return [["rdv", "rel", "note", "tache"], ["sav", "pay"]];
   if (unpaid) return [["pay", "sav", "rdv", "note"], ["rel", "tache"]];
   const fin = (r.vente || []).every(v => v.ann || v.et === "solde"); if (fin) return [["sav", "rdv", "note"], ["tache", "pay", "rel"]];
   return [["rdv", "note", "tache", "sav"], ["pay", "rel"]]; }
-const cvqOrder0 = cvqOrder; cvqOrder = r => { const o = cvqOrder0(r); if (!["gagne", "perdu"].includes(status(r))) o[1] = o[1].concat(["perdu"]); return o; };
+const cvqOrder0 = cvqOrder; cvqOrder = r => { const o = cvqOrder0(r); if (!["gagne", "perdu"].includes(status(r))) o[1] = o[1].concat(["perdu"]); o[1] = o[1].concat(["cmp"]); return o; };
 function cvqBar(r){ const [M, X] = cvqOrder(r), on = k => !!(k === "sav" ? cvSav === r.id : cvQ && cvQ.rid === r.id && cvQ.k === k);
   const b = k => `<button class="btn sm cvq-b ${on(k) ? "pri" : ""}" type="button" data-cvq="${k}" aria-pressed="${on(k)}">${CVQ[k]}</button>`;
   return `<div class="cvq-bar"><span class="eyebrow">Le client appelle ?</span>${M.map(b).join("")}<details class="cvq-more"><summary class="btn sm" aria-label="Autres actions">⋯</summary><div class="cvq-menu">${X.map(b).join("")}</div></details></div>`; }
@@ -4779,6 +4830,7 @@ async function cvqSave(r){ if (!db || !canWrite) return toast("Enregistrement im
   } catch(e){ toast("Pas enregistré, réessaie"); } }
 function wireCvq(r){ const el = $("#cvres") || document; document.querySelectorAll("[data-cvq]").forEach(b => b.onclick = () => { const k = b.dataset.cvq; const det = b.closest("details"); if (det) det.open = false;
     if (k === "perdu") { cvQ = null; lostOpen(r); return; }
+    if (k === "cmp") { ficCompare(r); return; }
     if (k === "sav") { cvQ = null; cvSav = cvSav === r.id ? null : r.id; cvSavDraft = { rid: r.id }; renderCv(); setTimeout(() => { const p = $("#sqpb"); if (p) { p.scrollIntoView({ block: "center" }); p.focus(); } }, 40); return; }
     cvSav = null; cvQ = cvQ && cvQ.rid === r.id && cvQ.k === k ? null : { rid: r.id, k }; renderCv(); setTimeout(() => { const p = $("#cvqp"); if (p) { p.scrollIntoView({ block: "nearest", behavior: "smooth" }); const i = p.querySelector("textarea,input[type=text],#rdvd"); if (i) i.focus(); } }, 40); });
   const p = $("#cvqp"); if (!p) return;
@@ -6220,7 +6272,7 @@ function openNewClient(m){
       st: (m && m.st) || "afaire", com: "NICO", created: (m && m.created) || new Date().toISOString(), updated: new Date().toISOString() });
     if (!doc.adr_chantier) delete doc.adr_chantier;
     try {
-      await db.collection("clients").doc(id).set(doc); manual[id] = doc;
+      await db.collection("clients").doc(id).set(doc); manual[id] = doc; if (m) { try { ficFixQueue(m, doc); } catch(e){ console.warn(e); } }
       if (!m) { const now = new Date().toISOString(), cur = suivi[id] || {};
         const s2 = Object.assign({}, cur, { client, updated: now, log: (cur.log || []).concat([{ d: iso(today()), at: now, t: "Nouveau client créé dans le CRM : " + [doc.proj, doc.src ? "connu par " + doc.src : "", doc.tel, doc.lieu].filter(Boolean).join(" · ") + " (à saisir dans le tableau des FIC)" }]) });
         if (doc.adr_chantier) s2.adr_chantier = doc.adr_chantier; if (doc.note) s2.log.push({ d: iso(today()), at: now, t: doc.note });

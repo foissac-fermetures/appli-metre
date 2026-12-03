@@ -5038,12 +5038,13 @@ function mailNames(){ if (mailNameIx) return mailNameIx; const W = {}; const SKI
   const LIEUX = new Set(); rows.forEach(r => upAscii(r.lieu || "").split(/[^A-Z]+/).forEach(x => x.length >= 4 && LIEUX.add(x))); ["GOURDON", "CAHORS", "SARLAT", "SOUILLAC", "FIGEAC", "TOULOUSE", "BRIVE", "PARIS", "ROUTE", "CHEMIN", "AVENUE", "IMPASSE", "PLACE"].forEach(x => LIEUX.add(x));
   rows.forEach(r => { const w = upAscii(r.client).split(/[^A-Z]+/).filter(x => x.length >= 4 && !SKIP.test(x)); const k = w[0]; if (!k) return; (W[k] = W[k] || []).push(r); });
   W.__lieux = LIEUX; return (mailNameIx = W); }
+const MAIL_EXCL = /^(FOISSAC|FERMETURES|FERMETURE|PEIGNON|MENUISERIE|MENUISERIES)$/; // nom de l'entreprise / de l'équipe : jamais un client
 function mailClientOf(a, n, text){
   if (a) { const r = rows.find(r => mailOf(r) && mailOf(r).toLowerCase() === a); if (r) return { r, how: "même adresse mail" }; }
   const N = mailNames(), U = " " + upAscii(n || "") + " ", T = " " + upAscii(text || "").slice(0, 900) + " ";
-  for (const [k, L] of Object.entries(N)) { if (k === "__lieux") continue; const re = new RegExp("[^A-Z]" + k + "[^A-Z]"); if (re.test(U)) { const r = L.slice().sort((x, y) => String(y.fic || y.vd || "").localeCompare(String(x.fic || x.vd || "")))[0]; return { r, how: "même nom" }; } }
+  for (const [k, L] of Object.entries(N)) { if (k === "__lieux" || MAIL_EXCL.test(k)) continue; const re = new RegExp("[^A-Z]" + k + "[^A-Z]"); if (re.test(U)) { const r = L.slice().sort((x, y) => String(y.fic || y.vd || "").localeCompare(String(x.fic || x.vd || "")))[0]; return { r, how: "même nom" }; } }
   if (!text) return null;
-  for (const [k, L] of Object.entries(N)) { if (k === "__lieux" || k.length < 5 || N.__lieux.has(k)) continue; const re = new RegExp("[^A-Z]" + k + "[^A-Z]"); if (re.test(T)) { const r = L.slice().sort((x, y) => String(y.fic || y.vd || "").localeCompare(String(x.fic || x.vd || "")))[0]; return { r, how: "nom cité dans le mail" }; } }
+  for (const [k, L] of Object.entries(N)) { if (k === "__lieux" || k.length < 5 || N.__lieux.has(k) || MAIL_EXCL.test(k)) continue; const re = new RegExp("[^A-Z]" + k + "[^A-Z]"); if (re.test(T)) { const r = L.slice().sort((x, y) => String(y.fic || y.vd || "").localeCompare(String(x.fic || x.vd || "")))[0]; return { r, how: "nom cité dans le mail" }; } }
   return null; }
 const M_SIG = [
   ["sav", "🔧 SAV / problème", "#dc2626", /ne (fonctionne|marche|ferme|s'ouvre|descend|monte|remonte)\s*(plus|pas)|bloqu|cass[ée]|fuite|en panne|d[ée]fectu|sous garantie|\bsav\b|r[ée]paration|d[ée]fault|ray[ée]|abim|infiltration|bruit anormal/],

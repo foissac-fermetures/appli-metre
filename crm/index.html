@@ -4827,13 +4827,13 @@ async function rappelSave(r, V){ const k = V["radio:rpq"] || "matin", w = k === 
   await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast("Rappel noté pour le " + fd(d) + (h ? " à " + h.replace(":", "h") : "") + msg); }
 /* ===== Actions rapides de la Fiche client : RDV, note d'appel, relance faite, tâche, paiement, SAV ===== */
 let cvQ = null;   // { rid, k }
-const CVQ = { call: "⏰ À rappeler", cmp: "🔍 Comparer avec le tableau", perdu: "❌ Plus besoin / perdu", rdv: "📅 RDV", note: "📞 Note d'appel", rel: "🔁 Relance faite", tache: "✅ Tâche", pay: "💶 Paiement", sav: "🛠️ SAV" };
+const CVQ = { addfic: "📝 Ajouter au tableau des FIC", call: "⏰ À rappeler", cmp: "🔍 Comparer avec le tableau", perdu: "❌ Plus besoin / perdu", rdv: "📅 RDV", note: "📞 Note d'appel", rel: "🔁 Relance faite", tache: "✅ Tâche", pay: "💶 Paiement", sav: "🛠️ SAV" };
 function cvqOrder(r){ const hasV = (r.vente || []).some(v => !v.ann); let unpaid = false; try { unpaid = payItems().some(x => x.r.id === r.id); } catch(_){}
   if (!hasV) return [["rdv", "rel", "note", "tache"], ["sav", "pay"]];
   if (unpaid) return [["pay", "sav", "rdv", "note"], ["rel", "tache"]];
   const fin = (r.vente || []).every(v => v.ann || v.et === "solde"); if (fin) return [["sav", "rdv", "note"], ["tache", "pay", "rel"]];
   return [["rdv", "note", "tache", "sav"], ["pay", "rel"]]; }
-const cvqOrder0 = cvqOrder; cvqOrder = r => { const o = cvqOrder0(r); if (!["gagne", "perdu"].includes(status(r))) o[1] = o[1].concat(["perdu"]); o[1] = o[1].concat(["cmp"]); o[0] = o[0].slice(0, 1).concat(["call"], o[0].slice(1)); return o; };
+const cvqOrder0 = cvqOrder; cvqOrder = r => { const o = cvqOrder0(r); if (!["gagne", "perdu"].includes(status(r))) o[1] = o[1].concat(["perdu"]); o[1] = o[1].concat(["cmp"]); if ((manual || {})[r.id] && !(suivi[r.id] || {}).ficNew) o[1] = ["addfic"].concat(o[1]); o[0] = o[0].slice(0, 1).concat(["call"], o[0].slice(1)); return o; };
 function cvqBar(r){ const [M, X] = cvqOrder(r), on = k => !!(k === "sav" ? cvSav === r.id : cvQ && cvQ.rid === r.id && cvQ.k === k);
   const b = k => `<button class="btn sm cvq-b ${on(k) ? "pri" : ""}" type="button" data-cvq="${k}" aria-pressed="${on(k)}">${CVQ[k]}</button>`;
   return `<div class="cvq-bar"><span class="eyebrow">Le client appelle ?</span>${M.map(b).join("")}<details class="cvq-more"><summary class="btn sm" aria-label="Autres actions">⋯</summary><div class="cvq-menu">${X.map(b).join("")}</div></details></div>`; }
@@ -4880,6 +4880,8 @@ async function cvqSave(r){ if (!db || !canWrite) return toast("Enregistrement im
 function wireCvq(r){ const el = $("#cvres") || document; document.querySelectorAll("[data-cvq]").forEach(b => b.onclick = () => { const k = b.dataset.cvq; const det = b.closest("details"); if (det) det.open = false;
     if (k === "perdu") { cvQ = null; lostOpen(r); return; }
     if (k === "cmp") { ficCompare(r); return; }
+    if (k === "addfic") { const nowI = new Date().toISOString(); ficQ = ficQ.filter(q => !(q.rid === r.id && q.ops.some(o => o.k === "new"))); ficQ.push({ rid: r.id, client: r.client, ops: [{ k: "new" }], mark: { ficNew: nowI, ficAt: nowI } }); ficSaveQ();
+      const ok = window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets() && ficMeta && ficMeta.since; toast(ok ? "📝 " + r.client + " va être ajouté au tableau des FIC" : "📝 Clique d'abord « Écrire dans le tableau des FIC » en bas à gauche : " + r.client + " sera ajouté juste après"); ficPanel(); ficKick(); return; }
     if (k === "sav") { cvQ = null; cvSav = cvSav === r.id ? null : r.id; cvSavDraft = { rid: r.id }; renderCv(); setTimeout(() => { const p = $("#sqpb"); if (p) { p.scrollIntoView({ block: "center" }); p.focus(); } }, 40); return; }
     cvSav = null; cvQ = cvQ && cvQ.rid === r.id && cvQ.k === k ? null : { rid: r.id, k }; renderCv(); setTimeout(() => { const p = $("#cvqp"); if (p) { p.scrollIntoView({ block: "nearest", behavior: "smooth" }); const i = p.querySelector("textarea,input[type=text],#rdvd"); if (i) i.focus(); } }, 40); });
   const p = $("#cvqp"); if (!p) return;

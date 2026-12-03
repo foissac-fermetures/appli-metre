@@ -5038,7 +5038,7 @@ function mailNames(){ if (mailNameIx) return mailNameIx; const W = {}; const SKI
   const LIEUX = new Set(); rows.forEach(r => upAscii(r.lieu || "").split(/[^A-Z]+/).forEach(x => x.length >= 4 && LIEUX.add(x))); ["GOURDON", "CAHORS", "SARLAT", "SOUILLAC", "FIGEAC", "TOULOUSE", "BRIVE", "PARIS", "ROUTE", "CHEMIN", "AVENUE", "IMPASSE", "PLACE"].forEach(x => LIEUX.add(x));
   rows.forEach(r => { const w = upAscii(r.client).split(/[^A-Z]+/).filter(x => x.length >= 4 && !SKIP.test(x)); const k = w[0]; if (!k) return; (W[k] = W[k] || []).push(r); });
   W.__lieux = LIEUX; return (mailNameIx = W); }
-const MAIL_EXCL = /^(FOISSAC|FERMETURES|FERMETURE|PEIGNON|MENUISERIE|MENUISERIES)$/; // nom de l'entreprise / de l'équipe : jamais un client
+const MAIL_EXCL = /^(FOISSAC|FERMETURES|FERMETURE|PEIGNON|PAIGNON|DUCRET|MONETTI|BROUQUI|MENUISERIE|MENUISERIES)$/; // nom de l'entreprise / de l'équipe : jamais un client
 function mailClientOf(a, n, text){
   if (a) { const r = rows.find(r => mailOf(r) && mailOf(r).toLowerCase() === a); if (r) return { r, how: "même adresse mail" }; }
   const N = mailNames(), U = " " + upAscii(n || "") + " ", T = " " + upAscii(text || "").slice(0, 900) + " ";

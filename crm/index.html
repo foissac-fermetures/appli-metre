@@ -4689,7 +4689,9 @@ async function ficApply(r, ops){
   const H = (V[hi] || []).map(ficUp), col = n => H.indexOf(n); let end = V.length;
   for (let i = hi + 1; i < V.length; i++) { const a = ficUp((V[i] || [])[0]); if (a === "CLIENT" || a === "NRB" || a.includes("ANALYSE DES FIC")) { end = i; break; } }
   const lastCol = H.reduce((m, h, i) => h ? i : m, 0); const data = [];
-  if (isNew) { let last = hi; for (let i = hi + 1; i < end; i++) if ((V[i] || []).some(v => String(v ?? "").trim())) last = i;
+  if (isNew) { const k0 = ficUp(r.client).split(" ")[0], s0 = ficSerial(r.fic), dc0 = col("DATE FIC");
+    for (let i = hi + 1; i < end; i++) { const a = ficUp((V[i] || [])[0]); if (a && a.split(" ")[0] === k0 && (dc0 < 0 || !s0 || Math.abs(Math.round(+(V[i] || [])[dc0]) - s0) <= 3)) return tab + " ligne " + (i + 1) + " (déjà dans le tableau)"; }   // déjà saisi (par Clémence ou toi) : pas de doublon
+    let last = hi; for (let i = hi + 1; i < end; i++) if ((V[i] || []).some(v => String(v ?? "").trim())) last = i;
     const tgt = last + 1, free = i => !(V[i] || []).some(v => String(v ?? "").trim());
     if (tgt >= end - 1 && end < V.length || !free(tgt) || (tgt + 1 < end && !free(tgt + 1) && end !== V.length)) throw new Error("plus de ligne libre en bas de ton bloc dans " + tab + " : ajoute une ligne vide puis réessaie");
     const cm = String(r.adr || "").match(/^(.*?)[,\s]*\b(\d{5})\s+(.+)$/), put = (h, v) => { const c = col(h); if (c >= 0 && v) data.push({ range: "'" + tab + "'!" + ficCol(c) + (tgt + 1), values: [[v]] }); };

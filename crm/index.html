@@ -5,7 +5,7 @@
 <link rel="icon" href="icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CRM">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<script src="shim.js?v=20261126b"></script>
+<script src="shim.js?v=20261203"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});</script>
 </head><body>
 <title>Mes dossiers Gourdon</title>
@@ -806,6 +806,7 @@ html.resa-open{overflow:hidden}
 .cvq-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.cvq-bar .eyebrow{margin-right:4px}.cvq-more{position:relative}.cvq-more>summary{list-style:none;cursor:pointer}.cvq-more>summary::-webkit-details-marker{display:none}
 .cvq-menu{position:absolute;z-index:20;top:calc(100% + 4px);left:0;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px -12px rgba(0,0,0,.35);min-width:180px}
 .cvq-p{display:grid;gap:10px;border-left:4px solid var(--accent)}.cvq-p textarea,.cvq-p input[type=text],.cvq-p input[type=date],.cvq-p select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;min-width:0}.cvq-p label{display:grid;gap:4px}.cvq-p label.sq-ck,.cvq-p .rdvlieu label{display:flex}
+.ficbox{display:grid;gap:4px}.ficbox:empty{display:none}.ficerr div{margin-top:4px}
 .tri-set{display:grid;gap:10px;padding:4px 16px 16px}.tri-set label{display:grid;gap:4px}.tri-set label.tri-ck{display:flex}.tri-base{font-size:.85rem;color:var(--muted);line-height:1.5}
 .mlist{display:grid}.mrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px;border-top:1px solid var(--line);align-items:start}
 .mrow.unread .msub{font-weight:800}.mav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--mc,#64748b);font-size:1rem}
@@ -999,7 +1000,8 @@ h2{text-transform:none;letter-spacing:0;font-weight:800;font-size:1.12rem}
   <div class="sgrow"></div>
   <button class="btn sbtn" id="newCli" type="button">+ Nouveau client</button>
   <button class="btn pri" id="updBtn" type="button">Mettre à jour depuis le Drive</button>
-  <button class="btn sbtn" id="mailBtn" type="button">Mail pour Clémence <span class="tab-n num" id="mail-n"></span></button>
+  <button class="btn sbtn" id="mailBtn" type="button" hidden>Mail pour Clémence <span class="tab-n num" id="mail-n"></span></button>
+  <div class="ficbox" id="ficbox"></div>
   <span class="sub" id="updMsg" aria-live="polite"></span>
   <span class="meta" id="sync">Chargement des dossiers…</span>
 </aside>
@@ -1360,11 +1362,13 @@ const CRMSync = (() => {
         const amounts = ["TTC DEVIS 1","TTC DEVIS 2","TTC DEVIS 3"].map(k => moneyOpt(g(k))).filter(Boolean);
         const r1 = g("DATE R1");
         const notes = NOTE_COLS.map(k => txt(g(k))).filter(Boolean).join(" · ");
-        rows.push({ m: mi, client: c0, tel: tel(g("TELEPHONE")), fic: dstr(g("DATE FIC")), lieu: txt(g("LIEU")), src: txt(g("CONNAISSANCE")),
+        let lieuT = txt(g("LIEU")), adrT = txt(g("ADRESSE")), cpT = txt(g("CODE POSTAL"));
+        if (/^\d|\b(RTE|ROUTE|AV|AVENUE|RUE|CHEMIN|CHE|IMP|IMPASSE|ALLEE|LIEU[- ]DIT|BD|BOULEVARD|PLACE|LD|HAMEAU|MATERNELLE|ECOLE)\b/i.test(lieuT) && /\b\d{5}\b/.test(adrT)) { const mm = adrT.match(/\b(\d{5})\s*(.*)$/); const rue = lieuT; lieuT = (mm[2] || "").trim() || lieuT; adrT = rue; if (!cpT) cpT = mm[1]; }   // ADRESSE et LIEU inversés (onglet DECEMBRE)
+        rows.push({ m: mi, sr: ri + 1, tab: name, client: c0, tel: tel(g("TELEPHONE")), fic: dstr(g("DATE FIC")), lieu: lieuT, src: txt(g("CONNAISSANCE")),
           proj: txt(g("PROJET")), com: txt(g("COMMERCIAL")), r1: dstr(r1), r1t: dstr(r1) ? "" : txt(r1), devis: dstr(g("DATE DEVIS")),
           remise: dstr(g("REMISE DEVIS")) || dstr(g("DATE DEVIS")), mt: amounts, notes,
           coul: couleurFic(cells[ri] && cells[ri][0] ? cells[ri][0].fill : ""),
-          adr: adresseFic(txt(g("ADRESSE")), txt(g("CODE POSTAL")), txt(g("LIEU"))) });
+          adr: adresseFic(adrT, cpT, lieuT) });
       }
     }
     return rows;
@@ -1496,7 +1500,7 @@ const CRMSync = (() => {
     const sets = Array.isArray(a) ? a : [{ y: 2026, fic: a, ven: b }]; if (Array.isArray(a)) fiches = b;
     const rows = [], ventes = [];
     for (const st of sets) { CY = st.y;
-      if (st.fic) { const rs = await readFic(await readWorkbook(st.fic)); rs.forEach(d => { d.y = st.y; }); rows.push(...rs); }
+      if (st.fic) { const rs = await readFic(await readWorkbook(st.fic)); rs.forEach(d => { d.y = st.y; d.fid = st.fic.id; }); rows.push(...rs); }
       if (st.ven) { const vs = await readVentes(await readWorkbook(st.ven)); vs.forEach(v => { v.y = st.y; }); ventes.push(...vs); } }
     CY = sets.length ? sets[sets.length - 1].y : 2026;
     rows.forEach(d => { const k = asciiUp(d.client).replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) + "_" + (d.fic || d.vd || `${d.y || 2026}-${p2(d.m)}`); if (ALIAS[k]) d.alias_noms = ALIAS[k]; });
@@ -2801,7 +2805,7 @@ function needMetre(r){ const vd = venteD(r); if (!vd) return false;
   return true; }
 function fixStages(){ for (const r of rows) { const V = r.vente || []; if (!V.length) continue; let need = null;
     for (const v of V) { if (v.et0 == null) v.et0 = v.et; if (v.et0 === "commande") { if (need == null) need = needMetre(r); v.et = need ? "metre" : "commande"; } else v.et = v.et0; } } }
-function renderAll(){ try { projApply(); } catch(e){ console.warn(e); } try { fixStages(); } catch(e){ console.warn(e); } try { renderMails(); } catch(e){ console.warn(e); } try { renderOrg(); } catch(e){ console.warn(e); } try { if (cvSel && !(callRec && callRec.on && callRec.rid === cvSel)) renderCv(); } catch(e){ console.warn(e); } renderPay(); renderTaches(); renderPose(); renderSav(); renderDash(); renderTours(); renderStrip(); renderList(); renderQueue(); renderChantiers(); renderRdv(); renderMailCount(); if (openId) renderDrawer(); }
+function renderAll(){ try { clearTimeout(window.__ficS); window.__ficS = setTimeout(() => { try { ficScan(); } catch(e){ console.warn(e); } }, 900); } catch(_){} try { projApply(); } catch(e){ console.warn(e); } try { fixStages(); } catch(e){ console.warn(e); } try { renderMails(); } catch(e){ console.warn(e); } try { renderOrg(); } catch(e){ console.warn(e); } try { if (cvSel && !(callRec && callRec.on && callRec.rid === cvSel)) renderCv(); } catch(e){ console.warn(e); } renderPay(); renderTaches(); renderPose(); renderSav(); renderDash(); renderTours(); renderStrip(); renderList(); renderQueue(); renderChantiers(); renderRdv(); renderMailCount(); if (openId) renderDrawer(); }
 
 /* ---------- chantiers signés ---------- */
 function chantiers(){ return rows.flatMap(r => (r.vente||[]).map((v,i) => ({r, v, i}))); }
@@ -3213,7 +3217,7 @@ function rdvItem(x){
     <span class="wait ${n != null && n > 30 ? "old" : ""}">${n != null ? (x.kind === "metre" ? "signé il y a " : "attend depuis ") + n + " j" : ""}<span class="sub" style="display:block;font-family:var(--body);font-weight:400">${x.kind === "metre" ? "Signé le " : "FIC du "}${fd(x.since)}</span></span>
     ${t ? `<div class="tries">${esc(t.length > 220 ? t.slice(0, 220) + "…" : t)}</div>` : ""}
     ${ctRdv(r) ? ctRdvLine(r) : ""}
-    <div class="acts">${telOk ? `<span class="tel">${esc(r.tel)}</span><a class="btn" href="tel:${esc(r.tel.replace(/\s/g, ""))}" target="_blank" rel="noopener">Appeler</a><button class="btn mess" type="button" data-mess="${esc(r.id)}" title="Appel sans réponse : le noter et préparer le SMS">Messagerie</button><button class="btn smsgo" type="button" data-id="${esc(r.id)}">SMS</button>` : `<span class="sub">Pas de téléphone dans le tableau</span>`}${attenteOf(r) ? `<button class="btn pri" type="button" data-goon="${esc(r.id)}">C'est bon, on peut y aller</button>` : `<button class="btn pri rdvgo" type="button" data-id="${esc(r.id)}">Noter le RDV</button>${x.kind === "premier" ? `<button class="btn" type="button" data-sans="${esc(r.id)}">Devis sans RDV</button><button class="btn" type="button" data-nordv="${esc(r.id)}" title="Déjà vu ce client : il sort de la liste">Pas besoin de RDV</button><button class="btn lose" type="button" data-lostq="${esc(r.id)}" title="Le client n'a plus besoin de nous : le classer perdu">❌ Plus besoin / perdu</button>` : ""}${x.kind === "metre" ? `<button class="btn metok" type="button" data-metok="${esc(r.id)}" title="Le métré du 1er rendez-vous sert de métré définitif : Clémence est prévenue dans son mail">📐 Métré déjà fait</button>` : ""}`}${appelsOf(r).length >= 3 ? "" : loseBtn(r)}${pdfBadge(r)}</div>${attenteOf(r) ? "" : app3(r)}${attenteOf(r) ? `<div class="attchip">En attente : ${esc(attenteOf(r).motif)} · depuis ${attDays(attenteOf(r))} j${attenteOf(r).rappel ? " · point le " + fd(attenteOf(r).rappel) : ""} · <button class="lnk attmod" type="button" data-id="${esc(r.id)}">modifier</button></div>` : ""}
+    <div class="acts">${telOk ? `<span class="tel">${esc(r.tel)}</span><a class="btn" href="tel:${esc(r.tel.replace(/\s/g, ""))}" target="_blank" rel="noopener">Appeler</a><button class="btn mess" type="button" data-mess="${esc(r.id)}" title="Appel sans réponse : le noter et préparer le SMS">Messagerie</button><button class="btn smsgo" type="button" data-id="${esc(r.id)}">SMS</button>` : `<span class="sub">Pas de téléphone dans le tableau</span>`}${attenteOf(r) ? `<button class="btn pri" type="button" data-goon="${esc(r.id)}">C'est bon, on peut y aller</button>` : `<button class="btn pri rdvgo" type="button" data-id="${esc(r.id)}">Noter le RDV</button>${x.kind === "premier" ? `<button class="btn" type="button" data-sans="${esc(r.id)}">Devis sans RDV</button><button class="btn" type="button" data-nordv="${esc(r.id)}" title="Déjà vu ce client : il sort de la liste">Pas besoin de RDV</button><button class="btn lose" type="button" data-lostq="${esc(r.id)}" title="Le client n'a plus besoin de nous : le classer perdu">❌ Plus besoin / perdu</button>` : ""}${x.kind === "metre" ? `<button class="btn metok" type="button" data-metok="${esc(r.id)}" title="Le métré du 1er rendez-vous sert de métré définitif">📐 Métré déjà fait</button>` : ""}`}${appelsOf(r).length >= 3 ? "" : loseBtn(r)}${pdfBadge(r)}</div>${attenteOf(r) ? "" : app3(r)}${attenteOf(r) ? `<div class="attchip">En attente : ${esc(attenteOf(r).motif)} · depuis ${attDays(attenteOf(r))} j${attenteOf(r).rappel ? " · point le " + fd(attenteOf(r).rappel) : ""} · <button class="lnk attmod" type="button" data-id="${esc(r.id)}">modifier</button></div>` : ""}
   </div>`;
 }
 let rdvSort = (() => { try { return localStorage.getItem("crm-rdv-tri") || "date"; } catch(_){ return "date"; } })();
@@ -3265,7 +3269,7 @@ function renderRdv(){
   $("#rdvList").querySelectorAll("[data-rsort]").forEach(b => b.onclick = () => { rdvSort = b.dataset.rsort; try { localStorage.setItem("crm-rdv-tri", rdvSort); } catch(_){} renderRdv(); });
   $("#rdvList").querySelectorAll("[data-lostq]").forEach(b => b.onclick = () => lostOpen(rows.find(r => r.id === b.dataset.lostq)));
   $("#rdvList").querySelectorAll("[data-nordv]").forEach(b => b.onclick = () => noRdv(rows.find(r => r.id === b.dataset.nordv)));
-  $("#rdvList").querySelectorAll("[data-metok]").forEach(b => b.onclick = async () => { const r = rows.find(x => x.id === b.dataset.metok); if (!r) return; b.disabled = true; await metreOk(r, true, "Métré définitif fait : le métré du 1er rendez-vous sert de métré définitif → devis définitif à retaper"); toast(r.client + " : métré définitif noté, Clémence le verra dans son mail"); renderAll(); });
+  $("#rdvList").querySelectorAll("[data-metok]").forEach(b => b.onclick = async () => { const r = rows.find(x => x.id === b.dataset.metok); if (!r) return; b.disabled = true; await metreOk(r, true, "Métré définitif fait : le métré du 1er rendez-vous sert de métré définitif → devis définitif à retaper"); toast(r.client + " : métré définitif noté"); renderAll(); });
   $("#rdvList").querySelectorAll("details.rgd").forEach(d => d.addEventListener("toggle", () => { rdvClosed[d.dataset.g] = !d.open; try { localStorage.setItem("crm-rdv-fermes", JSON.stringify(rdvClosed)); } catch(_){} }));
   const F = fixed.filter(x => hit(x.r));
   $("#rdvfix-n").textContent = F.length ? F.length + " à venir" : "";
@@ -3827,15 +3831,14 @@ function lostOpen(r){ if (!r) return; let ov = $("#lostov"); if (!ov) { ov = doc
   ov.innerHTML = `<div class="fw-box" role="dialog" aria-modal="true" aria-label="Plus besoin ou perdu"><div class="fw-hd"><b>❌ ${esc(r.client)} : plus besoin / perdu</b><button class="btn sm" type="button" id="lostx" aria-label="Fermer">✕</button></div>
     <label>Pourquoi ?<select id="lostm">${opts.map((o, i) => `<option ${i ? "" : "selected"}>${esc(o)}</option>`).join("")}</select></label>
     <label>Précision (facultatif)<input type="text" id="lostp" placeholder="Ex. : poignée réparée par son frère"></label>
-    <label class="fw-tu"><input type="checkbox" id="lostc" checked> Prévenir Clémence pour qu'elle le note dans le tableau</label>
     <span class="sub">Le dossier passe en <b style="color:var(--s-lost)">Perdu</b> : il sort de tes RDV à prendre et de tes relances. Tu pourras le réactiver depuis sa fiche si le client revient.</span>
     <div class="fw-ft"><button class="btn lose" type="button" id="lostgo">❌ Classer perdu</button><button class="btn" type="button" id="lostno">Annuler</button></div></div>`;
   const close = () => ov.remove(); $("#lostx").onclick = close; $("#lostno").onclick = close; ov.onclick = e => { if (e.target === ov) close(); };
-  $("#lostgo").onclick = async () => { if (!db || !canWrite) return toast("Enregistrement impossible dans cette vue"); const m = $("#lostm").value, pr = $("#lostp").value.trim(), clem = $("#lostc").checked;
-    const cur = suivi[r.id] || {}, now = new Date().toISOString(), d = iso(today()), priv = clem ? {} : { priv: true };
+  $("#lostgo").onclick = async () => { if (!db || !canWrite) return toast("Enregistrement impossible dans cette vue"); const m = $("#lostm").value, pr = $("#lostp").value.trim(), clem = false;
+    const cur = suivi[r.id] || {}, now = new Date().toISOString(), d = iso(today()), priv = {};
     const next = Object.assign({}, cur, { st: "perdu", perte: { m, p: pr }, client: r.client, updated: now, log: (cur.log || []).concat([Object.assign({ d, at: now, t: "Statut : " + ST.perdu.l }, priv), Object.assign({ d, at: now, t: "Perdu – " + m + (pr ? " (" + pr + ")" : "") }, priv)]) });
     delete next.next; delete next.revoir;
-    try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; close(); toast(r.client + " classé perdu" + (clem ? " · Clémence sera prévenue" : "")); if (typeof cvQ !== "undefined") cvQ = null; renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } };
+    try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; close(); toast(r.client + " classé perdu" + (ficMeta && ficMeta.since ? " · noté en rouge dans le tableau des FIC" : "")); if (typeof cvQ !== "undefined") cvQ = null; renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } };
   setTimeout(() => { const s2 = $("#lostm"); if (s2) s2.focus(); }, 30); }
 async function markLost(r){
   if (!db || saving) return; saving = true;
@@ -4478,7 +4481,7 @@ function wireOrg(){ const el = $("#ogbody"); if (!el) return;
   el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => openDossier(b.dataset.id));
   el.querySelectorAll("[data-oglost]").forEach(b => b.onclick = () => lostOpen(rows.find(r => r.id === b.dataset.oglost)));
   el.querySelectorAll("[data-ognordv]").forEach(b => b.onclick = () => noRdv(rows.find(r => r.id === b.dataset.ognordv)));
-  el.querySelectorAll("[data-ogmetok]").forEach(b => b.onclick = async () => { const r = rows.find(x => x.id === b.dataset.ogmetok); if (!r) return; b.disabled = true; await metreOk(r, true, "Métré définitif fait : le métré du 1er rendez-vous sert de métré définitif → devis définitif à retaper"); toast(r.client + " : métré définitif noté, Clémence le verra dans son mail"); renderAll(); });
+  el.querySelectorAll("[data-ogmetok]").forEach(b => b.onclick = async () => { const r = rows.find(x => x.id === b.dataset.ogmetok); if (!r) return; b.disabled = true; await metreOk(r, true, "Métré définitif fait : le métré du 1er rendez-vous sert de métré définitif → devis définitif à retaper"); toast(r.client + " : métré définitif noté"); renderAll(); });
   el.querySelectorAll("[data-ogtake]").forEach(b => b.onclick = () => { const id = b.dataset.ogtake; openDossier(id); setTimeout(() => { const d = $("#rdvd"), hh = $("#rdvh"), du = $("#rdvdur");
       if (d) { d.value = b.dataset.d; if (hh) hh.value = b.dataset.h; if (du) { const v = String(b.dataset.dur); if (![...du.options].some(o => o.value === v)) du.add(new Option(durLbl ? durLbl(+v) : v + " min", v)); du.value = v; du.dispatchEvent(new Event("change")); }
         [d, hh].forEach(x => x && x.classList.add("nc-hit")); d.scrollIntoView({ block: "center", behavior: "smooth" }); toast("Créneau prérempli : vérifie et enregistre le RDV"); }
@@ -4596,21 +4599,21 @@ function savQuickHtml(r){ const G = projGroup(r), open = cvSav === r.id, L = Obj
       <div id="sqrdv" ${f.sid || f.rdvOn ? "" : "hidden"}><div class="sq-row"><label>Jour<input type="date" id="sqd"></label><label>Heure<input type="time" id="sqh" step="300"></label><label>Durée<select id="sqdu">${[30, 45, 60, 90, 120].map(n => `<option value="${n}" ${n === 60 ? "selected" : ""}>${n < 60 ? n + " min" : Math.floor(n / 60) + " h" + (n % 60 ? "30" : "")}</option>`).join("")}</select></label></div>${AG_HTML}
         <div class="rdvlieu"><span class="sub">Où ?</span><label><input type="radio" name="sql" value="" checked> 🏠 Chez le client</label>${Object.entries(MAGS).map(([v, m]) => `<label><input type="radio" name="sql" value="${v}"> 🏬 ${m.l}</label>`).join("")}</div>
         <label class="sq-ck"><input type="checkbox" id="sqrap" ${(suivi[r.id] || {}).smsVeille ? "checked" : ""}> 📲 SMS de rappel la veille</label><label class="sq-ck"><input type="checkbox" id="sqcal" checked> Ajouter à mon agenda Google</label></div>
-      ${f.sid ? "" : `<label class="sq-ck"><input type="checkbox" id="sqclem" checked> Prévenir Clémence (dans son mail)</label>`}
+
       <div class="sq-b"><button class="btn pri" type="button" id="sqsave">💾 Enregistrer${f.sid ? " le RDV" : " le SAV"}</button><button class="btn" type="button" id="sqcancel">Annuler</button></div></div>` : ""}
   </section>`; }
 let cvSavDraft = null;
 async function savQuickSave(r){ if (!db || !canWrite) return toast("Enregistrement impossible dans cette vue"); const q = id => $("#" + id), now = new Date().toISOString(), d0 = iso(today()), f = cvSavDraft || {};
   let id = f.sid, v;
   if (!id) { const pb = (q("sqpb").value || "").trim(); if (!pb) return toast("Écris ce qu'il y a à faire"); const rid = q("sqrid") ? q("sqrid").value : r.id, rr = rows.find(x => x.id === rid) || r;
-    id = "s" + Date.now().toString(36); v = { rid, client: rr.client, d: d0, st: "nouveau", produit: q("sqprod").value, garantie: q("sqgar").value === "verif" ? "" : q("sqgar").value, urgent: q("squrg").checked, pb, clem: q("sqclem").checked, updated: now, ud: d0, at: now, hist: [{ d: d0, at: now, t: "SAV ouvert : " + q("sqprod").value + " – " + pb }] }; }
+    id = "s" + Date.now().toString(36); v = { rid, client: rr.client, d: d0, st: "nouveau", produit: q("sqprod").value, garantie: q("sqgar").value === "verif" ? "" : q("sqgar").value, urgent: q("squrg").checked, pb, clem: false, updated: now, ud: d0, at: now, hist: [{ d: d0, at: now, t: "SAV ouvert : " + q("sqprod").value + " – " + pb }] }; }
   else v = Object.assign({}, csav[id], { updated: now, ud: d0 });
   const rr = rows.find(x => x.id === v.rid) || r; let msg = "";
   if (q("sqrdvc").checked) { const d = q("sqd").value; if (!d) return toast("Choisis le jour du RDV SAV"); const lq = document.querySelector('input[name="sql"]:checked'), rv = { d, h: q("sqh").value, dur: +q("sqdu").value || 60, type: "sav", t: v.produit + (v.pb ? " – " + v.pb.slice(0, 60) : "") };
     if (lq && MAGS[lq.value]) rv.lieu = lq.value; if (q("sqrap").checked) rv.rap = true;
     v.rdv = rv; v.st = v.st === "nouveau" ? "planif" : v.st; v.inter = d; v.hist = (v.hist || []).concat([{ d: d0, at: now, t: "RDV SAV fixé au " + rdvLabel(rv) + (rdvMag(rv) ? " " + rdvMagTxt(rv) : "") }]);
     if (q("sqcal").checked) { try { const b = evBody(rr, rv); b.summary = "RDV SAV · " + rr.client + " – " + (v.produit || "") + (rdvMag(rv) ? " (" + rdvMagTxt(rv) + ")" : ""); b.description = "SAV : " + (v.pb || "") + "\n" + b.description; const p = await agendaCall("create_event", b); rv.ev = evId(p) || ""; msg = " et ajouté à ton agenda"; } catch(e){ msg = " · agenda : " + agendaErr(e); } } }
-  try { await db.collection("sav").doc(id).set(v); csav[id] = v; cvSav = null; cvSavDraft = null; toast((f.sid ? "RDV SAV enregistré" : "SAV enregistré") + msg + (v.clem ? " · Clémence sera prévenue" : "")); renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } }
+  try { await db.collection("sav").doc(id).set(v); csav[id] = v; cvSav = null; cvSavDraft = null; toast((f.sid ? "RDV SAV enregistré" : "SAV enregistré") + msg); renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } }
 async function savQuickSet(id, patch, txt){ const x = csav[id]; if (!x || !db || !canWrite) return; const now = new Date().toISOString(), d0 = iso(today()), v = Object.assign({}, x, patch, { updated: now, ud: d0, hist: (x.hist || []).concat([{ d: d0, at: now, t: txt }]) });
   try { await db.collection("sav").doc(id).set(v); csav[id] = v; renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } }
 function wireSavQuick(r){ const el = $("#cvsav"); if (!el) return;
@@ -4623,6 +4626,105 @@ function wireSavQuick(r){ const el = $("#cvsav"); if (!el) return;
   agWire($("#sqrdv"), $("#sqd"));
   const sv = $("#sqsave"); if (sv) sv.onclick = () => { sv.disabled = true; savQuickSave(r).finally(() => { sv.disabled = false; }); };
   const cc = $("#sqcancel"); if (cc) cc.onclick = () => { cvSav = null; cvSavDraft = null; renderCv(); }; }
+/* ===== Écriture dans le tableau « ANALYSE FIC ET SUIVI DOSSIER » (remplace le mail à Clémence) =====
+   Cases écrites : DATE R1 (si vide), CONCLUSION / INFORMATIONS (ajout à la suite, daté), couleur de la ligne (rouge = perdu, orange = positif),
+   nouvelle ligne en bas de ton bloc du mois pour un nouveau client. Jamais d'insertion, de déplacement ni de suppression de ligne. */
+const FIC_TABS = ["JANVIER","FEVRIER","MARS","AVRIL","MAI","JUIN","JUILLET","AOUT","SEPT","OCT","NOV","DECEMBRE"];
+const FIC_RGB = { rouge: { red: 1, green: 0, blue: 0 }, orange: { red: 1, green: 0.6, blue: 0 } };
+let ficMeta = null, ficQ = [], ficBusy = false, ficErr = "", ficTimer = null;
+try { ficQ = JSON.parse(localStorage.getItem("crm-fic-q") || "[]"); } catch(_){ ficQ = []; }
+const ficSaveQ = () => { try { localStorage.setItem("crm-fic-q", JSON.stringify(ficQ)); } catch(_){} };
+const ficUp = s => String(s ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+const ficSerial = d => d ? Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000) : null;
+const ficDate = d => d.slice(0, 10);   // AAAA-MM-JJ : reconnu comme une date quel que soit le réglage du tableau
+const ficCol = n => { let s = ""; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+function ficTxt(e){ const t = e.t || "", dd = fd(e.d || iso(today())) + " ";
+  let m;
+  if ((m = t.match(/^Appel : (.+)/))) return dd + m[1];
+  if (/^Répondeur : message laissé/.test(t)) return dd + "NRP msg laissé" + ((m = t.match(/pour (le .+?) \(/)) ? " (" + m[1] + ")" : "");
+  if (/^RDV \(1er rdv\) fixé/.test(t) || /^RDV fixé au /.test(t)) return "";   // 1er RDV : la case DATE R1 suffit
+  if ((m = t.match(/^(\d+e RDV|RDV)( \([^)]*\))?( métré définitif)? fixé au (.+)/))) return dd + (m[1] === "RDV" ? "RDV" : m[1]) + (m[2] || "") + (m[3] || "") + " le " + m[4];
+  if ((m = t.match(/^Perdu – (.+)/))) return dd + "PERDU : " + m[1];
+  if (/^Pas besoin de rendez-vous/.test(t)) return dd + "pas besoin de RDV (déjà vu)";
+  if (/^(Paiement reçu|Promesse de paiement|Paiement en attente)/.test(t)) return dd + t;
+  if (/^Métré définitif fait/.test(t)) return dd + "métré définitif fait";
+  if ((m = t.match(/^RDV (.+) annulé/))) return dd + "RDV annulé";
+  return ""; }
+function ficRelTxt(x){ const L = { tel: "relancé tél", mess: "NRP msg laissé", sms: "relancé SMS", mail: "relancé mail" }; return fd(x.d) + " " + (L[x.mode] || "relancé") + (x.t ? " : " + x.t : ""); }
+/* repère ce qui a changé depuis la dernière écriture (s.ficAt) et le met dans la file */
+function ficScan(){ if (!ficMeta || !ficMeta.since) return; const since = ficMeta.since; let add = 0;
+  Object.entries(suivi).forEach(([id, s]) => { const r = rows.find(x => x.id === id); if (!r || (r.com && !/NICO/i.test(r.com))) return;
+    const from = s.ficAt && s.ficAt > since ? s.ficAt : since, ops = [];
+    (s.relances || []).filter(x => (x.at || "") > from).forEach(x => ops.push({ k: "note", t: ficRelTxt(x) }));
+    (s.log || []).filter(e => (e.at || "") > from && !e.priv).forEach(e => { const t = ficTxt(e); if (t) ops.push({ k: "note", t }); });
+    const st = s.st || "", fst = s.ficSt || "";
+    if (st !== fst && (st === "perdu" || st === "rappeler") && (s.updated || "") > since) ops.push({ k: "color", c: st === "perdu" ? "rouge" : "orange" });
+    if (s.rdv && (s.rdv.type || "premier") === "premier" && !r.r1 && s.rdv.d && s.ficR1 !== s.rdv.d && (s.updated || "") > since) ops.push({ k: "r1", d: s.rdv.d });
+    if (!ops.length) return;
+    ficQ = ficQ.filter(q => q.rid !== id || q.err); const mark = { ficAt: new Date().toISOString() }; if (st === "perdu" || st === "rappeler") mark.ficSt = st; if (ops.some(o => o.k === "r1")) mark.ficR1 = s.rdv.d;
+    ficQ.push({ rid: id, client: r.client, ops, mark }); add++; });
+  Object.values(manual || {}).forEach(m => { if (!m || m.deleted || (m.created || "") <= since || (suivi[m.id] || {}).ficNew || ficQ.some(q => q.rid === m.id && q.ops.some(o => o.k === "new"))) return;
+    ficQ.push({ rid: m.id, client: m.client, ops: [{ k: "new" }], mark: { ficNew: new Date().toISOString(), ficAt: new Date().toISOString() } }); add++; });
+  if (add) { ficSaveQ(); ficKick(); } ficPanel(); }
+const ficKick = () => { clearTimeout(ficTimer); ficTimer = setTimeout(ficRun, 1500); };
+async function ficApi(tool, input){ const mcp = await claude.use("mcp"); const res = await mcp.callTool("Sheets", tool, input); return res.payload || res; }
+const ficSheetIds = {};
+async function ficRun(){ if (ficBusy || !ficQ.some(q => !q.err)) { ficPanel(); return; }
+  if (!window.CRM_ONLINE || !window.CRM_ONLINE.hasSheets || !window.CRM_ONLINE.hasSheets() || !window.CRM_ONLINE.tokenOk()) { ficPanel(); return; }
+  ficBusy = true; ficPanel();
+  for (const q of ficQ.filter(q => !q.err)) {
+    try { const r = rows.find(x => x.id === q.rid) || (manual || {})[q.rid]; if (!r) throw new Error("dossier introuvable");
+      const done = await ficApply(r, q.ops); q.ok = done;
+      const cur = suivi[q.rid] || {}, next = Object.assign({}, cur, q.mark, { client: r.client, updated: cur.updated || new Date().toISOString() });
+      await db.collection("suivi").doc(q.rid).set(next); suivi[q.rid] = next; q.doneAt = new Date().toISOString();
+    } catch(e){ const msg = String((e && e.message) || e); q.err = /has not been used|SERVICE_DISABLED|disabled/i.test(msg) ? "api" : msg.slice(0, 140); if (q.err === "api") { ficErr = "api"; q.err = ""; break; } }
+  }
+  const okN = ficQ.filter(q => q.doneAt).length; if (okN) toast("📝 " + okN + " dossier" + (okN > 1 ? "s" : "") + " mis à jour dans le tableau des FIC");
+  ficQ = ficQ.filter(q => !q.doneAt); ficSaveQ(); ficBusy = false; ficPanel(); }
+async function ficApply(r, ops){
+  const fid = r.fid || ((!r.y || r.y === 2026) ? SOURCES.fic.id : null); if (!fid) throw new Error("tableau de l'année " + r.y + " introuvable");
+  const isNew = ops.some(o => o.k === "new"), mo = isNew ? +String(r.fic || iso(today())).slice(5, 7) : r.m, tab = (!isNew && r.tab) || FIC_TABS[(mo || 1) - 1];
+  const res = await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" }); const V = res.values || [];
+  const hi = V.findIndex(x => x && ficUp(x[0]) === "CLIENT"); if (hi < 0) throw new Error("onglet " + tab + " : ligne de titres introuvable");
+  const H = (V[hi] || []).map(ficUp), col = n => H.indexOf(n); let end = V.length;
+  for (let i = hi + 1; i < V.length; i++) { const a = ficUp((V[i] || [])[0]); if (a === "CLIENT" || a === "NRB" || a.includes("ANALYSE DES FIC")) { end = i; break; } }
+  const lastCol = H.reduce((m, h, i) => h ? i : m, 0); const data = [];
+  if (isNew) { let last = hi; for (let i = hi + 1; i < end; i++) if ((V[i] || []).some(v => String(v ?? "").trim())) last = i;
+    const tgt = last + 1, free = i => !(V[i] || []).some(v => String(v ?? "").trim());
+    if (tgt >= end - 1 && end < V.length || !free(tgt) || (tgt + 1 < end && !free(tgt + 1) && end !== V.length)) throw new Error("plus de ligne libre en bas de ton bloc dans " + tab + " : ajoute une ligne vide puis réessaie");
+    const cm = String(r.adr || "").match(/^(.*?)[,\s]*\b(\d{5})\s+(.+)$/), put = (h, v) => { const c = col(h); if (c >= 0 && v) data.push({ range: "'" + tab + "'!" + ficCol(c) + (tgt + 1), values: [[v]] }); };
+    put("CLIENT", r.client); put("TELEPHONE", r.tel); put("DATE FIC", ficDate(r.fic || iso(today())));
+    if (col("CODE POSTAL") >= 0) { put("ADRESSE", cm ? cm[1] : r.adr); put("CODE POSTAL", cm ? cm[2] : ""); put("LIEU", cm ? upAscii(cm[3]) : r.lieu); }
+    else { put("ADRESSE", cm ? cm[1] : r.adr); put("LIEU", cm ? cm[2] + " " + upAscii(cm[3]) : r.lieu); }   // sans colonne CODE POSTAL : LIEU = « 46350 MASCLAT » (comme le bloc de Simon)
+    put("CONNAISSANCE", r.src); put("PROJET", r.proj); put("COMMERCIAL", "NICO");
+    await ficApi("update", { id: fid, data }); return tab + " ligne " + (tgt + 1); }
+  const key = ficUp(r.client).split(" ")[0], ser = ficSerial(r.fic), dc = col("DATE FIC");
+  let cand = []; for (let i = hi + 1; i < end; i++) { const a = ficUp((V[i] || [])[0]); if (a && a.split(" ")[0] === key) cand.push(i); }
+  if (cand.length > 1 && dc >= 0 && ser) { const c2 = cand.filter(i => Math.round(+(V[i] || [])[dc]) === ser); if (c2.length) cand = c2; }
+  if (cand.length > 1 && r.sr && cand.includes(r.sr - 1)) cand = [r.sr - 1];
+  if (!cand.length) throw new Error("« " + r.client + " » introuvable dans l'onglet " + tab);
+  if (cand.length > 1) throw new Error("plusieurs lignes « " + r.client + " » dans " + tab);
+  const ri = cand[0], row = V[ri] || [];
+  const nc = ["CONCLUSION", "INFORMATIONS", "INFORMATION"].map(col).find(c => c >= 0), notes = ops.filter(o => o.k === "note").map(o => o.t);
+  if (notes.length) { if (nc == null) throw new Error("pas de colonne CONCLUSION dans " + tab); const cur = String(row[nc] ?? "").trim(); data.push({ range: "'" + tab + "'!" + ficCol(nc) + (ri + 1), values: [[(cur ? cur + " · " : "") + notes.join(" · ")]] }); }
+  const r1 = ops.find(o => o.k === "r1"), c1 = col("DATE R1"); if (r1 && c1 >= 0 && !String(row[c1] ?? "").trim()) data.push({ range: "'" + tab + "'!" + ficCol(c1) + (ri + 1), values: [[ficDate(r1.d)]] });
+  if (data.length) await ficApi("update", { id: fid, data });
+  const co = ops.filter(o => o.k === "color").pop();
+  if (co) { if (!ficSheetIds[fid]) { const m = await ficApi("meta", { id: fid }); ficSheetIds[fid] = Object.fromEntries((m.sheets || []).map(x => [x.properties.title, x.properties.sheetId])); }
+    const sid = ficSheetIds[fid][tab]; if (sid != null) await ficApi("color", { id: fid, sheetId: sid, row: ri, c0: 0, c1: lastCol + 1, rgb: FIC_RGB[co.c] }); }
+  return tab + " ligne " + (ri + 1); }
+function ficPanel(){ const el = $("#ficbox"); if (!el) return; const on = !!(ficMeta && ficMeta.since), ok = window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets(), P = ficQ.filter(q => !q.err), E = ficQ.filter(q => q.err);
+  if (!window.CRM_ONLINE) { el.innerHTML = ""; return; }
+  if (!on || !ok) { el.innerHTML = `<button class="btn sbtn" type="button" id="ficon">📝 Écrire dans le tableau des FIC</button><span class="sub">${on ? "Autorise l'écriture (une seule fois)." : "Le CRM remplit DATE R1, CONCLUSION et la couleur de la ligne."}</span>`; }
+  else if (ficErr === "api") el.innerHTML = `<span class="sub" style="color:var(--s-lost)">📝 Le service « Google Sheets » n'est pas activé.</span><a class="btn sbtn" href="https://console.cloud.google.com/apis/library/sheets.googleapis.com?project=1087131197985" target="_blank" rel="noopener">Activer Google Sheets</a><button class="lnk sub" type="button" id="ficretry">J'ai activé, réessayer</button>`;
+  else el.innerHTML = `<span class="sub">📝 Tableau des FIC : ${ficBusy ? "écriture en cours…" : P.length ? P.length + " à écrire" : "à jour ✓"}</span>${E.length ? `<details class="ficerr"><summary class="sub" style="color:var(--s-lost);cursor:pointer">⚠️ ${E.length} non écrit${E.length > 1 ? "s" : ""}</summary>${E.map((q, i) => `<div class="sub"><b>${esc(q.client)}</b> : ${esc(q.err)} <button class="lnk" type="button" data-ficre="${i}">réessayer</button> · <button class="lnk" type="button" data-ficno="${i}">ignorer</button></div>`).join("")}</details>` : ""}`;
+  const b = $("#ficon"); if (b) b.onclick = async () => { try { await window.CRM_ONLINE.signIn("sheets"); } catch(e){ toast("Autorisation non donnée : " + String(e.message || e).slice(0, 60)); return; }
+    if (!on) { ficMeta = { since: new Date().toISOString() }; try { await db.doc("meta/fic_sync").set(ficMeta); } catch(_){} toast("📝 C'est parti : tes prochaines actions seront écrites dans le tableau"); } ficPanel(); ficScan(); ficKick(); };
+  const rt = $("#ficretry"); if (rt) rt.onclick = () => { ficErr = ""; ficKick(); };
+  el.querySelectorAll("[data-ficre]").forEach(x => x.onclick = () => { const q = E[+x.dataset.ficre]; if (q) { delete q.err; ficSaveQ(); ficKick(); } });
+  el.querySelectorAll("[data-ficno]").forEach(x => x.onclick = () => { const q = E[+x.dataset.ficno]; if (!q) return; ficQ = ficQ.filter(y => y !== q); ficSaveQ();
+    const cur = suivi[q.rid]; if (cur && db) { const next = Object.assign({}, cur, q.mark); db.collection("suivi").doc(q.rid).set(next).then(() => { suivi[q.rid] = next; }).catch(() => {}); } ficPanel(); }); }
+setInterval(() => { if (ficQ.some(q => !q.err)) ficKick(); }, 60000);
 /* ===== Actions rapides de la Fiche client : RDV, note d'appel, relance faite, tâche, paiement, SAV ===== */
 let cvQ = null;   // { rid, k }
 const CVQ = { perdu: "❌ Plus besoin / perdu", rdv: "📅 RDV", note: "📞 Note d'appel", rel: "🔁 Relance faite", tache: "✅ Tâche", pay: "💶 Paiement", sav: "🛠️ SAV" };
@@ -4643,17 +4745,17 @@ function cvqPanel(r){ if (!cvQ || cvQ.rid !== r.id) return ""; const k = cvQ.k, 
   if (k === "rdvok") { const rv = myRdv(r) || {}; h = `<b>✓ Rendez-vous du ${esc(rdvLabel(rv))} enregistré${rdvMag(rv) ? " " + esc(rdvMagTxt(rv)) : ""}</b><div class="sq-b"><button class="btn pri" type="button" data-cvqconf>💬 Envoyer la confirmation par SMS</button>${close}</div>`; }
   if (k === "note") h = `<b>📞 Ce que le client vient de dire</b><textarea id="cvqn" rows="3" placeholder="Ex. : il réfléchit, rappeler après les fêtes"></textarea>
       <div class="sq-row"><label>Prochaine action<select id="cvqa"><option value="">Aucune</option><option>Rappeler le client</option><option>Relancer le devis</option><option>Envoyer un document</option><option>Autre</option></select></label><label>Pour le<input type="date" id="cvqd" value="${esc(workDays(t, 2))}"></label></div>
-      ${clem("cvqc", true)}<div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer la note</button>${close}</div>`;
+      <div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer la note</button>${close}</div>`;
   if (k === "rel") h = `<b>🔁 Relance faite</b><div class="rdvlieu"><span class="sub">Comment ?</span>${[["tel", "📞 Téléphone"], ["mess", "📵 Répondeur"], ["sms", "💬 SMS"], ["mail", "✉️ Mail"]].map(([v, l], i) => `<label><input type="radio" name="cvqm" value="${v}" ${i ? "" : "checked"}> ${l}</label>`).join("")}</div>
       <div class="sq-row"><label>Relancé le<input type="date" id="cvqrd" value="${esc(t)}" max="${esc(t)}"></label><label>Prochaine relance le<input type="date" id="cvqnx" value="${esc(addDays(t, RELANCE_J))}"></label></div>
       <label>Ce qu'il a répondu<input type="text" id="cvqrt" placeholder="Ex. : attend un 2e devis, rappeler semaine prochaine"></label>
       <div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer la relance</button>${close}</div>`;
   if (k === "tache") h = `<b>✅ Nouvelle tâche</b><input type="text" id="cvqtn" placeholder="Ex. : commander la pièce, envoyer le plan à l'architecte"><div class="sq-row"><label>Pour le<input type="date" id="cvqtd" value="${esc(workDays(t, 2))}"></label></div>
-      ${clem("cvqtc", false)}<div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Ajouter la tâche</button>${close}</div>`;
+      <div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Ajouter la tâche</button>${close}</div>`;
   if (k === "pay") h = `<b>💶 Paiement</b><div class="rdvlieu"><label><input type="radio" name="cvqp" value="promesse" checked> 🗓️ Il paiera le…</label><label><input type="radio" name="cvqp" value="recu"> ✓ Paiement reçu</label><label><input type="radio" name="cvqp" value="attente"> ⏳ Il attend quelque chose avant de payer</label></div>
       <div class="sq-row"><label>Date<input type="date" id="cvqpd" value="${esc(workDays(t, 5))}"></label><label>Moyen<select id="cvqpm"><option value="">—</option><option>Chèque</option><option>Virement</option><option>Carte</option><option>Espèces</option></select></label></div>
       <label>Précision<input type="text" id="cvqpt" placeholder="Ex. : solde après le réglage du volet"></label>
-      ${clem("cvqpc", true)}<div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer</button>${close}</div>`;
+      <div class="sq-b"><button class="btn pri" type="button" data-cvqsave>💾 Enregistrer</button>${close}</div>`;
   return `<section class="cv-card cv-wide cvq-p" id="cvqp">${h}</section>`; }
 async function cvqLog(r, txt, priv, extra){ const cur = suivi[r.id] || {}, now = new Date().toISOString(), next = Object.assign({}, cur, extra || {}, { client: r.client, updated: now, log: (cur.log || []).concat([Object.assign({ d: iso(today()), at: now, t: txt }, priv ? { priv: true } : {})]) });
   await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; }
@@ -4662,15 +4764,15 @@ async function cvqSave(r){ if (!db || !canWrite) return toast("Enregistrement im
   const g = id => String(V[id] || "").trim(), ck = id => !!V[id];
   try {
     if (k === "note") { const n = g("cvqn"), a = g("cvqa"); if (!n && !a) return toast("Écris ce que le client a dit");
-      await cvqLog(r, "Appel : " + (n || a), !ck("cvqc")); if (a) await tAdd({ rid: r.id, client: r.client, type: "autre", note: a + (n ? " – " + n : ""), due: g("cvqd"), clem: ck("cvqc"), from: "appel" }); toast("Note d'appel enregistrée" + (a ? " · tâche « " + a + " » créée" : "")); }
+      await cvqLog(r, "Appel : " + (n || a), false); if (a) await tAdd({ rid: r.id, client: r.client, type: "autre", note: a + (n ? " – " + n : ""), due: g("cvqd"), clem: false, from: "appel" }); toast("Note d'appel enregistrée" + (a ? " · tâche « " + a + " » créée" : "")); }
     if (k === "rel") { const d = g("cvqrd") || iso(today()), mode = V["radio:cvqm"] || "tel", t = g("cvqrt"), nx = g("cvqnx");
       const cur = suivi[r.id] || {}, next = Object.assign({}, cur, { relances: (cur.relances || []).concat([{ d, mode, t, at: new Date().toISOString() }]), client: r.client, updated: new Date().toISOString() });
       next.next = nx || addDays(d, RELANCE_J); await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast("Relance du " + fd(d) + " par " + modeTxt(mode) + " enregistrée · prochaine le " + fd(next.next)); }
-    if (k === "tache") { const n = g("cvqtn"); if (!n) return toast("Écris la tâche"); await tAdd({ rid: r.id, client: r.client, type: "autre", note: n, due: g("cvqtd"), clem: ck("cvqtc"), from: "fiche" }); toast("Tâche ajoutée pour le " + fd(g("cvqtd") || iso(today()))); }
+    if (k === "tache") { const n = g("cvqtn"); if (!n) return toast("Écris la tâche"); await tAdd({ rid: r.id, client: r.client, type: "autre", note: n, due: g("cvqtd"), clem: false, from: "fiche" }); toast("Tâche ajoutée pour le " + fd(g("cvqtd") || iso(today()))); }
     if (k === "pay") { const v = V["radio:cvqp"] || "promesse", d = g("cvqpd"), m = g("cvqpm"), t = g("cvqpt");
       const lbl = v === "recu" ? "Paiement reçu" + (d ? " le " + fd(d) : "") : v === "attente" ? "Paiement en attente" + (t ? " : " + t : "") : "Promesse de paiement" + (d ? " pour le " + fd(d) : "");
       await payLog(r, { mode: "tel", res: "", prevu: v === "promesse" ? d : "", moyen: m, note: [lbl, t].filter(Boolean).join(" · ") });
-      await cvqLog(r, lbl + (m ? " (" + m.toLowerCase() + ")" : "") + (t && v !== "attente" ? " · " + t : ""), !ck("cvqpc")); }
+      await cvqLog(r, lbl + (m ? " (" + m.toLowerCase() + ")" : "") + (t && v !== "attente" ? " · " + t : ""), false); }
     cvQ = null; renderAll();
   } catch(e){ toast("Pas enregistré, réessaie"); } }
 function wireCvq(r){ const el = $("#cvres") || document; document.querySelectorAll("[data-cvq]").forEach(b => b.onclick = () => { const k = b.dataset.cvq; const det = b.closest("details"); if (det) det.open = false;
@@ -6631,6 +6733,7 @@ function rebuild(){
   db.doc("meta/rattach").onSnapshot(sn => { rattach = Object.assign({ f: {}, v: {} }, sn.exists ? sn.data() : {}); rebuild(); }, () => {});
   db.doc("meta/onglets").onSnapshot(sn => { if (!tabEdit) applyTabOrder(sn.exists ? (sn.data() || {}).order : null); }, () => {});
   db.doc("meta/listes").onSnapshot(sn => { const v = sn.exists ? sn.data() : {}; const j = JSON.stringify(v); if (j === listCfgJson) return; listCfg = v; listCfgJson = j; renderAll(); }, () => {});
+  db.doc("meta/fic_sync").onSnapshot(sn => { ficMeta = sn.exists ? sn.data() : null; ficPanel(); if (ficMeta) ficScan(); }, () => {});
   db.doc("meta/tableau_bord").onSnapshot(sn => { if (sn.exists) { const d = sn.data() || {}; if (d.L) { dbCfg = Object.assign({ fold: [] }, d); try { localStorage.setItem("crm-tdb", JSON.stringify(dbCfg)); } catch(_){} if (!dbEdit) renderDash(); } } }, () => {});
   db.doc("meta/projets").onSnapshot(sn => { if (sn.exists) { const d = sn.data() || {}; projMeta = { lbl: d.lbl || {}, mv: d.mv || {}, sg: d.sg || {}, ok: d.ok || {} }; renderAll(); } }, () => {});
   db.doc("meta/organisation").onSnapshot(sn => { if (sn.exists) { const d = sn.data() || {}; orgCfg = Object.assign(JSON.parse(JSON.stringify(ORG_DEF)), d, { jours: Object.assign({}, ORG_DEF.jours, d.jours || {}), dur: Object.assign({}, ORG_DEF.dur, d.dur || {}) }); } if (!orgEditCfg) renderOrg(); }, () => {});

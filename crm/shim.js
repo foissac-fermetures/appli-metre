@@ -14,7 +14,8 @@
     "https://www.googleapis.com/auth/calendar.events"        // tes rendez-vous dans Google Agenda
   ].join(" ");
   const GMAIL = "https://www.googleapis.com/auth/gmail.compose";   // brouillons Gmail (jamais d'envoi) : demandé seulement si tu t'en sers
-  const GMAIL_R = "https://www.googleapis.com/auth/gmail.readonly"; // lire les mails pour l'onglet Mails (jamais d'envoi, jamais de suppression)
+  const GMAIL_R = "https://www.googleapis.com/auth/gmail.readonly";
+  const SHEETS = "https://www.googleapis.com/auth/spreadsheets";   // écrire dans le tableau ANALYSE FIC (cases DATE R1 / CONCLUSION, couleur de ligne) : demandé seulement si tu t'en sers // lire les mails pour l'onglet Mails (jamais d'envoi, jamais de suppression)
   const DATA_FILE = "crm-gourdon-donnees.json";
   const LS_TOKEN = "crm_g_jeton", LS_OK = "crm_g_ok";
 
@@ -23,6 +24,7 @@
   try { const j = JSON.parse(localStorage.getItem(LS_TOKEN) || "null"); if (j && j.s === SCOPES && j.f > Date.now() + 60000) { token = j.t; tokenEnd = j.f; granted = j.g || ""; } } catch (e) {}
   const hasGmail = () => granted.indexOf(GMAIL) >= 0;
   const hasRead = () => granted.indexOf(GMAIL_R) >= 0;
+  const hasSheets = () => granted.indexOf(SHEETS) >= 0;
   const tokenOk = () => token && Date.now() < tokenEnd - 60000;
   function loadGis() {
     if (gReady) return gReady;
@@ -42,14 +44,15 @@
         if (r.error) return ko(new Error(r.error));
         token = r.access_token; tokenEnd = Date.now() + r.expires_in * 1000; granted = r.scope || SCOPES;
         if (hasGmail()) wantGmail = false; if (hasRead()) wantRead = false;
-        try { localStorage.setItem(LS_TOKEN, JSON.stringify({ t: token, f: tokenEnd, s: SCOPES, g: granted })); localStorage.setItem(LS_OK, "1"); if (hasGmail()) localStorage.setItem("crm_g_gmail", "1"); if (hasRead()) localStorage.setItem("crm_g_gmailr", "1"); } catch (e) {}
+        try { localStorage.setItem(LS_TOKEN, JSON.stringify({ t: token, f: tokenEnd, s: SCOPES, g: granted })); localStorage.setItem(LS_OK, "1"); if (hasGmail()) localStorage.setItem("crm_g_gmail", "1"); if (hasSheets()) localStorage.setItem("crm_g_sheets", "1"); if (hasRead()) localStorage.setItem("crm_g_gmailr", "1"); } catch (e) {}
         banner(); authWaiters.splice(0).forEach(f => f()); ok(token);
         try { if (typeof window.loadAgenda === "function") window.loadAgenda(); } catch (e) {}
       };
       gClient.error_callback = e => ko(new Error(e && e.type === "popup_closed" ? "fenêtre Google fermée" : "connexion Google impossible"));
       const rd = withGmail === "read" || localStorage.getItem("crm_g_gmailr");
       const sc = SCOPES + ((withGmail || localStorage.getItem("crm_g_gmail")) ? " " + GMAIL : "") + (rd ? " " + GMAIL_R + (localStorage.getItem("crm_g_gmail") || withGmail ? "" : " " + GMAIL) : "");
-      gClient.requestAccessToken({ scope: sc, include_granted_scopes: true, prompt: localStorage.getItem(LS_OK) && !withGmail ? "" : "consent" });
+      const sc2 = sc + ((withGmail === "sheets" || localStorage.getItem("crm_g_sheets")) ? " " + SHEETS : "");
+      gClient.requestAccessToken({ scope: sc2, include_granted_scopes: true, prompt: localStorage.getItem(LS_OK) && !withGmail ? "" : "consent" });
     });
   }
   function needAuth() { const e = new Error("Connecte-toi à Google avec le bouton en haut de la page, puis recommence."); e.code = "needs_reauth"; return e; }
@@ -273,6 +276,16 @@
       async update_event(i) { return gfetch(cal(i.calendarId) + "/events/" + encodeURIComponent(i.eventId) + "?sendUpdates=none", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(evResource(i)) }); },
       async delete_event(i) { try { await gfetch(cal(i.calendarId) + "/events/" + encodeURIComponent(i.eventId) + "?sendUpdates=none", { method: "DELETE" }); } catch (e) { if (e.code !== "not_found") throw e; } return { deleted: true }; }
     },
+    "Sheets": {   // tableau ANALYSE FIC : lecture des cases et écriture ciblée (jamais d'ajout ni de suppression de ligne)
+      async meta(i) { if (!hasSheets()) { const e = new Error("Autorise l'écriture dans le tableau (bouton du CRM)."); e.code = "consent_required"; throw e; }
+        return gfetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(i.id) + "?fields=sheets.properties(sheetId,title)"); },
+      async get(i) { if (!hasSheets()) { const e = new Error("Autorise l'écriture dans le tableau (bouton du CRM)."); e.code = "consent_required"; throw e; }
+        return gfetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(i.id) + "/values/" + encodeURIComponent(i.range) + "?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER"); },
+      async update(i) { if (!hasSheets()) { const e = new Error("Autorise l'écriture dans le tableau (bouton du CRM)."); e.code = "consent_required"; throw e; }
+        return gfetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(i.id) + "/values:batchUpdate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: i.data }) }); },
+      async color(i) { if (!hasSheets()) { const e = new Error("Autorise l'écriture dans le tableau (bouton du CRM)."); e.code = "consent_required"; throw e; }
+        return gfetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(i.id) + ":batchUpdate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requests: [{ repeatCell: { range: { sheetId: i.sheetId, startRowIndex: i.row, endRowIndex: i.row + 1, startColumnIndex: i.c0, endColumnIndex: i.c1 }, cell: { userEnteredFormat: { backgroundColor: i.rgb } }, fields: "userEnteredFormat.backgroundColor" } }] }) }); }
+    },
     "Gmail": {
       async create_draft(i) {
         if (!hasGmail()) { wantGmail = true; banner(); const e = new Error("Autorise Gmail avec le bouton bleu en haut de la page, puis reclique."); e.code = "consent_required"; throw e; }
@@ -331,7 +344,7 @@
   window.claude = Object.freeze({
     use: async name => name === "db" ? (await store.load(), dbApi) : name === "mcp" ? mcpApi : name === "user" ? userApi : null
   });
-  window.CRM_ONLINE = { store, signIn, tokenOk, hasRead: () => hasRead() };
+  window.CRM_ONLINE = { store, signIn, tokenOk, hasRead: () => hasRead(), hasSheets: () => hasSheets() };
 
   loadGis().catch(() => {});
   banner();

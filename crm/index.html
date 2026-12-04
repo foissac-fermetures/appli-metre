@@ -453,6 +453,10 @@ details.relblk:not([open]){gap:0}
 .wke span{display:block;opacity:.8}
 .wke-pro{background:color-mix(in srgb,#2563eb 16%,var(--panel));color:#1d4ed8;border-left:3px solid #2563eb}
 .wke-perso{background:repeating-linear-gradient(135deg,color-mix(in srgb,#db2777 14%,var(--panel)) 0 6px,color-mix(in srgb,#db2777 5%,var(--panel)) 6px 12px);color:#be185d;border-left:3px solid #db2777}
+.pzs.pzs-perso{background:repeating-linear-gradient(135deg,color-mix(in srgb,#db2777 14%,var(--panel)) 0 6px,color-mix(in srgb,#db2777 5%,var(--panel)) 6px 12px)!important;color:#be185d;border-left:3px solid #db2777}
+.pzs.pzs-pro{background:color-mix(in srgb,#2563eb 12%,var(--panel));color:#1d4ed8;border-left:3px solid #2563eb}
+.hjr-perso .tx{color:#be185d}.hjtag{display:inline-block;font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#db2777 14%,var(--panel));color:#be185d}
+.mwleg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mwk{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.78rem}.mwk-c{background:color-mix(in srgb,#16a34a 16%,var(--panel));color:#15803d}.mwk-p{background:color-mix(in srgb,#2563eb 14%,var(--panel));color:#1d4ed8}.mwk-e{background:color-mix(in srgb,#db2777 14%,var(--panel));color:#be185d}
 .wkhide{display:inline-flex;gap:6px;align-items:center;font-size:.82rem;cursor:pointer}.wkhide input{width:auto}
 .agi-perso{border-left:3px solid #db2777;padding-left:6px;color:#be185d}.agi-pro{border-left:3px solid #2563eb;padding-left:6px}
 .wke-crm{background:color-mix(in srgb,#7c3aed 16%,var(--panel));color:#6d28d9;border-left:3px solid #7c3aed}
@@ -4329,7 +4333,7 @@ function renderDay(){ const el = $("#dday"); if (!el) return;
   const E = wkEvents().filter(e => e.d === t).sort((a, b) => (a.h || "00:00").localeCompare(b.h || "00:00"));
   const L = [];
   E.forEach(e => { const r = e.rid ? rows.find(x => x.id === e.rid) : (e.r && e.r.id ? e.r : null), tj = r ? trajet(r) : null;
-    L.push(`<div class="hjr"><span class="ic" aria-hidden="true">🕘</span><span class="tx"><b>${e.h ? esc(e.h.replace(":", "h") + (e.f ? " – " + e.f.replace(":", "h") : "")) : "Journée"}</b> ${r ? `<button class="hjn" type="button" data-id="${esc(r.id)}">${esc(r.client)}</button>` : esc(e.summary || "")}${e.lieu ? ` <span class="sub">${esc(e.lieu)}</span>` : ""}</span><span class="rt">${tj ? "≈ " + esc(tj.t) + " de route" : ""}</span></div>`); });
+    L.push(`<div class="hjr ${e.src === "perso" ? "hjr-perso" : ""}"><span class="ic" aria-hidden="true">${e.src === "perso" ? "💗" : "🕘"}</span><span class="tx">${e.src === "perso" ? `<span class="hjtag">Perso</span> ` : ""}<b>${e.h ? esc(e.h.replace(":", "h") + (e.f ? " – " + e.f.replace(":", "h") : "")) : "Journée"}</b> ${r ? `<button class="hjn" type="button" data-id="${esc(r.id)}">${esc(r.client)}</button>` : esc(e.summary || "")}${e.lieu ? ` <span class="sub">${esc(e.lieu)}</span>` : ""}</span><span class="rt">${tj ? "≈ " + esc(tj.t) + " de route" : ""}</span></div>`); });
   if (!E.length) L.push(`<div class="hjr"><span class="ic" aria-hidden="true">🕘</span><span class="tx sub">Pas de rendez-vous aujourd'hui${agendaState === "ok" ? "" : " (agenda pas encore chargé)"}</span></div>`);
   const R = rows.filter(r => { const d = due(r); return d && d <= t; }).sort((a, b) => due(a).localeCompare(due(b)));
   if (R.length) L.push(`<div class="hjr"><span class="ic" aria-hidden="true">📞</span><span class="tx">À appeler : ${R.slice(0, 6).map(r => `<button class="hjn" type="button" data-id="${esc(r.id)}">${esc(r.client)}</button>`).join(", ")}${R.length > 6 ? " et " + (R.length - 6) + " autres" : ""}</span><span class="rt ${R.some(r => due(r) < t) ? "warn" : ""}">${R.length} relance${R.length > 1 ? "s" : ""}</span></div>`);
@@ -5609,13 +5613,14 @@ function renderMyWeek(){ const el = $("#dmyweek"); if (!el) return;
   const cell = (d, pm) => { const L = E.filter(e => e.d === d && (!e.h ? !pm : pm ? e.h >= "12:30" : e.h < "12:30"));
     if (!L.length) return `<div class="pzs free">—</div>`;
     return L.map(e => { const r = e.rid ? rows.find(x => x.id === e.rid) : (e.r && e.r.id ? e.r : null), met = r && metreStage(r);
-      return `<div class="pzs ${r ? "mine" : ""}" ${r ? `data-id="${esc(r.id)}" role="button" tabindex="0"` : ""} title="${esc((e.summary || "") + (e.lieu ? " · " + e.lieu : ""))}"><b>${e.h ? esc(e.h.replace(":", "h")) + " " : ""}${esc((r ? r.client : (e.summary || "")).slice(0, 30))}</b>${r ? (met ? "métré définitif" : status(r) === "afaire" ? "1er RDV" : "") : ""}${e.lieu ? (r ? " · " : "") + esc(String(e.lieu).replace(/^.*\d{5}\s*/, "").slice(0, 24)) : ""}</div>`; }).join(""); };
+      return `<div class="pzs ${r ? "mine" : ""} ${e.src === "perso" ? "pzs-perso" : !r ? "pzs-pro" : ""}" ${r ? `data-id="${esc(r.id)}" role="button" tabindex="0"` : ""} title="${esc((e.summary || "") + (e.lieu ? " · " + e.lieu : ""))}"><b>${e.h ? esc(e.h.replace(":", "h")) + " " : ""}${esc((r ? r.client : (e.summary || "")).slice(0, 30))}</b>${r ? (met ? "métré définitif" : status(r) === "afaire" ? "1er RDV" : "") : ""}${e.lieu ? (r ? " · " : "") + esc(String(e.lieu).replace(/^.*\d{5}\s*/, "").slice(0, 24)) : ""}</div>`; }).join(""); };
   const n = E.length, d0 = pd(D[0]), d1 = pd(D[D.length - 1]);
   el.innerHTML = `<div class="hd"><h2>Mon planning de la semaine</h2><div class="filters"><button class="btn sm" type="button" id="mwp" aria-label="Semaine précédente">‹</button><span class="sub">${myWkOff === 0 ? "cette semaine" : myWkOff === 1 ? "semaine prochaine" : myWkOff === -1 ? "semaine dernière" : "S" + isoWeek(d0)} · du ${d0.getDate()} au ${d1.getDate()} ${MOIS[d1.getMonth() + 1].toLowerCase()}</span><button class="btn sm" type="button" id="mwn" aria-label="Semaine suivante">›</button>${myWkOff ? `<button class="btn sm" type="button" id="mw0">Aujourd'hui</button>` : ""}</div></div>
     <div class="pzw"><table><tr><th></th>${D.map(x => { const z = pd(x); return `<th class="${x === t ? "today" : ""}">${JN[z.getDay()]} ${z.getDate()}</th>`; }).join("")}</tr>
       <tr><td>Matin</td>${D.map(x => `<td>${cell(x, false)}</td>`).join("")}</tr>
       <tr><td>Après-midi</td>${D.map(x => `<td>${cell(x, true)}</td>`).join("")}</tr></table>
-      <p class="sub" style="margin:8px 0 0">${n} rendez-vous · vert : un de tes clients (clique pour ouvrir sa fiche)${agendaState === "ok" ? "" : " · agenda Google pas encore chargé"}</p></div>`;
+      <p class="sub mwleg" style="margin:8px 0 0">${n} rendez-vous · <span class="mwk mwk-c">un de tes clients</span> <span class="mwk mwk-p">💼 pro</span> <span class="mwk mwk-e">💗 perso · Estelle</span> <label class="wkhide"><input type="checkbox" id="mwhide" ${hidePerso ? "checked" : ""}> Masquer le perso</label>${agendaState === "ok" ? "" : " · agenda Google pas encore chargé"}</p></div>`;
+  { const hp = $("#mwhide"); if (hp) hp.onchange = () => { setHidePerso(hp.checked); renderMyWeek(); renderDay(); }; }
   el.querySelectorAll(".pzs.mine").forEach(b => { b.onclick = () => openDossier(b.dataset.id); b.onkeydown = e => { if (e.key === "Enter") openDossier(b.dataset.id); }; });
   $("#mwp").onclick = () => { myWkOff--; renderMyWeek(); }; $("#mwn").onclick = () => { myWkOff++; renderMyWeek(); }; const z = $("#mw0"); if (z) z.onclick = () => { myWkOff = 0; renderMyWeek(); };
 }

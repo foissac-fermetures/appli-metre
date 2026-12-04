@@ -158,6 +158,11 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .pd-l{display:flex;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid #eceff4;cursor:pointer}.pd-l input{width:22px;height:22px;flex:none}
 .pd-lib{width:180px;flex:none;color:#6b7280;font-size:13px}.pd-v{flex:1;font-weight:600}.pd-l.fait .pd-v,.pd-tab tr.fait td{color:#9aa3af;text-decoration:line-through}
 .pd-chg{background:#fff4c2;color:#7a5b00;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;text-decoration:none!important;display:inline-block}.pd-tva{color:#d3232f}
+.pd-def{cursor:default;opacity:.75}.pd-def .pd-v{font-weight:400;color:#6b7280}.pd-okd{width:22px;flex:none;text-align:center;color:#1e7e34;font-weight:700}.pd-db{background:#e6f4ea;color:#1e7e34;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;display:inline-block}
+.pd-cache .pd-def{display:none}.pd-cp{padding:2px 7px!important;min-height:0!important;font-size:12px!important}.pd-grp{margin:6px 0;padding:6px 10px;background:#eef3ff;border-radius:8px;font-size:13px}.pd-idem{border-left:4px solid #8fa8e8}
+.pd-ctl{margin-top:8px}.pd-ctl li{margin:3px 0}
+.pd-compact .pd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:10px;align-items:start}.pd-compact .pd-cards>h3{grid-column:1/-1;margin:8px 4px 0}.pd-compact .pd-card{margin:0}
+.pd-compact .pd-l{padding:3px 2px;font-size:13px;gap:6px;margin:0;min-height:0}.pd-compact .pd-l .btn{min-height:0;padding:2px 6px}.pd-compact .pd-l input{width:18px;height:18px}.pd-compact .pd-lib{width:125px;font-size:12px}.pd-compact .pd-et{margin:4px 0 0;font-size:11px}
 .pd-tab td,.pd-tab th{padding:6px 8px}.pd-tvabox{margin:10px 0;padding:10px 12px;border:1.5px solid #f2c4c7;background:#fff7f7;border-radius:10px}.pd-tvabox select{margin-left:6px}.pd-tvabox ul{margin:6px 0 4px 18px;padding:0}.pd-tab input{width:20px;height:20px}
 .consrow{display:flex;gap:6px;align-items:center;margin:4px 0}.consrow input{flex:1}
 .ctl-ul{list-style:none;padding:0;margin:6px 0}.ctl-li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #e4e7ee}.ctl-li:first-child{border-top:0}
@@ -1695,6 +1700,22 @@ const PD_CFG = {
     pose:{tunnel:"Pose en tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en tunnel affleurant",neuf:"Pose en applique",neuf_depose:"Pose en applique"}, reno:"Pose en rénovation" } };
 const PD_BIBLI = Object.fromEntries(Object.entries(PD_CFG).map(([g,c])=>[g,c.bib]));
 const PD_EXACT = new Set(Object.keys(PD_CFG));
+/* 04/12/2026 (Nicolas : « fais-les toutes ») – idée 1 : valeurs que ProDevis propose déjà (défaut / premier choix relevé dans 03_Catalogue/ProDevis_sources).
+   Ces lignes sont marquées « déjà dans ProDevis » : rien à toucher, pas de case à cocher. Prudence : si on n'est pas sûr, la ligne reste à taper. */
+const PD_DEF = {
+  "ALU - LALOI": { ci:/RAL 9016/i, pose:/^Pose en applique$/, vit:/^(Double vitrage isolant )?4\s*\/\s*20\s*\/\s*4( ITR)?$/i, ideme:1 },
+  "PVC - REHAU PORTEO": { ci:/^Blanc teinté masse/i, pose:/^Pose en applique$/, tc:/^Dimensions tableau$/, vit:/^4\s*FE\s*\/\s*20\s*\/\s*4\b/i, ideme:1 },
+  "BOIS - MILLET-SYBAIE": { pose:/^Pose en applique$/, tc:/^Dimensions tableau$/, vit:/^4\s*\/\s*20 argon\s*\/\s*FE 4$/i, ideme:1 },
+  "ALU - GARDENGATE (portes d'entrée)": { ce:/^Blanc 9016/i, pose:/^Pose en applique$/, tc:/^Dimensions tableau$/, idemi:1 } };
+function pdDejaBon(o,k,v,L){ const D=PD_DEF[o.gamme]; v=String(v||"").trim(); if(k==="qte") return v==="1"; if(!D) return false;
+  const autre=c=>(L.find(x=>x[0]===c)||[])[2];
+  if(k==="ce"&&D.ideme&&!D.ce) return v===autre("ci");   // ProDevis met « idem intérieure »
+  if(k==="ci"&&D.idemi&&!D.ci) return v===autre("ce");
+  return !!(D[k]&&D[k].test(v)); }
+/* idée 2 : menuiseries identiques (même bibliothèque, mêmes choix) – seules les cotes, la quantité et l'allège changent */
+const PD_COTES_K = new Set(["dim","qte","all"]);
+const pdSig = (d,o) => JSON.stringify([PD_BIBLI[o.gamme]||o.gamme||"", estVariante(o), pdLignesOuv(d,o).filter(x=>!PD_COTES_K.has(x[0])).map(x=>[x[0],x[2]])]);
+const pdCopier = v => (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast(`Copié : ${v.length>60?v.slice(0,60)+"…":v.replace(/\t/g," ⇥ ")}`),()=>toast(`À taper : ${v}`));
 function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.renovation) return c.reno; return c.pose[o.pose]||libellePose(o); }
 function pdCotes(o){ const c=PD_CFG[o.gamme], f=calcFab(o);
   if(c&&c.cote==="tab"&&!creationOuv(o)){ const L=num(coteTab(o,"L")), H=num(coteTab(o,"H")); return {L,H,lib:"Largeur × hauteur (tableau)"}; }
@@ -1764,12 +1785,26 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
         <li>Plus d'attestation à faire signer au client depuis le 1er mars 2025.</li></ul><small class="hint">Sources : ${TVA_SOURCES}. Vérifiez Uw / Sw / Ud sur la fiche du fournisseur.</small></details></div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="pdPrint">🖨 Imprimer le récap</button><button class="btn small" id="pdRaz">Tout décocher</button>
     <span class="hint" id="pdAvance"></span></div></div>`;
+  const cache=localStorage.getItem("pd_cache")!=="non", compact=localStorage.getItem("pd_compact")==="oui";
+  h=h.replace(`<button class="btn small" id="pdRaz">`,`<button class="btn small" id="pdCache">${cache?"👁 Montrer":"🙈 Cacher"} les lignes déjà bonnes</button><button class="btn small" id="pdCompact">${compact?"📱 Vue normale":"🖥 Vue PC compacte"}</button><button class="btn small" id="pdRaz">`);
+  h+=`<div id="pdWrap" class="${cache?"pd-cache":""} ${compact?"pd-compact":""}"><div class="pd-cards">`;
+  const sigs=O.map(o=>pdSig(d,o)), prem={}; O.forEach((o,n)=>{ if(prem[sigs[n]]==null) prem[sigs[n]]=n; });
+  const memb=n=>O.map((o,m)=>m).filter(m=>sigs[m]===sigs[n]);
+  const ligne=(o,L,k,lib,v,etape,j)=>{ const id=o.id+":"+k, chg=prev[k]!=null&&prev[k]!==v&&etape===2, f=k==="dim"?pdCotes(o):null, et=etape===0?"":j&&etape!==L[j-1][3]?`<div class="pd-et">Détails du produit</div>`:j===0?`<div class="pd-et">Choisir</div>`:"";
+    if(!f&&pdDejaBon(o,k,v,L)) return `${et}<div class="pd-l pd-def"><span class="pd-okd">✓</span><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)} <span class="pd-db">déjà dans ProDevis</span></span></div>`;
+    const cp=f?`<button class="btn small pd-cp" data-pdcp="${f.L}">Copier L</button><button class="btn small pd-cp" data-pdcp="${f.H}">Copier H</button><button class="btn small pd-cp" data-pdcp="${f.L}\t${f.H}" title="Largeur, tabulation, hauteur : à coller dans la case largeur de ProDevis">L ⇥ H</button>`
+      :!["tva","sens","tc"].includes(k)?`<button class="btn small pd-cp" data-pdcp="${esc(v)}" title="Copier ce texte">⧉</button>`:"";
+    return `${et}<label class="pd-l ${ok[id]?"fait":""}"><input type="checkbox" data-pdok="${esc(id)}" ${ok[id]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)}${chg?` <span class="pd-chg">change</span>`:""}</span>${cp}</label>`; };
   O.forEach((o,n)=>{ const bib=PD_BIBLI[o.gamme]||o.gamme||"Gamme non choisie"; if(bib!==bibPrec){ h+=`<h3 class="pd-bib">📚 ${esc(bib)}${PD_EXACT.has(o.gamme)?` <small class="pd-ex">mots exacts ProDevis</small>`:""}</h3>`; prev={}; bibPrec=bib; }
-    const L=pdLignesOuv(d,o);
-    h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">${n+1} / ${O.length}</span><b>${esc(o.repere||"Sans repère")}</b> <span class="hint">${esc(numP(o))}${estVariante(o)?" · variante":""}</span></div>
-      ${L.map(([k,lib,v,etape],j)=>{ const id=o.id+":"+k, chg=prev[k]!=null&&prev[k]!==v&&etape===2; const f=k==="dim"?pdCotes(o):null;
-        return `${j&&etape!==L[j-1][3]?`<div class="pd-et">Détails du produit</div>`:j===0?`<div class="pd-et">Choisir</div>`:""}<label class="pd-l ${ok[id]?"fait":""}"><input type="checkbox" data-pdok="${esc(id)}" ${ok[id]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)}${chg?` <span class="pd-chg">change</span>`:""}</span>${f?`<button class="btn small" data-pdcp="${f.L}">Copier L</button><button class="btn small" data-pdcp="${f.H}">Copier H</button>`:""}</label>`; }).join("")}</div>`;
+    const L=pdLignesOuv(d,o), M=memb(n), p=prem[sigs[n]], tete=`<div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">${n+1} / ${O.length}</span><b>${esc(o.repere||"Sans repère")}</b> <span class="hint">${esc(numP(o))}${estVariante(o)?" · variante":""}</span></div>`;
+    if(p!==n){ const o0=O[p];
+      h+=`<div class="card pd-card pd-idem">${tete}<div class="pd-grp">🔁 <b>Identique au n° ${p+1}</b> (${esc(o0.repere||"sans repère")}) : dupliquez sa ligne dans ProDevis et changez seulement :</div>
+        ${L.map(([k,lib,v,etape],j)=>PD_COTES_K.has(k)?ligne(o,L,k,lib,v,0,1):"").join("")}</div>`; return; }
+    const cot=m=>{ const c=pdCotes(O[m]); return `${esc(O[m].repere||"n° "+(m+1))} ${c.L??"?"} × ${c.H??"?"}${num(O[m].quantite)>1?` (×${O[m].quantite})`:""}`; };
+    h+=`<div class="card pd-card">${tete}${M.length>1?`<div class="pd-grp">🔁 <b>${M.length} menuiseries identiques</b>, seules les cotes changent : ${M.map(cot).join(" · ")}. Tapez celle-ci en entier, puis dupliquez la ligne dans ProDevis.</div>`:""}
+      ${L.map(([k,lib,v,etape],j)=>ligne(o,L,k,lib,v,etape,j)).join("")}</div>`;
     L.forEach(([k,,v])=>prev[k]=v); });
+  h+=`</div></div>`;
   /* fin de liste */
   const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon (GardenGate : pas de bibliothèque ProDevis, ligne libre)","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports (GardenGate : pas de bibliothèque ProDevis, ligne libre)","per"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
   const nPieces=d.ouvertures.filter(o=>!estVariante(o)).reduce((s,o)=>s+(num(o.quantite)||1),0), dep=d.ouvertures.filter(o=>!estVariante(o)&&(o.depose_totale||o.pose==="neuf_depose")).length;
@@ -1781,13 +1816,38 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     <table class="pt pd-tab"><tr><th></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>
     ${P.L.map(x=>`<tr class="${ok["p:"+x.k]?"fait":""}"><td><input type="checkbox" data-pdok="p:${x.k}" ${ok["p:"+x.k]?"checked":""}></td><td>${esc(x.lib)}<br><small class="hint">${esc(x.qui.join(", "))}</small></td><td>${x.q}</td><td>${x.pu} €</td><td><b class="pd-tva" title="${esc(x.pq||"")}">${tvaTxt(x.tva)}</b></td><td>${x.q*x.pu} €</td></tr>`).join("")}
     ${Object.entries(tot).map(([t,v])=>`<tr><td></td><td colspan="4" style="text-align:right">Total pose TVA ${esc(t)}</td><td><b>${v} €</b></td></tr>`).join("")}</table>
+    <div class="row" style="gap:8px;margin-top:6px"><button class="btn small" id="pdCpPose">⧉ Copier la liste des poses</button></div>
     ${P.aC.length?`<p class="hint" style="color:var(--warn)">Pose sans tarif (à chiffrer à la main) : ${esc(P.aC.join(" · "))}</p>`:""}
     <div class="pd-et">Contrôle avant de valider le devis</div>
-    <p>À retrouver dans ProDevis : <b>${O.filter(o=>!estVariante(o)).length} menuiserie(s)</b>, <b>${nPieces} pièce(s)</b>${d.vr.lignes.length?`, <b>${d.vr.lignes.reduce((s,l)=>s+(num(l.qte||l.quantite)||1),0)} volet(s) roulant(s)</b>`:""}${O.some(estVariante)?`, plus ${O.filter(estVariante).length} variante(s)`:""}.</p></div>`;
+    <p>À retrouver dans ProDevis : <b>${O.filter(o=>!estVariante(o)).length} menuiserie(s)</b>, <b>${nPieces} pièce(s)</b>${d.vr.lignes.length?`, <b>${d.vr.lignes.reduce((s,l)=>s+(num(l.qte||l.quantite)||1),0)} volet(s) roulant(s)</b>`:""}${O.some(estVariante)?`, plus ${O.filter(estVariante).length} variante(s)`:""}.</p>
+    <div class="pd-et">Contrôler le devis ProDevis avant de l'envoyer au client</div>
+    <p class="hint">Dans ProDevis, enregistrez le devis en PDF, puis choisissez-le ici : l'appli le compare au métré (menuiserie oubliée ou en trop, cotes à plus de ${CTLDV_ECART} mm, quantité, gamme, modèle, sens, couleurs, vitrage, volet roulant, soubassement). Rien n'est modifié.</p>
+    <label class="btn primary" style="display:inline-block">📄 Choisir le PDF du devis ProDevis<input type="file" id="pdPdf" accept="application/pdf,.pdf" hidden></label>
+    ${d.pd_ctl?`<span class="hint"> Dernier contrôle : ${esc(d.pd_ctl.fichier)} le ${new Date(d.pd_ctl.le).toLocaleString("fr-FR")} – ${d.pd_ctl.n?`${d.pd_ctl.n} différence(s)`:"aucune différence"}</span>`:""}
+    <div id="pdCtlZone"></div></div>`;
   return h; }
+/* idée 3 : compare le PDF du devis ProDevis (avant envoi au client) avec le métré, sur une COPIE du métré (le devis signé et les liens ne bougent pas) */
+async function controlerPDFProDevis(d,f){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(f.name)} »…</p>`;
+  try{ const Lg=await lignesPDF(await f.arrayBuffer()); if(Lg.map(l=>l.t).join("").length<300) throw new Error("ce PDF n'a pas de texte lisible (scanné ?)");
+    const dv=lireDevis(Lg); if(!dv.lignes.length) throw new Error("aucune ligne de devis trouvée dans ce PDF");
+    const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))}));
+    c.devis_signe=dv; c.ctl_devis={}; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
+    ["vb","vr","zip","sb","gar","per"].forEach(k=>c[k]&&(c[k].lignes||[]).forEach(l=>delete l.devis)); if(c.pt) (c.pt.elements||[]).forEach(e=>delete e.devis);
+    const X=ecartsDevis(c)||[], grp={}; X.forEach(x=>(grp[x.qui]=grp[x.qui]||[]).push(x));
+    d.pd_ctl={fichier:f.name, le:new Date().toISOString(), n:X.length}; save();
+    z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> · ${dv.lignes.filter(li=>li.genre==="menuiserie").length} ligne(s) de produit lue(s)</p>
+      ${!X.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence avec le métré (cotes à ${CTLDV_ECART} mm près).</p>`
+      :`<p style="color:var(--err);font-weight:700">⚠ ${X.length} différence(s) à regarder avant d'envoyer le devis :</p>${Object.entries(grp).map(([q,L])=>`<p style="margin:6px 0 2px"><b>${esc(q)}</b></p><ul style="margin:0 0 0 18px;padding:0">${L.map(x=>`<li>${esc(x.txt.replace(/devis/g,"ProDevis"))}</li>`).join("")}</ul>`).join("")}`}
+      <p class="hint">Cotes : ProDevis peut être en cotes tableau et le métré en fabrication – un petit écart est normal.</p></div>`; }
+  catch(e){ z.innerHTML=`<p style="color:var(--err)">Lecture impossible : ${esc(e.message)}</p>`; } }
 function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=tous.filter(x=>x.checked).length, a=$("#pdAvance"); if(a) a.textContent=`${f} / ${tous.length} lignes tapées`; };
   $$("[data-pdok]",t).forEach(c=>c.onchange=()=>{ d.pd_ok=d.pd_ok||{}; if(c.checked) d.pd_ok[c.dataset.pdok]=true; else delete d.pd_ok[c.dataset.pdok]; c.closest(".pd-l,tr")?.classList.toggle("fait",c.checked); save(); maj(); });
-  $$("[data-pdcp]",t).forEach(b=>b.onclick=ev=>{ ev.preventDefault(); const v=b.dataset.pdcp; (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast(`${v} copié`),()=>toast(`À taper : ${v}`)); });
+  $$("[data-pdcp]",t).forEach(b=>b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); pdCopier(b.dataset.pdcp); });
+  const bis=()=>{ const y=scrollY; renderDossier(); scrollTo(0,y); };
+  $("#pdCache").onclick=()=>{ localStorage.setItem("pd_cache",localStorage.getItem("pd_cache")==="non"?"oui":"non"); bis(); };
+  $("#pdCompact").onclick=()=>{ localStorage.setItem("pd_compact",localStorage.getItem("pd_compact")==="oui"?"non":"oui"); bis(); };
+  $("#pdCpPose").onclick=()=>{ const P=posesChiffrees(d); pdCopier(P.L.map(x=>`${x.lib}\t${x.q}\t${x.pu}\t${tvaTxt(x.tva)}`).join("\n")); };
+  $("#pdPdf").onchange=e=>{ const f=e.target.files[0]; if(f) controlerPDFProDevis(d,f); e.target.value=""; };
   $("#pdRaz").onclick=()=>{ if(!confirm("Tout décocher ?")) return; d.pd_ok={}; save(); renderDossier(); };
   $("#pdPrint").onclick=()=>imprimerSaisiePD(d); $("#pdLog").onchange=e=>{ d.tva_logement=e.target.value; save(); const y=scrollY; renderDossier(); scrollTo(0,y); }; maj(); }
 function imprimerSaisiePD(d){ const O=pdOrdre(d), P=posesChiffrees(d);

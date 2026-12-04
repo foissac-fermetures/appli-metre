@@ -452,12 +452,14 @@ details.relblk:not([open]){gap:0}
 .wke{position:absolute;left:2px;right:2px}
 .wke span{display:block;opacity:.8}
 .wke-pro{background:color-mix(in srgb,#2563eb 16%,var(--panel));color:#1d4ed8;border-left:3px solid #2563eb}
-.wke-perso{background:color-mix(in srgb,#16a34a 16%,var(--panel));color:#15803d;border-left:3px solid #16a34a}
+.wke-perso{background:repeating-linear-gradient(135deg,color-mix(in srgb,#db2777 14%,var(--panel)) 0 6px,color-mix(in srgb,#db2777 5%,var(--panel)) 6px 12px);color:#be185d;border-left:3px solid #db2777}
+.wkhide{display:inline-flex;gap:6px;align-items:center;font-size:.82rem;cursor:pointer}.wkhide input{width:auto}
+.agi-perso{border-left:3px solid #db2777;padding-left:6px;color:#be185d}.agi-pro{border-left:3px solid #2563eb;padding-left:6px}
 .wke-crm{background:color-mix(in srgb,#7c3aed 16%,var(--panel));color:#6d28d9;border-left:3px solid #7c3aed}
 .wke.me{outline:2px solid var(--c-rdv)}
 .wksel{position:absolute;left:2px;right:2px;border:2px dashed var(--c-rdv);border-radius:5px;font-size:.68rem;color:var(--c-rdv);padding:2px 4px;background:color-mix(in srgb,var(--c-rdv) 8%,transparent);pointer-events:none}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wke-pro{color:#93c5fd}:root:not([data-theme="light"]) .wke-perso{color:#86efac}:root:not([data-theme="light"]) .wke-crm{color:#c4b5fd}}
-:root[data-theme="dark"] .wke-pro{color:#93c5fd}:root[data-theme="dark"] .wke-perso{color:#86efac}:root[data-theme="dark"] .wke-crm{color:#c4b5fd}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wke-pro{color:#93c5fd}:root:not([data-theme="light"]) .wke-perso,:root:not([data-theme="light"]) .agi-perso{color:#f9a8d4}:root:not([data-theme="light"]) .wke-crm{color:#c4b5fd}}
+:root[data-theme="dark"] .wke-pro{color:#93c5fd}:root[data-theme="dark"] .wke-perso,:root[data-theme="dark"] .agi-perso{color:#f9a8d4}:root[data-theme="dark"] .wke-crm{color:#c4b5fd}
 .appchip{margin-top:6px;font-size:.8rem;color:var(--s-rel);background:color-mix(in srgb,var(--s-rel) 9%,transparent);border-radius:8px;padding:4px 8px;display:inline-block}
 .appchip.n3{color:var(--s-lost);background:color-mix(in srgb,var(--s-lost) 9%,transparent)}
 .app3{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--s-lost) 35%,var(--line));background:color-mix(in srgb,var(--s-lost) 6%,transparent);font-size:.86rem;margin-top:6px}
@@ -2120,7 +2122,7 @@ function apresList(){
   const push = (r, d, src) => { if (!r || !r.id || d >= t || d < from) return; const k = r.id + "|" + d; if (seen.has(k)) return; seen.add(k);
     if (taches["apres-" + r.id + "-" + d]) return; if (tList().some(x => x.rid === r.id && x.d >= d)) return; out.push({ r, d, src }); };
   rows.forEach(r => { const m = myRdv(r); if (m && m.d) push(r, m.d, "noté dans le CRM"); });
-  agendaEv.forEach(e => { if (e.r) push(e.r, e.d, "agenda FOISSAC.FERMETURES"); });
+  agendaEv.forEach(e => { if (e.r) push(e.r, e.d, "ton agenda pro"); });
   return out.sort((a, b) => b.d.localeCompare(a.d));
 }
 function apresSugg(r){ const H = ttCfg.hidden || []; return apresSugg0(r).filter(([k]) => !H.includes(k)); }
@@ -3134,7 +3136,7 @@ function rdvTodo(){
   const t = iso(today()), out = [];
   rows.forEach(r => {
     const mine = myRdv(r);
-    if (agendaFor(r).length) return;   // RDV déjà dans l'agenda FOISSAC.FERMETURES
+    if (agendaFor(r).length) return;   // RDV déjà dans l'agenda pro
     // 1er RDV : dossier sans devis chiffré, pas de date de 1er RDV dans le tableau Drive, pas de RDV noté ici
     if (status(r) === "afaire" && !r.r1 && !mine && !sansOf(r) && !rdvDejaVu(r)) out.push({ r, kind: "premier", since: r.fic || startDate(r) });
     // métré définitif : vente signée en attente de métré, sans RDV à venir noté ici
@@ -3162,21 +3164,22 @@ async function loadAgenda(){
   try {
     const mcp = await claude.use("mcp"); if (!mcp) { agendaState = "off"; return; }
     const from = new Date(); from.setHours(0, 0, 0, 0); const to = new Date(from); to.setDate(to.getDate() + 60); from.setDate(from.getDate() - 21);
-    const res = await mcp.callTool("Google Calendar", "list_events", { calendarId: AGENDA_PRO, startTime: localTs(from), endTime: localTs(to), orderBy: "startTime", pageSize: 250 }, { cache: false });
-    let p = res && res.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch(_){} }
+    const getCal = async id => { const r0 = await mcp.callTool("Google Calendar", "list_events", { calendarId: id, startTime: localTs(from), endTime: localTs(to), orderBy: "startTime", pageSize: 250 }, { cache: false }); let p = r0 && r0.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch(_){} } return (p && p.events) || []; };
     const conv = (list, src) => list.filter(e => e && e.status !== "cancelled" && e.start).map(e => {
       const dt = e.start.dateTime ? new Date(e.start.dateTime) : null, de = e.end && e.end.dateTime ? new Date(e.end.dateTime) : null;
-      return { id: e.id, d: dt ? iso(dt) : (e.start.date || "").slice(0, 10), h: dt ? pad2(dt.getHours()) + ":" + pad2(dt.getMinutes()) : "", f: de ? pad2(de.getHours()) + ":" + pad2(de.getMinutes()) : "", src, summary: e.summary || "Rendez-vous", lieu: (e.location || "").split("\n")[0].replace(/\s+(Occitanie|Nouvelle-Aquitaine),?\s*France$/i, "").replace(/,?\s*France$/i, ""), link: e.htmlLink || "" };
+      return { id: e.id, d: dt ? iso(dt) : (e.start.date || "").slice(0, 10), h: dt ? pad2(dt.getHours()) + ":" + pad2(dt.getMinutes()) : "", f: de ? pad2(de.getHours()) + ":" + pad2(de.getMinutes()) : "", src, rap: /^\s*📞/.test(e.summary || "") || /rappel noté depuis mon CRM/i.test(e.description || ""), summary: e.summary || "Rendez-vous", lieu: (e.location || "").split("\n")[0].replace(/\s+(Occitanie|Nouvelle-Aquitaine),?\s*France$/i, "").replace(/,?\s*France$/i, ""), link: e.htmlLink || "" };
     }).filter(e => e.d);
-    agendaEv = conv((p && p.events) || [], "pro");
-    // agenda Google « Nicolas Brouqui » (lecture seule ici) : affiché dans la semaine de la fiche client
-    try { const r2 = await mcp.callTool("Google Calendar", "list_events", { calendarId: AGENDA, startTime: localTs(from), endTime: localTs(to), orderBy: "startTime", pageSize: 250 }, { cache: false });
-      let p2 = r2 && r2.payload; if (typeof p2 === "string") { try { p2 = JSON.parse(p2); } catch(_){} } agendaPerso = conv((p2 && p2.events) || [], "perso"); } catch(_){ agendaPerso = []; }
-    agendaEv.forEach(e => { e.r = evClient(e.summary); });
+    // 04/12/2026 : l'agenda PRO = Google nb@ (où le CRM écrit). L'abonnement iPhone (« Personnel ») = agenda partagé avec Estelle → perso ;
+    // ses anciens RDV « FOISSAC.FERMETURES » (avant novembre) restent comptés en pro.
+    const isFoissac = e => /FOISSAC/i.test(((e.organizer || {}).displayName || "") + " " + ((e.creator || {}).displayName || ""));
+    const pro = await getCal(AGENDA); let imp = []; try { imp = await getCal(AGENDA_PRO); } catch(_){}
+    agendaEv = conv(pro, "pro").concat(conv(imp.filter(isFoissac), "pro"));
+    agendaPerso = conv(imp.filter(e => !isFoissac(e)), "perso");
+    agendaEv.forEach(e => { e.r = e.rap ? null : evClient(e.summary); });
     agendaState = "ok"; agendaMsg = "";
   } catch (e) {
     agendaState = "err";
-    agendaMsg = e && (e.code === "not_in_manifest" || e.code === "approval_required" || e.code === "consent_required") ? "Autorise Google Agenda pour ce CRM dans la fenêtre Google." : e && e.code === "needs_reauth" ? "Google Agenda : reconnecte-toi à Google (bouton en haut de la page)." : "Agenda FOISSAC.FERMETURES non lu pour le moment.";
+    agendaMsg = e && (e.code === "not_in_manifest" || e.code === "approval_required" || e.code === "consent_required") ? "Autorise Google Agenda pour ce CRM dans la fenêtre Google." : e && e.code === "needs_reauth" ? "Google Agenda : reconnecte-toi à Google (bouton en haut de la page)." : "Agenda pro non lu pour le moment.";
   }
   renderAll();
 }
@@ -3184,11 +3187,13 @@ async function loadAgenda(){
    agenda FOISSAC.FERMETURES (bleu) + agenda Google Nicolas Brouqui (vert) + RDV notés dans le CRM (violet). Un clic sur un créneau libre remplit jour et heure. */
 let wkStart = null, wkFor = null;
 const WK_H0 = 8, WK_H1 = 19, WK_PX = 30;
+let hidePerso = false; try { hidePerso = localStorage.getItem("crm-hide-perso") === "1"; } catch(_){}
+function setHidePerso(v){ hidePerso = !!v; try { localStorage.setItem("crm-hide-perso", hidePerso ? "1" : "0"); } catch(_){} }
 function mondayOf(d){ const x = pd(d); const g = x.getDay(); x.setDate(x.getDate() - (g === 0 ? -1 : g - 1)); return iso(x); }
 function wkEvents(){
   const seen = new Set(), out = [];
   const add = e => { const k = e.d + e.h + (e.summary || "").slice(0, 12).toUpperCase(); if (seen.has(k)) return; seen.add(k); out.push(e); };
-  agendaEv.forEach(add); agendaPerso.forEach(add);
+  agendaEv.forEach(add); if (!hidePerso) agendaPerso.forEach(add);
   rows.forEach(r => { const x = (suivi[r.id] || {}).rdv; if (x && x.d && !x.ev) add({ d: x.d, h: x.h || "", f: x.h ? rdvFin(x) : "", src: "crm", summary: r.client, lieu: (adrRdv(r) || r.lieu || "").replace(/^.*\d{5}\s*/, ""), rid: r.id }); });
   return out;
 }
@@ -3201,14 +3206,14 @@ function wkHtml(r){
   const H = WK_H1 - WK_H0, nbAll = E.filter(e => !e.h).length;
   const col = d => { const L = E.filter(e => e.d === d && e.h).sort((a, b) => a.h.localeCompare(b.h));
     const blocks = L.map(e => { const s0 = Math.max(WK_H0, hm(e.h)), s1 = Math.min(WK_H1, e.f ? Math.max(hm(e.f), s0 + .5) : s0 + 1.5); if (s1 <= WK_H0 || s0 >= WK_H1) return "";
-      return `<div class="wke wke-${e.src}${e.rid === r.id ? " me" : ""}" style="top:${(s0 - WK_H0) * WK_PX}px;height:${Math.max(18, (s1 - s0) * WK_PX - 2)}px" title="${esc(e.h.replace(":", "h") + (e.f ? "–" + e.f.replace(":", "h") : "") + " · " + e.summary + (e.lieu ? " · " + e.lieu : ""))}"><b>${esc(e.h.replace(":", "h"))}</b> ${esc(e.summary)}${e.lieu ? `<span>${esc(e.lieu)}</span>` : ""}</div>`; }).join("");
-    const allday = E.filter(e => e.d === d && !e.h).map(e => `<div class="wka wke-${e.src}" title="${esc(e.summary)}">${esc(e.summary)}</div>`).join("");
+      return `<div class="wke wke-${e.src}${e.rid === r.id ? " me" : ""}" style="top:${(s0 - WK_H0) * WK_PX}px;height:${Math.max(18, (s1 - s0) * WK_PX - 2)}px" title="${esc(e.h.replace(":", "h") + (e.f ? "–" + e.f.replace(":", "h") : "") + " · " + e.summary + (e.lieu ? " · " + e.lieu : ""))}">${e.src === "perso" ? `<b>💗 ${esc(e.h.replace(":", "h"))}</b> ${esc(e.summary)}` : `<b>${esc(e.h.replace(":", "h"))}</b> ${esc(e.summary)}${e.lieu ? `<span>${esc(e.lieu)}</span>` : ""}`}</div>`; }).join("");
+    const allday = E.filter(e => e.d === d && !e.h).map(e => `<div class="wka wke-${e.src}" title="${esc(e.summary)}">${e.src === "perso" ? "💗 " : ""}${esc(e.summary)}</div>`).join("");
     const mark = sel === d && selH ? `<div class="wksel" style="top:${(hm(selH) - WK_H0) * WK_PX}px;height:${WK_PX * 1.5 - 2}px">ce RDV</div>` : "";
     return `<div class="wkc${d === sel ? " on" : ""}${d < t ? " past" : ""}" data-wkd="${d}"><div class="wkh"><b>${JOURS[pd(d).getDay()].slice(0, 3)}</b> ${fd(d)}</div><div class="wkad">${allday}</div><div class="wkb" style="height:${H * WK_PX}px">${blocks}${mark}</div></div>`; };
   const hours = Array.from({ length: H }, (_, i) => `<div style="height:${WK_PX}px">${WK_H0 + i}h</div>`).join("");
   return `<div class="wk" id="wk"><div class="wkt"><button class="btn sm" type="button" id="wkprev" aria-label="Semaine précédente">◀</button><b>Semaine du ${fd(days[0])} au ${fd(days[5])}</b><button class="btn sm" type="button" id="wknext" aria-label="Semaine suivante">▶</button>${wkStart !== mondayOf(t) ? `<button class="lnk" type="button" id="wktoday">cette semaine</button>` : ""}</div>
     ${agendaState === "ok" ? "" : `<div class="sub">${esc(agendaMsg || "Lecture de l'agenda en cours…")}</div>`}
-    <div class="wkleg"><span class="wke-pro">FOISSAC.FERMETURES</span><span class="wke-perso">Nicolas Brouqui</span><span class="wke-crm">RDV notés dans le CRM</span><span class="sub">clique sur un créneau libre pour le choisir</span></div>
+    <div class="wkleg"><span class="wke-pro">💼 Mon agenda pro</span><span class="wke-perso">💗 Perso · Estelle</span><span class="wke-crm">RDV notés dans le CRM</span><label class="wkhide"><input type="checkbox" id="wkhide" ${hidePerso ? "checked" : ""}> Masquer le perso</label><span class="sub">clique sur un créneau libre pour le choisir</span></div>
     <div class="wkg"><div class="wkhr"><div class="wkh">&nbsp;</div><div class="wkad"></div>${hours}</div>${days.map(col).join("")}</div></div>`;
 }
 function wireWk(r){
@@ -3218,6 +3223,7 @@ function wireWk(r){
   if (pv) pv.onclick = () => { wkStart = addDays(wkStart, -7); re(); };
   if (nx) nx.onclick = () => { wkStart = addDays(wkStart, 7); re(); };
   if (td) td.onclick = () => { wkStart = mondayOf(iso(today())); re(); };
+  { const hp = $("#wkhide"); if (hp) hp.onchange = () => { setHidePerso(hp.checked); re(); }; }
   box.querySelectorAll(".wkb").forEach(b => b.onclick = e => { if (e.target.closest(".wke")) return;
     const d = b.parentElement.dataset.wkd, y = e.clientY - b.getBoundingClientRect().top; let h = WK_H0 + Math.floor(y / (WK_PX / 2)) / 2; h = Math.min(WK_H1 - 1, Math.max(WK_H0, h));
     const hh = pad2(Math.floor(h)) + ":" + (h % 1 ? "30" : "00");
@@ -3234,9 +3240,9 @@ function rdvFixed(){
     if (mine && mine.d >= t) out.push({ r, d: mine.d, h: mine.h || "", dur: mine.dur, t: mine.t || "", src: "Noté dans le CRM" });
     else if (r.r1 && r.r1 >= t && status(r) !== "perdu" && !agendaFor(r).length) out.push({ r, d: r.r1, h: "", t: "", src: "Date de 1er RDV du suivi des FIC" });
   });
-  agendaEv.filter(e => e.d >= t).forEach(e => {
+  agendaEv.filter(e => e.d >= t && !e.rap).forEach(e => {
     if (e.r && out.some(x => x.r.id === e.r.id && x.d === e.d)) return;
-    out.push({ r: e.r || { id: "", client: e.summary, lieu: e.lieu }, d: e.d, h: e.h, dur: e.h && e.f ? hm2(e.f) - hm2(e.h) : 0, t: e.r ? e.lieu : "", src: "Agenda FOISSAC.FERMETURES" + (e.r ? "" : " · pas de dossier CRM") });
+    out.push({ r: e.r || { id: "", client: e.summary, lieu: e.lieu }, d: e.d, h: e.h, dur: e.h && e.f ? hm2(e.f) - hm2(e.h) : 0, t: e.r ? e.lieu : "", src: "Mon agenda pro" + (e.r ? "" : " · pas de dossier CRM") });
   });
   return out.sort((a, b) => (a.d + a.h).localeCompare(b.d + b.h));
 }
@@ -3552,8 +3558,8 @@ function rdvFormHtml(r, rv, legend, MS){ return `<fieldset class="rdvset" id="rd
             <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
             ${durSelect(rv)}
           </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
-          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
-          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
+          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
+          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
           <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
           <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
@@ -4616,7 +4622,10 @@ function agWire(box, di){ if (!box || !di) return; const el = box.querySelector(
   const upd = () => { const d = di.value || iso(today()); const [y, m, dd] = d.split("-").map(Number); if (ag) ag.href = "https://calendar.google.com/calendar/r/week/" + y + "/" + m + "/" + dd;
     if (!el) return; if (!di.value) { el.innerHTML = ""; return; }
     if (agendaState !== "ok") { el.innerHTML = `<span class="sub">${esc(agendaMsg || "Agenda en cours de lecture…")}</span>`; return; }
-    const L = agendaDay(di.value); el.innerHTML = L.length ? `<span class="eyebrow">Ce jour-là dans ton agenda</span>${L.map(e => `<div class="agi"><b>${esc(e.h ? e.h.replace(":", "h") + (e.f ? " – " + e.f.replace(":", "h") : "") : "journée")}</b> ${esc(e.summary)}${e.lieu ? ` <span class="sub">· ${esc(e.lieu)}</span>` : ""}</div>`).join("")}` : `<span class="sub">Rien dans ton agenda ce jour-là.</span>`; };
+    const P = agendaPerso.filter(e => e.d === di.value), L = agendaDay(di.value).concat(hidePerso ? [] : P).sort((a, b) => (a.h || "").localeCompare(b.h || ""));
+    el.innerHTML = (L.length ? `<span class="eyebrow">Ce jour-là dans ton agenda</span>${L.map(e => `<div class="agi ${e.src === "perso" ? "agi-perso" : "agi-pro"}"><b>${e.src === "perso" ? "💗" : "💼"} ${esc(e.h ? e.h.replace(":", "h") + (e.f ? " – " + e.f.replace(":", "h") : "") : "journée")}</b> ${esc(e.summary)}${e.lieu && e.src !== "perso" ? ` <span class="sub">· ${esc(e.lieu)}</span>` : ""}</div>`).join("")}` : `<span class="sub">Rien dans ton agenda ce jour-là.</span>`)
+      + (P.length ? `<label class="wkhide" style="margin-top:4px"><input type="checkbox" data-aghide ${hidePerso ? "checked" : ""}> Masquer le perso${hidePerso ? ` (${P.length} masqué${P.length > 1 ? "s" : ""})` : ""}</label>` : "");
+    const hc = el.querySelector("[data-aghide]"); if (hc) hc.onchange = () => { setHidePerso(hc.checked); upd(); }; };
   di.addEventListener("change", upd); di.addEventListener("input", upd); upd(); }
 /* ===== SAV rapide depuis la Fiche client : demande + RDV SAV + Clémence + suivi ===== */
 let cvSav = null;   // id du client dont le formulaire SAV est ouvert
@@ -6595,8 +6604,8 @@ function renderDrawer(){
             <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
             ${durSelect(rv)}
           </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
-          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
-          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
+          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
+          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
           <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
           <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
@@ -6608,8 +6617,8 @@ function renderDrawer(){
             <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
             ${durSelect(rv)}
           </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
-          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
-          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
+          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
+          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
           <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
           <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
@@ -6677,8 +6686,8 @@ function renderDrawer(){
             <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
             ${durSelect(rv)}
           </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
-          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans l'agenda Google Nicolas Brouqui${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
-          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda FOISSAC.FERMETURES : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
+          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
+          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
           <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
           <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
@@ -6990,7 +6999,7 @@ function rebuild(){
   const drive = Object.keys(months).sort().flatMap(k => months[k]);
   rows = applyRattach(drive.concat(manualRows(drive)));
   rows.forEach(r => { if (r.tel) { const n = telNorm(r.tel); if (n !== r.tel) { if (Object.isFrozen(r)) return; r.tel_brut = r.tel_brut || r.tel; r.tel = n; } } });
-  agendaEv.forEach(e => { e.r = evClient(e.summary); });
+  agendaEv.forEach(e => { e.r = e.rap ? null : evClient(e.summary); });
   const ms = [...new Set(rows.map(r => yOf(r) + "-" + r.m))].sort((a, b) => { const [ya, ma] = a.split("-").map(Number), [yb, mb] = b.split("-").map(Number); return ya - yb || ma - mb; });
   const multiY = new Set(rows.map(yOf)).size > 1;
   const sel = $("#fm"), keep = sel.value;

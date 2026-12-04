@@ -163,7 +163,12 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .pd-ctl{margin-top:8px}.pd-ctl li{margin:3px 0}
 .pd-compact .pd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:10px;align-items:start}.pd-compact .pd-cards>h3{grid-column:1/-1;margin:8px 4px 0}.pd-compact .pd-card{margin:0}
 .pd-compact .pd-l{padding:3px 2px;font-size:13px;gap:6px;margin:0;min-height:0}.pd-compact .pd-l .btn{min-height:0;padding:2px 6px}.pd-compact .pd-l input{width:18px;height:18px}.pd-compact .pd-lib{width:125px;font-size:12px}.pd-compact .pd-et{margin:4px 0 0;font-size:11px}
-.pd-tab td,.pd-tab th{padding:6px 8px}.pd-tvabox{margin:10px 0;padding:10px 12px;border:1.5px solid #f2c4c7;background:#fff7f7;border-radius:10px}.pd-tvabox select{margin-left:6px}.pd-tvabox ul{margin:6px 0 4px 18px;padding:0}.pd-tab input{width:20px;height:20px}
+.pd-tab td,.pd-tab th{padding:6px 8px}
+.fc-l.fc-fait{opacity:.6}.fc-l.fc-urg{border-left:5px solid var(--err,#d3232f);border-radius:0 12px 12px 0}.fc-ph{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:flex-start}.fc-ph figure{margin:0;width:150px;display:flex;flex-direction:column;gap:4px}.fc-ph img{width:150px;height:112px;object-fit:cover;border-radius:8px;cursor:pointer}.fc-ph textarea{font-size:13px;min-height:0}.fc-add-ph{align-self:center}
+.fc-pg{font-size:9.5pt}.fc-h{color:#1b2f5e;border-bottom:2px solid #1b2f5e;margin:10px 0 6px;font-size:11pt}.fc-pt{border:1px solid #9aa3b5;border-radius:6px;padding:5px 8px;margin-bottom:6px;break-inside:avoid;page-break-inside:avoid}.fc-pt.u{border:2px solid #d3232f}
+.fc-pth{display:flex;align-items:center;gap:8px}.fc-cb{display:inline-block;width:13px;height:13px;border:1.5px solid #222}.fc-u{background:#d3232f;color:#fff;font-weight:700;padding:0 6px;border-radius:4px;font-size:8.5pt}.fc-qui{margin-left:auto;color:#1b2f5e;font-weight:700}
+.fc-q{margin:3px 0 0 21px}.fc-pv{margin:3px 0 0 21px;color:#7a4b00}.fc-phs{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 0 21px}.fc-phs figure{margin:0;width:58mm}.fc-phs img{width:58mm;height:43mm;object-fit:cover;border:1px solid #ccc}.fc-phs figcaption{font-size:8pt;color:#444}
+.fc-notes{border:1px dashed #999;padding:4px 8px;margin:6px 0}.fc-ok{margin:0;padding-left:16px;color:#555}.fc-sig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}.fc-sig div{border-top:1px solid #888;padding-top:3px;height:40px}.pd-tvabox{margin:10px 0;padding:10px 12px;border:1.5px solid #f2c4c7;background:#fff7f7;border-radius:10px}.pd-tvabox select{margin-left:6px}.pd-tvabox ul{margin:6px 0 4px 18px;padding:0}.pd-tab input{width:20px;height:20px}
 .consrow{display:flex;gap:6px;align-items:center;margin:4px 0}.consrow input{flex:1}
 .ctl-ul{list-style:none;padding:0;margin:6px 0}.ctl-li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #e4e7ee}.ctl-li:first-child{border-top:0}
 .ctl-li.err .ctl-m{color:var(--err)}.ctl-li.warn .ctl-m{color:var(--warn)}.ctl-li.ok .ctl-m{color:#1e8e3e}.ctl-li.ko .ctl-m{font-weight:700}
@@ -2217,7 +2222,7 @@ function controleDossier(d){
   if(!d.client.date_rdv) W.push("Date du RDV manquante");
   if(!d.adresse_chantier) W.push("Adresse du chantier manquante");
   partiesPose(d).forEach(([k,l])=>{ const p=posePart(d,k); if(p.eq==="Sans pose") return; if(!p.eq) W.push(`Pose ${l.toLowerCase()} : nombre de personnes non choisi (en haut de l'onglet ${l})`); if(!p.duree) W.push(`Pose ${l.toLowerCase()} : temps de pose non choisi (en haut de l'onglet ${l})`); });
-  if(!d.ouvertures.length && !(d.vr&&d.vr.lignes.length) && !aClim(d) && !aVB(d) && !aZIP(d) && !aVIT(d) && !aPER(d) && !aGAR(d) && !aGCA(d) && !aSB(d) && !aPT(d) && !aPP(d) && !aPI(d) && !aRM(d) && !aSAV(d) && !aVT(d)) E.push("Aucune ouverture, volet, portail ni climatisation saisi");
+  if(!aFC(d) && !d.ouvertures.length && !(d.vr&&d.vr.lignes.length) && !aClim(d) && !aVB(d) && !aZIP(d) && !aVIT(d) && !aPER(d) && !aGAR(d) && !aGCA(d) && !aSB(d) && !aPT(d) && !aPP(d) && !aPI(d) && !aRM(d) && !aSAV(d) && !aVT(d)) E.push("Aucune ouverture, volet, portail ni climatisation saisi");
   if(aClim(d) && aAutreQueClim(d)) E.push("Clim et menuiseries / volets / portail dans le même devis : la clim doit être un devis à part (onglet Climatisation › « Sortir la clim »)");
   comparerDevisDossier(d, E, W);
   try{ const J=lignesJaunes(d); if(J.length) W.push(`Dimensions reprises du DEVIS.pdf encore à contrôler (cases jaunes) : ${J.join(", ")}`); }catch(e){}
@@ -2774,7 +2779,7 @@ function renderDossier0(){
   if(S.chronoVu!==d.id){ S.chronoVu=d.id; if(chronoOuverture(d)) DB.put(d,true); }
   if(S.tab==="chantier") S.tab="client";
   if(!ongletsVisibles(d).includes(S.tab)) S.tab=ongletsVisibles(d)[0];
-  const T=[["client","Client & chantier"],["ouvertures",`Ouvertures (${d.ouvertures.length})`],["vr",`Volets roulants (${d.vr.lignes.length})`],["pt",`Portail${d.pt&&d.pt.elements.length?` (${d.pt.elements.length})`:""}`],["vb",`Volets battants${d.vb&&d.vb.lignes.length?` (${d.vb.lignes.length})`:""}`],["zip",`Stores zip${d.zip&&d.zip.lignes.length?` (${d.zip.lignes.length})`:""}`],["vit",`Vitrages${d.vit&&d.vit.lignes.length?` (${d.vit.lignes.length})`:""}`],["per",`Pergola / carport${d.per&&d.per.lignes.length?` (${d.per.lignes.length})`:""}`],["gar",`Portes de garage${d.gar&&d.gar.lignes.length?` (${d.gar.lignes.length})`:""}`],["gca",`Garde-corps alu${d.gca&&d.gca.lignes.length?` (${d.gca.lignes.length})`:""}`],["sb",`Store banne${d.sb&&d.sb.lignes.length?` (${d.sb.lignes.length})`:""}`],["pp",`Portes palières${d.pp&&d.pp.lignes.length?` (${d.pp.lignes.length})`:""}`],["pi",`Portes intérieures${d.pi&&d.pi.lignes.length?` (${d.pi.lignes.length})`:""}`],["rm",`Rideaux métalliques${d.rm&&d.rm.lignes.length?` (${d.rm.lignes.length})`:""}`],["vt",`Vitrages${d.vt&&d.vt.lignes.length?` (${d.vt.lignes.length})`:""}`],["clim",`Climatisation${d.clim&&d.clim.lignes.length?` (${d.clim.lignes.length})`:""}`],["sav","🔧 Fiche SAV"],["pd","📋 Saisie ProDevis"],["controle","Contrôle"]];
+  const T=[["client","Client & chantier"],["ouvertures",`Ouvertures (${d.ouvertures.length})`],["vr",`Volets roulants (${d.vr.lignes.length})`],["pt",`Portail${d.pt&&d.pt.elements.length?` (${d.pt.elements.length})`:""}`],["vb",`Volets battants${d.vb&&d.vb.lignes.length?` (${d.vb.lignes.length})`:""}`],["zip",`Stores zip${d.zip&&d.zip.lignes.length?` (${d.zip.lignes.length})`:""}`],["vit",`Vitrages${d.vit&&d.vit.lignes.length?` (${d.vit.lignes.length})`:""}`],["per",`Pergola / carport${d.per&&d.per.lignes.length?` (${d.per.lignes.length})`:""}`],["gar",`Portes de garage${d.gar&&d.gar.lignes.length?` (${d.gar.lignes.length})`:""}`],["gca",`Garde-corps alu${d.gca&&d.gca.lignes.length?` (${d.gca.lignes.length})`:""}`],["sb",`Store banne${d.sb&&d.sb.lignes.length?` (${d.sb.lignes.length})`:""}`],["pp",`Portes palières${d.pp&&d.pp.lignes.length?` (${d.pp.lignes.length})`:""}`],["pi",`Portes intérieures${d.pi&&d.pi.lignes.length?` (${d.pi.lignes.length})`:""}`],["rm",`Rideaux métalliques${d.rm&&d.rm.lignes.length?` (${d.rm.lignes.length})`:""}`],["vt",`Vitrages${d.vt&&d.vt.lignes.length?` (${d.vt.lignes.length})`:""}`],["clim",`Climatisation${d.clim&&d.clim.lignes.length?` (${d.clim.lignes.length})`:""}`],["sav","🔧 Fiche SAV"],["pd","📋 Saisie ProDevis"],["fc","✅ Fin de chantier"],["controle","Contrôle"]];
   const def=estDefinitif(d);
   $("#app").innerHTML=`
   <div class="circuit" role="group" aria-label="Type de métré">
@@ -2939,6 +2944,7 @@ function renderDossier0(){
   if(S.tab==="pt") renderPT(t);
   }
   if(S.tab==="pd"){ t.innerHTML=htmlSaisiePD(d); initSaisiePD(d,t); }
+  if(S.tab==="fc") renderFC(t);
   if(S.tab==="controle"){
     const L=[]; CTL_BRUT=true;
     const bloc=(titre,c,sc,go)=>{ const li=(m,cl)=>{ const i=L.push({sc,m,go})-1, et=ctlEtat(d,sc,m);
@@ -4356,8 +4362,9 @@ const nomSchema = (c,k) => (c.sch_noms&&c.sch_noms[k]) || CLIM_SCH_DEF[k] || `Sc
 /* ---------- Nouveau rendez-vous : un seul bouton, « Qu'est-ce qu'on mesure ? » (17/11/2026) ----------
    Crée le bon dossier client avec les bons devis : menuiseries / VR / portail / VB / portes palières ensemble, la clim TOUJOURS à part. */
 /* 20/11 : chaque type a son petit logo – en ajouter un pour tout nouveau type */
-const TYPES_RDV = [["menuiseries","🪟 Menuiseries"],["vr","🎚️ Volets roulants"],["pt","🏡 Portail / portillon"],["vb","🏠 Volets battants"],["zip","🔳 Stores zip"],["vit","🪟 Vitrages"],["per","🌿 Pergola / carport (GardenGate)"],["gar","🚗 Portes de garage"],["gca","🛡️ Garde-corps alu (La Toulousaine)"],["sb","⛱️ Store banne (Marquises)"],["pp","🚪 Portes palières (HUET)"],["pi","🚪 Portes intérieures (HUET)"],["rm","🏪 Rideau métallique (La Toulousaine)"],["clim","❄️ Climatisation (devis à part)"],["sav","🔧 SAV (fiche à part)"]];
+const TYPES_RDV = [["menuiseries","🪟 Menuiseries"],["vr","🎚️ Volets roulants"],["pt","🏡 Portail / portillon"],["vb","🏠 Volets battants"],["zip","🔳 Stores zip"],["vit","🪟 Vitrages"],["per","🌿 Pergola / carport (GardenGate)"],["gar","🚗 Portes de garage"],["gca","🛡️ Garde-corps alu (La Toulousaine)"],["sb","⛱️ Store banne (Marquises)"],["pp","🚪 Portes palières (HUET)"],["pi","🚪 Portes intérieures (HUET)"],["rm","🏪 Rideau métallique (La Toulousaine)"],["clim","❄️ Climatisation (devis à part)"],["sav","🔧 SAV (fiche à part)"],["fc","✅ Fin de chantier (tâches restantes)"]];
 function initTypes(d, types){
+  if(types.includes("fc") && !d.fc) d.fc=nouveauFC();
   d.types=[...new Set([...(d.types||[]), ...types.filter(t=>t!=="clim"&&t!=="sav")])];
   if(types.includes("pt") && !aPT(d)){ d.pt=d.pt||nouveauPT(); if(!d.pt.elements.length) d.pt.elements.push(nouvelElementPT("BATTANT")); }
   if(types.includes("sb") && !aSB(d)){ d.sb=d.sb||nouveauSB(); if(!d.sb.lignes.length) d.sb.lignes.push(nouvelleLigneSB()); }
@@ -4373,7 +4380,7 @@ function initTypes(d, types){
   if(types.includes("rm") && !aRM(d)){ d.rm=d.rm||nouveauRM(); if(!d.rm.lignes.length) d.rm.lignes.push(nouvelleLigneRM()); }
   return d;
 }
-function premierOnglet(d){ if(aSAV(d)) return "sav"; return (d.types||[]).find(t=>["menuiseries","vr","pt","vb","zip","vit","per","gar","gca","sb","pp","pi","rm","vt"].includes(t))?.replace("menuiseries","ouvertures") || (aClim(d)?"clim":"ouvertures"); }
+function premierOnglet(d){ if(aSAV(d)) return "sav"; return (d.types||[]).find(t=>["menuiseries","vr","pt","vb","zip","vit","per","gar","gca","sb","pp","pi","rm","vt","fc"].includes(t))?.replace("menuiseries","ouvertures") || (aClim(d)?"clim":"ouvertures"); }
 async function nouveauRendezVous(pre={}){
   const clients=[...new Set((await DB.all()).map(x=>x.client.nom).filter(Boolean))].sort();
   return new Promise(ok=>{
@@ -4441,7 +4448,8 @@ function ongletsVisibles(d){
   if(vrSeparees(d.vr).lignes.length || (t.has("vr") && !(d.vr&&d.vr.lignes.length))) v.push("vr");   // seulement s'il y a des volets à part (pas les monoblocs posés sur la menuiserie)
   if(t.has("pt") || aPT(d)) v.push("pt"); if(t.has("vb") || aVB(d)) v.push("vb"); if(t.has("zip") || aZIP(d)) v.push("zip"); if(t.has("vit") || aVIT(d)) v.push("vit"); if(t.has("per") || aPER(d)) v.push("per"); if(t.has("gar") || aGAR(d)) v.push("gar"); if(t.has("gca") || aGCA(d)) v.push("gca"); if(t.has("sb") || aSB(d)) v.push("sb"); if(t.has("pp") || aPP(d)) v.push("pp"); if(t.has("pi") || aPI(d)) v.push("pi"); if(t.has("rm") || aRM(d)) v.push("rm"); if(t.has("vt") || aVT(d)) v.push("vt");
   if(aClim(d)) v.push("clim");
-  if(!aClim(d) && v.length>1) v.push("pd");   // 03/12 : fiche pour taper le devis dans ProDevis
+  if(!aClim(d) && v.length>1 && (v.length>2||!(t.has("fc")||d.fc))) v.push("pd");
+  if(t.has("fc") || d.fc) v.push("fc");   // 03/12 : fiche pour taper le devis dans ProDevis
   v.push("controle"); return v;
 }
 /* Mode logement (gîtes, appartements) : « je suis dans le Gîte 2 » → repères « Gîte 2 · … » */
@@ -7702,6 +7710,67 @@ const SAV_PAIE = ["Gratuit (garantie)","Facturable au client","Assurance (bris d
 const savAssurance = s => [s.garantie&&s.garantie.paie, ...(s.desordres||[]).map(x=>x.paie)].some(p=>/Assurance/.test(p||""));
 function savVitInit(x){ if(x.produit!=="Vitrage" || x.vit || typeof nouvelleLigneVIT!=="function") return; x.vit=Object.assign(nouvelleLigneVIT(),{cas:"Remplacement dans une menuiserie existante", meth:"feuillure", etat:"Cassé / fêlé", repere:x.piece||""}); }
 const aSAV = d => !!d.sav;
+/* ---------- 04/12/2026 (Nicolas, RDV SCI La Pomme) : ✅ FIN DE CHANTIER – tâches restantes pour les poseurs ----------
+   d.fc = {le, presents, notes, taches:[{id, lieu, quoi, qui, prevoir, urgent, fait, photos:[{id,img,txt}]}]}
+   Onglet « fc » (type de RDV « ✅ Fin de chantier » ou « + Ajouter… ») ; PDF « Récap fin de chantier » à part, partagé aux poseurs (iPad : Mail, WhatsApp…). */
+const aFC = d => !!(d.fc);
+const nouvelleTacheFC = () => ({ id:uid(), lieu:"", quoi:"", qui:"", prevoir:"", urgent:false, fait:false, photos:[] });
+const nouveauFC = () => ({ le:aujourdhuiISO(), presents:"", notes:"", taches:[nouvelleTacheFC()] });
+const fcReste = d => (d.fc&&d.fc.taches||[]).filter(x=>!x.fait && (x.quoi||x.lieu||x.photos.length));
+function renderFC(t){ const d=S.dossier; if(!d.fc) d.fc=nouveauFC(); const f=d.fc; f.taches.forEach(x=>{ if(!x.photos) x.photos=[]; });
+  const re=()=>{ const y=scrollY; renderFC(t); scrollTo(0,y); };
+  const reps=[...new Set([...(d.ouvertures||[]).map(o=>o.repere), ...((d.vr&&d.vr.lignes)||[]).map(l=>l.repere)].filter(Boolean))];
+  const nb=f.taches.length, faits=f.taches.filter(x=>x.fait).length;
+  const carte=(x,i)=>{ const k=`fc.taches.${i}.`;
+    return `<div class="card fc-l${x.fait?" fc-fait":""}${x.urgent?" fc-urg":""}"><div class="row" style="margin-bottom:8px;gap:6px;flex-wrap:wrap"><b>Tâche ${i+1}${x.lieu?" – "+esc(x.lieu):""}</b><span class="spacer"></span>
+        <button class="btn small${x.urgent?" danger":""}" data-fcurg="${i}">⚠ ${x.urgent?"Urgent":"Pas urgent"}</button><button class="btn small${x.fait?" primary":""}" data-fcfait="${i}">${x.fait?"✔ Fait":"☐ À faire"}</button><button class="btn small danger" data-fcdel="${i}" aria-label="Supprimer la tâche">✕</button></div>
+      <div class="grid g4"><label class="f">Où (pièce / repère)<input data-k="${k}lieu" value="${esc(x.lieu)}" list="dlLieuFC" placeholder="Ex. Salon, baie cuisine…"></label>
+        <label class="f">Qui s'en occupe<input data-k="${k}qui" value="${esc(x.qui)}" list="dlQuiFC" placeholder="Poseur(s)"></label>
+        <label class="f" style="grid-column:span 2">À prévoir (pièces, matériel, produit)<input data-k="${k}prevoir" value="${esc(x.prevoir)}" placeholder="Ex. joint silicone blanc, cache vis, échelle…"></label></div>
+      <label class="f" style="margin-top:8px">À faire<textarea data-k="${k}quoi" rows="3" placeholder="Décrivez la tâche (le micro du clavier marche aussi)">${esc(x.quoi)}</textarea></label>
+      <div class="fc-ph">${x.photos.map((ph,j)=>`<figure><img src="${ph.img}" alt="Photo ${j+1}" data-fcann="${i}:${j}" title="Toucher pour dessiner / annoter"><textarea data-k="${k}photos.${j}.txt" rows="1" placeholder="Légende">${esc(ph.txt||"")}</textarea><button class="btn small danger" data-fcphdel="${i}:${j}" aria-label="Supprimer la photo">✕</button></figure>`).join("")}
+        <label class="btn small fc-add-ph">📷 Photo<input type="file" accept="image/*" multiple hidden data-fcph="${i}"></label></div></div>`; };
+  t.innerHTML=`<datalist id="dlLieuFC">${reps.map(r=>`<option value="${esc(r)}">`).join("")}${typeof listePiecesDL==="function"?listePiecesDL():""}</datalist>
+    <datalist id="dlQuiFC">${[...new Set(f.taches.map(x=>x.qui).filter(Boolean))].map(q=>`<option value="${esc(q)}">`).join("")}</datalist>
+    <div class="card"><h2>✅ Fin de chantier – tâches restantes</h2>
+      <div class="grid g4">${F.date("fc.le","Date du point",f.le)}<label class="f" style="grid-column:span 3">Présents<input data-k="fc.presents" value="${esc(f.presents)}" placeholder="Ex. M. X (SCI), Nicolas, poseurs…"></label></div>
+      <label class="f" style="margin-top:8px">Notes générales (accès, clés, horaires, remarques du client…)<textarea data-k="fc.notes" rows="2">${esc(f.notes)}</textarea></label>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="badge ${faits===nb?"b-ok":"b-warn"}">${faits} / ${nb} fait${faits>1?"s":""}</span><span class="spacer"></span>
+        <button class="btn small" id="fcVoir">📄 Voir le récap PDF</button><button class="btn small primary" id="fcEnv">📤 Envoyer aux poseurs</button></div></div>
+    ${f.taches.map(carte).join("")}
+    <div class="row" style="margin:12px 0"><button class="btn primary" id="fcAdd">+ Ajouter une tâche</button></div>`;
+  $("#fcAdd").onclick=()=>{ f.taches.push(nouvelleTacheFC()); save(); re(); setTimeout(()=>{ const z=$$(".fc-l"); if(z.length){ z[z.length-1].scrollIntoView({behavior:"smooth",block:"center"}); z[z.length-1].querySelector("input")?.focus(); } },60); };
+  $$("[data-fcurg]").forEach(b=>b.onclick=()=>{ const x=f.taches[+b.dataset.fcurg]; x.urgent=!x.urgent; save(); re(); });
+  $$("[data-fcfait]").forEach(b=>b.onclick=()=>{ const x=f.taches[+b.dataset.fcfait]; x.fait=!x.fait; save(); re(); });
+  $$("[data-fcdel]").forEach(b=>b.onclick=async()=>{ const i=+b.dataset.fcdel, x=f.taches[i]; if((x.quoi||x.photos.length) && !await demander(`Supprimer la tâche ${i+1}${x.lieu?" ("+x.lieu+")":""} ?`,"Supprimer")) return; f.taches.splice(i,1); if(!f.taches.length) f.taches.push(nouvelleTacheFC()); save(); re(); });
+  $$("[data-fcph]").forEach(inp=>inp.onchange=async()=>{ const x=f.taches[+inp.dataset.fcph], fs=[...inp.files]; if(!fs.length) return; toast("Ajout de la photo…");
+    for(const fi of fs){ try{ x.photos.push({id:uid(), img:await reduirePhoto(fi), txt:""}); }catch(e){ toast("Photo illisible"); } } save(); re(); });
+  $$("[data-fcphdel]").forEach(b=>b.onclick=async()=>{ const [i,j]=b.dataset.fcphdel.split(":").map(Number); if(!await demander("Supprimer cette photo ?","Supprimer")) return; f.taches[i].photos.splice(j,1); save(); re(); });
+  $$("[data-fcann]").forEach(im=>im.onclick=()=>{ const [i,j]=im.dataset.fcann.split(":").map(Number); annoterPhoto(j, f.taches[i], re); });
+  $("#fcVoir").onclick=()=>voirRecapFC(d); $("#fcEnv").onclick=()=>envoyerRecapFC(d); }
+function pagesFC(d){ const f=d.fc; if(!f) return ""; const L=f.taches.filter(x=>x.quoi||x.lieu||x.photos.length), R=L.filter(x=>!x.fait).sort((a,b)=>(b.urgent-a.urgent)), F2=L.filter(x=>x.fait);
+  const ad=[d.adresse_chantier].filter(Boolean).join(""), n=x=>L.indexOf(x)+1;
+  const bloc=x=>`<div class="fc-pt${x.urgent?" u":""}"><div class="fc-pth"><span class="fc-cb"></span><b>${n(x)}. ${esc(x.lieu||"—")}</b>${x.urgent?` <span class="fc-u">URGENT</span>`:""}${x.qui?`<span class="fc-qui">👷 ${esc(x.qui)}</span>`:""}</div>
+      <div class="fc-q">${esc(x.quoi||"").replace(/\n/g,"<br>")}</div>${x.prevoir?`<div class="fc-pv"><b>À prévoir :</b> ${esc(x.prevoir)}</div>`:""}
+      ${x.photos.length?`<div class="fc-phs">${x.photos.map(p=>`<figure><img src="${p.img}">${p.txt?`<figcaption>${esc(p.txt)}</figcaption>`:""}</figure>`).join("")}</div>`:""}</div>`;
+  return `<div class="pg fc-pg"><div class="ph"><img src="${LOGO}"><div class="tt">RÉCAP FIN DE CHANTIER – TÂCHES RESTANTES</div></div>
+    <table class="pt"><tr><th>Client</th><td>${esc(d.client.nom||"")}</td><th>Point fait le</th><td>${esc(dateLongue(f.le))}</td></tr>
+      <tr><th>Chantier</th><td>${esc(ad)}</td><th>Téléphone</th><td>${esc(d.client.telephone||"")}</td></tr>${f.presents?`<tr><th>Présents</th><td colspan="3">${esc(f.presents)}</td></tr>`:""}</table>
+    ${f.notes?`<div class="fc-notes"><b>Notes :</b> ${esc(f.notes).replace(/\n/g,"<br>")}</div>`:""}
+    <h3 class="fc-h">À FAIRE (${R.length})${R.some(x=>x.urgent)?` – dont ${R.filter(x=>x.urgent).length} urgente(s)`:""}</h3>${R.map(bloc).join("")||"<p>Rien à faire : chantier terminé.</p>"}
+    ${F2.length?`<h3 class="fc-h">DÉJÀ FAIT (${F2.length})</h3><ul class="fc-ok">${F2.map(x=>`<li>✔ ${n(x)}. ${esc(x.lieu||"")} – ${esc(x.quoi||"")}</li>`).join("")}</ul>`:""}
+    <div class="fc-sig"><div>Travaux terminés le : ____________</div><div>Signature du poseur :</div><div>Signature du client :</div></div></div>`; }
+const nomRecapFC = d => `${(d.client.nom||"SANS NOM").trim().toUpperCase().replace(/[\\/:*?"<>|]+/g," ")} Récap fin de chantier ${d.fc&&d.fc.le||""}.pdf`;
+async function voirRecapFC(d){ let w=null; try{ w=window.open("","_blank"); if(w) w.document.write('<p style="font:16px -apple-system,Arial;padding:24px">Préparation du récap…</p>'); }catch(e){ w=null; }
+  try{ const url=URL.createObjectURL(await genererPDF(d, pagesFC(d))); if(w&&!w.closed) w.location.href=url; else { const a=document.createElement("a"); a.href=url; a.download=nomRecapFC(d); document.body.appendChild(a); a.click(); a.remove(); } setTimeout(()=>URL.revokeObjectURL(url),120000); }
+  catch(e){ if(w&&!w.closed) w.close(); toast("Récap impossible : "+e.message); } }
+async function envoyerRecapFC(d){ toast("Préparation du récap…");
+  try{ const blob=await genererPDF(d, pagesFC(d)), nom=nomRecapFC(d), file=new File([blob],nom,{type:"application/pdf"}), R=fcReste(d);
+    const txt=`Fin de chantier ${d.client.nom||""} : ${R.length} tâche(s) restante(s)${R.some(x=>x.urgent)?`, dont ${R.filter(x=>x.urgent).length} urgente(s)`:""}. Détail et photos dans le PDF.`;
+    if(navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], title:`Récap fin de chantier – ${d.client.nom||""}`, text:txt});
+    else { const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),120000); toast("PDF téléchargé : à joindre au message des poseurs"); } }
+  catch(e){ if(e&&e.name==="AbortError") return; toast("Envoi impossible : "+e.message); } }
+
 const dateLongue = s => { if(!s) return ""; const x=new Date(s+"T12:00:00"); return isNaN(x)?s:x.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}); };
 function savNorm(s){ if(!s.garantie) s.garantie={}; if(!s.materiel) s.materiel=[]; if(!s.cr_range) s.cr_range=[]; (s.desordres||[]).forEach(x=>{ if(!x.pieces) x.pieces=[]; if(!x.action) x.action=[]; }); return s; }
 const savProduitTexte = x => [x.produit, x.menuiserie].filter(Boolean).join(" – ");

@@ -2025,6 +2025,10 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   const tabImp = tabImp0 || autreRef;
   if(autreRef && !tabImp0) W.push("Devis : cotes prises sur le cadre existant / l'embrasure – tableau à relever au métré définitif");
   else if(tabImp && (tL==null||tH==null)) W.push("Cotes tableau pas prises (accès impossible) : à relever au métré définitif");
+  if(typeof resaCSActif==="function" && resaCSActif(o)){ const r=o.resa_cs, k=calcResaCS(S.dossier||{vr:{lignes:[]}},o);
+    if(!/Envoy|Sign/.test(r.statut||"")) W.push("Plan de réservation (seuil encastré) à envoyer au client – bouton « ✉ Envoyer au client »");
+    if(!r.isol) W.push("Plan de réservation : choisir l'épaisseur d'isolation (cotes A à E)");
+    if(k.Lt==null||k.Htab==null) W.push("Plan de réservation : cotes tableau à réserver manquantes"); }
   else if(creationOuv(o)){ if(planAFournir(o) && !planNature(o)) W.push("Plan de réservation : préciser création ou modification d'ouverture"); if(planAFournir(o) && !/Envoy|Sign/.test((o.plan_resa||{}).statut||"")) W.push(`${planNature(o)||"Création / modification d'ouverture"} : plan de réservation à fournir (préparé par ${planPar(d)})${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`); if(planAFournir(o) && !((o.plan_resa||{}).pour||[]).length) W.push((planNature(o)||"Création d'ouverture")+" : pour qui est le plan de réservation (client, maçon, architecte) ?"); }
   else { if(tL==null) E.push("Largeur tableau manquante"); if(tH==null) E.push("Hauteur tableau manquante"); }
   if(o.pose!=="libre" && (f.L==null||f.H==null)) (tabImp?W:E).push("Cote de fabrication incomplète");
@@ -2550,7 +2554,7 @@ function refreshLive(k){
     if(k==="gamme"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(String(k).startsWith("erp.")){ if(["erp.actif","erp.ap","erp.ap_type","erp.groom"].includes(k)) syncAccessoiresERP(S.ouv); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="gc.etage") etageRepere(S.ouv);
-    if(["seuil_std","seuil_plat","seuil_type","seuil_encastre","appui_bas","gc.etage","gc.deja_pose","gc.client_pose","poignee","poignee_modele","vitrage","clair_voulu"].includes(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
+    if(["seuil_std","seuil_plat","seuil_type","seuil_encastre","resa_cs.actif","resa_cs.isol","resa_cs.L","resa_cs.H","appui_bas","gc.etage","gc.deja_pose","gc.client_pose","poignee","poignee_modele","vitrage","clair_voulu"].includes(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="accessoires"){ S.accOuvert=S.ouv.id; const sm=$(".acc-det>summary .hint"); if(sm){ const a=S.ouv.accessoires||[]; sm.textContent=a.length?`${a.length} choisi(s) : ${a.join(", ")}`:"aucun – touche pour choisir"; } }
     if(k==="dormant_aile"||k==="delignage"){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="sb_type" && S.ouv.sb_type && num(S.ouv.sb)==null && SB_DEFAUT[S.ouv.sb_type]){ S.ouv.sb=SB_DEFAUT[S.ouv.sb_type]; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
@@ -3139,7 +3143,7 @@ function renderOuverture(){
   <div class="card${estFixe(o)?" q-fixe":""}"><h2><span class="num">7</span>Quincaillerie, seuil et appui <small style="font-weight:400;text-transform:none">– poignées, serrures, seuil ou appui bas</small></h2><div class="grid g4">
     ${FRN(o.gamme).poignees?F.sel("poignee_modele",`Poignée ${esc(FRN(o.gamme).fournisseur||"")}`,listePoignees(o,FRN(o.gamme).poignees),o.poignee_modele):F.sel("poignee","Poignée (position / type)",listePoignees(o,CAT.poignee),o.poignee)}${FRN(o.gamme).fermeture?F.sel("fermeture","Fermeture / serrure",FRN(o.gamme).fermeture,o.fermeture):""}
     ${FRN(o.gamme).seuils?F.sel("seuil_type","Seuil (fournisseur)",FRN(o.gamme).seuils,o.seuil_type):""}${(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux)&&porteEntree(o)?F.sel("modele_porte","Modèle / panneau de porte",(L=>typeof L[0]==="string"?[PORTE_ATTENTE,...L]:[{groupe:"Pas encore choisi",items:[PORTE_ATTENTE]},...L])(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux),o.modele_porte):""}${FRN(o.gamme).sens_porte&&(modeleDe(o)?.famille==="porte")?F.sel("sens_porte","Sens d'ouverture (vue extérieure)",FRN(o.gamme).sens_porte,o.sens_porte):""}
-  </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre",`Seuil encastré ${SEUIL_ENC/10} cm (hauteur de fabrication + ${SEUIL_ENC} mm)`,o.seuil_encastre):""}</div>
+  </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre",`Seuil encastré ${SEUIL_ENC/10} cm (hauteur de fabrication + ${SEUIL_ENC} mm)`,o.seuil_encastre):""}</div>${seuilEncastre(o)?carteResaCS(o):""}
   ${seuilSansAppui(o)&&!o.appui_bas?`<div class="hint" style="margin-top:8px">Seuil choisi : pas d'appui bas ni d'allège à remplir.</div>`:`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2">${F.sel("appui_bas","Profil : appui bas"+(peutDormantPeri(o)?" (ou dormant en périphérique)":""),(()=>{ const la=listeAppuis(o.gamme); return o.appui_bas&&!dansListe(la,o.appui_bas)?[...la,{groupe:"Ancienne valeur",items:[o.appui_bas]}]:la; })(),o.appui_bas)}</div></div>`}
   <div class="grid g4" style="margin-top:12px">${F.sel("comp.type","Compensateur sous la menuiserie",COMP_TYPES,o.comp.type)}
     ${o.comp.type?F.numb("comp.h","Hauteur du compensateur (mm)",o.comp.h)+`<div style="grid-column:span 2">${F.sel("comp.compris","Dans la hauteur de fabrication ?",COMP_COMPRIS,o.comp.compris)}</div>`:`<div class="hint" style="grid-column:span 3;align-self:end">Regingot, ou sous une porte pour laisser la place au carrelage.</div>`}</div>
@@ -8306,7 +8310,7 @@ function majPT(k){
    battant motorisé, coulissant motorisé gauche / droite, portillon manuel), remplie avec le client, les cotes, le type de poteau.
    Ajoutée à la fin du PDF du métré, rangée dans le dossier du client sur le Drive, et bouton « Voir / imprimer ».
    Le cadre « Foissac Fermetures » reste vide (pas de signature dans l'appli publique). */
-const nomPlanResa = d => `${(d.client.nom||"SANS NOM").trim().toUpperCase().replace(/[\\/:*?"<>|]+/g," ")} Plan de réservation portail.pdf`;
+const nomPlanResa = d => `${(d.client.nom||"SANS NOM").trim().toUpperCase().replace(/[\\/:*?"<>|]+/g," ")} Plan de réservation ${d.pt&&d.pt.elements.some(e=>e.plan_resa)?(typeof resaCSDossier==="function"&&resaCSDossier(d).length?"portail et menuiseries":"portail"):"menuiseries"}.pdf`;
 function dessinResaPT(e){
   const P=poteauPT(e), coul=e.type==="COULISSANT", port=e.type==="PORTILLON", moto=motorisePT(e), sol=e.moto==="Solaire", n=x=>num(x);
   const droite=coul && e.refoul_cote==="Droite", longrine=coul||(moto&&!port);
@@ -8420,7 +8424,109 @@ function pageResaPT(d,e){
         <div class="rs-sb"><div><b>Signature du client</b><i>Précédée de la mention manuscrite « Bon pour accord »</i></div><div><b>Foissac Fermetures</b></div></div></div>
     </div></div></div>`;
 }
-function pagesResaPT(d, L){ if(!d.pt) return ""; L=L||d.pt.elements.filter(e=>e.plan_resa); return L.map(e=>pageResaPT(d,e)).join(""); }
+function pagesResaPT(d, L){ if(L) return L.map(e=>pageResaPT(d,e)).join(""); return (d.pt?d.pt.elements.filter(e=>e.plan_resa).map(e=>pageResaPT(d,e)).join(""):"")+pagesResaCS(d); }   // 04/12 : + coulissants seuil encastré
+document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("#resaVoir,#resaEnv"); if(!b||!S.ouv) return; ev.preventDefault(); if(b.id==="resaVoir") voirPlanResaCS(S.ouv); else envoyerPlanResaCS(S.ouv); });
+/* ---------- 04/12/2026 (Nicolas) : plan de réservation COULISSANT / GALANDAGE avec seuil encastré + coffre monobloc ----------
+   Modèle de Nicolas : Mon Drive › 03 - Plans de réservation › Plan de réservation › Menuiserie › « Plan de réservation - Baie coulissante 2 vantaux alu »
+   (dormant monobloc, seuil alu encastré, pose en applique, cotes A à E selon l'isolation) + ancien plan 2023 (redressage mini 120 mm, trait de niveau 1 m).
+   Case sur la fiche (proposée d'office dès que le seuil est encastré) → une page par coulissant, ajoutée au PDF et au PDF « Plan de réservation » du Drive,
+   bouton Voir, bouton Envoyer au client (partage iPad / mail), suivi À faire / Envoyé / Signé. Cadre « Foissac Fermetures » laissé vide (pas de signature). */
+const RESA_ISOL = ["100","120","140","160","180","Sans isolation"];
+const RESA_COTES = {100:[25,90,90,50,40],120:[25,110,90,50,40],140:[25,130,130,50,40],160:[25,150,130,50,40],180:[25,170,150,50,40]};   // modèle du 05/11/2026 : A B C D E (mm)
+const RESA_REDRESSAGE = 120, RESA_NIVEAU = 1000;
+function resaCS(o){ if(!seuilEncastre(o)) return null; if(!o.resa_cs) o.resa_cs={actif:true, isol:"", L:"", H:"", statut:PLAN_STATUTS[0], le:""};
+  const r=o.resa_cs; if(!r.isol){ const m=String(o.dormant_aile||"").match(/(100|120|140|160|180)/); if(m) r.isol=m[1]; } return r; }
+const resaCSActif = o => { const r=seuilEncastre(o)&&resaCS(o); return !!(r&&r.actif); };
+function calcResaCS(d,o){ const r=resaCS(o)||{}, f=calcFab(o), v=vrLie(d,o), mono=!!(v&&v.avec_menuiserie);
+  const c=mono?(hauteurCoffreVR(v)||195):null, compris=mono&&/(?<!non )compris/i.test(String(v.coffre_hauteur||v.avec_menuiserie||""));
+  const Ht=f.H!=null?f.H+(mono&&!compris?c:0):null;
+  return { Lf:f.L, Hf:f.H, mono, c, compris, Ht, Hsol:Ht!=null?Ht-SEUIL_ENC:null,
+    Lt:num(r.L)??num(coteTab(o,"L")), Htab:num(r.H)??num(coteTab(o,"H")), isol:r.isol, cotes:RESA_COTES[r.isol]||null, v }; }
+function carteResaCS(o){ const r=resaCS(o); if(!r) return ""; const d=S.dossier, k=calcResaCS(d,o);
+  return `<div class="card" style="margin-top:12px;border:1.5px solid #c9d3ea;background:#f7f9fe"><div class="checks">${F.chk("resa_cs.actif","📐 Faire le plan de réservation (seuil encastré + coffre monobloc)",r.actif)}</div>
+    ${r.actif?`<div class="grid g4" style="margin-top:10px">${F.sel("resa_cs.isol","Isolation (doublage) en mm",RESA_ISOL,r.isol)}${F.numb("resa_cs.L","Largeur tableau à réserver (mm)",r.L)}${F.numb("resa_cs.H","Hauteur tableau à réserver (mm)",r.H)}${F.sel("resa_cs.statut","Suivi du plan",PLAN_STATUTS,r.statut)}</div>
+      <p class="hint" style="margin:6px 0">Tableau vide = repris du métré${k.Lt!=null||k.Htab!=null?` (${k.Lt??"?"} × ${k.Htab??"?"})`:""}. Menuiserie ${k.Lf??"?"} × ${k.Hf??"?"} (seuil encastré compris) · ${k.mono?`coffre monobloc ${k.c} mm ${k.compris?"compris dans la hauteur":"en plus"}`:"<b style='color:var(--warn)'>pas de volet monobloc lié à cette menuiserie</b>"} · hauteur au-dessus du sol fini : <b>${k.Hsol??"?"} mm</b>.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="resaVoir">👁 Voir / imprimer le plan</button><button class="btn small primary" id="resaEnv">✉ Envoyer au client</button>${F.date("resa_cs.le","Envoyé / signé le",r.le)}</div>`:""}</div>`; }
+const nomPlanResaCS = (d,o) => `${(d.client.nom||"SANS NOM").trim().toUpperCase().replace(/[\\/:*?"<>|]+/g," ")} Plan de réservation ${String(o.repere||"coulissant").replace(/[\\/:*?"<>|]+/g," ")}.pdf`;
+function dessinResaCS(d,o){ const k=calcResaCS(d,o), f=v=>Math.round(v*10)/10, W=640, VH=430;
+  const fl=(x1,y1,x2,y2,c="#222")=>`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${c}" stroke-width="1.2" marker-start="url(#rcFl)" marker-end="url(#rcFl)"/>`;
+  const tx=(x,y,t,o="")=>`<text x="${f(x)}" y="${f(y)}" ${o}>${t}</text>`, B='font-weight="700"', V=x=>x!=null?`<tspan fill="#1f4fd8">${x}</tspan>`:"……";
+  const iso=num(k.isol)||0, ip=iso?Math.max(16,iso/6):0; let g="";
+  /* ---- COUPE (gauche) : extérieur à gauche, intérieur à droite ---- */
+  const ys=330, ytop=96, xm1=60, xm2=140, xi=xm2+ip, xd=xi+2, cof=k.mono?42:0;
+  g+=tx(170,18,"COUPE CÔTÉ TABLEAU",`text-anchor="middle" font-size="12" ${B} letter-spacing="1" fill="#444"`)+tx(18,40,"EXTÉRIEUR",'font-size="10" font-weight="700" fill="#555"')+tx(318,40,"INTÉRIEUR",'text-anchor="end" font-size="10" font-weight="700" fill="#555"');
+  g+=`<rect x="${xm1}" y="44" width="${xm2-xm1}" height="${ytop-6-44}" fill="#d9d4ca" stroke="#8a7a55"/>`+tx((xm1+xm2)/2,72,"LINTEAU",`text-anchor="middle" font-size="9.5" ${B} fill="#6b5a35"`);
+  if(ip) g+=`<rect x="${xm2}" y="44" width="${ip}" height="${ytop-6-44}" fill="url(#rcIso)" stroke="#c9a94a"/>`;
+  g+=`<rect x="10" y="${ys}" width="320" height="44" fill="#eceef2"/><line x1="10" y1="${ys}" x2="330" y2="${ys}" stroke="#333" stroke-width="1.6"/>`+tx(318,ys+14,"SOL FINI",`text-anchor="end" font-size="10" ${B} fill="#333"`);
+  g+=`<rect x="${xd-6}" y="${ys}" width="46" height="18" fill="#fff" stroke="#d3232f" stroke-dasharray="4 2"/>`+tx(xd-6,ys+31,`réservation du seuil :`,`font-size="9" ${B} fill="#d3232f"`)+tx(xd-6,ys+41,`${SEUIL_ENC} mm sous le sol fini`,`font-size="9" ${B} fill="#d3232f"`);
+  g+=`<rect x="${xd}" y="${ytop+cof}" width="30" height="${ys+18-ytop-cof}" fill="#f3f6fc" stroke="#1b2f5e" stroke-width="1.6"/>`+tx(xd+15,f((ys+ytop+cof)/2),"MENUISERIE",`text-anchor="middle" font-size="9.5" ${B} fill="#1b2f5e" transform="rotate(-90 ${f(xd+15)} ${f((ys+ytop+cof)/2)})"`);
+  if(k.mono) g+=`<rect x="${xd}" y="${ytop}" width="58" height="${cof}" fill="#e7ebf3" stroke="#1b2f5e" stroke-width="1.6"/>`+tx(xd+29,ytop+25,"COFFRE",`text-anchor="middle" font-size="9.5" ${B} fill="#1b2f5e"`);
+  g+=`<line x1="${xm2}" y1="${ytop-6}" x2="${xm2}" y2="${ys}" stroke="#8a7a55" stroke-dasharray="3 3"/>`+tx(xm2-4,ys-8,"tableau",'text-anchor="end" font-size="9" fill="#6b5a35"');
+  const yn=ys-(ys-ytop)*RESA_NIVEAU/Math.max(k.Hsol||2200,1400); g+=`<line x1="${xd+34}" y1="${f(yn)}" x2="330" y2="${f(yn)}" stroke="#3aa84a" stroke-width="1.4" stroke-dasharray="6 3"/>`+tx(xd+36,f(yn-4),`trait de niveau`,`font-size="9" ${B} fill="#2d7d3a"`)+tx(xd+36,f(yn+11),`à ${RESA_NIVEAU} mm du sol fini`,`font-size="9" ${B} fill="#2d7d3a"`);
+  g+=fl(322,ys,322,ytop)+tx(316,f((ys+ytop)/2-30),`${V(k.Hsol)} mm au-dessus du sol fini`,`text-anchor="middle" font-size="10.5" ${B} transform="rotate(-90 316 ${f((ys+ytop)/2-30)})"`);
+  if(k.mono){ g+=fl(xd+66,ytop,xd+66,ytop+cof)+tx(xd+72,ytop+18,`coffre ${k.c} mm`,`font-size="9.5" ${B}`)+tx(xd+72,ytop+30,k.compris?"compris":"en plus",'font-size="9" fill="#555"'); }
+  g+=fl(xd-12,ys,xd-12,ys+18,"#d3232f")+tx(xd-15,ys+14,`${SEUIL_ENC}`,`text-anchor="end" font-size="9.5" ${B} fill="#d3232f"`);
+  if(ip) g+=tx(xm2+ip/2,40,`isol. ${iso}`,`text-anchor="middle" font-size="9" ${B} fill="#8a6d10"`);
+  g+=tx(xm2-6,ytop+40,`redressage parfait`,`text-anchor="end" font-size="9" ${B} fill="#555"`)+tx(xm2-6,ytop+51,`mini ${RESA_REDRESSAGE} mm`,`text-anchor="end" font-size="9" ${B} fill="#555"`);
+  /* ---- VUE EN PLAN (droite, haut) ---- */
+  const px1=360, px2=630, ty=86, tw=32, gx1=410, gx2=580;
+  g+=`<line x1="345" y1="8" x2="345" y2="${VH-8}" stroke="#ccc" stroke-dasharray="4 4"/>`+tx(495,18,"VUE EN PLAN",`text-anchor="middle" font-size="12" ${B} letter-spacing="1" fill="#444"`);
+  g+=tx(px1,40,"EXTÉRIEUR",'font-size="10" font-weight="700" fill="#555"');
+  g+=`<rect x="${px1}" y="${ty}" width="${gx1-px1}" height="${tw}" fill="#d9d4ca" stroke="#8a7a55"/><rect x="${gx2}" y="${ty}" width="${px2-gx2}" height="${tw}" fill="#d9d4ca" stroke="#8a7a55"/>`;
+  if(ip) g+=`<rect x="${px1}" y="${ty+tw}" width="${gx1-px1}" height="10" fill="url(#rcIso)" stroke="#c9a94a"/><rect x="${gx2}" y="${ty+tw}" width="${px2-gx2}" height="10" fill="url(#rcIso)" stroke="#c9a94a"/>`;
+  const ym=ty+tw+(ip?10:0); g+=`<rect x="${gx1-14}" y="${ym}" width="${gx2-gx1+28}" height="10" fill="#f3f6fc" stroke="#1b2f5e" stroke-width="1.6"/>`;
+  g+=fl(gx1,ty-10,gx2,ty-10)+tx((gx1+gx2)/2,ty-15,`COTE ENTRE TAPÉES = COTE TABLEAU = ${V(k.Lt)} mm`,`text-anchor="middle" font-size="10.5" ${B}`);
+  g+=fl(gx1-14,ym+24,gx2+14,ym+24)+tx((gx1+gx2)/2,ym+38,`menuiserie en applique : ${V(k.Lf)} mm`,`text-anchor="middle" font-size="10" ${B} fill="#1b2f5e"`);
+  g+=tx(px1,ym+56,"INTÉRIEUR",'font-size="10" font-weight="700" fill="#555"');
+  /* ---- PERSPECTIVE (droite, bas) ---- */
+  const ox=420, oy=388, dx=34, dy=-20, ow=150, oh=150;
+  const P=(x,y)=>`${f(x)},${f(y)}`;
+  g+=tx(495,236,"PERSPECTIVE CÔTÉ INTÉRIEUR",`text-anchor="middle" font-size="11" ${B} letter-spacing="1" fill="#444"`);
+  g+=`<polygon points="${P(360,oy)} ${P(630,oy)} ${P(630+dx,oy+dy)} ${P(360+dx,oy+dy)}" fill="#eceef2" stroke="#999"/>`;
+  g+=`<path d="M${P(370,oy)} V${f(oy-oh-30)} H${f(620)} V${f(oy)} H${f(ox+ow)} V${f(oy-oh)} H${f(ox)} V${f(oy)} Z" fill="#e3ddd0" stroke="#8a7a55"/>`;
+  g+=`<polygon points="${P(ox,oy)} ${P(ox+ow,oy)} ${P(ox+ow+dx*.5,oy+dy*.5)} ${P(ox+dx*.5,oy+dy*.5)}" fill="#fff" stroke="#d3232f" stroke-dasharray="3 2"/>`+tx(ox+ow/2,oy+14,`encastrement ${SEUIL_ENC} mm`,`text-anchor="middle" font-size="9" ${B} fill="#d3232f"`);
+  if(k.mono) g+=`<polygon points="${P(ox-8,oy-oh)} ${P(ox+ow+8,oy-oh)} ${P(ox+ow+8,oy-oh-22)} ${P(ox-8,oy-oh-22)}" fill="#e7ebf3" stroke="#1b2f5e"/>`+tx(ox+ow/2,oy-oh-7,"coffre monobloc",`text-anchor="middle" font-size="9" ${B} fill="#1b2f5e"`);
+  g+=`<rect x="${ox-8}" y="${oy-oh}" width="${ow+16}" height="${oh}" fill="none" stroke="#1b2f5e" stroke-width="1.4" stroke-dasharray="5 3"/>`+tx(ox+ow/2,oy-oh/2,"baie coulissante",`text-anchor="middle" font-size="9.5" ${B} fill="#1b2f5e"`)+tx(ox+ow/2,oy-oh/2+12,"posée en applique",'text-anchor="middle" font-size="9" fill="#1b2f5e"');
+  return `<svg viewBox="0 0 ${W} ${VH}" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" class="rs-svg"><defs><marker id="rcFl" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#222"/></marker>
+    <pattern id="rcIso" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fbf1cf"/><line x1="0" y1="0" x2="0" y2="6" stroke="#d9b64a" stroke-width="1.2"/></pattern></defs><rect width="${W}" height="${VH}" fill="#fff"/>${g}</svg>`; }
+function pageResaCS(d,o){ const k=calcResaCS(d,o), md=modeleDe(o);
+  const ligne=(l,v)=>`<tr><td>${l}</td><td class="rs-v">${v!=null&&v!==""?esc(String(v)):""}</td></tr>`;
+  const box=(t,s,v)=>`<div class="rs-cb"><b>${t}</b><div class="rs-cs">${s}</div><div class="rs-cv">${v!=null?`<span>${esc(String(v))}</span>`:""}<i>mm</i></div></div>`;
+  const pts=[`Tableau de <b>${k.Lt??"……"} × ${k.Htab??"……"} mm</b> : la cote entre tapées = la cote tableau.`,
+    `Réservation du seuil : <b>${SEUIL_ENC} mm sous le sol fini</b>, sur toute la largeur de la baie.`,
+    `Hauteur menuiserie${k.mono?" + coffre":""} : <b>${k.Hsol??"……"} mm au-dessus du sol fini</b> (fabrication ${k.Hf??"……"} mm, seuil encastré compris${k.mono?`, coffre monobloc ${k.c} mm ${k.compris?"compris":"en plus"}`:""}).`,
+    `Redressage parfait de <b>${RESA_REDRESSAGE} mm minimum</b> autour du tableau, côté intérieur (appui du dormant${k.mono?" et du coffre":""}).`,
+    `Trait de niveau à <b>${RESA_NIVEAU} mm du sol fini</b> tracé avant la pose.`,
+    `Pose en <b>applique</b>${k.isol?` avec isolation de <b>${esc(k.isol)}${/\d/.test(k.isol)?" mm":""}</b>`:""}.`];
+  const T=Object.entries(RESA_COTES).map(([i,c])=>`<tr${i===String(k.isol)?' style="background:#fff3c4;font-weight:700"':""}><td>Isol. ${i}</td>${c.map(x=>`<td class="c">${x}</td>`).join("")}</tr>`).join("");
+  return `<div class="pg rs-pg"><div class="rs-top"><div><div class="rs-t">PLAN DE RÉSERVATION · ${md&&md.famille==="galandage"?"GALANDAGE":"BAIE COULISSANTE"}</div>
+      <div class="rs-st">${md?esc(md.nom)+" · ":""}Seuil alu encastré${k.mono?", coffre de volet roulant monobloc":""}, pose en applique · à compléter et signer avant les travaux de maçonnerie</div></div><img src="${LOGO}" class="rs-logo"></div>
+    <div class="rs-cols"><div><div class="rs-des">${dessinResaCS(d,o)}</div>
+      <div class="rs-h">3 · COTES SELON L'ISOLATION (MM)</div><table class="rs-g"><tr><th>Isolation</th><th>Cote A</th><th>Cote B</th><th>Cote C</th><th>Cote D</th><th>Cote E</th></tr>${T}</table></div>
+    <div><div class="rs-h">1 · CLIENT ET CHANTIER</div><table class="rs-cl">${ligne("Nom",d.client.nom)}${ligne("Adresse chantier",d.adresse_chantier)}${ligne("Téléphone",d.client.telephone)}${ligne("Repère",o.repere)}${ligne("N° de devis",d.devis_signe&&d.devis_signe.num||"")}</table>
+      <div class="rs-h">2 · COTES</div><div class="rs-cbs">${box("Largeur tableau","entre tapées",k.Lt)}${box("Hauteur tableau","depuis le sol fini",k.Htab)}${box("Menuiserie"+(k.mono?" + coffre":""),"au-dessus du sol fini",k.Hsol)}${box("Encastrement du seuil","sous le sol fini",SEUIL_ENC)}</div>
+      <ul class="rs-pts">${pts.map(x=>`<li>${x}</li>`).join("")}</ul>
+      <div class="rs-sig"><p>Le client s'engage à respecter ces dimensions et ces réservations. Fait en deux exemplaires, dont un remis au client.</p>
+        <div class="rs-ale">À <span></span> le <span></span></div>
+        <div class="rs-sb"><div><b>Signature du client</b><i>Précédée de la mention manuscrite « Bon pour accord »</i></div><div><b>Foissac Fermetures</b></div></div></div>
+    </div></div></div>`; }
+const resaCSDossier = d => (d.ouvertures||[]).filter(o=>!estVariante(o)&&resaCSActif(o));
+function pagesResaCS(d){ return resaCSDossier(d).map(o=>pageResaCS(d,o)).join(""); }
+async function pdfResaCS(d,o){ return await genererPDF(d, pageResaCS(d,o)); }
+async function voirPlanResaCS(o){ const d=S.dossier; let w=null;
+  try{ w=window.open("","_blank"); if(w) w.document.write('<p style="font:16px -apple-system,Arial;padding:24px">Préparation du plan de réservation…</p>'); }catch(e){ w=null; }
+  try{ const url=URL.createObjectURL(await pdfResaCS(d,o)); if(w&&!w.closed) w.location.href=url; else { const a=document.createElement("a"); a.href=url; a.download=nomPlanResaCS(d,o); document.body.appendChild(a); a.click(); a.remove(); } setTimeout(()=>URL.revokeObjectURL(url),120000); }
+  catch(e){ if(w&&!w.closed) w.close(); toast("Plan impossible : "+e.message); } }
+async function envoyerPlanResaCS(o){ const d=S.dossier, r=resaCS(o); toast("Préparation du plan…");
+  try{ const blob=await pdfResaCS(d,o), nom=nomPlanResaCS(d,o), file=new File([blob],nom,{type:"application/pdf"});
+    const objet=`Plan de réservation – ${o.repere||"baie coulissante"} – Foissac Fermetures`;
+    const corps=`Bonjour,\n\nVous trouverez ci-joint le plan de réservation de votre baie coulissante (${o.repere||"repère du devis"}) : seuil encastré${calcResaCS(d,o).mono?" et coffre de volet roulant monobloc":""}.\nMerci de nous le retourner signé, avec la mention « Bon pour accord », avant les travaux de maçonnerie.\n\nCordialement,\nFoissac Fermetures`;
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:objet, text:corps}); }
+    else { const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),120000);
+      location.href=`mailto:${encodeURIComponent(String(d.client.email||"").trim())}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(corps+"\n\n(Pièce jointe : "+nom+" – dans vos téléchargements)")}`; }
+    if(r.statut===PLAN_STATUTS[0]){ r.statut=PLAN_STATUTS[1]; r.le=new Date().toISOString().slice(0,10); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); toast("Plan marqué « Envoyé »"); } }
+  catch(e){ if(e&&e.name==="AbortError") return; toast("Envoi impossible : "+e.message); } }
+
 async function voirPlanResa(L){
   const d=S.dossier; let w=null;
   try{ w=window.open("","_blank"); if(w) w.document.write('<p style="font:16px -apple-system,Arial;padding:24px">Préparation du plan de réservation…</p>'); }catch(e){ w=null; }
@@ -8491,7 +8597,7 @@ function pagesPT(d){
     </div>`; });
   const ph=p.photos.filter(x=>x.img), head=t=>`<div class="ph"><img src="${LOGO}"><div class="tt">${esc(t)}</div><div>${esc(d.client.nom)}<br>${fmtDate(d.client.date_rdv)}</div></div>`;
   for(let i=0;i<ph.length;i+=4) h+=`<div class="pg">${head("Photos portail")}<div class="pphotos">${ph.slice(i,i+4).map((x,j)=>`<figure><img src="${x.img}"><figcaption><b>Photo ${i+j+1}</b>${x.txt?" – "+esc(x.txt):""}</figcaption></figure>`).join("")}</div></div>`;
-  return h+pagesResaPT(d);
+  return h+pagesResaPT(d, d.pt.elements.filter(e=>e.plan_resa));
 }
 
 /* ---------- Variante ---------- */
@@ -8651,7 +8757,7 @@ function boutonsVarLignes(){ const d=S.dossier, k=S.tab, a=LVAR[k]; if(S.view!==
       n.id=uid(); n.variante_de=l.id; n.var_lettre=lettre; const rb=String(l.repere||`Ligne ${i+1}`).trim(); n.repere=`${rb} – variante ${lettre}`; L.splice(i+1+fr.length,0,n); save();
       const y=scrollY; renderDossier(); scrollTo(0,y); toast(`Variante ${lettre} de « ${rb} » créée juste en dessous : change ce qui doit changer`); };
     b.insertAdjacentElement("beforebegin",v); }); }
-function construireImpression(d){ return marquerVariantesPDF(construireImpression1(d)); }
+function construireImpression(d){ return marquerVariantesPDF(construireImpression1(d))+(aSAV(d)?"":pagesResaCS(d)); }   // 04/12 : plans de réservation des coulissants à la fin
 function construireImpression1(d){
   const K=VPARTS.filter(k=>vpartListe(d,k)); if(aSAV(d)||!K.length) return construireImpression0(d);
   const sans=Object.assign({},d); K.forEach(k=>sans[k]=null); let h=construireImpression0(sans);
@@ -9002,7 +9108,7 @@ async function envoyerDossierDrive(d){
   // « clemence:envoye » : déjà envoyé à Clémence par le bouton de l'appli → le programme Google ne le recopie pas
   const f=await deposerDrive(base+".pdf", pdf, sous, `Métré Foissac – circuit:${circuit} – ${d.type_document||""}${d.clemence&&d.clemence.envoye?" – clemence:envoye":""}`);
   // plan de réservation du portail (20/11/2026) : aussi en PDF à part dans le dossier du client, prêt à imprimer / envoyer
-  if(typeof pagesResaPT==="function"){ const hr=pagesResaPT(d); if(hr){ try{ await deposerDrive(nomPlanResa(d), await genererPDF(d, hr), sous, "Plan de réservation portail – à faire signer « Bon pour accord »"); }catch(e){ console.warn("plan de réservation", e); } } }
+  if(typeof pagesResaPT==="function"){ const hr=pagesResaPT(d); if(hr){ try{ await deposerDrive(nomPlanResa(d), await genererPDF(d, hr), sous, "Plan de réservation – à faire signer « Bon pour accord »"); }catch(e){ console.warn("plan de réservation", e); } } }
   // photos : chaque nouvelle photo (ou photo annotée) est aussi rangée en JPG dans « NOM – date › Photos » (19/11 : sous-dossier ; jamais effacées du Drive)
   let ph=sous; try{ ph=await dossierDrive("Photos", sous);
     const vieilles=(await gdrive("https://www.googleapis.com/drive/v3/files?pageSize=200&fields=files(id)&q="+encodeURIComponent(`'${sous}' in parents and mimeType contains 'image/' and trashed=false`))).files||[];

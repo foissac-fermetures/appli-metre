@@ -872,8 +872,10 @@ function garderMesures(d, anciennes){
 }
 const cotesARecontroler=o=>o&&o.reprise&&!o.reprise.ok ? COTE_CLES(o).filter(k=>{ const m=k.match(/^cotes\.([LH])\.(\d)$/); if(m&&!coteUtile(o,+m[2],m[1])) return false; const v=String(valCle(o,k)??""); return k in o.reprise.champs ? v===o.reprise.champs[k] : v.trim()===""; }) : [];   // toutes les cotes (23/11)
 /* 26/11/2026 : volet roulant de la menuiserie détaillé ligne par ligne sur le PDF (pour les secrétaires qui tapent le devis) */
+const vrDejaDit = (a,b) => { const n=x=>String(x||"").toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûù]+/g," ").trim(), A=n(a), B=n(b), mm=x=>(x.match(/(\d{2,4}) mm/)||[])[1]||"";
+  if(!B) return false; if(A.includes(B)) return true; return /compris/.test(A)===/compris/.test(B) && mm(A)!=="" && mm(A)===mm(B); };
 function lignesVRPDF(d,o){ const l=vrLie(d,o); if(!l) return []; if(!l.avec_menuiserie) return [["Volet roulant","Oui"]];
-  const typ=String(l.avec_menuiserie).replace(/\s*\(([^)]*)\)\s*/," – $1").trim(), ch=l.coffre_hauteur&&!String(l.avec_menuiserie).includes(l.coffre_hauteur)?l.coffre_hauteur:"";
+  const typ=String(l.avec_menuiserie).replace(/\s*\(([^)]*)\)\s*/," – $1").trim(), ch=l.coffre_hauteur&&!vrDejaDit(l.avec_menuiserie,l.coffre_hauteur)?l.coffre_hauteur:"";   // 05/12 : plus de doublon « coffre compris dans la hauteur, 205 mm »
   const fil=[l.fil_coffre&&("sortie de fil "+String(l.fil_coffre).toLowerCase()), l.fil_droite&&"sortie de fil à droite", l.fil_gauche&&"sortie de fil à gauche"].filter(Boolean).join(", ");
   return [["Volet roulant",[typ,ch].filter(Boolean).join(" – ")],["Vendu avec la menuiserie","Oui"],["Coffre",l.coffre_peint?`PEINT À LA COULEUR (option) – ${l.couleur_coffre||""}`:(l.couleur_coffre||"")],["Coulisses",l.couleur_coulisses||""],["Tablier",l.couleur_tablier||""],
     ["Motorisation",[l.manoeuvre_menuis,fil].filter(Boolean).join(" – ")],["Option volet",l.option||""]]; }
@@ -3613,7 +3615,7 @@ function dessinMenuiserie(o, opt={}){
   if(vL!=null){ const y=H+20+exB; c+=line(X0,Y1+3,X0,y+6,0.7,COT)+line(X1,Y1+3,X1,y+6,0.7,COT)+cote(X0,y,X1,y,String(vL)); }
   if(vH!=null){ const x=X1+26; c+=line(X1+3,Y0,x+6,Y0,0.7,COT)+line(X1+3,Y1,x+6,Y1,0.7,COT)+cote(x,Y0,x,Y1,enc?`${vH} seuil compris`:ch!=null&&cCompris?`${vH} comp. compris`:String(vH));
     /* hauteur totale = hauteur de la menuiserie + épaisseur du coffre (règle de Nicolas) */
-    if(coffre && hC!=null){ const x2=X1+70; c+=line(X1+3,P,x2+6,P,0.7,COT)+line(x+8,Y1,x2+6,Y1,0.7,COT)+cote(x2,P,x2,Y1,String(vH+hC)); } }
+    if(coffre && hC!=null){ const x2=X1+70; c+=line(X1+3,P,x2+6,P,0.7,COT)+line(x+8,Y1,x2+6,Y1,0.7,COT)+cote(x2,P,x2,Y1,`${vH+hC} coffre compris`); } }
   /* seuil encastré : la menuiserie descend de SEUIL_ENC (50 mm depuis le 01/12) sous le sol fini ; deux hauteurs fléchées (compris / non compris) */
   if(enc){ const hE=Math.max(10, Math.round((Y1-Y0)*SEUIL_ENC/vH)), yS=Y1-hE, xR=X1+26+(coffre?88:44), xL=X0-26-(coffre||sbCote?44:0);
     c+=`<rect x="${X0-18}" y="${yS}" width="${X1-X0+36}" height="${hE+4}" fill="url(#hachSol)" opacity="0.55"/>`

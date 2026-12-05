@@ -301,6 +301,11 @@
         const r = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: { raw: b64url(raw), threadId: i.threadId || undefined } }) });
         return { draft: r };
       },
+      async attachment(i) {   // lecture seule : une pièce jointe d'un mail (pour l'ouvrir dans le CRM)
+        if (!hasRead()) { wantRead = true; banner(); const e = new Error("Autorise la lecture des mails avec le bouton bleu en haut, puis reclique."); e.code = "consent_required"; throw e; }
+        const r = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/" + encodeURIComponent(i.msgId) + "/attachments/" + encodeURIComponent(i.id));
+        return { data: (d => d + "===".slice((d.length + 3) % 4))(String(r.data || "").replace(/-/g, "+").replace(/_/g, "/")) };
+      },
       async forward_draft(i) {   // brouillon de transfert, avec les pièces jointes du mail d'origine
         if (!hasGmail()) { wantGmail = true; banner(); const e = new Error("Autorise Gmail avec le bouton bleu en haut de la page, puis reclique."); e.code = "consent_required"; throw e; }
         const atts = [];

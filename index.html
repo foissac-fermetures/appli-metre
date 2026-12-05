@@ -2895,7 +2895,7 @@ function renderDossier0(){
     $("#cTel").onclick=()=>{ const t=String(d.client.telephone||"").replace(/[^\d+]/g,""); if(t) location.href="tel:"+t; else toast("Pas de téléphone"); };
   }
   if(S.tab==="ouvertures"){
-    t.innerHTML=barreLogement(d)+`<div class="row" style="margin-bottom:12px"><span class="hint">Une fiche par ouverture (repère). Appuie sur une fiche pour la remplir.</span><span class="spacer"></span>${d.ouvertures.length>1?`<button class="btn" id="oSep">${S.sepMode?"✕ Annuler la séparation":"✂ Séparer en plusieurs devis"}</button><button class="btn" id="oTriN">Trier par niveau</button><button class="btn primary" id="oTri" title="Range les fiches dans l'ordre des N° poseur (1, 2, 3…) ; le PDF suit cet ordre">↕ Ranger par N° poseur</button>`:""}${d.ouvertures.length?`<button class="btn" id="oComme" title="Nouvelle ouverture avec les mêmes caractéristiques que la dernière ouverte">⧉ Comme la précédente</button>`:""}<button class="btn primary" id="oAdd">+ Ajouter une ouverture</button></div>
+    t.innerHTML=barreLogement(d)+`<div class="row" style="margin-bottom:12px"><span class="hint">Une fiche par ouverture (repère). Appuie sur une fiche pour la remplir.</span><span class="spacer"></span>${d.ouvertures.length>1?`<button class="btn mt-btn" title="Ex. toutes les poignées en inox">🪄 Modifier tout d'un coup</button>`:""}${d.ouvertures.length>1?`<button class="btn" id="oSep">${S.sepMode?"✕ Annuler la séparation":"✂ Séparer en plusieurs devis"}</button><button class="btn" id="oTriN">Trier par niveau</button><button class="btn primary" id="oTri" title="Range les fiches dans l'ordre des N° poseur (1, 2, 3…) ; le PDF suit cet ordre">↕ Ranger par N° poseur</button>`:""}${d.ouvertures.length?`<button class="btn" id="oComme" title="Nouvelle ouverture avec les mêmes caractéristiques que la dernière ouverte">⧉ Comme la précédente</button>`:""}<button class="btn primary" id="oAdd">+ Ajouter une ouverture</button></div>
     ${S.sepMode?`<div class="card" style="border:2px solid var(--red,#d3232f)"><b>Séparer en plusieurs devis</b> – coche les menuiseries qui doivent partir dans un autre devis (même client).
       <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn primary" id="oSepGo">Mettre la sélection (${(S.sepSel||new Set()).size}) dans un nouveau devis…</button><button class="btn" id="oSepLog">Un devis par logement (Gîte 1, Gîte 2…)</button></div></div>`:""}
     <div class="list">${d.ouvertures.map((o,i)=>{ const c=controleOuverture(o), f=calcFab(o);
@@ -3385,7 +3385,7 @@ function majControle(){
   el.innerHTML = !c.E.length&&!c.W.length ? `<span class="badge b-ok">Contrôle OK</span> <span class="hint">Aucune anomalie détectée sur cette ouverture.</span>`
    : `<div class="row"><b>Contrôle</b>${c.E.length?`<span class="badge b-err">${c.E.length} à corriger</span>`:""}${c.W.length?`<span class="badge b-warn">${c.W.length} conseillé(s)</span>`:""}
         <span class="hint" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${S.ctlOpen?"":esc([...c.E,...c.W][0])}</span>
-        ${S.ctlOpen?`<button class="btn small danger" id="ctlNext">Case suivante ›</button>`:""}<button class="btn small" id="ctlTog">${S.ctlOpen?"Réduire":"Détails"}</button></div>
+        ${S.ctlOpen?`<button class="btn small mt-btn" title="Ex. toutes les poignées en inox">🪄 Tout d'un coup</button><button class="btn small danger" id="ctlNext">Case suivante ›</button>`:""}<button class="btn small" id="ctlTog">${S.ctlOpen?"Réduire":"Détails"}</button></div>
       ${S.ctlOpen?`<ul>${c.E.map(x=>`<li class="err ctl-m" data-ctlcase="${esc(x)}">${esc(x)} <span class="ctl-fl">›</span></li>`).join("")}${c.W.map(x=>`<li class="warn ctl-m" data-ctlcase="${esc(x)}">${esc(x)} <span class="ctl-fl">›</span></li>`).join("")}</ul>`:""}`;
   $$("[data-ctlcase]",el).forEach(li=>li.onclick=()=>{ const e=caseDuMessage(li.dataset.ctlcase); if(e) flasher(e); else toast("Pas de case précise pour ce message"); });
   $$("#repOkRow").forEach(x=>x.remove());
@@ -7717,6 +7717,76 @@ const SAV_PAIE = ["Gratuit (garantie)","Facturable au client","Assurance (bris d
 const savAssurance = s => [s.garantie&&s.garantie.paie, ...(s.desordres||[]).map(x=>x.paie)].some(p=>/Assurance/.test(p||""));
 function savVitInit(x){ if(x.produit!=="Vitrage" || x.vit || typeof nouvelleLigneVIT!=="function") return; x.vit=Object.assign(nouvelleLigneVIT(),{cas:"Remplacement dans une menuiserie existante", meth:"feuillure", etat:"Cassé / fêlé", repere:x.piece||""}); }
 const aSAV = d => !!d.sav;
+/* ---------- 05/12/2026 (Nicolas) : 🪄 MODIFIER TOUT D'UN COUP ----------
+   Une phrase (« toutes les poignées en inox », « couleur extérieure en RAL 7016 sauf la porte d'entrée ») OU champ → valeur ;
+   l'appli propose, menuiserie par menuiserie (cases à cocher, toutes cochées), la valeur la plus proche DANS LA LISTE de chaque gamme ; ↶ annule. */
+const MT_CHAMPS = [
+  {id:"poignee", lib:"Poignée", mots:/poign|b[ée]quille/i, cle:o=>FRN(o.gamme).poignees?"poignee_modele":"poignee", liste:o=>FRN(o.gamme).poignees?listePoignees(o,FRN(o.gamme).poignees):listePoignees(o,CAT.poignee)},
+  {id:"fermeture", lib:"Fermeture / serrure", mots:/fermeture|serrure|cr[ée]mone/i, cle:()=>"fermeture", liste:o=>FRN(o.gamme).fermeture||[]},
+  {id:"couleur_int", lib:"Couleur intérieure", mots:/couleur.{0,12}int[ée]rieur|int[ée]rieur/i, cle:()=>"couleur_int", liste:o=>groupesCouleur(o.gamme,"int")},
+  {id:"couleur_ext", lib:"Couleur extérieure", mots:/couleur.{0,12}ext[ée]rieur|ext[ée]rieur/i, cle:()=>"couleur_ext", liste:o=>groupesCouleur(o.gamme,"ext")},
+  {id:"vitrage", lib:"Vitrage", mots:/vitrage/i, cle:()=>"vitrage", liste:o=>listeVitrages(o.gamme)},
+  {id:"intercalaire", lib:"Intercalaire", mots:/intercalaire/i, cle:()=>"intercalaire", liste:o=>FRN(o.gamme).intercalaires||[]},
+  {id:"dormant_aile", lib:"Dormant / aile", mots:/dormant|\bailes?\b/i, cle:()=>"dormant_aile", liste:o=>listeDormants(o)},
+  {id:"gv", lib:"Grille de ventilation", mots:/grille|ventil|mortaise/i, cle:()=>"gv", liste:o=>listeGV(o.gamme)},
+  {id:"vr_man", lib:"Manœuvre des volets roulants", vr:1, mots:/man(œ|oe)uvre|motoris|moteur|radio|filaire|solaire|manivelle/i, cle:()=>"manoeuvre_menuis", liste:(o,l)=>l.avec_menuiserie?(listeManoeuvreVR(o?o.gamme:"")||[]):[]},
+  {id:"vr_tablier", lib:"Couleur du tablier (volets)", vr:1, mots:/tablier/i, cle:()=>"couleur_tablier", liste:()=>CAT.vr.couleurs},
+  {id:"vr_coffre", lib:"Couleur du coffre (volets)", vr:1, mots:/coffre/i, cle:()=>"couleur_coffre", liste:()=>CAT.vr.couleurs},
+  {id:"vr_coulisses", lib:"Couleur des coulisses (volets)", vr:1, mots:/coulisse/i, cle:()=>"couleur_coulisses", liste:()=>CAT.vr.couleurs}];
+const mtPlat = L => (L||[]).flatMap(x=>typeof x==="string"?[x]:Array.isArray(x)?[x[0]]:(x&&x.items)||[]);
+const mtNorm = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[²]/g,"2").replace(/[^a-z0-9/.,+]+/g," ").trim();
+function mtMeilleure(liste, voulu){ const L=mtPlat(liste); if(!voulu) return null; const ex=L.find(x=>x===voulu); if(ex) return ex;
+  const v=mtNorm(voulu), m=v.split(" ").filter(w=>w.length>1||/\d/.test(w)); if(!m.length) return null;
+  const ok=L.filter(x=>{ const n=" "+mtNorm(x)+" "; return m.every(w=>n.includes(w)); }); if(!ok.length) return null;
+  return ok.sort((a,b)=>(mtNorm(a)===v?-1:0)-(mtNorm(b)===v?-1:0)||a.length-b.length)[0]; }
+/* cibles : une par menuiserie (ou par volet roulant pour les champs vr) */
+function mtCibles(d, ch){ if(!ch.vr) return d.ouvertures.filter(o=>!estVariante(o)).map(o=>({o, obj:o, nom:o.repere||"Sans repère", cle:ch.cle(o), liste:ch.liste(o)}));
+  return (d.vr&&d.vr.lignes||[]).map(l=>{ const o=d.ouvertures.find(x=>vrLie(d,x)===l)||null; return {o, obj:l, nom:"Volet "+(l.repere||"sans repère"), cle:ch.cle(o), liste:ch.liste(o,l)}; }).filter(c=>mtPlat(c.liste).length); }
+/* lecture d'une phrase : champ(s), valeur, exceptions (« sauf … ») */
+function mtLirePhrase(txt){ let t=String(txt||"").trim(), sauf=[]; const ms=t.match(/\b(sauf|sans|except[ée]?|à part)\b(.*)$/i); if(ms){ sauf=ms[2].split(/,| et /).map(x=>x.replace(/\b(l[ae]s?|l'|la|le|les|du|de|des)\b/gi," ").trim()).filter(Boolean); t=t.slice(0,ms.index); }
+  let champs=MT_CHAMPS.filter(c=>c.mots.test(t));
+  if(champs.some(c=>c.id==="couleur_int"||c.id==="couleur_ext")) champs=champs.filter(c=>!/^vr_/.test(c.id)||c.mots.test(t.replace(/couleur/gi,"")));
+  if(!champs.length && /couleur/i.test(t)) champs=MT_CHAMPS.filter(c=>c.id==="couleur_int"||c.id==="couleur_ext");
+  if(champs.some(c=>c.id==="poignee")) champs=champs.filter(c=>c.id==="poignee");   // « poignées en couleur inox » = la poignée seulement
+  let v=t; const en=[...t.matchAll(/\s(en|:|=|→|par|avec)\s/gi)].pop(); if(en) v=t.slice(en.index+en[0].length);
+  else champs.forEach(c=>{ v=v.replace(c.mots,""); });
+  v=v.replace(/\b(mets?|mettre|moi|change[rz]?|passe[rz]?|toutes?|tous|les?|la|l'|des?|du|couleurs?|poign[ée]es?|partout|menuiseries?|fen[eê]tres?|volets?)\b/gi," ").replace(/\s+/g," ").trim();
+  return {champs, valeur:v, sauf}; }
+function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
+  const m=document.createElement("div"); m.className="modal open"; m.id="mMT";
+  m.innerHTML=`<div class="box" style="max-width:760px"><h2 style="text-transform:none;letter-spacing:0;font-size:20px">🪄 Modifier tout d'un coup</h2>
+    <label class="f">Écrivez ou dictez la consigne<input id="mtPh" placeholder="Ex. toutes les poignées en inox · couleur extérieure en RAL 7016 sauf la porte d'entrée"></label>
+    <div class="row" style="gap:8px;margin:6px 0 12px"><button class="btn primary" id="mtLire">Comprendre</button><span class="hint">ou choisissez :</span></div>
+    <div class="grid g3"><label class="f">Champ<select id="mtCh"><option value="">—</option>${MT_CHAMPS.map(c=>`<option value="${c.id}">${esc(c.lib)}</option>`).join("")}</select></label>
+      <label class="f" style="grid-column:span 2">Nouvelle valeur<input id="mtVal" list="mtDL" placeholder="Tapez quelques mots (ex. inox, 7016, 44²/16/4)"></label><datalist id="mtDL"></datalist></div>
+    <div id="mtPrev" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:16px;gap:8px"><span class="hint">↶ annule après coup</span><span class="spacer"></span><button class="btn" id="mtNon">Fermer</button><button class="btn primary" id="mtOui" disabled>Appliquer</button></div></div>`;
+  document.body.appendChild(m); const fin=()=>m.remove(); m.querySelector("#mtNon").onclick=fin;
+  let plan=[];
+  const apercu=(champs,valeur,sauf=[])=>{ plan=[]; const z=m.querySelector("#mtPrev");
+    if(!champs.length){ z.innerHTML=`<p class="hint" style="color:var(--err)">Je n'ai pas compris quel champ changer. Choisissez-le dans la liste.</p>`; m.querySelector("#mtOui").disabled=true; return; }
+    if(!valeur){ z.innerHTML=`<p class="hint" style="color:var(--err)">Il manque la nouvelle valeur.</p>`; m.querySelector("#mtOui").disabled=true; return; }
+    const sn=sauf.map(mtNorm);
+    champs.forEach(ch=>mtCibles(d,ch).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av=c.obj[c.cle]||"", exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s));
+      plan.push({ch,c,nv,av,coche:!!nv&&nv!==av&&!exclu,exclu}); }));
+    z.innerHTML=plan.length?`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
+        <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td>
+        <td>${esc(p.av||"—")}</td><td>${!p.nv?`<span style="color:var(--err)">pas dans la liste de cette gamme</span>`:p.nv===p.av?"déjà bon":`<b>${esc(p.nv)}</b>${p.exclu?" <small>(exclu par « sauf »)</small>":""}`}</td></tr>`).join("")}</table>`
+      :`<p class="hint">Rien à modifier pour ce champ dans ce métré.</p>`;
+    const maj=()=>{ const n=plan.filter(p=>p.coche).length, b=m.querySelector("#mtOui"); b.disabled=!n; b.textContent=`Appliquer (${n})`; };
+    $$("[data-mti]",z).forEach(cb=>cb.onchange=()=>{ plan[+cb.dataset.mti].coche=cb.checked; maj(); }); maj(); };
+  const parChamp=()=>{ const ch=MT_CHAMPS.find(c=>c.id===m.querySelector("#mtCh").value); const dl=m.querySelector("#mtDL");
+    dl.innerHTML=ch?[...new Set(mtCibles(d,ch).flatMap(c=>mtPlat(c.liste)))].map(x=>`<option value="${esc(x)}">`).join(""):"";
+    if(ch && m.querySelector("#mtVal").value.trim()) apercu([ch], m.querySelector("#mtVal").value.trim()); };
+  m.querySelector("#mtCh").onchange=parChamp; m.querySelector("#mtVal").onchange=parChamp; m.querySelector("#mtVal").onkeyup=e=>{ if(e.key==="Enter") parChamp(); };
+  const lire=()=>{ const r=mtLirePhrase(m.querySelector("#mtPh").value); if(r.champs.length===1){ m.querySelector("#mtCh").value=r.champs[0].id; m.querySelector("#mtVal").value=r.valeur; parChamp(); } apercu(r.champs,r.valeur,r.sauf); };
+  m.querySelector("#mtLire").onclick=lire; m.querySelector("#mtPh").onkeyup=e=>{ if(e.key==="Enter") lire(); };
+  m.querySelector("#mtOui").onclick=()=>{ const P=plan.filter(p=>p.coche); P.forEach(p=>{ p.c.obj[p.c.cle]=p.nv; }); if(!P.length) return;
+    try{ d.ouvertures.forEach(o=>{ const l=vrLie(d,o); if(l&&P.some(p=>p.c.obj===o&&/^couleur_/.test(p.c.cle))){ const cm=couleurVRDepuis(o); VR_COUL.forEach(([c])=>{ const v2=couleurVRAuto(l,c,cm); if(!l[c]||l[c]===l["_auto_"+c]){ l[c]=v2; l["_auto_"+c]=v2; } }); } }); }catch(e){}
+    save(); fin(); const y=scrollY; if(S.view==="ouverture"&&S.ouv) renderOuverture(); else renderDossier(); scrollTo(0,y); toast(`${P.length} modification(s) faite(s) – ↶ pour annuler`); };
+  setTimeout(()=>m.querySelector("#mtPh").focus(),60); }
+
+document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest(".mt-btn"); if(!b) return; ev.preventDefault(); ouvrirModifierTout(); });
 /* ---------- 04/12/2026 (Nicolas, RDV SCI La Pomme) : ✅ FIN DE CHANTIER – tâches restantes pour les poseurs ----------
    d.fc = {le, presents, notes, taches:[{id, lieu, quoi, qui, prevoir, urgent, fait, photos:[{id,img,txt}]}]}
    Onglet « fc » (type de RDV « ✅ Fin de chantier » ou « + Ajouter… ») ; PDF « Récap fin de chantier » à part, partagé aux poseurs (iPad : Mail, WhatsApp…). */

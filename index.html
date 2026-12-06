@@ -2001,8 +2001,21 @@ const planTitre = (o,d) => `${(planNature(o)||"Création / modification d'ouvert
 const creationOuv = o => !!o && num((o.fab_force||{}).L)!=null && num((o.fab_force||{}).H)!=null && !["L","H"].some(k=>((o.cotes||{})[k]||[]).some(x=>String(x??"").trim()!==""));
 const planAFournir = o => creationOuv(o) && !(o.plan_resa && o.plan_resa.sans);
 const plansDossier = d => (d.ouvertures||[]).filter(o=>!estVariante(o) && planAFournir(o));
-document.addEventListener("change", ev=>{ const k=ev.target&&ev.target.dataset&&ev.target.dataset.k||""; if(S.view!=="ouverture"||!S.ouv) return; if(k==="plan_resa.nature"){ setTimeout(()=>{ const y=scrollY; renderOuverture(); scrollTo(0,y); },50); return; } if(!/^(fab_force|cotes)\./.test(k)) return;
+document.addEventListener("change", ev=>{ const k=ev.target&&ev.target.dataset&&ev.target.dataset.k||""; if(S.view!=="ouverture"||!S.ouv) return; if(k==="plan_resa.nature"||k==="plan_resa.sans"){ setTimeout(()=>{ const y=scrollY; renderOuverture(); scrollTo(0,y); },50); return; } if(!/^(fab_force|cotes)\./.test(k)) return;
   setTimeout(()=>{ const cr=creationOuv(S.ouv); if(cr===!!S.ouv._crea_aff) return; S.ouv._crea_aff=cr; try{ reglesPose(S.ouv); }catch(_){} save(); const y=scrollY; renderOuverture(); scrollTo(0,y); },50); });
+/* 06/12/2026 (Nicolas) : UN SEUL bloc « Plan de réservation » : création / modification d'ouverture, pour qui, suivi,
+   et en bas le plan automatique (coulissant seuil encastré / embrasure). */
+function blocResa(o){ const crea=creationOuv(o), auto=resaCSPossible(o); o._crea_aff=crea;
+  if(!crea && !auto && !(o.plan_resa&&(o.plan_resa.nature||o.plan_resa.ouvert))) return `<div class="row" style="margin:8px 0"><button class="btn small" data-resaouvrir="1">📐 Plan de réservation…</button></div>`;
+  const p=o.plan_resa||(o.plan_resa={pour:[],statut:PLAN_STATUTS[0],le:"",sans:false});
+  if(auto){ const r=resaCS(o); if(r){ r.statut=p.statut; r.le=p.le; } }
+  return `<div class="card" id="blocResa" style="border:2px solid #e07b00;background:#fff6e8"><h2 style="margin-bottom:6px">📐 Plan de réservation${planNature(o)?` – ${esc(planNature(o).toLowerCase())}`:""} <span style="font-weight:400;text-transform:none">(plan préparé par ${esc(planPar())})</span></h2>
+    ${crea?`<p class="hint" style="margin-top:0">Seule la cote de fabrication est saisie : « Pas de dépose » est coché d'office et un plan de réservation est à fournir.</p>`:""}
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px">${F.sel("plan_resa.nature","C'est une…",PLAN_NATURES,p.nature||"")}<div><div class="hint" style="margin-bottom:4px">Plan pour :</div>${F.multi("plan_resa.pour",PLAN_POUR,p.pour||[])}</div></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:end">${F.sel("plan_resa.statut","Suivi du plan",PLAN_STATUTS,p.statut)}${F.date("plan_resa.le","Envoyé / signé le",p.le)}
+      <div class="checks">${F.chk("plan_resa.sans","Pas de plan à faire pour celle-ci",p.sans)}</div></div>
+    ${auto&&!p.sans?carteResaCS(o):""}</div>`; }
+document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("[data-resaouvrir]"); if(!b||!S.ouv) return; const o=S.ouv; o.plan_resa=o.plan_resa||{pour:[],statut:PLAN_STATUTS[0],le:"",sans:false}; o.plan_resa.ouvert=true; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
 function cartePlanResa(o){ o._crea_aff=creationOuv(o); if(!o._crea_aff) return ""; const p=o.plan_resa||(o.plan_resa={pour:[],statut:PLAN_STATUTS[0],le:"",sans:false});
   return `<div class="card" style="border:2px solid #e07b00;background:#fff6e8"><h2 style="margin-bottom:6px">🧱 ${esc(planNature(o)||"Création / modification d'ouverture")} <span style="font-weight:400;text-transform:none">(plan préparé par ${esc(planPar())})</span></h2>
     <p class="hint" style="margin-top:0">Seule la cote de fabrication est saisie : « Pas de dépose » est coché d'office et un <b>plan de réservation</b> est à fournir.</p>
@@ -2037,7 +2050,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   if(autreRef && !tabImp0) W.push("Devis : cotes prises sur le cadre existant / l'embrasure – tableau à relever au métré définitif");
   else if(tabImp && (tL==null||tH==null)) W.push("Cotes tableau pas prises (accès impossible) : à relever au métré définitif");
   if(typeof resaCSActif==="function" && resaCSActif(o)){ const r=o.resa_cs, k=calcResaCS(S.dossier||{vr:{lignes:[]}},o);
-    if(!/Envoy|Sign/.test(r.statut||"")) W.push("Plan de réservation (seuil encastré) à envoyer au client – bouton « ✉ Envoyer au client »");
+    if(!/Envoy|Sign/.test((o.plan_resa&&o.plan_resa.statut)||r.statut||"") && !(o.plan_resa&&o.plan_resa.sans)) W.push("Plan de réservation à envoyer au client – bouton « ✉ Envoyer au client »");
     if(!r.isol) W.push("Plan de réservation : choisir l'épaisseur d'isolation (cotes A à E)");
     if(!resaEmb(o) && (k.Lt==null||k.Htab==null)) W.push("Plan de réservation : cotes tableau à réserver manquantes"); }
   else if(creationOuv(o)){ if(planAFournir(o) && !planNature(o)) W.push("Plan de réservation : préciser création ou modification d'ouverture"); if(planAFournir(o) && !/Envoy|Sign/.test((o.plan_resa||{}).statut||"")) W.push(`${planNature(o)||"Création / modification d'ouverture"} : plan de réservation à fournir (préparé par ${planPar(d)})${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`); if(planAFournir(o) && !((o.plan_resa||{}).pour||[]).length) W.push((planNature(o)||"Création d'ouverture")+" : pour qui est le plan de réservation (client, maçon, architecte) ?"); }
@@ -3136,7 +3149,7 @@ function renderOuverture(){
       ${F.sel("elarg.gauche","À gauche",listeElarg(o.gamme),(o.elarg||{}).gauche)}${F.sel("elarg.haut","En haut",listeElarg(o.gamme),(o.elarg||{}).haut)}${F.sel("elarg.droite","À droite",listeElarg(o.gamme),(o.elarg||{}).droite)}
     </div></div>`:""}</div>
 
-  ${cartePlanResa(o)}
+  ${blocResa(o)}
   ${carteEnsemble(o)}
   <div class="card"><h2><span class="num">4</span>Ouvrants</h2><div class="grid g4">
     <label class="f">Répartition vantaux (G · M · D)<div class="vantaux">${["G","M","D"].map(k=>`<select data-k="vantaux.${k}">${opts(sansOB(o)?CAT.vantail.filter(x=>!/OB/.test(x)):CAT.vantail,o.vantaux[k],k)}</select>`).join("")}</div></label>
@@ -3158,7 +3171,7 @@ function renderOuverture(){
   <div class="card${estFixe(o)?" q-fixe":""}"><h2><span class="num">7</span>Quincaillerie, seuil et appui <small style="font-weight:400;text-transform:none">– poignées, serrures, seuil ou appui bas</small></h2><div class="grid g4">
     ${FRN(o.gamme).poignees?F.sel("poignee_modele",`Poignée ${esc(FRN(o.gamme).fournisseur||"")}`,listePoignees(o,FRN(o.gamme).poignees),o.poignee_modele):F.sel("poignee","Poignée (position / type)",listePoignees(o,CAT.poignee),o.poignee)}${FRN(o.gamme).fermeture?F.sel("fermeture","Fermeture / serrure",FRN(o.gamme).fermeture,o.fermeture):""}
     ${FRN(o.gamme).seuils?F.sel("seuil_type","Seuil (fournisseur)",FRN(o.gamme).seuils,o.seuil_type):""}${(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux)&&porteEntree(o)?F.sel("modele_porte","Modèle / panneau de porte",(L=>typeof L[0]==="string"?[PORTE_ATTENTE,...L]:[{groupe:"Pas encore choisi",items:[PORTE_ATTENTE]},...L])(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux),o.modele_porte):""}${FRN(o.gamme).sens_porte&&(modeleDe(o)?.famille==="porte")?F.sel("sens_porte","Sens d'ouverture (vue extérieure)",FRN(o.gamme).sens_porte,o.sens_porte):""}
-  </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre",`Seuil encastré ${SEUIL_ENC/10} cm (hauteur de fabrication + ${SEUIL_ENC} mm)`,o.seuil_encastre):""}</div>${resaCSPossible(o)?carteResaCS(o):""}
+  </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre",`Seuil encastré ${SEUIL_ENC/10} cm (hauteur de fabrication + ${SEUIL_ENC} mm)`,o.seuil_encastre):""}</div>${resaCSPossible(o)?`<p class="hint" style="margin:6px 0 0">📐 Plan de réservation : voir le bloc « Plan de réservation » plus haut.</p>`:""}
   ${seuilSansAppui(o)&&!o.appui_bas?`<div class="hint" style="margin-top:8px">Seuil choisi : pas d'appui bas ni d'allège à remplir.</div>`:`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2">${F.sel("appui_bas","Profil : appui bas"+(peutDormantPeri(o)?" (ou dormant en périphérique)":""),(()=>{ const la=listeAppuis(o.gamme); return o.appui_bas&&!dansListe(la,o.appui_bas)?[...la,{groupe:"Ancienne valeur",items:[o.appui_bas]}]:la; })(),o.appui_bas)}</div></div>`}
   <div class="grid g4" style="margin-top:12px">${F.sel("comp.type","Compensateur sous la menuiserie",COMP_TYPES,o.comp.type)}
     ${o.comp.type?F.numb("comp.h","Hauteur du compensateur (mm)",o.comp.h)+`<div style="grid-column:span 2">${F.sel("comp.compris","Dans la hauteur de fabrication ?",COMP_COMPRIS,o.comp.compris)}</div>`:`<div class="hint" style="grid-column:span 3;align-self:end">Regingot, ou sous une porte pour laisser la place au carrelage.</div>`}</div>
@@ -8769,14 +8782,14 @@ function calcResaCS(d,o){ const r=resaCS(o)||{}, f=calcFab(o), v=vrLie(d,o), mon
     Lt:num(r.L)??num(coteTab(o,"L")), Htab:num(r.H)??num(coteTab(o,"H")), isol:r.isol, cotes:RESA_COTES[r.isol]||null, v }; }
 function carteResaCS(o){ const r=resaCS(o); if(!r) return ""; const d=S.dossier, k=calcResaCS(d,o);
   if(resaEmb(o)){ const e=calcResaEmb(d,o);
-    return `<div class="card" style="margin-top:12px;border:1.5px solid #c9d3ea;background:#f7f9fe"><div class="checks">${F.chk("resa_cs.actif",`📐 Faire le plan de réservation (pose en embrasure, ${e.type==="seuil"?"seuil encastré":"sur allège"})`,r.actif)}</div>
-    ${r.actif?`<div class="grid g4" style="margin-top:10px">${F.sel("resa_cs.isol","Isolation (doublage) en mm",["100","120","140","160","180"],r.isol)}${F.sel("resa_cs.statut","Suivi du plan",PLAN_STATUTS,r.statut)}</div>
+    return `<div class="resa-auto" style="margin-top:12px;padding-top:12px;border-top:1.5px dashed #e0b070"><div class="checks">${F.chk("resa_cs.actif",`📐 Faire le plan de réservation (pose en embrasure, ${e.type==="seuil"?"seuil encastré":"sur allège"})`,r.actif)}</div>
+    ${r.actif?`<div class="grid g4" style="margin-top:10px">${F.sel("resa_cs.isol","Isolation (doublage) en mm",["100","120","140","160","180"],r.isol)}</div>
       <p class="hint" style="margin:6px 0">Modèle validé (plans LAPORTE). Tableau fini <b>${e.tab_l??"?"} × ${e.tab_h??"?"}</b> · réservation <b>${e.res_l??"?"} × ${e.res_h!=null?e.res_h+RESA_JEU:"?"}</b> (fab ${e.L??"?"} × ${e.H??"?"}${e.fabTab?" <b style='color:var(--warn)'>= cotes relevées, fabrication pas encore calculée</b>":""}${e.coffre?` + coffre ${e.coffre}`:""} + ${RESA_JEU} de jeu)${e.sortie?` · arrivée électrique côté ${e.sortie}`:""}${!e.coffre?" · <b style='color:var(--warn)'>pas de volet monobloc lié</b>":""}.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="resaVoir">👁 Voir / imprimer le plan</button><button class="btn small primary" id="resaEnv">✉ Envoyer au client</button>${F.date("resa_cs.le","Envoyé / signé le",r.le)}</div>`:""}</div>`; }
-  return `<div class="card" style="margin-top:12px;border:1.5px solid #c9d3ea;background:#f7f9fe"><div class="checks">${F.chk("resa_cs.actif","📐 Faire le plan de réservation (seuil encastré + coffre monobloc)",r.actif)}</div>
-    ${r.actif?`<div class="grid g4" style="margin-top:10px">${F.sel("resa_cs.isol","Isolation (doublage) en mm",RESA_ISOL,r.isol)}${F.numb("resa_cs.L","Largeur tableau à réserver (mm)",r.L)}${F.numb("resa_cs.H","Hauteur tableau à réserver (mm)",r.H)}${F.sel("resa_cs.statut","Suivi du plan",PLAN_STATUTS,r.statut)}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="resaVoir">👁 Voir / imprimer le plan</button><button class="btn small primary" id="resaEnv">✉ Envoyer au client</button></div>`:""}</div>`; }
+  return `<div class="resa-auto" style="margin-top:12px;padding-top:12px;border-top:1.5px dashed #e0b070"><div class="checks">${F.chk("resa_cs.actif","📐 Faire le plan de réservation (seuil encastré + coffre monobloc)",r.actif)}</div>
+    ${r.actif?`<div class="grid g4" style="margin-top:10px">${F.sel("resa_cs.isol","Isolation (doublage) en mm",RESA_ISOL,r.isol)}${F.numb("resa_cs.L","Largeur tableau à réserver (mm)",r.L)}${F.numb("resa_cs.H","Hauteur tableau à réserver (mm)",r.H)}</div>
       <p class="hint" style="margin:6px 0">Tableau vide = repris du métré${k.Lt!=null||k.Htab!=null?` (${k.Lt??"?"} × ${k.Htab??"?"})`:""}. Menuiserie ${k.Lf??"?"} × ${k.Hf??"?"} (seuil encastré compris) · ${k.mono?`coffre monobloc ${k.c} mm ${k.compris?"compris dans la hauteur":"en plus"}`:"<b style='color:var(--warn)'>pas de volet monobloc lié à cette menuiserie</b>"} · hauteur au-dessus du sol fini : <b>${k.Hsol??"?"} mm</b>.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="resaVoir">👁 Voir / imprimer le plan</button><button class="btn small primary" id="resaEnv">✉ Envoyer au client</button>${F.date("resa_cs.le","Envoyé / signé le",r.le)}</div>`:""}</div>`; }
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="resaVoir">👁 Voir / imprimer le plan</button><button class="btn small primary" id="resaEnv">✉ Envoyer au client</button></div>`:""}</div>`; }
 const nomPlanResaCS = (d,o) => `${(d.client.nom||"SANS NOM").trim().toUpperCase().replace(/[\\/:*?"<>|]+/g," ")} Plan de réservation ${String(o.repere||"coulissant").replace(/[\\/:*?"<>|]+/g," ")}.pdf`;
 function dessinResaCS(d,o){ const k=calcResaCS(d,o), f=v=>Math.round(v*10)/10, W=640, VH=430;
   const fl=(x1,y1,x2,y2,c="#222")=>`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${c}" stroke-width="1.2" marker-start="url(#rcFl)" marker-end="url(#rcFl)"/>`;
@@ -8854,7 +8867,7 @@ async function envoyerPlanResaCS(o){ const d=S.dossier, r=resaCS(o); toast("Pré
     if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:objet, text:corps}); }
     else { const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),120000);
       location.href=`mailto:${encodeURIComponent(String(d.client.email||"").trim())}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(corps+"\n\n(Pièce jointe : "+nom+" – dans vos téléchargements)")}`; }
-    if(r.statut===PLAN_STATUTS[0]){ r.statut=PLAN_STATUTS[1]; r.le=new Date().toISOString().slice(0,10); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); toast("Plan marqué « Envoyé »"); } }
+    if(r.statut===PLAN_STATUTS[0]){ r.statut=PLAN_STATUTS[1]; r.le=new Date().toISOString().slice(0,10); o.plan_resa=o.plan_resa||{pour:[],sans:false}; o.plan_resa.statut=r.statut; o.plan_resa.le=r.le; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); toast("Plan marqué « Envoyé »"); } }
   catch(e){ if(e&&e.name==="AbortError") return; toast("Envoi impossible : "+e.message); } }
 
 async function voirPlanResa(L){

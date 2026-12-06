@@ -36,6 +36,8 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 
 - Connexion Google par redirection (19/11/2026) : `gParRedirection()` (iPad + `navigator.bluetooth` = Bluefy) → `gPartirChezGoogle()` part sur accounts.google.com et revient sur `https://foissac-fermetures.github.io/appli-metre/#access_token=…` (adresse déclarée dans le client OAuth Google Cloud). La petite fenêtre Google reste blanche dans Bluefy : ne pas supprimer.
 
+- E-mail du client (06/12/2026) : `crm/import.js` (dernier bloc) écrit `localStorage["crm-mails"]` = { nom du client : e-mail } ; le métré (`mailAuto`) remplit la case E-mail vide avec, sinon le classeur CRM ou le devis signé. À conserver.
+
 ## Revue des logiciels du 01/12/2026 (à conserver)
 
 - Métré (`index.html`) : `ongletDOuverture(d)` / `retenirOnglet(d,t)` (localStorage `onglet_par_metre`) – un métré s'ouvre sur le dernier onglet utilisé, sinon `premierOnglet(d)` quand le client est rempli (M4) ; bandeau `#hBluefy` sur l'iPad hors Bluefy (M5, masquable pour la journée : `bluefy_masque`) ; `etatSyncLe()` / `majSyncLe()` « ✓ À jour il y a N min », bandeau `#hPasCo` retiré dès que la connexion revient (M6) ; `supprimerMetres()` = une seule question, le dossier Drive part à la corbeille sans 2e fenêtre, ↶ remet tout (M7).

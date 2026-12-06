@@ -2804,7 +2804,24 @@ function mailAuto(d){ if(!d||!d.client||String(d.client.email||"").trim()) retur
   if(!m) try{ const C=(JSON.parse(localStorage.getItem("crm_clients")||"null")||{}).clients||[]; const c=C.find(c=>ok(c.mail)&&pareil(normNomCRM(c.nom))); if(c) m=c.mail; }catch(e){}
   if(!m && d.devis_signe) try{ m=(JSON.stringify(d.devis_signe).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]).find(ok)||""; }catch(e){}
   if(m){ d.client.email=m; d.client._email_auto=true; save(); } }
-function renderDossier(){ document.body.classList.remove("ctl-rouge"); try{ mailDepuisLienCRM(); }catch(e){} try{ mailAuto(S.dossier); }catch(e){} renderDossier0.apply(this, arguments); try{ ajouterCartePlans(); }catch(e){ console.warn("plans", e); } try{ barreVariantes(); }catch(e){ console.warn("variantes", e); } try{ boutonsVarLignes(); }catch(e){ console.warn("variantes lignes", e); } }
+/* 06/12/2026 (Nicolas, cas Camille Laporte) : l'e-mail n'est souvent QUE dans Gmail (le client a écrit) → recherche dans Gmail
+   (droit gmail.readonly) : messages qui citent le nom du client, expéditeur hors Foissac dont le nom ou l'adresse contient le nom. */
+const MAIL_EXCLUS = /foissac|no-?reply|ne-pas-repondre|notification|mailer-daemon|newsletter|info@|contact@|bonjour@|service|support|facture|invoice/i;
+async function chercherMailGmail(d, manuel){ if(!d||!d.client) return ""; const mots=normNomCRM(d.client.nom).toLowerCase().split(" ").filter(w=>w.length>=3&&!/^(sci|sarl|eurl|sas|les|et|ou|famille|madame|monsieur)$/.test(w));
+  if(!mots.length) return ""; const jeton=manuel?await demanderJeton():(jetonValide()?G_JETON:null); if(!jeton) return "";
+  const G=u=>fetch("https://gmail.googleapis.com/gmail/v1/users/me/"+u,{headers:{Authorization:"Bearer "+jeton}}).then(r=>{ if(!r.ok) throw new Error("Gmail "+r.status); return r.json(); });
+  const L=await G("messages?maxResults=15&q="+encodeURIComponent(`${mots.join(" ")} -from:foissacfermetures.fr`)); const score={};
+  for(const m of (L.messages||[]).slice(0,15)){ try{ const x=await G(`messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Reply-To`);
+      (x.payload&&x.payload.headers||[]).forEach(h=>{ const a=(String(h.value).match(/<([^>]+)>/)||[])[1]||(String(h.value).match(/[^\s<>"]+@[^\s<>"]+/)||[])[0]; if(!a||MAIL_EXCLUS.test(a)) return;
+        const t=(normNomCRM(h.value)+" "+normNomCRM(a.replace(/[._-]/g," "))).toLowerCase(), n=mots.filter(w=>t.includes(w)).length; if(!n) return;
+        score[a.toLowerCase()]=(score[a.toLowerCase()]||0)+n*10+1; }); }catch(e){} }
+  const best=Object.entries(score).sort((a,b)=>b[1]-a[1])[0]; return best?best[0]:""; }
+async function mailAutoGmail(d){ if(!d||String(d.client.email||"").trim()||!navigator.onLine||!jetonValide()) return; const k="mailgm_"+d.id, t=+localStorage.getItem(k)||0; if(Date.now()-t<864e5) return;
+  try{ localStorage.setItem(k,String(Date.now())); const m=await chercherMailGmail(d,false); if(m && !String(d.client.email||"").trim()){ d.client.email=m; d.client._email_src="Gmail"; save(); toast(`E-mail du client trouvé dans Gmail : ${m}`); if(S.dossier===d&&S.view==="dossier"&&S.tab==="client") renderDossier(); } }catch(e){ localStorage.removeItem(k); } }
+document.addEventListener("click", async ev=>{ const b=ev.target.closest&&ev.target.closest("#mailGmail"); if(!b) return; ev.preventDefault(); const d=S.dossier; b.disabled=true; b.textContent="Recherche dans Gmail…";
+  try{ const m=await chercherMailGmail(d,true); if(m){ d.client.email=m; d.client._email_src="Gmail"; save(); toast(`E-mail trouvé : ${m}`); renderDossier(); } else { b.disabled=false; b.textContent="🔎 Chercher l'e-mail dans Gmail"; toast("Aucun e-mail de ce client dans Gmail : tapez-le à la main"); } }
+  catch(e){ b.disabled=false; b.textContent="🔎 Chercher l'e-mail dans Gmail"; toast("Gmail : "+e.message+" – reconnectez Google (☁) puis réessayez"); } });
+function renderDossier(){ document.body.classList.remove("ctl-rouge"); try{ mailDepuisLienCRM(); }catch(e){} try{ mailAuto(S.dossier); mailAutoGmail(S.dossier); }catch(e){} renderDossier0.apply(this, arguments); try{ ajouterCartePlans(); }catch(e){ console.warn("plans", e); } try{ barreVariantes(); }catch(e){ console.warn("variantes", e); } try{ boutonsVarLignes(); }catch(e){ console.warn("variantes lignes", e); } }
 function renderDossier0(){
   S.view="dossier"; S.ouv=null; const d=normaliser(S.dossier); syncVR(d); S.derSuppr=null;
   if(HIST.id!==d.id) histInit(d); else histNoter();   // changements faits sans save() : comptent aussi comme une action
@@ -2845,7 +2862,7 @@ function renderDossier0(){
       <div class="card"><h2><span class="num">1</span>Le client <button class="btn small" id="cCRM" style="float:right">Remplir depuis le CRM</button></h2>
         ${d.crm?`<p class="hint" style="margin-top:-4px">Lié au CRM : ${esc(d.crm.nom)} · onglet ${esc(d.crm.onglet)}${d.crm.date_fic?" · FIC du "+fmtDate(d.crm.date_fic):""}</p>`:""}<div class="grid g2">
         ${F.text("client.nom","Nom du client",d.client.nom)}${F.date("client.date_rdv","Date du RDV",d.client.date_rdv)}
-        ${F.text("client.telephone","Téléphone",d.client.telephone,'inputmode="tel"')}${F.text("client.email","E-mail",d.client.email,'inputmode="email"')}
+        ${F.text("client.telephone","Téléphone",d.client.telephone,'inputmode="tel"')}${F.text("client.email","E-mail",d.client.email,'inputmode="email"')}${!String(d.client.email||"").trim()?`<div style="align-self:end"><button class="btn small" id="mailGmail">🔎 Chercher l'e-mail dans Gmail</button></div>`:d.client._email_src?`<div class="hint" style="align-self:end">e-mail trouvé dans ${esc(d.client._email_src)}</div>`:""}
         ${F.text("metreur","Métreur",d.metreur)}${F.text("variante","Variante",d.variante)}
         <label class="f">Nom de ce devis <small>(si plusieurs devis pour ce client : Maison, Gîte 4…)</small><input data-k="devis_nom" list="dlNomsDevis" value="${esc(d.devis_nom||"")}" placeholder="un seul devis : laisser vide"></label><datalist id="dlNomsDevis">${NOMS_DEVIS.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
         <div class="row" style="align-self:end;gap:8px;flex-wrap:wrap"><button class="btn small" id="cAutreDevis">+ Autre devis pour ce client</button><button class="btn small" id="cRattacher">Rattacher à un autre client…</button></div>
@@ -9279,7 +9296,7 @@ async function dossierDefinitif(racine){
   const f=r.files.find(x=>/m[ée]tr[ée]s?\s*d[ée]finitif/i.test(x.name.replace(/\s+/g," ")));
   return f ? f.id : dossierDrive(DRIVE_DEFINITIF, racine);
 }
-const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.compose";   // 06/12 : + brouillons Gmail (plans de réservation)   // Drive + lecture de l'agenda + envoi du mail à Roxane (19/11)   // Drive + lecture de l'agenda
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.readonly";   // 06/12 : + lecture Gmail (retrouver l'e-mail du client)   // 06/12 : + brouillons Gmail (plans de réservation)   // Drive + lecture de l'agenda + envoi du mail à Roxane (19/11)   // Drive + lecture de l'agenda
 const LIB_H2C = "lib/html2canvas.min.js";   // copiés à côté de l'appli (fonctionne hors ligne)
 const LIB_PDF = "lib/jspdf.umd.min.js";
 

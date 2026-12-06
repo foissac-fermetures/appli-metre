@@ -236,3 +236,17 @@
   document.addEventListener("keydown", e => { if (!e.altKey || !liste || !openId || $("#drawer").hidden) return;
     if (e.key === "ArrowRight") { e.preventDefault(); aller(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); aller(-1); } });
 })();
+
+/* ===== 06/12/2026 : pont des e-mails CRM → appli de métré (même site, localStorage « crm-mails » = { nom du client : e-mail }) =====
+   Le métré remplit tout seul la case E-mail vide d'un client avec l'adresse notée ici (mailOf). Ne rien mettre dans crm/index.html (régénéré). */
+(function () {
+  function maj() {
+    try {
+      if (typeof rows === "undefined" || !rows || !rows.length) return;
+      const M = {};
+      rows.forEach(r => { const m = String((typeof mailOf === "function" ? mailOf(r) : r.mail) || "").trim(); if (r && r.client && /@/.test(m) && !/foissac/i.test(m)) M[r.client] = m; });
+      localStorage.setItem("crm-mails", JSON.stringify(M));
+    } catch (e) {}
+  }
+  setTimeout(maj, 4000); setInterval(maj, 20000);
+})();

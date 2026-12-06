@@ -105,7 +105,10 @@ input:focus,select:focus,textarea:focus{outline:3px solid #c9d6f3;border-color:v
 .fab small{opacity:.8}
 .vantaux{display:flex;gap:8px}
 .dessin-wrap{display:flex;justify-content:center;background:#f4f6fa;border-radius:12px;padding:14px}
-.dessin-wrap svg{width:100%;max-width:300px;max-height:460px}
+.dessin-wrap svg{width:100%;max-width:560px;max-height:680px;cursor:zoom-in}
+.dz{position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.92);display:flex;flex-direction:column}
+.dz-bar{display:flex;gap:8px;align-items:center;padding:10px 14px;color:#fff;font-weight:600}.dz-bar .btn{min-width:52px;font-size:20px}
+.dz-in{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom}.dz-pap{background:#fff;margin:0 auto 20px;border-radius:10px;padding:16px;box-sizing:border-box}.dz-pap svg{display:block;width:100%;height:auto}
 .skdet summary{cursor:pointer;list-style:none}
 .skdet summary::-webkit-details-marker{display:none}
 .skdet summary h2::after{content:" ▾";color:#8b93a6}
@@ -3175,7 +3178,7 @@ function renderOuverture(){
     <div class="checks" style="margin-top:10px">${F.chk("erp.issue","Issue de secours / dégagement",o.erp.issue)}${F.chk("erp.ap","Anti-panique",o.erp.ap)}${F.chk("erp.groom","Ferme-porte (groom)",o.erp.groom)}${F.chk("erp.coupe_feu","Porte coupe-feu",o.erp.coupe_feu)}${F.chk("erp.pmr","Accessible PMR",o.erp.pmr)}</div>
     <ul class="gc-conseil erp-conseil" id="erpConseil">${conseilERP(o)}</ul>`:""}</div>`:""}
 
-  <div class="card"><h2>Dessin de la menuiserie <small style="font-weight:400;text-transform:none">– vue de l'intérieur, se met à jour tout seul</small></h2><div id="dessin" class="dessin-wrap">${dessinMenuiserie(o)}</div></div>
+  <div class="card"><h2>Dessin de la menuiserie <small style="font-weight:400;text-transform:none">– vue de l'intérieur, se met à jour tout seul · touchez le dessin pour l'agrandir</small></h2><div id="dessin" class="dessin-wrap">${dessinMenuiserie(o)}</div></div>
 
   <div class="card" id="vrInline"></div>
 
@@ -7717,6 +7720,16 @@ const SAV_PAIE = ["Gratuit (garantie)","Facturable au client","Assurance (bris d
 const savAssurance = s => [s.garantie&&s.garantie.paie, ...(s.desordres||[]).map(x=>x.paie)].some(p=>/Assurance/.test(p||""));
 function savVitInit(x){ if(x.produit!=="Vitrage" || x.vit || typeof nouvelleLigneVIT!=="function") return; x.vit=Object.assign(nouvelleLigneVIT(),{cas:"Remplacement dans une menuiserie existante", meth:"feuillure", etat:"Cassé / fêlé", repere:x.piece||""}); }
 const aSAV = d => !!d.sav;
+/* 06/12/2026 (Nicolas) : dessin trop petit → toucher le dessin l'ouvre en plein écran, avec zoom + / − (et pincer sur l'iPad) */
+function agrandirDessin(svg, titre){ if(!svg) return; const z=document.createElement("div"); z.className="dz"; let f=1;
+  z.innerHTML=`<div class="dz-bar"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(titre||"Dessin")}</span><button class="btn" data-dz="-" aria-label="Zoom arrière">−</button><button class="btn" data-dz="0">Ajuster</button><button class="btn" data-dz="+" aria-label="Zoom avant">+</button><button class="btn primary" data-dz="x">✕ Fermer</button></div><div class="dz-in"><div class="dz-pap">${svg.outerHTML}</div></div>`;
+  document.body.appendChild(z); const pap=z.querySelector(".dz-pap"), inn=z.querySelector(".dz-in");
+  const ajuste=()=>{ const vb=(svg.getAttribute("viewBox")||"0 0 1 1").split(/[ ,]+/).map(Number), r=vb[2]/vb[3]||1, H=inn.clientHeight-40, W=inn.clientWidth-20; return Math.min(W, H*r); };
+  const base=ajuste(); const maj=()=>{ pap.style.width=Math.round(base*f)+"px"; };
+  maj(); z.querySelectorAll("[data-dz]").forEach(b=>b.onclick=()=>{ const a=b.dataset.dz; if(a==="x"){ z.remove(); return; } f = a==="+"?Math.min(f*1.4,6) : a==="-"?Math.max(f/1.4,.5) : 1; maj(); });
+  pap.ondblclick=()=>{ f=f>1?1:2.2; maj(); };
+  const esc2=e=>{ if(e.key==="Escape"){ z.remove(); document.removeEventListener("keydown",esc2); } }; document.addEventListener("keydown",esc2); }
+document.addEventListener("click", ev=>{ const s=ev.target.closest&&ev.target.closest("#dessin svg, #ensRes svg"); if(!s) return; const o=S.ouv; agrandirDessin(s, o?`${o.repere||"Menuiserie"} – ${(modeleDe(o)||{}).nom||""}`:"Dessin"); });
 /* ---------- 05/12/2026 (Nicolas) : 🪄 MODIFIER TOUT D'UN COUP ----------
    Une phrase (« toutes les poignées en inox », « couleur extérieure en RAL 7016 sauf la porte d'entrée ») OU champ → valeur ;
    l'appli propose, menuiserie par menuiserie (cases à cocher, toutes cochées), la valeur la plus proche DANS LA LISTE de chaque gamme ; ↶ annule. */

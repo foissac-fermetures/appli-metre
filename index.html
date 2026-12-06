@@ -8728,7 +8728,8 @@ function pageResaEmb(d,o){ const k=calcResaEmb(d,o), md=modeleDe(o)||{}, r=resaC
   const sous=(k.type==="seuil"?"Dormant monobloc, seuil alu encastré":"Dormant monobloc sur allège")+(k.coffre?", coffre monobloc":"")+", pose en embrasure · à compléter et signer avant les travaux de maçonnerie";
   const rep=[o.num_poseur?"N°"+o.num_poseur:"", o.repere].filter(Boolean).join(" "), produit=[md.nom, String(o.gamme||"").replace(/\s*-\s*/," ")].filter(Boolean).join(" · ");
   let g=`<rect x="0" y="0" width="842.88" height="595.92" fill="#fff"/>`;
-  g+=T(30.8,57,titre,22.5,true,NAVY)+T(30.8,72.8,sous,9.75,false,GREY)+`<image href="${LOGO}" x="693" y="30" width="120" height="44" preserveAspectRatio="xMaxYMid meet"/>`;
+  let ts=22.5; while(larg(titre,ts,true)>600&&ts>14) ts-=0.5;
+  g+=T(30.8,57,titre,ts,true,NAVY)+T(30.8,72.8,sous,9.75,false,GREY)+`<image href="${LOGO}" x="693" y="30" width="120" height="44" preserveAspectRatio="xMaxYMid meet"/>`;
   g+=`<rect x="30.8" y="82.5" width="782.2" height="2.3" fill="${NAVY}"/>`;
   g+=`<rect x="31.1" y="95.6" width="186.8" height="472.5" rx="6" fill="none" stroke="${CB}" stroke-width="0.75"/><rect x="227.6" y="95.6" width="252.8" height="283.5" rx="6" fill="none" stroke="${CB}" stroke-width="0.75"/>`;
   g+=T(39,110.2,"COUPE, CÔTÉ TABLEAU",9,true,GREY,'letter-spacing="1"')+T(235.5,110.2,"VUE EN PLAN",9,true,GREY,'letter-spacing="1"');
@@ -8863,9 +8864,22 @@ async function voirPlanResaCS(o){ const d=S.dossier; let w=null;
 /* 06/12/2026 (Nicolas) : TOUS les plans de réservation du chantier partent ENSEMBLE, dans le même mail (un seul PDF) */
 function plansAEnvoyer(d){ return [...resaCSDossier(d).map(o=>({o, lib:`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"menuiserie"} (${(modeleDe(o)||{}).famille==="galandage"?"galandage":"baie coulissante"})`})),
   ...((d.pt&&d.pt.elements)||[]).filter(e=>e.plan_resa).map(e=>({e, lib:e.type==="PORTILLON"?"portillon":e.type==="COULISSANT"?"portail coulissant":"portail battant"}))]; }
-async function envoyerPlanResaCS(){ return envoyerPlansResa(); }
-async function envoyerPlansResa(){ const d=S.dossier, P=plansAEnvoyer(d); if(!P.length){ toast("Aucun plan de réservation à envoyer"); return; } toast(P.length>1?`Préparation des ${P.length} plans…`:"Préparation du plan…");
-  try{ const blob=await genererPDF(d, P.map(x=>x.o?pageResaCS(d,x.o):pageResaPT(d,x.e)).join("")), n=P.length;
+async function envoyerPlanResaCS(){ return apercuPlansResa(); }
+/* 06/12/2026 (Nicolas) : aperçu de TOUS les plans avant l'envoi ; le PDF se prépare pendant qu'on regarde, l'envoi part tout de suite au clic */
+function apercuPlansResa(){ const d=S.dossier, P=plansAEnvoyer(d); if(!P.length){ toast("Aucun plan de réservation à envoyer"); return; }
+  const html=P.map(x=>x.o?pageResaCS(d,x.o):pageResaPT(d,x.e)).join(""), n=P.length;
+  const z=document.createElement("div"); z.className="dz";
+  z.innerHTML=`<div class="dz-bar"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Aperçu avant l'envoi – ${n>1?`${n} plans (${P.map(x=>esc(x.lib)).join(" · ")})`:esc(P[0].lib)}</span><button class="btn primary" data-ap="env" disabled>Préparation…</button><button class="btn" data-ap="x">✕ Fermer</button></div><div class="dz-in" style="padding:0 10px"><iframe title="Aperçu des plans" style="border:0;background:#fff;display:block;margin:0 auto;transform-origin:top left"></iframe></div>`;
+  document.body.appendChild(z); const fr=z.querySelector("iframe"), inn=z.querySelector(".dz-in"), be=z.querySelector('[data-ap="env"]');
+  const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n").replace(/@media\s+print\s*\{/g,"@media all{");
+  fr.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}\nbody{margin:0;width:1047px;background:#e9edf3}#print{display:block!important}.pg{background:#fff;margin:0 0 18px;box-shadow:0 1px 6px rgba(0,0,0,.25);padding:10px}</style></head><body><div id="print">${html}</div></body></html>`;
+  const ajuste=()=>{ const W=Math.min(inn.clientWidth-20,1100), k=W/1067; fr.style.width="1067px"; try{ const h=fr.contentDocument.body.scrollHeight; fr.style.height=h+"px"; inn.style.height=""; fr.style.transform=`scale(${k})`; fr.parentElement.style.height=""; fr.style.marginBottom=(-(1-k)*h)+"px"; fr.style.marginLeft=Math.max(0,(inn.clientWidth-1067*k)/2-10)+"px"; }catch(e){} };
+  fr.onload=()=>setTimeout(ajuste,50); addEventListener("resize",ajuste);
+  let prep=null; prep=genererPDF(d, html).then(blob=>{ be.disabled=false; be.textContent=`✉ Envoyer ${n>1?`ces ${n} plans`:"ce plan"} au client`; return blob; }).catch(e=>{ be.textContent="PDF impossible"; toast("PDF impossible : "+e.message); throw e; });
+  z.querySelector('[data-ap="x"]').onclick=()=>{ z.remove(); removeEventListener("resize",ajuste); };
+  be.onclick=async()=>{ const blob=await prep; await envoyerPlansResa(blob, P); z.remove(); removeEventListener("resize",ajuste); }; }
+async function envoyerPlansResa(blobPret, Pp){ const d=S.dossier, P=Pp||plansAEnvoyer(d); if(!P.length){ toast("Aucun plan de réservation à envoyer"); return; }
+  try{ const blob=blobPret||await genererPDF(d, P.map(x=>x.o?pageResaCS(d,x.o):pageResaPT(d,x.e)).join("")), n=P.length;
     const nom=`${(d.client.nom||"SANS NOM").trim().toUpperCase().replace(/[\\/:*?"<>|]+/g," ")} ${n>1?"Plans":"Plan"} de réservation.pdf`, file=new File([blob],nom,{type:"application/pdf"});
     const objet=`${n>1?`Plans de réservation (${n})`:"Plan de réservation"} – ${d.client.nom||"votre chantier"} – Foissac Fermetures`;
     const corps=`Bonjour,\n\nVous trouverez ci-joint ${n>1?`les ${n} plans de réservation de votre chantier`:"le plan de réservation de votre chantier"} :\n${P.map(x=>"- "+x.lib).join("\n")}\n\nMerci de nous ${n>1?"les":"le"} retourner ${n>1?"signés":"signé"}, avec la mention « Bon pour accord » sur chaque plan, avant les travaux de maçonnerie.\n\nCordialement,\nFoissac Fermetures`;
@@ -8877,7 +8891,7 @@ async function envoyerPlansResa(){ const d=S.dossier, P=plansAEnvoyer(d); if(!P.
       else if(!/Sign/.test(x.e.resa_statut||"")){ x.e.resa_statut=PLAN_STATUTS[1]; x.e.resa_le=auj; } });
     save(); const y=scrollY; if(S.view==="ouverture"&&S.ouv) renderOuverture(); else renderDossier(); scrollTo(0,y); toast(n>1?`${n} plans marqués « Envoyé »`:"Plan marqué « Envoyé »"); }
   catch(e){ if(e&&e.name==="AbortError") return; toast("Envoi impossible : "+e.message); } }
-document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("[data-ptenv]"); if(!b) return; ev.preventDefault(); envoyerPlansResa(); });
+document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("[data-ptenv]"); if(!b) return; ev.preventDefault(); apercuPlansResa(); });
 
 async function voirPlanResa(L){
   const d=S.dossier; let w=null;

@@ -5,7 +5,7 @@
 <link rel="icon" href="icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CRM">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<script src="shim.js?v=20261205a"></script>
+<script src="shim.js?v=20261206a"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});</script>
 </head><body>
 <title>Mes dossiers Gourdon</title>
@@ -784,6 +784,7 @@ html.resa-open{overflow:hidden}
 .ml2-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.ml2-m{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml2-det{min-width:0;display:grid;gap:10px}.ml2-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.ml2-card>*{border-bottom:0!important}.ml2-back{display:none;justify-self:start}.ml2-empty{padding:28px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:860px){.ml2{grid-template-columns:1fr}.ml2-list{position:static;max-height:none}.ml2-det{display:none}.ml2.ml2-open .ml2-list{display:none}.ml2.ml2-open .ml2-det{display:grid}.ml2-back{display:inline-flex}}
+.mf-box{grid-column:1/-1}.mf-c{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;text-align:left;max-width:100%;overflow-wrap:anywhere}.mf-in{min-width:0;max-width:220px}
 .tri-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.att-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tri-met{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .tri-qa{display:grid;gap:8px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#db2777 6%,var(--panel));border:1px solid color-mix(in srgb,#db2777 30%,var(--line))}.qa-l{display:grid;gap:4px;font-size:13px}.qa-l span{overflow-wrap:anywhere}.qa-l input{width:100%;min-width:0}
@@ -4841,11 +4842,44 @@ async function ficCompare(r){ let ov = $("#ficcmp"); if (!ov) { ov = document.cr
     try { await db.collection("clients").doc(m.id).set(nm); manual[m.id] = nm; toast(x.lbl + " repris du tableau dans le CRM"); renderAll(); ficCompare(rows.find(y => y.id === r.id) || nm); } catch(_){ toast("Pas enregistré, réessaie"); } }); }
 setInterval(() => { if (ficQ.some(q => !q.err)) ficKick(); }, 60000);
 /* ===== Carte d'identité du client + « ⏰ À rappeler » (rappel daté, alarme agenda, RDV repoussé) ===== */
+/* ===== 📧 retrouver l'e-mail d'un client : 1) dans tes mails (adresse ou nom qui contient son nom), 2) sur ses devis du Drive ===== */
+const MF_SKIP = /@(foissacfermetures\.fr|laloi-menuiseries|fenetremeo|porteo|fenstar|sybaie|horoquartz)|no-?reply|notification|mailer-daemon|^foissac\.?fermetures@gmail/i;
+function mfWords(r){ return upAscii(r.client).split(/[^A-Z]+/).filter(w => w.length >= 4 && !/^(MAIRIE|COMMUNE|MONSIEUR|MADAME|SARL|SCI|EARL|GAEC|DOMAINE|CAMPING|MAISON|ENTREPRISE|SOCIETE|CHEZ|CLIENT)$/.test(w)); }
+function mfScore(r, a, n){ const W = mfWords(r); if (!W.length || !a || MF_SKIP.test(a)) return 0; const L = upAscii(a.split("@")[0]).replace(/[^A-Z]/g, ""), N = upAscii(n || "");
+  let sc = 0; W.forEach((w, i) => { if (L.includes(w)) sc += i === 0 ? 10 : 5; else if (new RegExp("\\b" + w + "\\b").test(N)) sc += i === 0 ? 8 : 4; }); return sc; }
+let mfRes = {};
+async function mailFind(r, quiet){ const W = mfWords(r); if (!W.length) return []; const mcp = await claude.use("mcp"), C = {};
+  const add = (a, n, src, sc, quand) => { a = String(a || "").toLowerCase().trim(); if (!a || !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(a) || MF_SKIP.test(a)) return; const c = C[a] || (C[a] = { a, n: n || "", sc: 0, src: [] }); c.sc = Math.max(c.sc, sc); if (!c.src.includes(src)) c.src.push(src); if (quand && (!c.quand || quand > c.quand)) c.quand = quand; };
+  try { const q = W.slice(0, 2).map(w => w.toLowerCase()).join(" ") + " newer_than:3y", res = await mcp.callTool("Gmail", "find_addresses", { query: q, max: 20 });
+    ((res.payload || res).messages || []).forEach(m => [m.from].concat(String(m.to || "").split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/), String(m.cc || "").split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)).forEach(x => { const d = mailAddr(x); const sc = mfScore(r, d.a, d.n); if (sc >= 8) add(d.a, d.n, "mails", sc + 5, m.date); })); }
+  catch(e){ if (!quiet && e && e.code === "consent_required") toast("Autorise la lecture des mails avec le bandeau bleu en haut"); }
+  for (const f of (r.pdf_devis || []).slice().sort((a, b) => String(b[2] || "").localeCompare(String(a[2] || ""))).slice(0, 3)) { if (!f[1]) continue;
+    try { const t = String(mcpPayload(await mcp.callTool("Google Drive", "read_file_content", { fileId: f[1] }, { cache: false })).fileContent || "");
+      (t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).forEach(a => add(a, "", "devis « " + f[0] + " »", 6 + mfScore(r, a, ""), f[2] ? Date.parse(f[2]) : 0)); } catch(_){} }
+  const L = Object.values(C).sort((x, y) => y.sc - x.sc || (y.quand || 0) - (x.quand || 0)); mfRes[r.id] = { at: Date.now(), L }; return L; }
+async function mailSave(r, a, why){ if (!db || !canWrite) return false; const cur = suivi[r.id] || {}, log = (cur.log || []).concat([{ d: iso(today()), at: new Date().toISOString(), t: "📧 E-mail ajouté : " + a + (why ? " (" + why + ")" : "") }]);
+  const next = Object.assign({}, cur, { mail: a, log, client: r.client, updated: new Date().toISOString() }); try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; mailNameIx = null; return true; } catch(_){ return false; } }
+function mfHtml(r){ const R = mfRes[r.id]; if (!R) return `<div class="cvid-i"><span class="sub">✉️ Mail</span><b class="sub">pas encore connu</b><span class="cvid-b"><button class="btn sm pri" type="button" data-mfind="${esc(r.id)}">🔎 Retrouver son e-mail</button></span></div>`;
+  if (R.busy) return `<div class="cvid-i"><span class="sub">✉️ Mail</span><b class="sub">⏳ Je cherche dans tes mails et ses devis…</b></div>`;
+  if (!R.L.length) return `<div class="cvid-i"><span class="sub">✉️ Mail</span><b class="sub">Rien trouvé dans tes mails ni sur ses devis</b><span class="cvid-b"><input class="mf-in" data-mfin="${esc(r.id)}" type="email" placeholder="nom@exemple.fr" aria-label="E-mail du client"><button class="btn sm" type="button" data-mfok="${esc(r.id)}">Enregistrer</button></span></div>`;
+  return `<div class="cvid-i mf-box"><span class="sub">✉️ Mail trouvé ? Clique sur le bon</span>${R.L.slice(0, 4).map(c => `<button class="btn sm mf-c" type="button" data-mfpick="${esc(r.id)}" data-a="${esc(c.a)}" data-why="${esc("trouvé dans " + c.src.join(" et "))}"><b>${esc(c.a)}</b> <span class="sub">${esc(c.src.join(" + "))}${c.n ? " · " + esc(c.n) : ""}${!c.src.includes("mails") ? " · lu sur le PDF, vérifie l'orthographe" : ""}</span></button>`).join("")}<span class="cvid-b"><input class="mf-in" data-mfin="${esc(r.id)}" type="email" placeholder="ou tape-le ici" aria-label="E-mail du client"><button class="btn sm" type="button" data-mfok="${esc(r.id)}">Enregistrer</button></span></div>`; }
+document.addEventListener("click", async e => { const t = e.target.closest && e.target.closest("[data-mfind],[data-mfpick],[data-mfok]"); if (!t) return;
+  const id = t.dataset.mfind || t.dataset.mfpick || t.dataset.mfok, r = rows.find(x => x.id === id) || (manual || {})[id]; if (!r) return;
+  if (t.dataset.mfind) { mfRes[id] = { busy: true, L: [] }; renderAll(); try { const L = await mailFind(r); const top = L[0];
+      if (top && top.sc >= 15 && (!L[1] || L[1].sc < top.sc)) { if (await mailSave(r, top.a, "trouvé dans " + top.src.join(" et "))) { toast("E-mail trouvé et enregistré : " + top.a); delete mfRes[id]; } } } catch(_){ mfRes[id] = { L: [] }; } renderAll(); return; }
+  const a = t.dataset.mfpick ? t.dataset.a : String((document.querySelector(`[data-mfin="${CSS.escape(id)}"]`) || {}).value || "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(a)) { toast("Adresse e-mail pas valide"); return; }
+  if (await mailSave(r, a, t.dataset.why || "tapé à la main")) { toast("E-mail enregistré : " + a); delete mfRes[id]; renderAll(); } else toast("Pas enregistré"); });
+/* en tâche de fond, à l'actualisation des mails : quelques clients actifs sans e-mail (au plus 8 à la fois, chacun une fois par mois) */
+async function mailFindAuto(){ let seen = {}; try { seen = JSON.parse(localStorage.getItem("crm-mf-seen") || "{}"); } catch(_){} const lim = Date.now() - 30 * 864e5;
+  const L = rows.filter(r => !mailOf(r) && !/MAIRIE|COMMUNE/i.test(r.client) && ["afaire", "relancer", "rappeler", "attente", "nous", "gagne"].includes(status(r)) && !(seen[r.id] > lim)).slice(0, 8); let n = 0;
+  for (const r of L) { seen[r.id] = Date.now(); try { const C = await mailFind(r, true), top = C[0]; if (top && top.sc >= 15 && top.src.includes("mails") && (!C[1] || C[1].sc < top.sc)) { if (await mailSave(r, top.a, "trouvé dans tes mails")) n++; } } catch(_){} }
+  try { localStorage.setItem("crm-mf-seen", JSON.stringify(seen)); } catch(_){} if (n) { toast("📧 " + n + " e-mail" + (n > 1 ? "s" : "") + " de client retrouvé" + (n > 1 ? "s" : "") + " dans tes mails"); renderAll(); } }
 function cvIdHtml(r){ const m = (manual || {})[r.id] || {}, parts = String(r.client || "").split(" "), nom = m.nom || parts[0] || "", pre = m.prenom || parts.slice(1).join(" "), D = smsDests(r), mail = mailOf(r), A = adrOf(r), AC = adrChantier(r);
   const cp = v => `<button class="lnk sub" type="button" data-cpy="${esc(v)}" title="Copier">📋</button>`, maps = a => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
   return `<section class="cv-card cv-wide cvid"><div class="cvid-n"><span class="sub">Nom</span><b>${esc(nom)}</b>${pre ? `<span class="sub">Prénom</span><b>${esc(pre)}</b>` : ""}</div>
     <div class="cvid-g">${D.map(d => `<div class="cvid-i"><span class="sub">📞 ${esc(d.l === r.client ? "Téléphone" : d.l)}</span><b>${esc(d.t)}</b><span class="cvid-b"><a class="btn sm" href="${esc(telLink(d.t) || "tel:" + d.t.replace(/\s/g, ""))}">Appeler</a><a class="btn sm" href="${esc("sms:" + smsNumber(d.t))}">SMS</a>${cp(d.t)}</span></div>`).join("") || `<div class="cvid-i"><span class="sub">📞 Téléphone</span><span class="sub">pas de numéro</span></div>`}
-      ${mail ? `<div class="cvid-i"><span class="sub">✉️ Mail</span><b>${esc(mail)}</b><span class="cvid-b"><a class="btn sm" href="${esc(outlookHref([mail], [], "", "Bonjour,\n\n\n" + SIGN))}">Écrire</a>${cp(mail)}</span></div>` : ""}
+      ${mail ? `<div class="cvid-i"><span class="sub">✉️ Mail</span><b>${esc(mail)}</b><span class="cvid-b"><a class="btn sm" href="${esc(outlookHref([mail], [], "", "Bonjour,\n\n\n" + SIGN))}">Écrire</a>${cp(mail)}</span></div>` : mfHtml(r)}
       ${A ? `<div class="cvid-i"><span class="sub">🏠 Adresse</span><b>${esc(A)}</b><span class="cvid-b"><a class="btn sm" href="${esc(maps(A))}" target="_blank" rel="noopener">Itinéraire</a>${cp(A)}</span></div>` : ""}
       ${AC && AC !== A ? `<div class="cvid-i"><span class="sub">🏗️ Chantier</span><b>${esc(AC)}</b><span class="cvid-b"><a class="btn sm" href="${esc(maps(AC))}" target="_blank" rel="noopener">Itinéraire</a>${cp(AC)}</span></div>` : ""}</div></section>`; }
 document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-cpy]"); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.cpy); toast("Copié : " + b.dataset.cpy); } catch(_){ toast("Copie impossible"); } });
@@ -5519,6 +5553,7 @@ async function mailsRefresh(){ if (mailBusy) return; const b = $("#mref"); mailB
     try { const rc = await mcp.callTool("Gmail", "list_messages", { query: "newer_than:" + days + "d -in:inbox (from:foissacfermetures.fr OR from:foissac.fermetures@gmail.com)", max: 50 }); mailsCtx = ((rc.payload || rc).messages || []).map(m => Object.assign({}, m, { body: String(m.body || "").slice(0, 2500), att: [] })); } catch(_){ mailsCtx = []; }
     try { localStorage.setItem("crm-mails", JSON.stringify({ L: mailsList, at: mailAt, C: mailsCtx })); } catch(_){ try { localStorage.setItem("crm-mails", JSON.stringify({ L: mailsList.map(m => Object.assign({}, m, { body: m.body.slice(0, 1500) })), at: mailAt })); } catch(__){} }
     try { await srLoad(mcp); } catch(e){ console.warn("sans réponse", e); }
+    setTimeout(() => { mailFindAuto().catch(() => {}); }, 1500);
     toast(mailsList.length + " mails lus");
     try { const byR = {}; mailsList.forEach(m => { const o = mailAna(m); if (!o.client || o.cat === "pub") return; const keyN = upAscii(o.client.client).split(/[^A-Z]+/).find(x => x.length >= 4); const strong = o.how === "même adresse mail" || o.how === "même nom" || (keyN && new RegExp("\\b" + keyN + "\\b").test(upAscii(m.subject))); if (strong) (byR[o.client.id] = byR[o.client.id] || []).push(m); });
       for (const [rid, L] of Object.entries(byR)) { const r = rows.find(x => x.id === rid); if (r) await cvSaveDigest(r, L); } } catch(e){ console.warn(e); }

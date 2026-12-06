@@ -2793,7 +2793,17 @@ function ajouterCartePlans(){ const d=S.dossier; if(S.view!=="dossier" || !d || 
 function mailDepuisLienCRM(){ const m=window.CRM_MAIL, d=S.dossier; if(!m||!d||!d.client) return;
   if(normNomCRM(d.client.nom)!==normNomCRM(m.client) && !normNomCRM(d.client.nom).split(" ").includes(normNomCRM(m.client).split(" ")[0])) return;
   if(!String(d.client.email||"").trim()){ d.client.email=m.mail; save(); } window.CRM_MAIL=null; }
-function renderDossier(){ document.body.classList.remove("ctl-rouge"); try{ mailDepuisLienCRM(); }catch(e){} renderDossier0.apply(this, arguments); try{ ajouterCartePlans(); }catch(e){ console.warn("plans", e); } try{ barreVariantes(); }catch(e){ console.warn("variantes", e); } try{ boutonsVarLignes(); }catch(e){ console.warn("variantes lignes", e); } }
+/* 06/12/2026 (Nicolas : « les e-mails des clients doivent être remplis ») : si la case E-mail est vide, on la remplit toute seule avec
+   1) les e-mails notés dans le CRM « Mes dossiers » (localStorage crm-mails, écrit par crm/import.js), 2) le classeur CRM (crm_clients),
+   3) le devis signé. Jamais une adresse @foissac… ; jamais d'écrasement d'une adresse déjà tapée. */
+function mailAuto(d){ if(!d||!d.client||String(d.client.email||"").trim()) return; const ok=m=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m||"")&&!/foissac/i.test(m);
+  const noms=[d.client.nom, d.crm&&d.crm.nom].filter(Boolean).map(normNomCRM).filter(Boolean); if(!noms.length) return;
+  const pareil=n=>noms.some(x=>x===n || (x.split(" ").length>1 && n.split(" ").length>1 && x.split(" ").slice(0,2).join(" ")===n.split(" ").slice(0,2).join(" ")));
+  let m=""; try{ const M=JSON.parse(localStorage.getItem("crm-mails")||"{}"); for(const [n,v] of Object.entries(M)) if(pareil(normNomCRM(n))&&ok(v)){ m=v; break; } }catch(e){}
+  if(!m) try{ const C=(JSON.parse(localStorage.getItem("crm_clients")||"null")||{}).clients||[]; const c=C.find(c=>ok(c.mail)&&pareil(normNomCRM(c.nom))); if(c) m=c.mail; }catch(e){}
+  if(!m && d.devis_signe) try{ m=(JSON.stringify(d.devis_signe).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]).find(ok)||""; }catch(e){}
+  if(m){ d.client.email=m; d.client._email_auto=true; save(); } }
+function renderDossier(){ document.body.classList.remove("ctl-rouge"); try{ mailDepuisLienCRM(); }catch(e){} try{ mailAuto(S.dossier); }catch(e){} renderDossier0.apply(this, arguments); try{ ajouterCartePlans(); }catch(e){ console.warn("plans", e); } try{ barreVariantes(); }catch(e){ console.warn("variantes", e); } try{ boutonsVarLignes(); }catch(e){ console.warn("variantes lignes", e); } }
 function renderDossier0(){
   S.view="dossier"; S.ouv=null; const d=normaliser(S.dossier); syncVR(d); S.derSuppr=null;
   if(HIST.id!==d.id) histInit(d); else histNoter();   // changements faits sans save() : comptent aussi comme une action
@@ -9844,19 +9854,20 @@ function clientsDepuisClasseur(feuilles){
         cp:g(r,"CODE POSTAL")?String(g(r,"CODE POSTAL")).replace(/\.0$/,""):"", lieu:String(g(r,"LIEU")||"").trim(), connaissance:String(g(r,"CONNAISSANCE")||"").trim(),
         projet:String(g(r,"PROJET")||"").trim(), commercial:String(g(r,"COMMERCIAL")||"").trim(), date_r1:dateXl(g(r,"DATE R1")),
         r1_txt: typeof g(r,"DATE R1")==="string" ? g(r,"DATE R1").trim() : "",
-        suivi:["CONCLUSION","INFORMATIONS","RELANCE COMMERCIAL"].map(k=>String(g(r,k)||"").trim()).filter(Boolean).join(" – ") }); });
+        suivi:["CONCLUSION","INFORMATIONS","RELANCE COMMERCIAL"].map(k=>String(g(r,k)||"").trim()).filter(Boolean).join(" – "),
+        mail:((r.map(x=>String(x??"")).join(" ").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]).find(m=>!/foissac/i.test(m)))||"" }); });   // 06/12 : e-mail du client s'il est écrit dans la ligne du CRM
   }
   return L.sort((a,b)=>(b.date_fic||"").localeCompare(a.date_fic||""));
 }
 async function chargerCRM(forcer){
   let cache=null; try{ cache=JSON.parse(localStorage.getItem("crm_clients")||"null"); }catch(e){}
-  if(!forcer && cache && Date.now()-cache.le<3600e3) return cache;
+  if(!forcer && cache && Date.now()-cache.le<3600e3 && (cache.v||0)>=2) return cache;   // v2 (06/12) : avec l'e-mail du client
   if(!driveDispo() || !navigator.onLine){ if(cache) return cache; throw new Error("pas de réseau et aucune copie du CRM sur cet appareil"); }
   await demanderJeton();
   const r=await fetch(`https://www.googleapis.com/drive/v3/files/${CRM_FICHIER}/export?mimeType=${encodeURIComponent("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}`,{headers:{Authorization:"Bearer "+G_JETON}});
   if(!r.ok){ if(cache) return cache; throw new Error("CRM "+r.status); }
   const f=await dezipper(await r.arrayBuffer(), n=>/^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/.test(n));
-  const data={le:Date.now(), clients:clientsDepuisClasseur(lireXlsx(f))};
+  const data={le:Date.now(), v:2, clients:clientsDepuisClasseur(lireXlsx(f))};
   try{ localStorage.setItem("crm_clients",JSON.stringify(data)); }catch(e){}
   return data;
 }
@@ -9881,6 +9892,7 @@ function remplirDepuisCRM(d, c, remplacer){
     if(d.drive && d.drive.dossier && normNom(d.client.nom)!==normNom(c.nom)) d.drive.renommer=true; }
   if(vide(d.client.nom)) d.client.nom=c.nom;
   if(vide(d.client.telephone)) d.client.telephone=c.tel;
+  if(c.mail && !String(d.client.email||"").trim()) d.client.email=c.mail;   // 06/12/2026 : e-mail du client
   if(c.date_r1) d.client.date_rdv=c.date_r1;
   if(vide(d.adresse_chantier)) d.adresse_chantier=[c.adresse,[c.cp,c.lieu].filter(Boolean).join(" ")].filter(Boolean).join("\n");
   if(vide(d.client.origine)) d.client.origine=origineCRM(c.connaissance);

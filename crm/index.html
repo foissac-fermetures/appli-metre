@@ -784,6 +784,7 @@ html.resa-open{overflow:hidden}
 .ml2-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.ml2-m{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml2-det{min-width:0;display:grid;gap:10px}.ml2-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.ml2-card>*{border-bottom:0!important}.ml2-back{display:none;justify-self:start}.ml2-empty{padding:28px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:860px){.ml2{grid-template-columns:1fr}.ml2-list{position:static;max-height:none}.ml2-det{display:none}.ml2.ml2-open .ml2-list{display:none}.ml2.ml2-open .ml2-det{display:grid}.ml2-back{display:inline-flex}}
+.ficst{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:.9rem}.ficst.warn{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 9%,var(--panel))}.ficst.bad{border-color:var(--s-lost);background:color-mix(in srgb,var(--s-lost) 8%,var(--panel))}
 .mf-box{grid-column:1/-1}.mf-c{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;text-align:left;max-width:100%;overflow-wrap:anywhere}.mf-in{min-width:0;max-width:220px}
 .tri-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.att-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tri-met{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -4739,12 +4740,12 @@ async function ficRun(){ if (ficBusy || !ficQ.some(q => !q.err)) { ficPanel(); r
   for (const q of ficQ.filter(q => !q.err)) {
     try { const r = rows.find(x => x.id === q.rid) || (manual || {})[q.rid]; if (!r) throw new Error("dossier introuvable");
       const done = await ficApply(r, q.ops); q.ok = done;
-      const cur = suivi[q.rid] || {}, next = Object.assign({}, cur, q.mark, { client: r.client, updated: cur.updated || new Date().toISOString() });
+      const cur = suivi[q.rid] || {}, next = Object.assign({}, cur, q.mark, q.ops.some(o => o.k === "new") ? { ficRow: done } : {}, { client: r.client, updated: cur.updated || new Date().toISOString() });
       await db.collection("suivi").doc(q.rid).set(next); suivi[q.rid] = next; q.doneAt = new Date().toISOString();
     } catch(e){ const msg = String((e && e.message) || e); q.err = /has not been used|SERVICE_DISABLED|disabled/i.test(msg) ? "api" : msg.slice(0, 140); if (q.err === "api") { ficErr = "api"; q.err = ""; break; } }
   }
   const okN = ficQ.filter(q => q.doneAt).length; if (okN) toast("📝 " + okN + " dossier" + (okN > 1 ? "s" : "") + " mis à jour dans le tableau des FIC");
-  ficQ = ficQ.filter(q => !q.doneAt); ficSaveQ(); ficBusy = false; ficPanel(); }
+  ficQ = ficQ.filter(q => !q.doneAt); ficSaveQ(); ficBusy = false; ficPanel(); try { if (typeof renderCv === "function" && $("#cvres")) renderCv(); } catch(_){} }
 async function ficApply(r, ops){
   if (ops.length && ops[0].k === "fix") return ficFix(r, ops[0]);
   const fid = r.fid || ((!r.y || r.y === 2026) ? SOURCES.fic.id : null); if (!fid) throw new Error("tableau de l'année " + r.y + " introuvable");
@@ -4875,13 +4876,31 @@ async function mailFindAuto(){ let seen = {}; try { seen = JSON.parse(localStora
   const L = rows.filter(r => !mailOf(r) && !/MAIRIE|COMMUNE/i.test(r.client) && ["afaire", "relancer", "rappeler", "attente", "nous", "gagne"].includes(status(r)) && !(seen[r.id] > lim)).slice(0, 8); let n = 0;
   for (const r of L) { seen[r.id] = Date.now(); try { const C = await mailFind(r, true), top = C[0]; if (top && top.sc >= 15 && top.src.includes("mails") && (!C[1] || C[1].sc < top.sc)) { if (await mailSave(r, top.a, "trouvé dans tes mails")) n++; } } catch(_){} }
   try { localStorage.setItem("crm-mf-seen", JSON.stringify(seen)); } catch(_){} if (n) { toast("📧 " + n + " e-mail" + (n > 1 ? "s" : "") + " de client retrouvé" + (n > 1 ? "s" : "") + " dans tes mails"); renderAll(); } }
+function ficStateHtml(r){ const m = (manual || {})[r.id]; if (!m || m.deleted) return ""; const s = suivi[r.id] || {}, q = ficQ.find(x => x.rid === r.id && x.ops.some(o => o.k === "new"));
+  const on = !!(ficMeta && ficMeta.since), perm = !!(window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets()), tok = !!(window.CRM_ONLINE && window.CRM_ONLINE.tokenOk && window.CRM_ONLINE.tokenOk());
+  let t, cls = "", btn = "";
+  if (s.ficNew && !q) t = "📝 Dans le tableau des FIC ✓" + (s.ficRow ? " (" + s.ficRow + ")" : " (ajouté le " + fd(s.ficNew.slice(0, 10)) + ")");
+  else if (m.absorbed) t = "📝 Déjà dans le tableau des FIC (ligne saisie par Clémence)";
+  else if (q && q.err) { t = "⚠️ Pas ajouté au tableau des FIC : " + q.err; cls = "bad"; btn = `<button class="btn sm" type="button" data-ficnow="${esc(r.id)}">Réessayer</button>`; }
+  else if (q && !on) { t = "⏳ En attente : l'écriture dans le tableau des FIC n'est pas activée"; cls = "warn"; btn = `<button class="btn sm pri" type="button" data-ficact="1">📝 Activer</button>`; }
+  else if (q && (!perm || !tok)) { t = "⏳ En attente : Google doit être reconnecté pour écrire dans le tableau"; cls = "warn"; btn = `<button class="btn sm pri" type="button" data-ficact="1">🔄 Reconnecter et écrire</button>`; }
+  else if (q) t = ficBusy ? "⏳ Écriture dans le tableau des FIC en cours…" : "⏳ Va être ajouté au tableau des FIC dans quelques secondes";
+  else { t = "📝 Pas encore dans le tableau des FIC"; cls = "warn"; btn = `<button class="btn sm pri" type="button" data-ficnow="${esc(r.id)}">Ajouter maintenant</button>`; }
+  return `<div class="ficst ${cls}"><span>${esc(t)}</span>${btn}</div>`; }
+document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-ficnow],[data-ficact]"); if (!b) return;
+  if (b.dataset.ficnow) { const id = b.dataset.ficnow, r = rows.find(x => x.id === id) || (manual || {})[id]; if (!r) return; const nowI = new Date().toISOString();
+    ficQ = ficQ.filter(q => !(q.rid === id && q.ops.some(o => o.k === "new"))); ficQ.push({ rid: id, client: r.client, ops: [{ k: "new" }], mark: { ficNew: nowI, ficAt: nowI } }); ficSaveQ(); }
+  if (!(ficMeta && ficMeta.since)) { ficMeta = { since: new Date().toISOString() }; try { await db.doc("meta/fic_sync").set(ficMeta); } catch(_){} }
+  const ok = window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets() && window.CRM_ONLINE.tokenOk && window.CRM_ONLINE.tokenOk();
+  if (!ok && window.CRM_ONLINE) { try { await window.CRM_ONLINE.signIn("sheets"); } catch(err){ toast("Autorisation Google non donnée"); renderAll(); return; } }
+  ficErr = ""; renderAll(); await ficRun(); renderAll(); });
 function cvIdHtml(r){ const m = (manual || {})[r.id] || {}, parts = String(r.client || "").split(" "), nom = m.nom || parts[0] || "", pre = m.prenom || parts.slice(1).join(" "), D = smsDests(r), mail = mailOf(r), A = adrOf(r), AC = adrChantier(r);
   const cp = v => `<button class="lnk sub" type="button" data-cpy="${esc(v)}" title="Copier">📋</button>`, maps = a => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
   return `<section class="cv-card cv-wide cvid"><div class="cvid-n"><span class="sub">Nom</span><b>${esc(nom)}</b>${pre ? `<span class="sub">Prénom</span><b>${esc(pre)}</b>` : ""}</div>
     <div class="cvid-g">${D.map(d => `<div class="cvid-i"><span class="sub">📞 ${esc(d.l === r.client ? "Téléphone" : d.l)}</span><b>${esc(d.t)}</b><span class="cvid-b"><a class="btn sm" href="${esc(telLink(d.t) || "tel:" + d.t.replace(/\s/g, ""))}">Appeler</a><a class="btn sm" href="${esc("sms:" + smsNumber(d.t))}">SMS</a>${cp(d.t)}</span></div>`).join("") || `<div class="cvid-i"><span class="sub">📞 Téléphone</span><span class="sub">pas de numéro</span></div>`}
       ${mail ? `<div class="cvid-i"><span class="sub">✉️ Mail</span><b>${esc(mail)}</b><span class="cvid-b"><a class="btn sm" href="${esc(outlookHref([mail], [], "", "Bonjour,\n\n\n" + SIGN))}">Écrire</a>${cp(mail)}</span></div>` : mfHtml(r)}
       ${A ? `<div class="cvid-i"><span class="sub">🏠 Adresse</span><b>${esc(A)}</b><span class="cvid-b"><a class="btn sm" href="${esc(maps(A))}" target="_blank" rel="noopener">Itinéraire</a>${cp(A)}</span></div>` : ""}
-      ${AC && AC !== A ? `<div class="cvid-i"><span class="sub">🏗️ Chantier</span><b>${esc(AC)}</b><span class="cvid-b"><a class="btn sm" href="${esc(maps(AC))}" target="_blank" rel="noopener">Itinéraire</a>${cp(AC)}</span></div>` : ""}</div></section>`; }
+      ${ficStateHtml(r)}${AC && AC !== A ? `<div class="cvid-i"><span class="sub">🏗️ Chantier</span><b>${esc(AC)}</b><span class="cvid-b"><a class="btn sm" href="${esc(maps(AC))}" target="_blank" rel="noopener">Itinéraire</a>${cp(AC)}</span></div>` : ""}</div></section>`; }
 document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-cpy]"); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.cpy); toast("Copié : " + b.dataset.cpy); } catch(_){ toast("Copie impossible"); } });
 /* rappels : suivi[id].rappels = [{ id, d, h, motif, note, ev, done }] */
 const RAP_M = ["Reprendre un nouveau RDV (RDV repoussé)", "Relancer le devis", "Donner une réponse au client", "Autre"];
@@ -6187,7 +6206,10 @@ function manualRows(drive){
   Object.values(manual).forEach(m => {
     if (!m || !m.id || m.deleted) return;
     const k = CRMDevis.ckeys(m.client)[0];
-    const twin = drive.find(d => d.id === m.id || (k && CRMDevis.ckeys(d.client)[0] === k && (d.fic || "") >= addDays(m.fic || iso(today()), -45)));
+    const K = CRMDevis.ckeys(m.client), tm = String(m.tel || "").replace(/\D/g, "").slice(-9);
+    const twin = drive.find(d => { if (d.id === m.id) return true; const D = CRMDevis.ckeys(d.client); if (!k || D[0] !== k || (d.fic || "") < addDays(m.fic || iso(today()), -45)) return false;
+      const td = String(d.tel || "").replace(/\D/g, "").slice(-9), sameTel = tm.length === 9 && tm === td, sameNext = K[1] && D[1] && K[1] === D[1], dd = Math.abs((Date.parse(d.fic || "") - Date.parse(m.fic || m.created || "")) / 864e5);
+      return sameTel || sameNext || ((!K[1] || !D[1]) && dd <= 7); });   // même nom ET (même téléphone, même prénom, ou même semaine) : sinon c'est un autre client
     if (twin) { absorbManual(m, twin); return; }
     out.push(Object.assign({ st: "afaire", com: "NICO", mt: [], notes: "" }, m, { manuel: true }));
   });

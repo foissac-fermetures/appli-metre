@@ -3635,11 +3635,13 @@ function dessinMenuiserie(o, opt={}){
     /* 07/12/2026 (Nicolas) : meneaux (verticaux) / traverses (horizontales) qui séparent les vitrages d'une porte d'entrée, répartis à égalité, + cotes */
     if(fam==="porte" && zv!==false && (+o.mt_trav>0 || +o.mt_men>0)){
       const zb=(o.sb||o.sb_type)&&sbY!=null ? sbY-5 : (/(mi|semi)-vitrée/.test(nom) ? gy+gh : y+h);   /* 07/12 : traverses / meneaux jusqu'aux traits du vantail (3 vitrages bien séparés) */
-      const z=zv||{x:x,y:y,w:w,h:zb-y}, nt=Math.min(3,+o.mt_trav||0), nm=Math.min(3,+o.mt_men||0), ep=Math.max(4,Math.min(8,z.w*0.05));
+      const z=zv||{x:x,y:y,w:w,h:zb-y}, nt=Math.min(3,+o.mt_trav||0), nm=Math.min(3,+o.mt_men||0), ep=Math.max(10,Math.min(16,z.w*0.09)), fsT=Math.max(7,ep*0.72);   /* 07/12 : traverses plus larges + mot TRAVERSE / MENEAU écrit dedans */
       for(let k=1;k<=nt;k++){ const ty=z.y+z.h*k/(nt+1); s+=`<rect x="${z.x}" y="${ty-ep/2}" width="${z.w}" height="${ep}" fill="#fff" stroke="${NAVY}" stroke-width="1.6"/>`;
+        if(!opt.mini){ const seg=nm%2?z.w/(nm+1):z.w, lx=nm%2?z.x+seg/2+(nm>1?0:0):z.x+z.w/2; if(seg>fsT*5.5) s+=`<text x="${nm%2?z.x+z.w/(nm+1)/2:z.x+z.w/2}" y="${ty+0.5}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="${fsT}" font-weight="700" fill="${NAVY}">TRAVERSE</text>`; }
         if(i===0 && !opt.mini && Hr){ const mm=Math.round((Y1-ty)/(Y1-Y0)*Hr/5)*5, px=Math.min(z.x+z.w-24,z.x+26);
           s+=`<rect x="${px-24}" y="${ty-ep/2-21}" width="48" height="18" rx="9" fill="#fff" stroke="${RED}" stroke-width="1.2"/><text x="${px}" y="${ty-ep/2-11}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="${RED}">≈${mm}</text>`; } }
       for(let k=1;k<=nm;k++){ const mx=z.x+z.w*k/(nm+1); s+=`<rect x="${mx-ep/2}" y="${z.y}" width="${ep}" height="${z.h}" fill="#fff" stroke="${NAVY}" stroke-width="1.6"/>`;
+        if(!opt.mini){ const seg=z.h/(nt+1), cy=z.y+seg/2; if(seg>fsT*5) s+=`<text x="${mx+0.5}" y="${cy}" transform="rotate(-90 ${mx+0.5} ${cy})" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="${fsT}" font-weight="700" fill="${NAVY}">MENEAU</text>`; }
         if(nt) for(let k2=1;k2<=nt;k2++){ const ty=z.y+z.h*k2/(nt+1); s+=`<rect x="${mx-ep/2+1}" y="${ty-ep/2+1}" width="${ep-2}" height="${ep-2}" fill="#fff"/>`; }
         if(i===0 && !opt.mini && Lr){ const mm=Math.round((mx-X0)/(X1-X0)*Lr/5)*5;
           s+=`<rect x="${mx-24}" y="${z.y+z.h-26}" width="48" height="18" rx="9" fill="#fff" stroke="${RED}" stroke-width="1.2"/><text x="${mx}" y="${z.y+z.h-16}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="${RED}">≈${mm}</text>`; } } }

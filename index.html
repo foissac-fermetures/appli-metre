@@ -2864,6 +2864,7 @@ function renderDossier0(){
     <span class="spacer"></span>
     ${aSAV(d)?"":`<button class="btn small" id="dVar">Variante</button>`}
     <button class="btn small" id="dPrint">Imprimer / PDF</button>
+    ${!aSAV(d)&&plansAEnvoyer(d).length?`<button class="btn small" id="dPlans" title="PDF à part avec les plans de réservation, à envoyer au client">📐 Plans client (${plansAEnvoyer(d).length})</button>`:""}
     <button class="btn small" id="dSave" title="Enregistrement automatique au retour à la liste. Toucher pour forcer un envoi.${d.drive?" Dernier envoi : "+new Date(d.drive.le).toLocaleString("fr-FR"):""}" aria-label="Forcer l'enregistrement dans le Drive">☁ Drive${d.drive_attente?" (en attente)":d.drive?" ✓":""}</button>
   </div>
   <div id="posePart"></div><div id="tab"></div>`;
@@ -2872,7 +2873,7 @@ function renderDossier0(){
   $("#tabDAO").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="dao/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim())+"&retour="+encodeURIComponent(d.id); };   // Mini DAO (voir CLAUDE.md du dépôt)
   $("#tabCRM").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="crm/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim()); };   // lien direct vers le CRM (19/11/2026, voir CLAUDE.md du dépôt)
   $$("[data-circuit]").forEach(b=>b.onclick=()=>choisirCircuit(b.dataset.circuit));
-  $("#dClem").onclick=envoiAvecControleDevis; $("#dPrint").onclick=imprimer; $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
+  $("#dClem").onclick=envoiAvecControleDevis; $("#dPrint").onclick=imprimer; if($("#dPlans")) $("#dPlans").onclick=()=>apercuPlansResa(); $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
   const t=$("#tab"), FIC=CAT.fic;
   if(S.tab==="client"){
     const nbCom=[d.client.origine,d.client.situation,d.client.travail,d.logement.maison,d.logement.motivation1,d.logement.motivation2,d.logement.precisions,
@@ -8922,16 +8923,17 @@ async function envoyerPlanResaCS(){ return apercuPlansResa(); }
 function apercuPlansResa(){ const d=S.dossier, P=plansAEnvoyer(d); if(!P.length){ toast("Aucun plan de réservation à envoyer"); return; }
   const html=P.map(x=>x.o?pageResaCS(d,x.o):pageResaPT(d,x.e)).join(""), n=P.length;
   const z=document.createElement("div"); z.className="dz";
-  z.innerHTML=`<div class="dz-bar"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Aperçu avant l'envoi – ${n>1?`${n} plans (${P.map(x=>esc(x.lib)).join(" · ")})`:esc(P[0].lib)}</span><input data-ap="mail" type="email" placeholder="e-mail du client" value="${esc(String(d.client.email||"").trim())}" style="width:230px;min-height:44px;border-radius:10px;border:0;padding:0 10px;font-size:15px"><button class="btn primary" data-ap="env" disabled>Préparation…</button><button class="btn" data-ap="part" disabled title="Partager le PDF (Mail, WhatsApp…)">📤</button><button class="btn" data-ap="x">✕ Fermer</button></div><div class="dz-in" style="padding:0 10px"><iframe title="Aperçu des plans" style="border:0;background:#fff;display:block;margin:0 auto;transform-origin:top left"></iframe></div>`;
+  z.innerHTML=`<div class="dz-bar"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Aperçu avant l'envoi – ${n>1?`${n} plans (${P.map(x=>esc(x.lib)).join(" · ")})`:esc(P[0].lib)}</span><input data-ap="mail" type="email" placeholder="e-mail du client" value="${esc(String(d.client.email||"").trim())}" style="width:230px;min-height:44px;border-radius:10px;border:0;padding:0 10px;font-size:15px"><button class="btn primary" data-ap="env" disabled>Préparation…</button><button class="btn" data-ap="dl" disabled title="Télécharger le PDF des plans">⬇ PDF</button><button class="btn" data-ap="part" disabled title="Partager le PDF (Mail, WhatsApp…)">📤</button><button class="btn" data-ap="x">✕ Fermer</button></div><div class="dz-in" style="padding:0 10px"><iframe title="Aperçu des plans" style="border:0;background:#fff;display:block;margin:0 auto;transform-origin:top left"></iframe></div>`;
   document.body.appendChild(z); const fr=z.querySelector("iframe"), inn=z.querySelector(".dz-in"), be=z.querySelector('[data-ap="env"]');
   const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n").replace(/@media\s+print\s*\{/g,"@media all{");
   fr.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}\nbody{margin:0;width:1047px;background:#e9edf3}#print{display:block!important}.pg{background:#fff;margin:0 0 18px;box-shadow:0 1px 6px rgba(0,0,0,.25);padding:10px}</style></head><body><div id="print">${html}</div></body></html>`;
   const ajuste=()=>{ const W=Math.min(inn.clientWidth-20,1100), k=W/1067; fr.style.width="1067px"; try{ const h=fr.contentDocument.body.scrollHeight; fr.style.height=h+"px"; inn.style.height=""; fr.style.transform=`scale(${k})`; fr.parentElement.style.height=""; fr.style.marginBottom=(-(1-k)*h)+"px"; fr.style.marginLeft=Math.max(0,(inn.clientWidth-1067*k)/2-10)+"px"; }catch(e){} };
   fr.onload=()=>setTimeout(ajuste,50); addEventListener("resize",ajuste);
   const bp=z.querySelector('[data-ap="part"]'), im=z.querySelector('[data-ap="mail"]');
-  let prep=null; prep=genererPDF(d, html).then(blob=>{ be.disabled=false; bp.disabled=false; be.textContent=`📧 Brouillon Gmail ${n>1?`avec les ${n} plans`:"avec le plan"}`; return blob; }).catch(e=>{ be.textContent="PDF impossible"; toast("PDF impossible : "+e.message); throw e; });
+  let prep=null; prep=genererPDF(d, html).then(blob=>{ be.disabled=false; bp.disabled=false; z.querySelector('[data-ap="dl"]').disabled=false; be.textContent=`📧 Brouillon Gmail ${n>1?`avec les ${n} plans`:"avec le plan"}`; return blob; }).catch(e=>{ be.textContent="PDF impossible"; toast("PDF impossible : "+e.message); throw e; });
   z.querySelector('[data-ap="x"]').onclick=()=>{ z.remove(); removeEventListener("resize",ajuste); };
   im.onchange=()=>{ const v=im.value.trim(); if(v!==String(d.client.email||"").trim()){ d.client.email=v; save(); } };
+  z.querySelector('[data-ap="dl"]').onclick=async()=>{ const blob=await prep, a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`Plans de réservation – ${String(d.client.nom||"client").replace(/[\\/:*?"<>|]/g,"")}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); };
   bp.onclick=async()=>{ const blob=await prep; await envoyerPlansResa(blob, P); z.remove(); removeEventListener("resize",ajuste); };
   be.onclick=async()=>{ const to=im.value.trim(); if(to && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ toast("Adresse e-mail du client à vérifier"); im.focus(); return; }
     if(to!==String(d.client.email||"").trim()){ d.client.email=to; save(); }
@@ -9039,7 +9041,7 @@ function pagesPT(d){
     </div>`; });
   const ph=p.photos.filter(x=>x.img), head=t=>`<div class="ph"><img src="${LOGO}"><div class="tt">${esc(t)}</div><div>${esc(d.client.nom)}<br>${fmtDate(d.client.date_rdv)}</div></div>`;
   for(let i=0;i<ph.length;i+=4) h+=`<div class="pg">${head("Photos portail")}<div class="pphotos">${ph.slice(i,i+4).map((x,j)=>`<figure><img src="${x.img}"><figcaption><b>Photo ${i+j+1}</b>${x.txt?" – "+esc(x.txt):""}</figcaption></figure>`).join("")}</div></div>`;
-  return h+pagesResaPT(d, d.pt.elements.filter(e=>e.plan_resa));
+  return h;   // 07/12/2026 : plans de réservation portail → PDF à part
 }
 
 /* ---------- Variante ---------- */
@@ -9199,7 +9201,7 @@ function boutonsVarLignes(){ const d=S.dossier, k=S.tab, a=LVAR[k]; if(S.view!==
       n.id=uid(); n.variante_de=l.id; n.var_lettre=lettre; const rb=String(l.repere||`Ligne ${i+1}`).trim(); n.repere=`${rb} – variante ${lettre}`; L.splice(i+1+fr.length,0,n); save();
       const y=scrollY; renderDossier(); scrollTo(0,y); toast(`Variante ${lettre} de « ${rb} » créée juste en dessous : change ce qui doit changer`); };
     b.insertAdjacentElement("beforebegin",v); }); }
-function construireImpression(d){ return marquerVariantesPDF(construireImpression1(d))+(aSAV(d)?"":pagesResaCS(d)); }   // 04/12 : plans de réservation des coulissants à la fin
+function construireImpression(d){ return marquerVariantesPDF(construireImpression1(d)); }   // 07/12/2026 (Nicolas) : plus de plans de réservation dans le PDF du métré → PDF à part pour le client (bouton « 📐 Plans client »)
 function construireImpression1(d){
   const K=VPARTS.filter(k=>vpartListe(d,k)); if(aSAV(d)||!K.length) return construireImpression0(d);
   const sans=Object.assign({},d); K.forEach(k=>sans[k]=null); let h=construireImpression0(sans);

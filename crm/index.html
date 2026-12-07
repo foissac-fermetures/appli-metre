@@ -784,6 +784,7 @@ html.resa-open{overflow:hidden}
 .ml2-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.ml2-m{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml2-det{min-width:0;display:grid;gap:10px}.ml2-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.ml2-card>*{border-bottom:0!important}.ml2-back{display:none;justify-self:start}.ml2-empty{padding:28px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:860px){.ml2{grid-template-columns:1fr}.ml2-list{position:static;max-height:none}.ml2-det{display:none}.ml2.ml2-open .ml2-list{display:none}.ml2.ml2-open .ml2-det{display:grid}.ml2-back{display:inline-flex}}
+.metnew{border:2px solid #0891b2}.metn-l{display:grid;gap:8px;padding:10px 12px}.metn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.metn-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}@media(max-width:700px){.metn{grid-template-columns:1fr}.metn-b{justify-content:flex-start}}
 .ficst{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:.9rem}.ficst.warn{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 9%,var(--panel))}.ficst.bad{border-color:var(--s-lost);background:color-mix(in srgb,var(--s-lost) 8%,var(--panel))}
 .mf-box{grid-column:1/-1}.mf-c{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;text-align:left;max-width:100%;overflow-wrap:anywhere}.mf-in{min-width:0;max-width:220px}
 .tri-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.att-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -4389,22 +4390,49 @@ function metSum(d, f){ const ouv = d.ouvertures || [], qty = ouv.reduce((a, o) =
   let dur = null, approx = false; const ch = d.chrono || d.tps || null;
   if (ch && ch.debut && ch.fin) { dur = Math.round((new Date(ch.fin) - new Date(ch.debut)) / 60000); if (ch.actif) dur = Math.round(ch.actif); }
   else if (d.cree && d.modifie) { const a = new Date(d.cree), b = new Date(d.modifie), m = Math.round((b - a) / 60000); if (iso(a) === iso(b) && m >= 10 && m <= 180) { dur = m; approx = true; } }
-  return { fid: f.id, did: d.id, nom: String((d.client || {}).nom || "").trim(), rdv: (d.client || {}).date_rdv || "", cree: d.cree || "", modifie: d.modifie || f.modifiedTime || "", def: /D[ÉE]FINITIF/i.test(d.type_document || ""),
+  const C = d.client || {}, pr = String((d.logement || {}).precisions || ""), pm = pr.match(/Projet \((?:CRM|agenda)\) : (.+)/);
+  const proj = pm ? pm[1].trim() : [qty ? qty + (qty > 1 ? " MENUISERIES" : " MENUISERIE") : "", vr ? vr + " VR" : "", clim ? "CLIM" : ""].filter(Boolean).join(" + ");
+  return { tel: String(C.telephone || "").trim(), mail: String(C.email || "").trim().toLowerCase(), adr: String(d.adresse_chantier || "").replace(/\s*\n\s*/g, " ").trim(), src: String(C.origine || "").trim(), proj,
+    fid: f.id, did: d.id, nom: String((d.client || {}).nom || "").trim(), rdv: (d.client || {}).date_rdv || "", cree: d.cree || "", modifie: d.modifie || f.modifiedTime || "", def: /D[ÉE]FINITIF/i.test(d.type_document || ""),
     doc: d.type_document || "", variante: d.variante || "", qty, vr, clim, dur, approx, fmod: f.modifiedTime, at: (f.title || f.name || "") }; }
 function metClient(m){ const T = upAscii(m.nom).split(/[^A-Z]+/).filter(x => x.length >= 3); if (!T.length) return null;
   let best = null, bs = 0; rows.forEach(r => { const C = upAscii(r.client).split(/[^A-Z]+/).filter(x => x.length >= 3); if (!C.length || !T.includes(C[0])) return; const n = C.filter(x => T.includes(x)).length;
     if (n > bs || (n === bs && best && String(startDate(r) || "") > String(startDate(best) || ""))) { best = r; bs = n; } }); return best; }
+/* ===== 📏 clients venus de l'appli de métré (fichiers .json du Drive) : nouveaux → fiche pré-remplie ; existants → e-mail / adresse du chantier complétés ===== */
+let metIgn = {}; try { metIgn = JSON.parse(localStorage.getItem("crm-met-ign") || "{}"); } catch(_){}
+function metStrong(m, r){ const T = upAscii(m.nom).split(/[^A-Z]+/).filter(x => x.length >= 3), C = upAscii(r.client).split(/[^A-Z]+/).filter(x => x.length >= 3), n = C.filter(x => T.includes(x)).length;
+  const tm = String(m.tel || "").replace(/\D/g, "").slice(-9), tr = String(r.tel || "").replace(/\D/g, "").slice(-9); return (tm.length === 9 && tm === tr) || n >= Math.min(2, T.length, C.length); }
+function metNew(){ const seen = new Set(); return appMetres.filter(m => { const k = upAscii(m.nom).replace(/\s+/g, " ").trim(); if (!k || metIgn[k] || seen.has(k)) return false; seen.add(k);
+    const tm = String(m.tel || "").replace(/\D/g, "").slice(-9); if (tm.length === 9 && rows.some(r => String(r.tel || "").replace(/\D/g, "").slice(-9) === tm)) return false;
+    return !metClient(m) && String(m.rdv || m.cree || "") >= addDays(iso(today()), -60); }); }
+function metNewRender(){ const box = $("#v-dash"); if (!box) return; let el = $("#metnew"); const L = metNew();
+  if (!L.length) { if (el) el.remove(); return; } if (!el) { el = document.createElement("section"); el.id = "metnew"; el.className = "panel metnew"; box.prepend(el); }
+  el.innerHTML = `<div class="hd"><h2>📏 Nouveaux clients venus du métré <span class="cnt">${L.length}</span></h2><span class="sub">pas encore dans le CRM : vérifie et crée la fiche en un clic</span></div><div class="metn-l">${L.map(m => `<div class="metn"><div style="min-width:0"><b>${esc(m.nom)}</b><div class="sub">${esc([m.tel, m.adr].filter(Boolean).join(" · "))}</div><div class="sub">${esc([m.proj, m.src ? "origine : " + m.src : "", m.rdv ? "RDV du " + fd(m.rdv) : "", m.def ? "métré définitif" : "métré devis"].filter(Boolean).join(" · "))}</div></div><div class="metn-b"><button class="btn sm pri" type="button" data-metnew="${esc(m.fid)}">➕ Créer la fiche</button><button class="btn sm" type="button" data-metign="${esc(m.fid)}">Pas un client</button></div></div>`).join("")}</div>`;
+  el.querySelectorAll("[data-metign]").forEach(b => b.onclick = () => { const m = appMetres.find(x => x.fid === b.dataset.metign); if (!m) return; metIgn[upAscii(m.nom).replace(/\s+/g, " ").trim()] = 1; try { localStorage.setItem("crm-met-ign", JSON.stringify(metIgn)); } catch(_){} metNewRender(); });
+  el.querySelectorAll("[data-metnew]").forEach(b => b.onclick = () => { const m = appMetres.find(x => x.fid === b.dataset.metnew); if (!m) return; openNewClient(); const W = m.nom.trim().split(/\s+/), set = (id, v) => { const i = $(id); if (i && v) { i.value = v; i.classList.add("nc-hit"); } };
+    set("#ncnom", W[0]); set("#ncpre", W.slice(1).join(" ")); set("#nctel", m.tel); set("#ncmail", m.mail); set("#ncadr", m.adr); set("#ncproj", m.proj); set("#ncfic", m.rdv || String(m.cree || "").slice(0, 10));
+    const sc = $("#ncsrc"); if (sc && m.src) { if (![...sc.options].some(o => o.value === m.src)) sc.insertAdjacentHTML("beforeend", `<option>${esc(m.src)}</option>`); sc.value = m.src; sc.classList.add("nc-hit"); }
+    const n = $("#ncnote"); if (n) n.value = "Fiche créée depuis l'appli de métré (" + (m.def ? "métré définitif" : "métré devis") + (m.rdv ? " du " + fd(m.rdv) : "") + ")."; try { renderKnown(); } catch(_){} }); }
+async function metComplete(){ if (!db || !canWrite) return; let n = 0;
+  for (const m of appMetres) { const r = metClient(m); if (!r || !metStrong(m, r)) continue; const cur = suivi[r.id] || {}, add = {}, L = [];
+    if (m.mail && /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(m.mail) && !mailOf(r)) { add.mail = m.mail; L.push("e-mail " + m.mail); }
+    const sameAdr = a => upAscii(a).replace(/[^A-Z0-9]/g, "") === upAscii(r.adr || "").replace(/[^A-Z0-9]/g, "");
+    if (m.adr && !cur.adr_chantier && r.adr && !sameAdr(m.adr) && !upAscii(r.adr).includes(upAscii(m.adr).slice(0, 12))) { add.adr_chantier = m.adr; L.push("adresse du chantier " + m.adr); }
+    if (!L.length) continue; const next = Object.assign({}, cur, add, { client: r.client, updated: new Date().toISOString(), log: (cur.log || []).concat([{ d: iso(today()), at: new Date().toISOString(), t: "📏 Repris de l'appli de métré : " + L.join(", ") }]) });
+    try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; n++; } catch(_){} }
+  if (n) { mailNameIx = null; toast("📏 " + n + " fiche" + (n > 1 ? "s complétées" : " complétée") + " avec l'appli de métré (e-mail / adresse du chantier)"); } }
 function metresOf(r){ return appMetres.filter(m => { const c = metClient(m); return c && c.id === r.id; }).sort((a, b) => String(b.rdv || b.cree).localeCompare(String(a.rdv || a.cree))); }
 function metQtyOf(r){ const L = metresOf(r).filter(m => !m.def); return L.length ? L[0].qty + L[0].vr : 0; }
 async function loadAppMetres(force){ if (appMetresBusy) return; if (!force && Date.now() - appMetresAt < 20 * 60 * 1000) return; appMetresBusy = true;
   try { const mcp = await claude.use("mcp"); if (!mcp) return; const since = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 19);
     const res = await mcp.callTool("Google Drive", "search_files", { query: "mimeType = 'application/json' and fullText contains 'appli-metre' and modifiedTime > '" + since + "'", pageSize: 200, orderBy: "modifiedTime desc", excludeContentSnippets: true });
-    const F = ((res.payload || res).files || []).filter(f => /\.json$/i.test(f.title || "") && !/tablette \d{4}/i.test(f.title || "")); const old = new Map(appMetres.map(m => [m.fid, m])), out = [];
+    const F = ((res.payload || res).files || []).filter(f => /\.json$/i.test(f.title || "") && !/tablette \d{4}/i.test(f.title || "")); const old = new Map(appMetres.filter(m => "tel" in m).map(m => [m.fid, m])), out = [];
     for (const f of F) { const o = old.get(f.id); if (o && o.fmod === f.modifiedTime) { out.push(o); continue; }
       try { const rr = await mcp.callTool("Google Drive", "read_file_content", { fileId: f.id }); const txt = (rr.payload || rr).fileContent || ""; const d = JSON.parse(txt); if (!d || d.app !== "appli-metre") continue; out.push(metSum(d, f)); } catch(_){} }
     const seen = new Set(); appMetres = out.filter(m => { const k = m.did + "|" + m.variante; if (seen.has(k)) return false; seen.add(k); return true; }); appMetresAt = Date.now();
     try { localStorage.setItem("crm-metres-app", JSON.stringify({ L: appMetres, at: appMetresAt })); } catch(_){}
-    renderOrg(); if (typeof cvSel !== "undefined" && cvSel) renderCv(); }
+    try { await metComplete(); } catch(e){ console.warn(e); }
+    renderOrg(); if (typeof cvSel !== "undefined" && cvSel) renderCv(); try { metNewRender(); } catch(_){} }
   catch(e){ console.warn("métrés appli", e); } finally { appMetresBusy = false; } }
 function cvMetresHtml(r){ const L = metresOf(r); if (!L.length) return "";
   return `<section class="cv-card" style="--cc:#0891b2"><h3>Métrés de l'appli · ${L.length}</h3>${L.map(m => `<div class="cv-li"><b>${m.def ? "📐 Métré définitif" : "📏 Métré devis"}${m.variante && m.variante !== "V1" ? " · " + esc(m.variante) : ""} · ${esc(fd(m.rdv || String(m.cree).slice(0, 10)))}</b><span class="sub">${[m.qty ? m.qty + " menuiserie" + (m.qty > 1 ? "s" : "") : "", m.vr ? m.vr + " volet" + (m.vr > 1 ? "s" : "") + " seul" + (m.vr > 1 ? "s" : "") : "", m.clim ? m.clim + " ligne" + (m.clim > 1 ? "s" : "") + " clim" : ""].filter(Boolean).join(" · ") || "vide"}${m.dur ? " · prise de cotes " + (m.approx ? "≈ " : "") + durTxt(m.dur) : ""}</span></div>`).join("")}<a class="btn sm" href="../" target="_blank" rel="noopener">Ouvrir l'appli métré</a></section>`; }
@@ -5794,7 +5822,7 @@ function dashWire(){ const W = $("#dashwrap"), tb = $("#dbtools"); if (!W || W.d
     else if (b.id === "dbreset") { dbCfg.L[dbCfg.lay] = JSON.parse(JSON.stringify(DB_DEF[dbCfg.lay])); dbCfg.fold = []; dbSave(); renderDash(); toast("Disposition « " + (dbCfg.lay === "bureau" ? "Bureau" : "Terrain") + " » remise comme avant"); }
     else if (b.dataset.dblay) { dbCfg.lay = b.dataset.dblay; dbSave(); renderDash(); } }); }
 try { const c = JSON.parse(localStorage.getItem("crm-tdb") || "null"); if (c && c.L) dbCfg = Object.assign({ fold: [] }, c); } catch(_){}
-function renderDash(){ try { renderDashCore(); } finally { try { dashLayout(); } catch(e){ console.warn(e); } } }
+function renderDash(){ try { renderDashCore(); } finally { try { dashLayout(); } catch(e){ console.warn(e); } try { metNewRender(); } catch(e){ console.warn(e); } } }
 function renderDashCore(){
   try { renderDay(); const dd = $("#dday"); if (dd) { dd.insertAdjacentHTML("afterbegin", rappelsHtml() + rapHtml()); wireRap(dd); wireRappels(dd); } } catch(e){ console.warn(e); } try { renderMyWeek(); } catch(e){ console.warn(e); } try { renderPoseurs(); } catch(e){ console.warn(e); } try { renderCockpit(); } catch(e){ console.warn(e); }
   if (!$("#v-dash")) return;
@@ -6048,7 +6076,7 @@ function viewFromHash(){ return location.hash === "#relance-paiement" ? "pay" : 
 const VTITLE = { pay: "Relance paiement", taches: "Tâches", sav: "SAV", pose: "Pose", dash: "Tableau de bord", pros: "Relances et devis", chantiers: "Chantiers signés", rdv: "Rendez-vous à prendre", tour: "Tournées", four: "Fournisseurs", perso: "Personnel", mail: "Mails", cli: "Fiche client", org: "Mon organisation" };
 function showView(v){
   Object.entries(VIEWS).forEach(([k, [sec, tab]]) => { $(sec).hidden = k !== v; $(tab).setAttribute("aria-selected", k === v); });
-  try { orgTrack((VIEWS[v] || [])[1] ? VIEWS[v][1].slice(1) : v); if (v === "org") { renderOrg(); loadAppMetres(); } if (v === "cli") loadAppMetres(); } catch(e){}
+  try { orgTrack((VIEWS[v] || [])[1] ? VIEWS[v][1].slice(1) : v); if (v === "org") { renderOrg(); loadAppMetres(); } if (v === "cli" || v === "dash") loadAppMetres(); } catch(e){}
   const vt = $("#vtitle"); if (vt) vt.textContent = VTITLE[v] || "Mes dossiers Gourdon";
 }
 Object.entries(VIEWS).forEach(([k, [, tab, hash]]) => { $(tab).onclick = () => { showView(k); try { history.replaceState(null, "", hash); } catch(e){} }; });

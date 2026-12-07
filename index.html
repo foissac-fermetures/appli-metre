@@ -1450,6 +1450,7 @@ function calcGC(o){
 const BALCONNET_HMIN = 450;   // 19/11 : minimum 450 (au lieu de 400)
 /* « À l'étage » coché → repère « Étage bureau » ; décoché → on retire « Étage » (19/11) */
 function etageRepere(o){ const r=(o.repere||"").trim(), sans=r.replace(/^[ÉéEe]tage\s*[-–:]?\s*/,"");
+  if(o.gc?.etage && /[ÉéEe]tage/.test(r)) return;   /* 07/12 : « Chambre 1 – Étage 1 » contient déjà l'étage */
   o.repere = o.gc?.etage ? ("Étage"+(sans?" "+sans.charAt(0).toLowerCase()+sans.slice(1):"")) : (sans? sans.charAt(0).toUpperCase()+sans.slice(1):""); }
 function controleGC(o, E, W){
   const g=o.gc||{}, T=CAT.garde_corps?.types?.[g.type], c=calcGC(o);
@@ -1469,6 +1470,16 @@ function controleGC(o, E, W){
     if(c.hProp-hb > 110) W.push(`Barre d'appui : vide de ${c.hProp-hb} mm sous la barre (> 110 mm) → prendre un modèle H250/H350 ou un balconnet`); }
   if(g.type==="grille" && c.requis) W.push("Une grille de défense n'est pas un garde-corps");
 }
+/* 07/12/2026 (Nicolas) : allège < 900 → 3 boutons bien visibles : à chiffrer / déjà installé / posé par le client */
+const GC_CHOIX=[["chiffrer","🛡 Garde-corps à chiffrer"],["deja","✓ Déjà installé"],["client","👤 Posé par le client"]];
+const gcChoix = o => { const g=o.gc||{}; return g.deja_pose?"deja":g.client_pose?"client":(g.type||g.a_chiffrer)?"chiffrer":""; };
+function gcBoutons(o){ const a=num((o.gc||{}).appui_h)??num(o.allege); if(a==null||a>=900) return "";
+  const c=gcChoix(o); return `<div class="gc-choix" style="grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="hint" style="align-self:center">Allège &lt; 900 – garde-corps :</span>${GC_CHOIX.map(([k,t])=>`<button class="btn small${c===k?" on":""}" data-gcchoix="${k}" style="${c===k?"background:#1f3a5f;color:#fff;border-color:#1f3a5f":""}">${c===k?"● ":""}${t}</button>`).join("")}</div>`; }
+document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("[data-gcchoix]"); if(!b||!S.ouv) return; ev.preventDefault();
+  const o=S.ouv, g=o.gc=o.gc||GC_VIDE(), k=b.dataset.gcchoix, deja=gcChoix(o)===k;
+  g.deja_pose=false; g.client_pose=false; g.a_chiffrer=false;
+  if(!deja){ const avant=!!g.etage; g.etage=true; if(k==="deja") g.deja_pose=true; else if(k==="client") g.client_pose=true; else g.a_chiffrer=true; if(!avant && !/[ée]tage/i.test(o.repere||"")) try{ etageRepere(o); }catch(_){} }
+  save(); const y=scrollY; renderOuverture(); scrollTo(0,y); if(!deja&&k==="chiffrer") setTimeout(()=>{ const z=$("#gcBloc"); if(z){ z.open=true; z.scrollIntoView({block:"start",behavior:"smooth"}); } },80); });
 function texteGC(o){ const g=o.gc||{}; if(g.deja_pose) return "Garde-corps existant conservé"; if(g.client_pose) return "Le client s'engage à poser un garde-corps"; if(!g.type) return ""; const T=CAT.garde_corps?.types?.[g.type];
   return [g.modele||T?.nom, [g.L,g.H].filter(Boolean).join(" × ")&&[g.L,g.H].filter(Boolean).join(" × ")+" mm", g.finition, g.fixation, g.losange&&"option losange", "LAHFER"].filter(Boolean).join(" – "); }
 /* ---------- Portes d'ERP (mairie, restaurant, commerce…) – 16/11/2026 ----------
@@ -1734,6 +1745,7 @@ const pdCopier = v => (navigator.clipboard?navigator.clipboard.writeText(v):Prom
 function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.renovation) return c.reno; return c.pose[o.pose]||libellePose(o); }
 function pdCotes(o){ const c=PD_CFG[o.gamme], f=calcFab(o);
   if(c&&c.cote==="tab"&&!creationOuv(o)){ const L=num(coteTab(o,"L")), H=num(coteTab(o,"H")); return {L,H,lib:"Largeur × hauteur (tableau)"}; }
+  if((f.L==null||f.H==null) && tabSeul(o)) return {L:f.L??num(coteTab(o,"L")),H:f.H??num(coteTab(o,"H")),lib:"Largeur × hauteur (TABLEAU – pas de cote de fabrication)"};
   return {L:f.L,H:f.H,lib:c&&c.cote==="tab"?"Largeur × hauteur (fabrication – création d'ouverture)":"Largeur × hauteur (fabrication)"}; }
 /* Tarifs de pose HT (Nicolas, 03/12/2026). La TVA est calculée par tvaMenuiserie / tvaAutre (règles officielles), plus par ce tableau. */
 const TARIFS_POSE = {
@@ -2001,6 +2013,8 @@ const PLAN_STATUTS = ["À faire","Envoyé","Signé (bon pour accord)"];
 const PLAN_NATURES = ["Création d'ouverture","Modification d'ouverture"];   // 01/12/2026 (Nicolas) : préciser l'un ou l'autre
 const planPar = (d=S.dossier) => (d&&d.metreur)||"Nicolas";              // celui qui prépare le plan = le métreur (Nicolas)
 const planNature = o => (o.plan_resa&&o.plan_resa.nature)||"";
+/* 07/12/2026 (Nicolas) : création / modification d'ouverture → la cote TABLEAU seule suffit (pas de fabrication obligatoire) */
+const tabSeul = o => !!planNature(o) && num(coteTab(o,"L"))!=null && num(coteTab(o,"H"))!=null;
 const planTitre = (o,d) => `${(planNature(o)||"Création / modification d'ouverture").toUpperCase()} (plan préparé par ${planPar(d)})`;
 const creationOuv = o => !!o && num((o.fab_force||{}).L)!=null && num((o.fab_force||{}).H)!=null && !["L","H"].some(k=>((o.cotes||{})[k]||[]).some(x=>String(x??"").trim()!==""));
 const planAFournir = o => creationOuv(o) && !(o.plan_resa && o.plan_resa.sans);
@@ -2059,7 +2073,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
     if(!resaEmb(o) && (k.Lt==null||k.Htab==null)) W.push("Plan de réservation : cotes tableau à réserver manquantes"); }
   else if(creationOuv(o)){ if(planAFournir(o) && !planNature(o)) W.push("Plan de réservation : préciser création ou modification d'ouverture"); if(planAFournir(o) && !/Envoy|Sign/.test((o.plan_resa||{}).statut||"")) W.push(`${planNature(o)||"Création / modification d'ouverture"} : plan de réservation à fournir (préparé par ${planPar(d)})${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`); if(planAFournir(o) && !((o.plan_resa||{}).pour||[]).length) W.push((planNature(o)||"Création d'ouverture")+" : pour qui est le plan de réservation (client, maçon, architecte) ?"); }
   else { if(tL==null) E.push("Largeur tableau manquante"); if(tH==null) E.push("Hauteur tableau manquante"); }
-  if(o.pose!=="libre" && (f.L==null||f.H==null)) (tabImp?W:E).push("Cote de fabrication incomplète");
+  if(o.pose!=="libre" && (f.L==null||f.H==null) && !tabSeul(o)) (tabImp?W:E).push("Cote de fabrication incomplète");
   if(cotesARecontroler(o).length) W.push(o.reprise.src==="metre"?"Cotes reprises du métré de devis → à recontrôler sur place (cases jaunes)":`Dimensions du devis signé (${o.reprise.champs["fab_force.L"]} × ${o.reprise.champs["fab_force.H"]}) mises en cote de fabrication → à recontrôler sur place (cases jaunes)`);
   { const RE=recouvrementEmbrasure(o); if(RE && RE.R!=null){
       if(RE.R<RECOUV_ABS) E.push(`${cap(RE.mot)} trop petite : même avec 5 mm de recouvrement il ne reste pas 5 mm de jeu (${RE.mot} ${RE.Le} × ${RE.He} / tableau ${RE.Lt} × ${RE.Ht}) – saisis la fabrication à la main`);
@@ -3188,7 +3202,7 @@ function renderOuverture(){
   <div class="card"><h2><span class="num">4</span>Ouvrants</h2><div class="grid g4">
     <label class="f">Répartition vantaux (G · M · D)<div class="vantaux">${["G","M","D"].map(k=>`<select data-k="vantaux.${k}">${opts(sansOB(o)?CAT.vantail.filter(x=>!/OB/.test(x)):CAT.vantail,o.vantaux[k],k)}</select>`).join("")}</div></label>
     ${sansGV(o)?`<div class="hint" style="align-self:end">${porteEntree(o)?"Porte d'entrée":cintreDe(o)?"Menuiserie cintrée":"Porte de service"} : pas de grille de ventilation${sensExterieur(o)?`<br><b>Sens vue extérieure : ${sensExterieur(o).toUpperCase()}</b>`:""}</div>`:F.sel("gv","GV (grille de ventilation)",listeGV(o.gamme),o.gv)}
-    ${sansAllege(o)&&!o.allege?"":F.numb("allege","Allège (mm)",o.allege)}<div class="checks" style="align-self:end">${F.chk("gc.etage","À l'étage",o.gc.etage)}<span class="rep-num">${[1,2,3,4].map(n=>`<button class="btn small${new RegExp(`\\s${n}$`).test(o.repere||"")?" on":""}" data-repnum="${n}" title="Ajouter ${n} au repère (ex. Chambre ${n})">${n}</button>`).join("")}</span></div>${FRN(o.gamme).ob&&!sansOB(o)?F.sel("ob_type","Oscillo-battant (type)",FRN(o.gamme).ob,o.ob_type):""}${FRN(o.gamme).ferrage?F.sel("ferrage","Ferrage / fiches",FRN(o.gamme).ferrage,o.ferrage):""}
+    ${sansAllege(o)&&!o.allege?"":F.numb("allege","Allège (mm)",o.allege)}<div class="checks" style="align-self:end">${F.chk("gc.etage","À l'étage",o.gc.etage)}<span class="rep-num">${[1,2,3,4].map(n=>`<button class="btn small${new RegExp(`\\s${n}$`).test(o.repere||"")?" on":""}" data-repnum="${n}" title="Ajouter ${n} au repère (ex. Chambre ${n})">${n}</button>`).join("")}</span></div>${gcBoutons(o)}${FRN(o.gamme).ob&&!sansOB(o)?F.sel("ob_type","Oscillo-battant (type)",FRN(o.gamme).ob,o.ob_type):""}${FRN(o.gamme).ferrage?F.sel("ferrage","Ferrage / fiches",FRN(o.gamme).ferrage,o.ferrage):""}
   </div></div>
 
   <div class="card"><h2><span class="num">5</span>Vitrage, soubassement et imposte</h2><div class="grid g4">
@@ -3229,7 +3243,7 @@ function renderOuverture(){
 
   <div class="card" id="vrInline"></div>
 
-  <details class="card gc-det" id="gcBloc" ${o.gc.type||o.gc.deja_pose||o.gc.client_pose||(calcGC(o).requis&&!poigneeACle(o))?"open":""}><summary><h2 style="display:inline"><span class="num">8</span>Garde-corps <small style="font-weight:400;text-transform:none">– fenêtres à l'étage · LAHFER (balconnets, barres d'appui, grilles)</small></h2> <span class="hint" id="gcResume">${o.gc.deja_pose?"déjà posé":o.gc.client_pose?"posé par le client":o.gc.type?esc(o.gc.modele||o.gc.type):calcGC(o).requis&&poigneeACle(o)?"poignée à clé : pas obligatoire":calcGC(o).requis?"⚠ obligatoire":"touche pour ouvrir"}</span></summary>
+  <details class="card gc-det" id="gcBloc" ${o.gc.type||o.gc.a_chiffrer||o.gc.deja_pose||o.gc.client_pose||(calcGC(o).requis&&!poigneeACle(o))?"open":""}><summary><h2 style="display:inline"><span class="num">8</span>Garde-corps <small style="font-weight:400;text-transform:none">– fenêtres à l'étage · LAHFER (balconnets, barres d'appui, grilles)</small></h2> <span class="hint" id="gcResume">${o.gc.deja_pose?"déjà posé":o.gc.client_pose?"posé par le client":o.gc.type?esc(o.gc.modele||o.gc.type):calcGC(o).requis&&poigneeACle(o)?"poignée à clé : pas obligatoire":calcGC(o).requis?"⚠ obligatoire":"touche pour ouvrir"}</span></summary>
     <div class="checks" style="margin-top:8px">${F.chk("gc.deja_pose","Garde-corps déjà posé (existant, on le garde)",o.gc.deja_pose)}${F.chk("gc.client_pose","Le client s'engage à poser un garde-corps",o.gc.client_pose)}${F.chk("gc.etage","À l'étage (hauteur de chute > 1 m)",o.gc.etage)}${F.chk("gc.zsp","Radiateur / marche sous la fenêtre (stationnement précaire)",o.gc.zsp)}${F.chk("gc.epais","Allège très épaisse (> 50 cm)",o.gc.epais)}</div>
     <div class="grid g4" style="margin-top:10px">
       ${F.numb("gc.appui_h","Hauteur d'appui : sol → bas du dormant (mm)",o.gc.appui_h)}${o.gc.zsp?F.numb("gc.zsp_h","Hauteur du radiateur / marche (mm)",o.gc.zsp_h):"<div></div>"}
@@ -8732,10 +8746,10 @@ const RESA_EMB_COL = {A:"#c0202a",B:"#1a5fa8",C:"#17803d",D:"#6b2fa0",E:"#b85a00
 const RESA_JEU = 10, RESA_DEBORD = 50;
 const resaEmb = o => o.pose==="embrasure";
 function calcResaEmb(d,o){ const r=resaCS(o)||{}, f=calcFab(o), v=vrLie(d,o), seuil=seuilEncastre(o), iso=num(r.isol)||120, c=RESA_EMB_COTES[iso]||RESA_EMB_COTES[120];
-  const coffre=v&&v.avec_menuiserie?(hauteurCoffreVR(v)||0):0, L=f.L??num(coteTab(o,"L")), H=f.H??num(coteTab(o,"H")), fabTab=f.L==null||f.H==null;   // fabrication pas encore calculée : cotes relevées
+  const coffre=v&&v.avec_menuiserie?(hauteurCoffreVR(v)||0):0, tL0=num(coteTab(o,"L")), tH0=num(coteTab(o,"H")), avecTab=tL0!=null&&tH0!=null, L=avecTab?tL0:f.L, H=avecTab?tH0:f.H, fabTab=avecTab||f.L==null||f.H==null;   /* 07/12 (Nicolas) : cotes TABLEAU en priorité */   // fabrication pas encore calculée : cotes relevées
   const mot=v?String(v.manoeuvre_menuis||v.motorisation||""):"", motorise=/lectri|moteur|motoris|radio|io\b|rts|filaire|solaire/i.test(mot);
   const sortie=v&&motorise?(v.fil_droite&&!v.fil_gauche?"droite":v.fil_gauche&&!v.fil_droite?"gauche":v.fil_droite&&v.fil_gauche?"droite":""):"";
-  return { type:seuil?"seuil":"allege", L, H, fabTab, coffre, iso, ...c, tab_l:L, tab_h:H!=null?(seuil?H-SEUIL_ENC:H):null, res_l:L!=null?L+2*RESA_DEBORD:null,
+  return { type:seuil?"seuil":"allege", L, H, fabTab, coffre, iso, ...c, tab_l:L, tab_h:H!=null?(seuil&&!avecTab?H-SEUIL_ENC:H):null, res_l:L!=null?L+2*RESA_DEBORD:null,
     res_h:H!=null?H+coffre:null, sortie, moteur:mot.replace(/^[ÉE]lectrique\s*/i,"")||"électrique", v }; }
 function svgResaEmbCoupe(k){ const W=770, H=k.type==="seuil"?1402:1585, F='font-family="Liberation Sans,Arial,Helvetica,sans-serif"';
   const vt=(t,cx,cy,S,bold)=>{ const desc=/[gjpqyç(),]/.test(t)?0.21*S:0, y=-(0.905*S+desc+8)/2+0.905*S; return `<text ${F} font-size="${S}" ${bold?'font-weight="700"':""} text-anchor="middle" transform="translate(${cx} ${cy}) rotate(-90)" y="${y.toFixed(1)}">${esc(t)}</text>`; };
@@ -8810,7 +8824,7 @@ const resaCSPossible = o => seuilEncastre(o) || (o.pose==="embrasure" && ["couli
 function resaCS(o){ if(!resaCSPossible(o)) return null; if(!o.resa_cs) o.resa_cs={actif:true, isol:"", L:"", H:"", statut:PLAN_STATUTS[0], le:""};
   const r=o.resa_cs; if(!r.isol){ const m=String(o.dormant_aile||"").match(/(100|120|140|160|180)/); if(m) r.isol=m[1]; } return r; }
 const resaCSActif = o => { const r=resaCSPossible(o)&&resaCS(o); return !!(r&&r.actif); };
-function calcResaCS(d,o){ const r=resaCS(o)||{}, f=calcFab(o), v=vrLie(d,o), mono=!!(v&&v.avec_menuiserie);
+function calcResaCS(d,o){ const r=resaCS(o)||{}, f=Object.assign({},calcFab(o)), v=vrLie(d,o), mono=!!(v&&v.avec_menuiserie); if(f.L==null) f.L=num(coteTab(o,"L")); if(f.H==null) f.H=num(coteTab(o,"H"));   /* 07/12 : pas de fabrication → cotes tableau */
   const c=mono?(hauteurCoffreVR(v)||195):null, compris=mono&&/(?<!non )compris/i.test(String(v.coffre_hauteur||v.avec_menuiserie||""));
   const Ht=f.H!=null?f.H+(mono&&!compris?c:0):null;
   return { Lf:f.L, Hf:f.H, mono, c, compris, Ht, Hsol:Ht!=null?Ht-SEUIL_ENC+RESA_JEU:null,   /* 05/12 : + 10 mm de jeu (Nicolas) */

@@ -3556,7 +3556,12 @@ function dessinMenuiserie(o, opt={}){
     yT+=ih+4;
   }
   if(/allège fixe/.test(nom)){
-    const ah=hTot*0.28; s+=`<rect x="${X0+4}" y="${yB-ah}" width="${X1-X0-8}" height="${ah}" fill="none" stroke="${NAVY}" stroke-width="2"/>`+txt((X0+X1)/2,yB-ah/2,"F",14,"#8b93a6");
+    const ah=hTot*0.28; s+=`<rect x="${X0+4}" y="${yB-ah}" width="${X1-X0-8}" height="${ah}" fill="none" stroke="${NAVY}" stroke-width="2"/>`+txt((X0+X1)/2,yB-ah/2-(ah>34?9:0),"FIXE",14,"#8b93a6");
+    /* 07/12/2026 (Nicolas) : composition du verre de l'allège fixe écrite dans le dessin */
+    { const v=String(o.af_vit||o.vitrage||"").trim(), te=String(o.af_teinte||(o.af_vit?"":o.teinte)||"").trim();
+      const court=(v.match(/^[0-9A-Za-z.,()+\/-]+(?:\s*(?:FE|feuilleté|trempé))?/)||[""])[0]||v.slice(0,22);
+      const t=[court, te&&!/^clair$/i.test(te)?te.replace(/\s*\(.*\)$/,"").toLowerCase():""].filter(Boolean).join(" · ").replace(/[<>&]/g,"");
+      if(t && ah>34){ const w=X1-X0-16, sz=Math.max(9,Math.min(13,Math.floor(w/(t.length*0.6)))); s+=txt((X0+X1)/2,yB-ah/2+10,t,sz,NAVY); } }
     yB-=ah+4;
   }
   /* fixes latéraux */

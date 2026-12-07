@@ -3634,7 +3634,8 @@ function dessinMenuiserie(o, opt={}){
     if(fam!=="porte" || /habitat|lourde/.test(nom)) s+=petitsBois(gx,gy,gw,gh);
     /* 07/12/2026 (Nicolas) : meneaux (verticaux) / traverses (horizontales) qui séparent les vitrages d'une porte d'entrée, répartis à égalité, + cotes */
     if(fam==="porte" && zv!==false && (+o.mt_trav>0 || +o.mt_men>0)){
-      const z=zv||{x:gx,y:gy,w:gw,h:gh}, nt=Math.min(3,+o.mt_trav||0), nm=Math.min(3,+o.mt_men||0), ep=Math.max(4,Math.min(8,z.w*0.05));
+      const zb=(o.sb||o.sb_type)&&sbY!=null ? sbY-5 : (/(mi|semi)-vitrée/.test(nom) ? gy+gh : y+h);   /* 07/12 : traverses / meneaux jusqu'aux traits du vantail (3 vitrages bien séparés) */
+      const z=zv||{x:x,y:y,w:w,h:zb-y}, nt=Math.min(3,+o.mt_trav||0), nm=Math.min(3,+o.mt_men||0), ep=Math.max(4,Math.min(8,z.w*0.05));
       for(let k=1;k<=nt;k++){ const ty=z.y+z.h*k/(nt+1); s+=`<rect x="${z.x}" y="${ty-ep/2}" width="${z.w}" height="${ep}" fill="#fff" stroke="${NAVY}" stroke-width="1.6"/>`;
         if(i===0 && !opt.mini && Hr){ const mm=Math.round((Y1-ty)/(Y1-Y0)*Hr/5)*5, px=Math.min(z.x+z.w-24,z.x+26);
           s+=`<rect x="${px-24}" y="${ty-ep/2-21}" width="48" height="18" rx="9" fill="#fff" stroke="${RED}" stroke-width="1.2"/><text x="${px}" y="${ty-ep/2-11}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="${RED}">≈${mm}</text>`; } }

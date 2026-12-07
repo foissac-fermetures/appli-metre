@@ -753,11 +753,12 @@ function migrerPoseParties(d){ if(d.pose_p) return; d.pose_p={}; if(!d.equipe_po
   if(d.equipe_pose==="Sans pose") P.forEach(([k])=>{ d.pose_p[k]={eq:"Sans pose",duree:""}; }); }
 const textePose = (d,k) => { if(!k || !poseParParties(d)) return textePoseGlobal(d);
   const p=posePart(d,k); return p.eq==="Sans pose" ? "Sans pose" : [p.eq, p.duree].filter(Boolean).join(" · "); };
+/* 07/12/2026 (Nicolas) : pas de ligne « Pose – total » quand il n'y a qu'une partie (« Pose menuiseries : 2 personnes · 2 jours » suffit) */
 function tablePosePDF(d){ const row=(a,b)=>`<tr><th>${esc(a)}</th><td>${b}</td></tr>`;
   if(!poseParParties(d)){ const t=textePoseGlobal(d); return t?`<table class="pt">${row("Pose",esc(t))}</table>`:""; }
   const P=partiesPose(d), t=totalPose(d);
   return `<table class="pt">${P.map(([k,l])=>row("Pose "+l.toLowerCase(), esc(textePose(d,k))||"<i>à choisir</i>")).join("")}
-    ${row("Pose – total", t.sansPose?"<b>Sans pose</b>":`<b>${esc(texteHeures(t.h)||"–")}</b>${t.mo?` · ${Math.round(t.mo*10)/10} h de main-d'œuvre`:""}${d.pose_pas_vu?" · ⚠ chantier pas vu":""}`)}</table>`; }
+    ${P.length<2?(d.pose_pas_vu?row("Chantier","⚠ chantier pas vu"):""):row("Pose – total", t.sansPose?"<b>Sans pose</b>":`<b>${esc(texteHeures(t.h)||"–")}</b>${t.mo?` · ${Math.round(t.mo*10)/10} h de main-d'œuvre`:""}${d.pose_pas_vu?" · ⚠ chantier pas vu":""}`)}</table>`; }
 function selectsPose(d,k){ const p=posePart(d,k);
   return `<select data-ppk="${k}" data-ppf="eq" aria-label="Nombre de personnes"><option value="">—</option>${EQUIPES_POSE.map(x=>`<option${p.eq===x?" selected":""}>${esc(x)}</option>`).join("")}</select>`
     + (p.eq==="Sans pose" ? "" : `<select data-ppk="${k}" data-ppf="duree" aria-label="Temps de pose"><option value="">—</option>${[...(p.duree&&!DUREES_POSE.includes(p.duree)?[p.duree]:[]),...DUREES_POSE].map(x=>`<option${p.duree===x?" selected":""}>${esc(x)}</option>`).join("")}</select>`); }

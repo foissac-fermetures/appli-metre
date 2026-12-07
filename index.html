@@ -296,6 +296,8 @@ input.f-err,select.f-err,.chip.f-err,.modgrid.f-err,#chgPose.f-err{border-color:
 .chip.f-todo,button.f-todo,summary.f-todo{background:#fff9d6!important;border-color:#e0b800!important;box-shadow:0 0 0 2px rgba(224,184,0,.3)}
 input.f-todo,select.f-todo{border-color:#e0b800!important;background:#fff9d6!important;box-shadow:0 0 0 2px rgba(224,184,0,.3)}
 body.ctl-rouge :is(input,select,textarea,.chip,button,summary,.modgrid,#chgPose):is(.f-err,.f-warn,.f-todo){border-color:#d3232f!important;background:#ffd9dc!important;box-shadow:0 0 0 3px rgba(211,35,47,.45)!important;color:#8a0f18}
+.fab-alerte:empty{display:none} .fab-alerte{color:#b3141f;background:#fdecec;border:1.5px solid #d3232f;border-radius:8px;padding:6px 10px;margin-top:6px;font-weight:700;font-size:14px}
+.vrpose.f-err{outline:2px solid #d3232f;outline-offset:3px;border-radius:10px;background:#fdecec}
 input.f-warn,select.f-warn,.chip.f-warn,.modgrid.f-warn{border-color:#e08a00!important;background:#fff4e0!important;box-shadow:0 0 0 2px rgba(224,138,0,.25)}
 .modgrid.f-err,.modgrid.f-warn{border:2px solid;border-radius:10px;padding:4px} .pb-det>summary,.acc-det>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:10px;flex-wrap:wrap} .acc-det{border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:6px} .acc-det[open]{border-color:var(--navy)}
 .fo-bloc{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)} .fo-grid{display:flex;flex-wrap:wrap;gap:6px}
@@ -2079,14 +2081,15 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   else { if(tL==null) E.push("Largeur tableau manquante"); if(tH==null) E.push("Hauteur tableau manquante"); }
   if(o.pose!=="libre" && (f.L==null||f.H==null) && !tabSeul(o)) (tabImp?W:E).push("Cote de fabrication incomplète");
   if(cotesARecontroler(o).length) W.push(o.reprise.src==="metre"?"Cotes reprises du métré de devis → à recontrôler sur place (cases jaunes)":`Dimensions du devis signé (${o.reprise.champs["fab_force.L"]} × ${o.reprise.champs["fab_force.H"]}) mises en cote de fabrication → à recontrôler sur place (cases jaunes)`);
-  { const RE=recouvrementEmbrasure(o); if(RE && RE.R!=null){
-      if(RE.R<RECOUV_ABS) E.push(`${cap(RE.mot)} trop petite : même avec 5 mm de recouvrement il ne reste pas 5 mm de jeu (${RE.mot} ${RE.Le} × ${RE.He} / tableau ${RE.Lt} × ${RE.Ht}) – saisis la fabrication à la main`);
+  { const RE=recouvrementEmbrasure(o), ejOK=embJusteAccepte(o); if(RE && RE.R!=null){
+      if(ejOK) W.push(`${cap(RE.mot)} juste (${RE.Le} × ${RE.He} / tableau ${RE.Lt} × ${RE.Ht}) : fabrication à ${RE.mot} − 10 acceptée, recouvrement réduit`);
+      else if(RE.R<RECOUV_ABS) E.push(`${cap(RE.mot)} trop petite : même avec 5 mm de recouvrement il ne reste pas 5 mm de jeu (${RE.mot} ${RE.Le} × ${RE.He} / tableau ${RE.Lt} × ${RE.Ht}) – saisis la fabrication à la main`);
       else if(RE.reduit) W.push(`${cap(RE.mot)} très juste : recouvrement minimum de 5 mm, jeu réduit à ${RE.jeuL} mm en largeur et ${RE.jeuH} mm en hauteur`);
       else if(RE.R<RECOUV_MIN) W.push(`${cap(RE.mot)} trop juste : recouvrement de ${RE.R} mm seulement (20 mm conseillés, 5 mm minimum) – limité par la ${RE.rL<=RE.rH?"largeur":"hauteur"}`); }
     if(RE && RE.Lt!=null && RE.Ht!=null && f.L!=null && f.H!=null && (num(o.fab_force.L)!=null||num(o.fab_force.H)!=null)){   // fabrication saisie à la main
       const rl=(f.L-RE.Lt)/2, rh=f.H-RE.Ht;
-      if(rl<RECOUV_ABS) E.push(`Recouvrement en largeur de ${rl} mm de chaque côté : 5 mm minimum (fabrication ≥ tableau + 10)`);
-      if(rh<RECOUV_ABS) E.push(`Recouvrement en hauteur de ${rh} mm : 5 mm minimum (fabrication ≥ tableau + 5)`);
+      if(rl<RECOUV_ABS && !ejOK) E.push(`Recouvrement en largeur de ${rl} mm de chaque côté : 5 mm minimum (fabrication ≥ tableau + 10)`);
+      if(rh<RECOUV_ABS && !ejOK) E.push(`Recouvrement en hauteur de ${rh} mm : 5 mm minimum (fabrication ≥ tableau + 5)`);
       if(RE.Le!=null && RE.Le-f.L<JEU_MINI) E.push(`Jeu en largeur de ${RE.Le-f.L} mm avec ${RE.mot==="embrasure"?"l'embrasure":"la feuillure"} : 5 mm minimum`);
       if(RE.He!=null && RE.He-f.H<JEU_MINI) E.push(`Jeu en hauteur de ${RE.He-f.H} mm avec ${RE.mot==="embrasure"?"l'embrasure":"la feuillure"} : 5 mm minimum`); } }
   if(!o.couleur_int && !o.couleur_ext) E.push("Couleur non renseignée");
@@ -2152,7 +2155,7 @@ function questionsOuverture(o, d=S.dossier){
   const Q=[], ok=o.qok||{}, md=modeleDe(o), fam=md?.famille, f=calcFab(o), tL=num(coteTab(o,"L")), tH=num(coteTab(o,"H")), H=f.H??tH, L=f.L??tL;
   const vt=[o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean), nbV=md?md.vantaux:vt.length, porte=fam==="porte";
   const glisse=["coulissant","galandage","fixe","soufflet"].includes(fam), pfLike=fam==="pf"||(!porte&&!glisse&&aSeuil(o));
-  const add=(k,sig,q,non)=>{ sig=String(sig); if(ok[k]===sig) return; Q.push({k,sig,q,non}); };
+  const add=(k,sig,q,non,oui)=>{ sig=String(sig); if(ok[k]===sig) return; Q.push({k,sig,q,non,oui}); };   // oui : action du « ✔ Oui » (07/12/2026)
   if(pfLike && H!=null && H<1700){ const id=fam==="pf"?modeleEquiv(o,"of"):null;
     add("pf_bas",H,`Hauteur ${H} : c'est bien une porte-fenêtre ?`,{lib:id?`Non → ${nomModele(o,id)}`:"Non, c'est une fenêtre",fix:()=>{ if(id) o.modele=id; o.seuil_std=o.seuil_plat=false; o.seuil_type=""; if(o.seuil_encastre) o.seuil_encastre=false; return id?`Passée en « ${nomModele(o,id)} » (seuil retiré) : vérifie l'allège`:"Seuil retiré : c'est une fenêtre, vérifie l'allège"; }}); }
   if(fam==="of" && !pfLike && H!=null && H>=1950 && !num(o.allege)){ const id=modeleEquiv(o,"pf");
@@ -2195,7 +2198,20 @@ function questionsOuverture(o, d=S.dossier){
     add("pb_obs",o.obs_libre,`Petits-bois écrits dans l'observation, mais la case Petits bois (bloc 6) est vide : c'est voulu ?`,{lib:"Non, je remplis la case",sel:"[data-pbentre]"});
   { const RE=recouvrementEmbrasure(o); if(RE && [RE.Lt,RE.Le,RE.Ht,RE.He].every(x=>x!=null) && (RE.Le<=RE.Lt || RE.He<=RE.Ht)){ const m=RE.mot==="embrasure"?"embrasure":"feuillure";
     add("emb_petite",`${RE.Le}x${RE.He}|${RE.Lt}x${RE.Ht}`,`${cap(m)} ${RE.Le} × ${RE.He} égale ou plus petite que le tableau ${RE.Lt} × ${RE.Ht} : l'${m==="embrasure"?"embrasure":"ouverture en feuillure"} a bien été mesurée ?`,{lib:"Non, je la mesure",champ:"cotes."}); } }
+  /* ---- 4e série : bilan des corrections du 07/12/2026 (n°4) – embrasure juste : on propose la fabrication à embrasure − 10 ---- */
+  { const ej=embJuste(o); if(ej && num(o.fab_force.L)==null && num(o.fab_force.H)==null)
+    add("emb_juste",ej.sig,`${cap(ej.m)} ${ej.Le} × ${ej.He} pour un tableau ${ej.Lt} × ${ej.Ht} : pas la place pour 5 mm de recouvrement et 5 mm de jeu. Je mets la fabrication à ${ej.fL} × ${ej.fH} (${ej.m} − 10) ?`,
+      {lib:"Non, je la saisis à la main",champ:"fab_force."},
+      ()=>{ o.fab_force.L=String(ej.fL); o.fab_force.H=String(ej.fH); o.emb_juste=ej.sig; return `Fabrication ${ej.fL} × ${ej.fH} (${ej.m} − 10, recouvrement ${Math.floor((ej.fL-ej.Lt)/2)} mm de chaque côté, ${ej.fH-ej.Ht} mm en haut)`; }); }
   return Q; }
+/* Embrasure / feuillure « juste » (bilan du 07/12/2026) : pas la place pour 5 mm de recouvrement + 5 mm de jeu, mais pas plus petite que le tableau.
+   Fabrication proposée = embrasure − 10 (jeu de 10 mm), sans dépasser le recouvrement maximum de 40 mm. */
+function embJuste(o){ const RE=recouvrementEmbrasure(o); if(!RE || RE.R==null || RE.R>=RECOUV_ABS) return null;
+  if(RE.Le-JEU_EMB<RE.Lt || RE.He-JEU_EMB<RE.Ht) return null;   // plus petite que tableau + 10 : question « emb_petite » / saisie à la main
+  const fL=Math.min(RE.Le-JEU_EMB, RE.Lt+2*RECOUV_MAX), fH=Math.min(RE.He-JEU_EMB, RE.Ht+RECOUV_MAX), m=RE.mot==="embrasure"?"embrasure":"feuillure";
+  return {...RE, m, fL, fH, sig:`${RE.Le}x${RE.He}|${RE.Lt}x${RE.Ht}|${fL}x${fH}`}; }
+/* « Oui » à la question emb_juste, et la fabrication n'a pas changé depuis → recouvrement réduit accepté (orange, plus rouge) */
+const embJusteAccepte = o => { const ej=o.emb_juste&&embJuste(o); return !!ej && o.emb_juste===ej.sig && num(o.fab_force.L)===ej.fL && num(o.fab_force.H)===ej.fH; };
 function questionsDossier(d){ normaliser(d); return d.ouvertures.flatMap((o,i)=>questionsOuverture(o,d).map(q=>({...q, ou:`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"Ouverture "+(i+1)}`, go:{ouv:o.id}})))
   .concat(questionsClim(d).map(q=>({...q, ou:"Clim", go:{tab:"clim"}}))); }
 /* Questions Oui / Non de la clim (bilan du 23/11/2026) : affichées en haut de l'onglet Climatisation et avant l'envoi. d.clim.qok[clé] = valeur au moment du « Oui ». */
@@ -2223,7 +2239,7 @@ function repondreQClim(k, oui){ const d=S.dossier, c=d&&d.clim; if(!c) return; c
   if(msg) toast(msg); }
 /* ---------- Journal des corrections (19/11/2026) : ce que Nicolas corrige après un envoi, ses « Non » et les erreurs vues à l'envoi.
    Instantané pris à chaque envoi ; au renvoi (modif) on compare → entrées envoyées dans « Journal des corrections (appli métré).json » sur le Drive. ---------- */
-const JR_IGN=/^(photos|photos_corbeille|croquis|croquis_vec|croquis_fond|qok|drive|modifie|_e|_conflit|clemence|journal_attente|id|num_poseur|obs_v2)(\.|$)/;
+const JR_IGN=/^(photos|photos_corbeille|croquis|croquis_vec|croquis_fond|qok|drive|modifie|_e|_conflit|clemence|journal_attente|id|num_poseur|obs_v2|emb_juste|qok_tab)(\.|$)/;
 const JR_LIB={gamme:"Gamme",modele:"Modèle",couleur_int:"Couleur intérieure",couleur_ext:"Couleur extérieure",couleur_dormant:"Couleur dormant",vitrage:"Vitrage",allege:"Allège",appui_bas:"Appui bas",seuil_std:"Seuil",seuil_plat:"Seuil plat",seuil_encastre:"Seuil encastré",seuil_type:"Type de seuil",repere:"Repère",quantite:"Quantité",pose:"Type de pose",gv:"Grille de ventilation",poignee:"Poignée",dormant_aile:"Dormant / aile",ob_type:"Oscillo-battant",sens_porte:"Sens de la porte",cylindre:"Cylindre",semi_fixe:"Semi-fixe"};
 function instantaneDossier(d){ const plat=(o,pre,out)=>{ for(const [k,v] of Object.entries(o||{})){ const p=pre?pre+"."+k:k; if(JR_IGN.test(p)||JR_IGN.test(k)) continue;
     if(v&&typeof v==="object"&&!Array.isArray(v)) plat(v,p,out); else if(Array.isArray(v)&&v.some(x=>x&&typeof x==="object")) v.forEach((x,i)=>plat(x,p+"."+i,out)); else out[p]=Array.isArray(v)?v.join(", "):v; } return out; };
@@ -2242,6 +2258,7 @@ function journaliser(d, e){ const L=d.journal_attente||(d.journal_attente=[]); e
   if(!L.some(x=>x.quoi===e.quoi&&x.ou===e.ou&&(x.texte||x.cle)===(e.texte||e.cle)&&x.apres===e.apres)) L.push(e); }
 function repondreQ(o, k, oui){ const q=questionsOuverture(o).find(x=>x.k===k); if(!q) return;
   if(!oui && S.dossier) journaliser(S.dossier,{quoi:"question",ou:`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"ouverture"}`,cle:k,texte:q.q,apres:q.non.lib});
+  if(oui && q.oui){ const msg=q.oui(); (o.qok||(o.qok={}))[k]=q.sig; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); if(msg) toast(msg); return; }   // 07/12/2026
   if(oui){ (o.qok||(o.qok={}))[k]=q.sig; save(); majControle(); return; }
   if(q.non.go){ save(); S.tab=q.non.go; renderDossier(); scrollTo(0,0); toast(q.non.go==="vr"?"Corrige le volet roulant ici":q.non.go==="client"?"Coche le matériel d'accès dans « À prévoir pour la pose »":"Corrige ici"); return; }
   if(q.non.fix){ const msg=q.non.fix(); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); toast(msg); return; }
@@ -3086,13 +3103,14 @@ function renderVR(t){
       <input data-k="${k}.repere" list="dlPiecesVR" value="${esc(l.repere)}" placeholder="Repère / pièce" style="max-width:260px;font-weight:700"${ro}>${ro?"":boutonRep(k+".repere")}
       <span class="spacer"></span><span id="vrc${i}"></span>
       <button class="btn small" data-vrdup="${i}">Dupliquer</button><button class="btn small danger" data-vrdel="${i}">Supprimer</button></div>
+    <div id="vrq${i}"></div>
     <div class="vrpose vrpose-mini" style="margin:0 0 10px">
       <button data-vrlpose="${i}:" class="${!l.type_pose?"on":""}"><span>Comme l'en-tête${v.type_pose?`<br><small>${esc(C.types_pose.find(p=>p.id===v.type_pose)?.nom||"")}</small>`:""}</span></button>
       ${C.types_pose.map(p=>`<button data-vrlpose="${i}:${p.id}" class="${l.type_pose===p.id?"on":""}" title="${esc(p.nom)}"><img src="${SCHEMAS[p.img]||""}" alt=""><span>${esc(p.nom)}</span></button>`).join("")}</div>
     <div class="grid vrgrid">
       ${[F.numb(`${k}.quantite`,"Quantité",l.quantite),F.numb(`${k}.tab_l`,"Tableau – largeur",l.tab_l),F.numb(`${k}.tab_h`,"Tableau – hauteur",l.tab_h)].map(x=>lie?x.replace("<input","<input disabled"):x).join("")}
-      <label class="f">Fabrication – largeur <span class="fabhint" id="vrfl${i}"></span><input data-k="${k}.fab_l" inputmode="decimal" value="${esc(l.fab_l)}">${btnPlusVR(l,v,i,"L")}</label>
-      <label class="f">Fabrication – hauteur <span class="fabhint" id="vrfh${i}"></span><input data-k="${k}.fab_h" inputmode="decimal" value="${esc(l.fab_h)}">${btnPlusVR(l,v,i,"H")}</label>
+      <label class="f">Fabrication – largeur <span class="fabhint" id="vrfl${i}"></span><input data-k="${k}.fab_l" inputmode="decimal" value="${esc(l.fab_l)}">${btnPlusVR(l,v,i,"L")}<div class="fab-alerte" id="vral${i}L" role="alert"></div></label>
+      <label class="f">Fabrication – hauteur <span class="fabhint" id="vrfh${i}"></span><input data-k="${k}.fab_h" inputmode="decimal" value="${esc(l.fab_h)}">${btnPlusVR(l,v,i,"H")}<div class="fab-alerte" id="vral${i}H" role="alert"></div></label>
     </div>
     <div class="row" style="margin:12px 0;gap:18px">
       ${selMotLigneVR(l,v,k)}
@@ -3143,8 +3161,43 @@ function majVR(){
       if(inp) inp.placeholder = a!=null ? String(a) : (fb.auto?"":"à saisir");
       if(lab) lab.textContent = fb.auto ? (a!=null ? (numFab(l[f])!=null?`(calcul : ${a}, remplacé)`:`(auto : ${a})`) : "(auto)") : ""; });
   });
-  v.lignes.forEach((l,i)=>{ const el=$("#vrc"+i); if(el){ const c=controleLigneVR(l,v); el.innerHTML=badge(c)+(c.E.length||c.W.length?`<div class="hint" style="max-width:420px">${esc([...c.E,...c.W].join(" · "))}</div>`:""); } });
+  /* Bilan du 07/12/2026 (n°2) : ce qui manque est écrit en clair sous le badge et les cases à remplir sont en rouge (orange = conseillé), dès la saisie */
+  $$(".vrl .f-err,.vrl .f-warn,.vrpose.f-err,[data-k^='vr.'].f-err,[data-k^='vr.'].f-warn").forEach(x=>x.classList.remove("f-err","f-warn"));
+  { const ch=controleVREntete(v); if(ch.E.some(x=>/Type de pose/.test(x))) $(".vrpose:not(.vrpose-mini)")?.classList.add("f-err");
+    if(ch.E.some(x=>/Motorisation/.test(x))) $('[data-k="vr.motorisation"]')?.classList.add("f-err"); }
+  v.lignes.forEach((l,i)=>{ const el=$("#vrc"+i); if(!el) return; const c=controleLigneVR(l,v), k=`vr.lignes.${i}.`;
+    el.innerHTML=badge(c)+(c.E.length?`<div style="max-width:440px;color:var(--err);font-weight:700;font-size:14px">Il manque : ${esc(c.E.join(" · "))}</div>`:"")+(c.W.length?`<div class="hint" style="max-width:440px;color:var(--warn)">${esc(c.W.join(" · "))}</div>`:"");
+    /* vides=true : seulement les cases encore vides (une cote manquante) ; sinon les cases concernées même remplies (cote sans chiffre, écart) */
+    const mq=(re,champs,vides=true)=>{ const cl=c.E.some(x=>re.test(x))?"f-err":c.W.some(x=>re.test(x))?"f-warn":""; if(!cl) return;
+      champs.forEach(f=>{ const e=$(`[data-k="${k}${f}"]`); if(!e || e.disabled) return; const cb=e.type==="checkbox", t=cb?(e.closest(".chip")||e):e;
+        if(vides && !cb && String(e.value||"").trim()) return; if(cl==="f-warn"&&t.classList.contains("f-err")) return; t.classList.add(cl); }); };
+    mq(/Cote tableau manquante/,["tab_l","tab_h"]); mq(/Cote de fabrication manquante/,["fab_l","fab_h"]);
+    mq(/^Largeur de fabrication .* sans chiffre|^Largeur : écart/,["fab_l"],false); mq(/^Hauteur de fabrication .* sans chiffre|^Hauteur : écart/,["fab_h"],false);
+    mq(/sortie du fil|Sortie de fil/,["fil_gauche","fil_droite"],false); mq(/Dépose à faire/,["depose"]); mq(/Perçage coulisse/,["percage_tableau","percage_face"],false);
+    mq(/Électricité/,["electricite"]); mq(/Repère manquant/,["repere"]);
+    /* n°3 : fabrication très différente du tableau → alerte sous la case */
+    const app=vrApplique(l,v), fb=fabVR(l,v); [["L",fb.L,num(l.tab_l),app?300:150],["H",fb.H,num(l.tab_h),app?450:150]].forEach(([K,x,t,e])=>{ const a=$(`#vral${i}${K}`); if(a) a.innerHTML=vrUsine(l)?"":alerteFab(x,t,K,e); });
+    /* n°1 : pas de cote tableau, mais la fenêtre du même repère est cotée → « Reprendre ses cotes ? » */
+    const q=$("#vrq"+i); if(q) q.innerHTML=questionCotesVR(S.dossier,l,i); });
 }
+/* Bilan du 07/12/2026 (n°1) : volet sans cote tableau, alors qu'une fenêtre du même repère (Salon, Cuisine…) est cotée → on propose de reprendre ses cotes */
+const pieceVR = s => nrm(String(s||"").replace(/n°\s*\d+/gi," ")).replace(/\b(rdc|r d c|rez de chaussee|etage( \d+)?|\d+(er|e|eme) etage)\b/g," ").replace(/\s+/g," ").trim();
+function fenetresPourVR(d, l){ if(!d || !l || l.ouv_id || vrUsine(l)) return []; const p=pieceVR(l.repere); if(!p) return [];
+  const pris=new Set(((d.vr&&d.vr.lignes)||[]).filter(x=>x!==l && x.ouv_id).map(x=>x.ouv_id));
+  return (d.ouvertures||[]).filter(o=>!estVariante(o) && !pris.has(o.id) && pieceVR(o.repere)===p && num(coteTab(o,"L"))!=null && num(coteTab(o,"H"))!=null); }
+function questionCotesVR(d, l, i){ if(num(l.tab_l)!=null && num(l.tab_h)!=null) return ""; const F=fenetresPourVR(d,l); if(!F.length) return "";
+  const vus=new Set(), choix=F.filter(o=>{ const c=coteTab(o,"L")+"x"+coteTab(o,"H"); if(vus.has(c)) return false; vus.add(c); return true; }).slice(0,3);
+  const sig=choix.map(o=>o.id+":"+coteTab(o,"L")+"x"+coteTab(o,"H")).join("|"); if(l.qok_tab===sig) return "";
+  const nomO=o=>`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere}`, cot=o=>`${coteTab(o,"L")} × ${coteTab(o,"H")}`;
+  return `<div class="ctl-q" style="margin:0 0 10px"><div class="ctl-qi"><span>❓ Pas de cote tableau : ${choix.length===1?`reprendre celles de la fenêtre « ${esc(nomO(choix[0]))} » (${cot(choix[0])}) ?`:"reprendre celles d'une fenêtre de la même pièce ?"}</span>
+    ${choix.map(o=>`<button class="btn small primary" data-vrrep="${i}:${o.id}">✔ ${choix.length===1?"Oui":esc(nomO(o))+" ("+cot(o)+")"}</button>`).join("")}<button class="btn small" data-vrrepnon="${i}" data-sig="${esc(sig)}">Non, je mesure</button></div></div>`; }
+document.addEventListener("click", e=>{ const d=S.dossier; if(!d || !d.vr || !e.target.closest) return;
+  const b=e.target.closest("[data-vrrep]"), n=e.target.closest("[data-vrrepnon]"); if(!b && !n) return; e.preventDefault();
+  if(b){ const [i,id]=b.dataset.vrrep.split(":"), l=d.vr.lignes[+i], o=d.ouvertures.find(x=>x.id===id); if(!l||!o) return;
+    l.tab_l=String(coteTab(o,"L")); l.tab_h=String(coteTab(o,"H")); save(); const y=scrollY; renderDossier(); scrollTo(0,y); toast(`Cotes tableau ${l.tab_l} × ${l.tab_h} reprises de « ${o.repere} » : vérifie la fabrication`); return; }
+  const l=d.vr.lignes[+n.dataset.vrrepnon]; if(!l) return; l.qok_tab=n.dataset.sig;
+  journaliser(d,{quoi:"question",ou:`Volet ${l.repere||""}`.trim(),cle:"vr_cotes_fen",texte:"Pas de cote tableau : reprendre celles de la fenêtre du même repère ?",apres:"Non, je mesure"});
+  save(); majVR(); const t=$(`[data-k="vr.lignes.${n.dataset.vrrepnon}.tab_l"]`); if(t){ t.scrollIntoView({block:"center"}); try{ t.focus(); }catch(_){} } });
 
 /* ---------- Fiche ouverture ---------- */
 function renderOuverture(){
@@ -3156,6 +3209,7 @@ function renderOuverture(){
     <div class="cote-in">${P.cotes.map((_,i)=>!coteUtile(o,i,k)?"":`<span class="n">${numCote(o,k,i)}</span><label class="f">${esc(libCote(o,k,i))}${libCote(o,k,i)==="Cadre existant"?" (si rénovation)":""}<input data-k="cotes.${k}.${i}" inputmode="numeric" value="${esc(o.cotes[k][i])}" placeholder="mm"></label>`).join("")}</div>
     <div class="fab"><span>Fabrication</span><b id="fab${k}">–</b><small id="fabSrc${k}"></small><span class="spacer"></span>
       <input data-k="fab_force.${k}" inputmode="numeric" placeholder="forcer" value="${esc(o.fab_force[k])}" title="Saisir pour remplacer le calcul"></div>
+    <div class="fab-alerte" id="fabAl${k}" role="alert"></div>
     ${o.devis&&o.devis[k]!=null?`<div class="dv-cote">Devis signé : ${o.devis[k]} mm${o.devis.dims_fab?" (cote de fabrication)":""}</div>`:""}</div>`;
   $("#app").innerHTML=`
   <div class="row" style="margin-bottom:12px"><span class="posebar">${esc(libellePose(o))}</span>
@@ -3396,10 +3450,14 @@ function majVRInline(){
   $("#vrInBadge").innerHTML = c.E.length?`<span class="badge b-err">${c.E.length} à corriger</span> <span class="hint">${esc([...c.E,...c.W].join(" · "))}</span>`
     : c.W.length?`<span class="badge b-warn">${c.W.length} conseillé(s)</span> <span class="hint">${esc(c.W.join(" · "))}</span>`:`<span class="badge b-ok">OK</span>`;
 }
+/* Bilan du 07/12/2026 (n°3) : fabrication très différente du tableau → alerte tout de suite sous la case (avant : seulement dans le contrôle / à l'envoi) */
+function alerteFab(x, t, K, ecart){ if(x==null || t==null) return ""; const e=Math.round(x-t); if(Math.abs(e)<=ecart) return "";
+  return `⚠ ${x} de ${K==="L"?"large":"haut"} pour un tableau de ${t} (${e>0?"+":""}${e} mm) : faute de frappe ?`; }
 function majFab(){
   const o=S.ouv, f=calcFab(o);
   for(const k of ["L","H"]){ const sc=$("#sch"+k); if(sc) sc.innerHTML=schemaHTML(o,k);
-    const b=$("#fab"+k); if(b){ b.textContent=f[k]??"–"; $("#fabSrc"+k).textContent=f[k]!=null?`(${f.src[k]})`:""; } }
+    const b=$("#fab"+k); if(b){ b.textContent=f[k]??"–"; $("#fabSrc"+k).textContent=f[k]!=null?`(${f.src[k]})`:""; }
+    const al=$("#fabAl"+k); if(al) al.innerHTML=alerteFab(f[k], num(coteTab(o,k)), k, 150); }
   const vr=calcVolet(o), el=$("#vrCalc");
   if(el) el.innerHTML = vr ? `Tableau <b>${vr.tabL??"?"} × ${vr.tabH??"?"}</b>${vr.fabL!=null?` · Fabrication <b>${vr.fabL} × ${vr.fabH??"?"}</b>`:""}` : "Choisir un type de pose pour le calcul";
 }

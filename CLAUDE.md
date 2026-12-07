@@ -44,6 +44,12 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 - CRM (`crm/import.js`, dernier bloc) : ‹ Précédent / Suivant › (et Alt + ← / →) dans la barre d'actions de la fiche ouverte depuis une liste (C6).
 - Mini DAO : Ortho automatique avec LIGNE (P4, voir PASSATION § 19).
 
+## Bilan des corrections du 07/12/2026 (métré v291, à conserver)
+
+- Volets (`renderVR` / `majVR`) : `questionCotesVR` / `fenetresPourVR` – volet sans cote tableau → « Reprendre les cotes de la fenêtre du même repère ? » (n°1, Non → `l.qok_tab`) ; « Il manque : … » en rouge sous le badge et cases à remplir en rouge / orange dès la saisie (n°2).
+- `alerteFab()` : fabrication à plus de 150 mm du tableau (300 / 450 en applique pour les volets) → alerte rouge sous la case (`#fabAlL/H`, `#vral<i>L/H`) (n°3).
+- `embJuste()` / question `emb_juste` : embrasure trop juste pour 5 + 5 mm → « Je mets la fabrication à embrasure − 10 ? » ; « Oui » remplit `fab_force` et `o.emb_juste`, le recouvrement réduit passe en orange (`embJusteAccepte`) (n°4). `add()` des questions accepte une action `oui`.
+
 ## Nicolas
 
 Répondre en français, simplement. Avant une nouvelle fonction, lui proposer une liste d'options à cocher. Tester avant de dire que c'est fait.

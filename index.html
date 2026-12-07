@@ -1799,7 +1799,7 @@ function pdLignesOuv(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes
     ["dor","Dormant / doublage",o.dormant_aile,2], ["dep","Dépose",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["all","Hauteur d'allège",o.allege,2], ["fi","Habillages intérieurs",texteFinitions(o,"int").join(" + "),2], ["fe","Habillages extérieurs",texteFinitions(o,"ext").join(" + "),2],
     ["seu","Seuil",T([o.seuil_std&&"Seuil standard",o.seuil_plat&&"Seuil plat",seuilEncastre(o)&&"Seuil encastré",o.seuil_type]),2], ["ela","Élargisseurs",texteElarg(o),2],
-    ["vit","Vitrage",T([o.vitrage,o.teinte,o.intercalaire&&"intercalaire "+o.intercalaire]),2], ["pb","Petits bois",textePB(o),2], ["sb","Soubassement",texteSB(o),2], ["af","Allège fixe (bas)",texteAF(o),2],
+    ["vit","Vitrage",T([o.vitrage,o.teinte,o.intercalaire&&"intercalaire "+o.intercalaire]),2], ["pb","Petits bois",textePB(o),2], ["mt","Meneaux / traverses",texteMT(o),2], ["sb","Soubassement",texteSB(o),2], ["af","Allège fixe (bas)",texteAF(o),2],
     ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
     ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",o.obs_libre,2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]
   ].filter(x=>String(x[2]||"").trim()); }
@@ -2412,6 +2412,10 @@ function imgModele(m,g){ if(m&&SCHEMAS[m.img]) return `<img src="${SCHEMAS[m.img
   try{ return dessinMenuiserie(f,{mini:true}).replace('<svg ','<svg class="mini" '); }catch(e){ return ""; } }
 function modeleDe(o){ const L=listeModeles(o.gamme); if(!L||!o.modele) return null; for(const gr of L){ const m=gr.items.find(x=>x.id===o.modele); if(m) return m; } return null; }
 /* PDF (25/11/2026) : « Entre vitrage 26 mm » = le bouton + la dimension ; le dessin (2 traverses…) seulement si rien d'autre n'est choisi */
+/* 07/12/2026 (Nicolas) : meneaux / traverses dans les vitrages des portes d'entrée (0 à 3, répartis à égalité) */
+const porteEntreeMT = o => ((modeleDe(o)||{}).famille==="porte");
+function texteMT(o){ if(!porteEntreeMT(o)) return ""; const t=+o.mt_trav||0, m=+o.mt_men||0; if(!t&&!m) return "";
+  return [t&&`${t} traverse${t>1?"s":""} (horizontale${t>1?"s":""})`, m&&`${m} meneau${m>1?"x":""} (vertica${m>1?"ux":"l"})`].filter(Boolean).join(" + ")+` par vantail, ${t&&!m?"réparties":"répartis"} à égalité`; }
 function textePB(o){ const t=[o.pb_entre?"Entre vitrage":"", ...(o.petits_bois||[])].filter(Boolean).join(" ");
   if(t) return t; return o.pb_motif?(o.pb_motif==="perso"?`${o.pb_c||"?"} × ${o.pb_r||"?"} carreaux`:PB_MOTIFS.find(m=>m.id===o.pb_motif)?.nom||""):""; }
 function listePetitsBois(g){ return FRN(g).petits_bois || (g==="ALU - LALOI" ? CAT.petits_bois_laloi : CAT.petits_bois); }
@@ -2606,7 +2610,7 @@ function refreshLive(k){
     if(k==="gamme"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(String(k).startsWith("erp.")){ if(["erp.actif","erp.ap","erp.ap_type","erp.groom"].includes(k)) syncAccessoiresERP(S.ouv); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="gc.etage") etageRepere(S.ouv);
-    if(["seuil_std","seuil_plat","seuil_type","seuil_encastre","resa_cs.actif","resa_cs.isol","resa_cs.L","resa_cs.H","appui_bas","gc.etage","gc.deja_pose","gc.client_pose","poignee","poignee_modele","vitrage","clair_voulu","sb_type","sb_vit","sb_teinte","af_vit","af_teinte"].includes(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
+    if(["seuil_std","seuil_plat","seuil_type","seuil_encastre","resa_cs.actif","resa_cs.isol","resa_cs.L","resa_cs.H","appui_bas","gc.etage","gc.deja_pose","gc.client_pose","poignee","poignee_modele","vitrage","clair_voulu","sb_type","sb_vit","sb_teinte","af_vit","af_teinte","mt_trav","mt_men"].includes(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="accessoires"){ S.accOuvert=S.ouv.id; const sm=$(".acc-det>summary .hint"); if(sm){ const a=S.ouv.accessoires||[]; sm.textContent=a.length?`${a.length} choisi(s) : ${a.join(", ")}`:"aucun – touche pour choisir"; } }
     if(k==="dormant_aile"||k==="delignage"){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="sb_type" && S.ouv.sb_type && num(S.ouv.sb)==null && SB_DEFAUT[S.ouv.sb_type]){ S.ouv.sb=SB_DEFAUT[S.ouv.sb_type]; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
@@ -3216,10 +3220,11 @@ function renderOuverture(){
   </div><div class="grid g4" style="margin-top:10px">${F.numb("sb","Soubassement (SB) en mm",o.sb)}${F.sel("sb_type","Type de soubassement",listeSB(o.gamme),o.sb_type)}${sbVitre(o)?`<div style="grid-column:span 2">${F.sel("sb_vit","Vitrage du soubassement (vide = comme en haut)",listeVitrages(o.gamme),o.sb_vit)}</div>${F.sel("sb_teinte","Verre du soubassement (vide = comme en haut)",CAT.vitrage_teinte,o.sb_teinte)}`:""}</div>${afFixe(o)?`<div class="grid g4" style="margin-top:10px"><div style="grid-column:span 3">${F.sel("af_vit","Vitrage de l'allège fixe du bas (vide = comme en haut)",listeVitrages(o.gamme),o.af_vit)}</div>${F.sel("af_teinte","Verre de l'allège fixe (vide = comme en haut)",CAT.vitrage_teinte,o.af_teinte)}</div>`:""}
   <div class="grid g4" style="margin-top:10px">${F.text("imposte","Imposte",o.imposte)}${F.sel("imposte_type","Type d'imposte",CAT.sb_type,o.imposte_type)}</div></div>
 
-  <details class="card pb-det" ${(o.petits_bois||[]).length||o.pb_motif||o.pb_entre||pbAttendus(o)?"open":""}><summary><h2 style="display:inline"><span class="num">6</span>Petits bois</h2> <span class="hint">${(o.petits_bois||[]).length||o.pb_motif||o.pb_entre?esc([o.pb_entre?"Entre vitrage":"", ...(o.petits_bois||[]), (PB_MOTIFS.find(m=>m.id===o.pb_motif)||{}).nom].filter(Boolean).join(" · ")):"aucun – touche pour en ajouter"}</span></summary><div class="hint" style="margin:8px 0 6px">Type de petits bois / entre vitrage</div><div class="chips" style="margin-bottom:6px"><button class="chip${o.pb_entre?" on":""}" data-pbentre>Entre vitrage</button></div>${F.multi("petits_bois",listePetitsBois(o.gamme),o.petits_bois)}
+  <details class="card pb-det" ${texteMT(o)||(o.petits_bois||[]).length||o.pb_motif||o.pb_entre||pbAttendus(o)?"open":""}><summary><h2 style="display:inline"><span class="num">6</span>Petits bois${porteEntreeMT(o)?" / meneaux":""}</h2> <span class="hint">${texteMT(o)?esc(texteMT(o))+" · ":""}${(o.petits_bois||[]).length||o.pb_motif||o.pb_entre?esc([o.pb_entre?"Entre vitrage":"", ...(o.petits_bois||[]), (PB_MOTIFS.find(m=>m.id===o.pb_motif)||{}).nom].filter(Boolean).join(" · ")):"aucun – touche pour en ajouter"}</span></summary><div class="hint" style="margin:8px 0 6px">Type de petits bois / entre vitrage</div><div class="chips" style="margin-bottom:6px"><button class="chip${o.pb_entre?" on":""}" data-pbentre>Entre vitrage</button></div>${F.multi("petits_bois",listePetitsBois(o.gamme),o.petits_bois)}
     <div class="hint" style="margin:10px 0 6px">Dessin des petits bois (par vantail) – touche un modèle</div>
     <div class="pbgrid">${PB_MOTIFS.map(m=>`<button data-pbm="${m.id}" class="${(o.pb_motif||"")===m.id?"on":""}">${miniPB(m)}<small>${esc(m.nom)}</small></button>`).join("")}</div>
-    ${o.pb_motif==="perso"?`<div class="grid g4" style="margin-top:8px">${F.numb("pb_c","Carreaux en largeur",o.pb_c)}${F.numb("pb_r","Carreaux en hauteur",o.pb_r)}</div>`:""}</details>
+    ${o.pb_motif==="perso"?`<div class="grid g4" style="margin-top:8px">${F.numb("pb_c","Carreaux en largeur",o.pb_c)}${F.numb("pb_r","Carreaux en hauteur",o.pb_r)}</div>`:""}
+    ${porteEntreeMT(o)?`<div class="hint" style="margin:12px 0 6px;font-weight:700">Meneaux / traverses dans le vitrage (porte d'entrée) – répartis à égalité, dessinés sur le schéma</div><div class="grid g4">${F.sel("mt_trav","Traverses (horizontales)",["","1","2","3"],o.mt_trav)}${F.sel("mt_men","Meneaux (verticaux)",["","1","2","3"],o.mt_men)}</div>`:""}</details>
 
   <div class="card${estFixe(o)?" q-fixe":""}"><h2><span class="num">7</span>Quincaillerie, seuil et appui <small style="font-weight:400;text-transform:none">– poignées, serrures, seuil ou appui bas</small></h2><div class="grid g4">
     ${FRN(o.gamme).poignees?F.sel("poignee_modele",`Poignée ${esc(FRN(o.gamme).fournisseur||"")}`,listePoignees(o,FRN(o.gamme).poignees),o.poignee_modele):F.sel("poignee","Poignée (position / type)",listePoignees(o,CAT.poignee),o.poignee)}${FRN(o.gamme).fermeture?F.sel("fermeture","Fermeture / serrure",FRN(o.gamme).fermeture,o.fermeture):""}
@@ -3599,17 +3604,18 @@ function dessinMenuiserie(o, opt={}){
     s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${NAVY}" stroke-width="2.4"/>`;
     const m=7; let gx=x+m, gy=y+m, gw=w-2*m, gh=h-2*m;
     /* panneaux de porte */
+    let zv=null;   // 07/12 : zone vitrée de la porte (pour les meneaux / traverses)
     if(fam==="porte"){
       if(/oculus/.test(nom)){ const oh=num(o.oculus_h), Href=num(f.H)??Hr;   // vitrage sur toute la largeur du vantail, hauteur choisie
         const vh=oh&&Href?Math.min(gh*0.8,Math.max(8,gh*oh/Href)):Math.max(10,gh*0.12);
-        s+=plein(gx,gy+vh+4,gw,gh-vh-4)+`<rect x="${gx}" y="${gy}" width="${gw}" height="${vh}" fill="#cfe8fa" stroke="${NAVY}" stroke-width="1.4"/>`;
+        s+=plein(gx,gy+vh+4,gw,gh-vh-4)+`<rect x="${gx}" y="${gy}" width="${gw}" height="${vh}" fill="#cfe8fa" stroke="${NAVY}" stroke-width="1.4"/>`; zv={x:gx,y:gy,w:gw,h:vh};
         if(oh && i===0) s+=`<text x="${gx+gw/2}" y="${gy+vh/2+4}" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="${NAVY}">${oh}</text>`;
       }
       else if(false){   // 25/11 : oculus = petit vitrage rectangulaire en haut du vantail (comme le modèle Porteo)
         s+=plein(gx,gy+vh+4,gw,gh-vh-4)+`<rect x="${gx}" y="${gy}" width="${gw}" height="${vh}" fill="#cfe8fa" stroke="${NAVY}" stroke-width="1.4"/>`; }
       else if(/(mi|semi)-vitrée/.test(nom)){ if(!(o.sb||o.sb_type)){ s+=plein(gx,gy+gh/2,gw,gh/2); gh=gh/2; } }   // 01/12 : avec un soubassement saisi, c'est lui qui dessine la partie pleine à sa hauteur
-      else if(entree){ s+=porteContemp(gx,gy,gw,gh,hingeL(i),i===princ||n===1); }
-      else if(/service/.test(nom)){ s+=plein(gx,gy,gw,gh); }
+      else if(entree){ s+=porteContemp(gx,gy,gw,gh,hingeL(i),i===princ||n===1); const vw=Math.max(6,gw*0.13); zv={x:hingeL(i)?gx+gw*0.2:gx+gw*0.8-vw,y:gy+gh*0.1,w:vw,h:gh*0.78}; }
+      else if(/service/.test(nom)){ s+=plein(gx,gy,gw,gh); zv=false; }
     }
     /* soubassement : traverse épaisse + panneau bien visible (plein = gris foncé hachuré, vitré = bleu clair) + libellé */
     if(o.sb||o.sb_type){
@@ -3626,6 +3632,16 @@ function dessinMenuiserie(o, opt={}){
       gh=py-gy-5;
     }
     if(fam!=="porte" || /habitat|lourde/.test(nom)) s+=petitsBois(gx,gy,gw,gh);
+    /* 07/12/2026 (Nicolas) : meneaux (verticaux) / traverses (horizontales) qui séparent les vitrages d'une porte d'entrée, répartis à égalité, + cotes */
+    if(fam==="porte" && zv!==false && (+o.mt_trav>0 || +o.mt_men>0)){
+      const z=zv||{x:gx,y:gy,w:gw,h:gh}, nt=Math.min(3,+o.mt_trav||0), nm=Math.min(3,+o.mt_men||0), ep=Math.max(4,Math.min(8,z.w*0.05));
+      for(let k=1;k<=nt;k++){ const ty=z.y+z.h*k/(nt+1); s+=`<rect x="${z.x}" y="${ty-ep/2}" width="${z.w}" height="${ep}" fill="#fff" stroke="${NAVY}" stroke-width="1.6"/>`;
+        if(i===0 && !opt.mini && Hr){ const mm=Math.round((Y1-ty)/(Y1-Y0)*Hr/5)*5, px=Math.min(z.x+z.w-24,z.x+26);
+          s+=`<rect x="${px-24}" y="${ty-ep/2-21}" width="48" height="18" rx="9" fill="#fff" stroke="${RED}" stroke-width="1.2"/><text x="${px}" y="${ty-ep/2-11}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="${RED}">≈${mm}</text>`; } }
+      for(let k=1;k<=nm;k++){ const mx=z.x+z.w*k/(nm+1); s+=`<rect x="${mx-ep/2}" y="${z.y}" width="${ep}" height="${z.h}" fill="#fff" stroke="${NAVY}" stroke-width="1.6"/>`;
+        if(nt) for(let k2=1;k2<=nt;k2++){ const ty=z.y+z.h*k2/(nt+1); s+=`<rect x="${mx-ep/2+1}" y="${ty-ep/2+1}" width="${ep-2}" height="${ep-2}" fill="#fff"/>`; }
+        if(i===0 && !opt.mini && Lr){ const mm=Math.round((mx-X0)/(X1-X0)*Lr/5)*5;
+          s+=`<rect x="${mx-24}" y="${z.y+z.h-26}" width="48" height="18" rx="9" fill="#fff" stroke="${RED}" stroke-width="1.2"/><text x="${mx}" y="${z.y+z.h-16}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="${RED}">≈${mm}</text>`; } } }
     const hh=yB-yT-2*m;
     if(fam==="fixe"){ s+=txt(x+w/2,y+h/2,"F",22,"#8b93a6"); }
     else if(fam==="soufflet"){ s+=triOB(gx,y+m,gw,hh); }
@@ -9271,7 +9287,7 @@ function construireImpression0(d){
       ${modeleDe(o)?`<div class="pmod">${imgModele(modeleDe(o),o.gamme)}<b>${esc(modeleDe(o).nom)}</b></div>`:""}
       <table class="pt">${row([["Type de pose",libellePose(o)],["Quantité",o.quantite],["Produit et gamme",o.gamme],["Profil / essence",[o.profil,o.essence].filter(Boolean).join(" – ")],["Couleur int.",texteCouleur(o,"int")],["Couleur ext.",texteCouleur(o,"ext")],["Dormant / aile",[o.dormant_aile, aileRecouvrement(o)&&o.delignage?"délignage : "+o.delignage.toLowerCase():""].filter(Boolean).join(" – ")],
         ["Ouverture",creationOuv(o)?`${planTitre(o,d)} – cotes de fabrication seules${planAFournir(o)?` · plan de réservation ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`:""}`:""],["Dépose",[o.pas_depose&&"PAS DE DÉPOSE (aucune menuiserie à déposer)",o.deligner&&"Déligner les cochonnets",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil/appui"].filter(Boolean)],
-        ["Vantaux G·M·D",[o.vantaux.G,o.vantaux.M,o.vantaux.D].some(Boolean)?[o.vantaux.G,o.vantaux.M,o.vantaux.D].map(x=>x||"–").join(" · "):""],["Sens vue intérieure",sensInterieur(o)],["Sens vue extérieure",sensExterieurPDF(o)],["Oculus vitré",texteOculus(o)],["Cintre",texteCintre(o)],["Vitrage",[o.vitrage,o.teinte,o.clair_voulu&&"clair à la demande du client",o.intercalaire&&"intercalaire "+o.intercalaire].filter(Boolean).join(" – ")],["Petits bois",textePB(o)],
+        ["Vantaux G·M·D",[o.vantaux.G,o.vantaux.M,o.vantaux.D].some(Boolean)?[o.vantaux.G,o.vantaux.M,o.vantaux.D].map(x=>x||"–").join(" · "):""],["Sens vue intérieure",sensInterieur(o)],["Sens vue extérieure",sensExterieurPDF(o)],["Oculus vitré",texteOculus(o)],["Cintre",texteCintre(o)],["Vitrage",[o.vitrage,o.teinte,o.clair_voulu&&"clair à la demande du client",o.intercalaire&&"intercalaire "+o.intercalaire].filter(Boolean).join(" – ")],["Petits bois",textePB(o)],["Meneaux / traverses",texteMT(o)],
         ["Appui bas",o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),

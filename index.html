@@ -2113,7 +2113,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   if(o.comp&&o.comp.type){ if(compH(o)==null) E.push("Compensateur : hauteur (mm) manquante"); if(!o.comp.compris) W.push("Compensateur : préciser s'il est compris ou non dans la hauteur de fabrication"); if(o.comp.type.startsWith("Autre") && !/compensateur/i.test(o.obs_libre||"")) W.push("Compensateur « autre » : préciser la section dans les observations"); if(seuilEncastre(o)) W.push("Compensateur ET seuil encastré : vérifier"); }
   if(seuilEncastre(o) && num(o.fab_force.H)!=null) W.push(`Seuil encastré : hauteur saisie à la main, vérifier que les ${SEUIL_ENC} mm sont compris`);
   if(!porte && fam!=="fixe" && fam!=="of" && tH!=null && tH>=1950 && !o.appui_bas && !aSeuil(o)) W.push("Hauteur ≥ 1950 sans seuil (porte-fenêtre ?)");
-  if(sdbClair(o) && !o.clair_voulu) E.push("Salle de bain / WC en vitrage clair ? (coche « Vitrage clair à la demande du client » si c'est voulu)");
+  if(sdbClair(o) && !o.clair_voulu) E.push("Salle de bain / WC en vitrage clair ? (G200, dépoli… ou coche « Vitrage clair à la demande du client » si c'est voulu)");   // 07/12/2026 (Nicolas) : souvent du G200, pas forcément du dépoli
   if(o.repere && !porte && fam!=="pf" && !aSeuil(o) && !o.allege && !(tH>=1950)) W.push("Allège manquante ?");
   if(["int","ext"].some(c=>couleurAPreciser(o["couleur_"+c]) && !(o["couleur_"+c+"_ref"]||"").trim())) W.push("Couleur à préciser : note le RAL / la référence dans la case sous la couleur");
   if(false) W.push("Couleur hors standard : préciser la référence (RAL / plaxage) dans les observations");

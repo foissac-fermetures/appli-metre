@@ -1626,20 +1626,21 @@ const ENS_VIDE = () => ({actif:false, parties:[], imposte_h:"", imposte_type:ENS
 const ensPartie = (type, vantaux) => ({id:uid(), type, L:"", vantaux:vantaux||(/Porte /.test(type)||type==="Fixe"?"1":"2"), poignee:ENS_POIGNEE[0], soub:!/Porte /.test(type)});
 const ensVantaux = t => /Porte /.test(t) ? ["1","2","Tiercés"] : t==="Fixe" ? [] : ["1","2"];
 /* modèles prêts (devanture / porte + fixe), l'ordre est vu de l'intérieur */
-const ENS_PRETS = [["Porte + fixe à droite",[["Porte habitat"],["Fixe"]]],["Fixe à gauche + porte",[["Fixe"],["Porte habitat"]]],["Devanture : fixe + porte + fixe",[["Fixe"],["Porte habitat"],["Fixe"]]],["Devanture porte lourde : fixe + porte + fixe",[["Fixe"],["Porte lourde"],["Fixe"]]]];
+const ENS_PRETS = [["Porte + fixe à droite",[["Porte habitat"],["Fixe"]]],["Fixe à gauche + porte",[["Fixe"],["Porte habitat"]]],["Devanture : fixe + porte + fixe",[["Fixe"],["Porte habitat"],["Fixe"]]],["Devanture porte lourde : fixe + porte + fixe",[["Fixe"],["Porte lourde"],["Fixe"]]],["Panneau plein en bas + 2 fenêtres",[["Fenêtre"],["Fenêtre"]],"bas"]];
 const ensActif = o => !!(o && o.ens && o.ens.actif && (o.ens.parties||[]).length);
 function ensCalc(o){
   const e=o.ens||ENS_VIDE(), f=calcFab(o), Lt=num(f.L)??num(coteTab(o,"L")), Ht=num(f.H)??num(coteTab(o,"H"));
   const P=e.parties||[], tapes=P.map(p=>num(p.L)), somme=tapes.reduce((a,x)=>a+(x||0),0), libres=tapes.filter(x=>x==null).length;
   const reste=Lt!=null&&libres?Math.round((Lt-somme)/libres):null;
-  const lar=P.map((p,i)=>tapes[i]??reste), Hi=num(e.imposte_h)||0, Hp=Ht!=null?Ht-Hi:null, Hs=num(e.soub_h)||0;
-  return {Lt, Ht, lar, Hp, Hi, Hs, somme, libres, reste};
+  const lar=P.map((p,i)=>tapes[i]??reste), Hi=num(e.imposte_h)||0, Hb=num(e.bas_h)||0, Hp=Ht!=null?Ht-Hi-Hb:null, Hs=num(e.soub_h)||0;   /* 08/12/2026 (Nicolas) : Hb = panneau fixe plein en bas, sur toute la largeur */
+  return {Lt, Ht, lar, Hp, Hi, Hb, Hs, somme, libres, reste};
 }
 function controleEnsemble(o,E,W){ if(!ensActif(o)) return; const c=ensCalc(o);
   if(c.Lt==null) E.push("Ensemble composé : largeur globale inconnue (cotes du bloc 3)");
   else if(!c.libres && c.somme!==c.Lt) E.push(`Ensemble composé : les largeurs des parties font ${c.somme}, l'ensemble fait ${c.Lt}`);
   else if(c.libres && c.reste!=null && c.reste<300) E.push(`Ensemble composé : il ne reste que ${c.reste} mm par partie sans largeur`);
   if(c.Hi && c.Ht!=null && c.Hi>=c.Ht) E.push("Ensemble composé : imposte plus haute que l'ensemble");
+  if(c.Hb && c.Ht!=null && c.Hi+c.Hb>=c.Ht-300) E.push("Ensemble composé : panneau bas trop haut (il reste moins de 300 mm pour les fenêtres)");
   o.ens.parties.forEach((p,i)=>{ if(p.type!=="Fixe" && c.Hs && p.soub && /Porte /.test(p.type)) W.push(`Ensemble composé : soubassement sur la ${p.type.toLowerCase()} (partie ${i+1}) – voulu ?`); });
 }
 function dessinEnsemble(o, opt={}){
@@ -1652,7 +1653,7 @@ function dessinEnsemble(o, opt={}){
   const yp=Y(c.Hi), hp=(Ht-c.Hi)*sc;
   if(c.Hi){ g+=l(X(0),yp,X(Lt),yp,2.5)+(/Ouvrant/.test(e.imposte_type)?l(X(0),yp,X(Lt/2),Y(0))+l(X(Lt),yp,X(Lt/2),Y(0)):t(X(Lt/2),Y(c.Hi/2),"IMPOSTE FIXE",opt.mini?7:12)); }
   let x0=0;
-  P.forEach((p,i)=>{ const w=c.lar[i]||Lt/P.length, xa=X(x0), xb=X(x0+w), ya=yp, yb=Y(Ht), sb=p.soub&&c.Hs?c.Hs*sc:0;
+  P.forEach((p,i)=>{ const w=c.lar[i]||Lt/P.length, xa=X(x0), xb=X(x0+w), ya=yp, yb=Y(Ht-c.Hb), sb=p.soub&&c.Hs?c.Hs*sc:0;
     if(i) g+=l(xa,ya,xa,yb,2.5);
     if(sb){ g+=`<rect x="${xa+2}" y="${yb-sb}" width="${xb-xa-4}" height="${sb-2}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`;
       /* 07/12/2026 (Nicolas, LAPORTE N°4) : « SOUBASSEMENT PLEIN / VITRÉ » écrit dans chaque panneau, comme sur les autres dessins */
@@ -1670,14 +1671,19 @@ function dessinEnsemble(o, opt={}){
       if(/Porte /.test(p.type) && !opt.mini) g+=t((xa+xb)/2,ya+16,p.type==="Porte lourde"?"PORTE LOURDE":"PORTE",11); }
     if(!opt.mini){ g+=pill((xa+xb)/2,Y(Ht)+20,String(Math.round(w))); }
     x0+=w; });
+  if(c.Hb){ const yb0=Y(Ht-c.Hb), hb=c.Hb*sc;   /* 08/12/2026 : panneau fixe plein en bas, une seule pièce sur toute la largeur */
+    g+=`<rect x="${X(0)+3}" y="${yb0+3}" width="${Lt*sc-6}" height="${hb-6}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+l(X(0),yb0,X(Lt),yb0,3);
+    if(!opt.mini){ const t1="PANNEAU FIXE PLEIN", fs=Math.max(8,Math.min(14,hb/3.2,Lt*sc/16)), bw=t1.length*fs*0.7+16;
+      g+=`<rect x="${X(Lt/2)-bw/2}" y="${yb0+hb/2-fs*0.8}" width="${bw}" height="${fs*1.6}" rx="3" fill="#fff" fill-opacity="0.92" stroke="${NAVY}" stroke-width="0.8"/>`+t(X(Lt/2),yb0+hb/2+1,t1,fs); } }
   if(!opt.mini){ g+=l(X(0),Y(Ht)+44,X(Lt),Y(Ht)+44,1,RED)+pill(X(Lt/2),Y(Ht)+44,String(Lt));
     g+=l(X(Lt)+24,Y(0),X(Lt)+24,Y(Ht),1,RED)+pill(X(Lt)+24,Y(Ht/2),String(Ht),-90);
     if(c.Hi) g+=pill(X(0)-24,Y(c.Hi/2),String(c.Hi),-90);
-    if(c.Hs) g+=pill(X(0)-24,Y(Ht-c.Hs/2),String(c.Hs),-90)+t(X(0)-24,Y(Ht)+20,"axe",9,"#5b6478");
+    if(c.Hb) g+=pill(X(0)-24,Y(Ht-c.Hb/2),String(c.Hb),-90);
+    if(c.Hs) g+=pill(X(0)-24,Y(Ht-c.Hb-c.Hs/2),String(c.Hs),-90)+t(X(0)-24,Y(Ht)+20,"axe",9,"#5b6478");
     g+=t(X(Lt/2),Y(Ht)+62,"Ensemble composé – vue de l'intérieur",10,"#5b6478"); }
   const svg=`<svg ${opt.mini?'class="mini" ':''}viewBox="0 0 ${Lt*sc+2*M} ${H+M+MB}" xmlns="http://www.w3.org/2000/svg" ${opt.cls?`class="${opt.cls}"`:""} style="max-width:100%;height:auto">${g}</svg>`;
   if(opt.mini) return svg;
-  const tab=`<table class="pt" style="margin-top:6px"><tr><th>Partie</th><th>Type</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Détail</th></tr>${P.map((p,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(p.type)}</td><td>${c.lar[i]??"?"}</td><td>${c.Hp??"?"}</td><td>${esc([p.type!=="Fixe"?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux+" vantail(s)"):"", p.type!=="Fixe"?p.poignee.toLowerCase():"", p.soub&&c.Hs?"soubassement "+c.Hs+" (à l'axe de la traverse)":""].filter(Boolean).join(" · "))}</td></tr>`).join("")}${c.Hi?`<tr><td><b>↑</b></td><td>Imposte ${esc(e.imposte_type.toLowerCase())}</td><td>${c.Lt??"?"}</td><td>${c.Hi}</td><td>toute la largeur</td></tr>`:""}</table>`;
+  const tab=`<table class="pt" style="margin-top:6px"><tr><th>Partie</th><th>Type</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Détail</th></tr>${P.map((p,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(p.type)}</td><td>${c.lar[i]??"?"}</td><td>${c.Hp??"?"}</td><td>${esc([p.type!=="Fixe"?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux+" vantail(s)"):"", p.type!=="Fixe"?p.poignee.toLowerCase():"", p.soub&&c.Hs?"soubassement "+c.Hs+" (à l'axe de la traverse)":""].filter(Boolean).join(" · "))}</td></tr>`).join("")}${c.Hi?`<tr><td><b>↑</b></td><td>Imposte ${esc(e.imposte_type.toLowerCase())}</td><td>${c.Lt??"?"}</td><td>${c.Hi}</td><td>toute la largeur</td></tr>`:""}${c.Hb?`<tr><td><b>↓</b></td><td>Panneau fixe plein (bas)</td><td>${c.Lt??"?"}</td><td>${c.Hb}</td><td>toute la largeur, une seule pièce</td></tr>`:""}</table>`;
   return svg+tab;
 }
 function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens, c=ensCalc(o);
@@ -1695,7 +1701,7 @@ function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens, c=ensCalc
       ${e.parties.length?"":`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="hint">Modèles prêts :</span>${ENS_PRETS.map(([n],j)=>`<button class="btn small primary" data-enspret="${j}">${esc(n)}</button>`).join("")}</div>`}
       <div class="row" style="gap:6px;flex-wrap:wrap"><span class="hint">Ajouter à droite :</span>${ENS_TYPES.map(t=>`<button class="btn small" data-ensadd="${esc(t)}">+ ${esc(t)}</button>`).join("")}</div>
       ${e.parties.map(ligne).join("")||`<p class="hint">Ajoute les parties de gauche à droite (ex. « + Fixe » puis « + Porte-fenêtre »).</p>`}
-      <div class="grid g4" style="margin-top:10px">${F.numb("ens.imposte_h","Imposte : hauteur (mm, vide = pas d'imposte)",e.imposte_h)}${F.sel("ens.imposte_type","Imposte",ENS_IMPOSTE,e.imposte_type)}${F.numb("ens.soub_h","Soubassement : hauteur (mm)",e.soub_h)}</div>
+      <div class="grid g4" style="margin-top:10px">${F.numb("ens.imposte_h","Imposte : hauteur (mm, vide = pas d'imposte)",e.imposte_h)}${F.sel("ens.imposte_type","Imposte",ENS_IMPOSTE,e.imposte_type)}${F.numb("ens.soub_h","Soubassement : hauteur (mm)",e.soub_h)}${F.numb("ens.bas_h","Panneau fixe plein en bas : hauteur (mm, toute la largeur, vide = aucun)",e.bas_h)}</div>
       <div id="ensRes" style="margin-top:10px">${e.parties.length?dessinEnsemble(o):""}</div>`:""}</details>`;
 }
 { const _co=controleOuverture; controleOuverture=function(o,d=S.dossier){ const r=_co(o,d); if(!ensActif(o)) return r;
@@ -2128,7 +2134,7 @@ document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.cl
   /* porte du modèle choisi (bloc 1) : habitat / lourde, 1 ou 2 vantaux, tiercés */
   const md=modeleDe(S.ouv), nm=(md&&md.nom)||"", typePorte=/lourde/i.test(nm)?"Porte lourde":"Porte habitat", vPorte=/tierc/i.test(nm)?"Tiercés":/2 vantaux/i.test(nm)?"2":"1";
   if(b.dataset.ensfixe!=null){ e.actif=true; if(!P.length){ P.push(ensPartie(typePorte,vPorte), ensPartie("Fixe")); } S.ensOuvrir=true; }
-  else if(b.dataset.enspret!=null){ e.actif=true; ENS_PRETS[+b.dataset.enspret][1].forEach(([t])=>P.push(/Porte /.test(t)&&md&&md.famille==="porte"?ensPartie(/lourde/i.test(t)?"Porte lourde":typePorte,vPorte):ensPartie(t))); }
+  else if(b.dataset.enspret!=null){ e.actif=true; ENS_PRETS[+b.dataset.enspret][1].forEach(([t])=>P.push(/Porte /.test(t)&&md&&md.famille==="porte"?ensPartie(/lourde/i.test(t)?"Porte lourde":typePorte,vPorte):ensPartie(t))); if(ENS_PRETS[+b.dataset.enspret][2]==="bas"){ P.forEach(x=>x.soub=false); if(!e.bas_h) e.bas_h="500"; } }
   else if(b.dataset.ensadd) P.push(ensPartie(b.dataset.ensadd));
   else if(b.dataset.ensdel!=null) P.splice(+b.dataset.ensdel,1);
   else { const i=+(b.dataset.ensg??b.dataset.ensd), j=b.dataset.ensg!=null?i-1:i+1; if(P[j]) [P[i],P[j]]=[P[j],P[i]]; }

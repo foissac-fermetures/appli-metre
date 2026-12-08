@@ -1808,7 +1808,7 @@ function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui,tv)=>{ q=Math.max(1,
 function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return pdLignesLaloi(d,o); if(o.gamme==="PVC - REHAU PORTEO" && pdEssaiLaloi()) return pdLignesPorteo(d,o); const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||"");
   return [
     ["bib","Bibliothèque",PD_BIBLI[o.gamme]||o.gamme,1], ["gam","Gamme",cfg&&md?cfg.gamme(md):"",1], ["pro","Produit",/GARDENGATE/.test(o.gamme||"")&&typeof modelePorteTexte==="function"&&modelePorteTexte(o)?`Modèle ${modelePorteTexte(o)}`:(md?md.nom:""),1],
-    ["dim",cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["tc","Type de cote",cfg&&cfg.typeCote||"",2], ["qte","Quantité",o.quantite||"1",2],
+    ["dim",cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["tc","Type de cote",cfg&&cfg.typeCote||"",2], ["qte","Quantité",o.quantite||"1",2], ["rep","Repère",T([o.repere,numP(o)]),2],
     ["sens","Ouverture / sens",typeof sensInterieur==="function"?sensInterieur(o):"",2],
     ["ci","Couleur intérieure",texteCouleur(o,"int"),2], ["ce","Couleur extérieure",texteCouleur(o,"ext"),2],
     ["pose","Pose",pdPose(o),2],
@@ -1847,7 +1847,7 @@ function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiF
   const sens=laloiSens(o), e=o.erp||{}, erp=f==="pl67"||porteERP(o);
   const L=[
     ["bib","Bibliothèque",cfg.bib,1], ["gam","Gamme",md?cfg.gamme(md):"",1], ["pro","Produit",md?md.nom:"",1],
-    ["dim",seuilEncastre(o)?`Largeur × hauteur (fabrication, seuil encastré +${SEUIL_ENC} compris)`:cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["qte","Quantité",o.quantite||"1",2],
+    ["dim",seuilEncastre(o)?`Largeur × hauteur (fabrication, seuil encastré +${SEUIL_ENC} compris)`:cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["qte","Quantité",o.quantite||"1",2], ["rep","Repère",T([o.repere,numP(o)]),2],
     ["ci","Couleur intérieure",ci?`Couleur intérieure de la menuiserie : ${ci}`:"",2,/9016/.test(ci)?"def":""],
     ["ce","Couleur extérieure",(!ce||ce===ci||/idem/i.test(ce))?"Couleur extérieure de la menuiserie : idem intérieure":`Couleur extérieure de la menuiserie : ${ce}`,2,(!ce||ce===ci||/idem/i.test(ce))?"def":""],
     ["pose","Type de pose",pose,2,/^Pose en applique$/.test(pose)?"def":""],
@@ -1886,7 +1886,7 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     : s0?`Ouverture intérieure - ${/droit/i.test(s0)?"Droite":"Gauche"} tirant (vue intérieure)`:"";
   const sansSens=md&&["fixe"].includes(md.famille), poi=T([o.poignee_modele,o.poignee]);
   const L=[ ["bib","Bibliothèque",cfg.bib,1], ["gam","Gamme",porteoGamme(md),1], ["pro","Produit",md?md.nom.replace(/ SLINOVA$/,"").replace(/VEKA HI5$/,"VEKA"):"",1],
-    ["dim",seuilEncastre(o)?`${cc.lib} – seuil encastré +${SEUIL_ENC} compris`:cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["qte","Quantité",o.quantite||"1",2],
+    ["dim",seuilEncastre(o)?`${cc.lib} – seuil encastré +${SEUIL_ENC} compris`:cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["qte","Quantité",o.quantite||"1",2], ["rep","Repère",T([o.repere,numP(o)]),2],
     ["gpv","Gamme PVC",cs?"Menuiserie PVC - Gamme SLINOVA":"Menuiserie PVC - Gamme ARALYA Droite REHAU",2,"def"],
     ["ci","Couleur intérieure",`Couleur intérieure de la menuiserie : ${ci||"Blanc teinté masse, approchant RAL 9016"}`,2,!ci||/^Blanc teinté masse/i.test(ci)?"def":""],
     ["ce","Couleur extérieure",(!ce||ce===ci||/idem/i.test(ce))?"Couleur extérieure de la menuiserie : idem intérieure":`Couleur extérieure de la menuiserie : ${ce}`,2,(!ce||ce===ci||/idem/i.test(ce))?"def":""],
@@ -1925,7 +1925,7 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
   const mm=(cof.match(/(\d{3})\s*mm/)||[])[1], ct=String(l.couleur_tablier||v.couleur_tablier||"Blanc"), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
   const idem=x=>!x||x===ct, m=sofermiMot(mot);
   return [ ["bib","Bibliothèque",SOFERMI_BIB,1], ["gam","Gamme",gam,1], ["pro","Produit",pro,1],
-    ["vdim","Largeur DDC × Hauteur CC (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2],
+    ["vdim","Largeur DDC × Hauteur CC (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["lam","Type de lames","Type de lames : ALU DP39",2,"def"],
     ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
     ["tai","Taille du coffre",`Taille du coffre : ${mm||125} mm`,2,!mm||mm==="125"?"def":""],
@@ -1951,7 +1951,7 @@ function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
   const T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), f=fabVR(l,v), tp=CAT.vr.types_pose.find(p=>p.id===vrPose(l,v));
   return [ ["bib","Bibliothèque",VR_BIB[fr]||(fr?`${fr} (bibliothèque à choisir)`:"⚠ Fournisseur à choisir dans l'onglet Volets roulants (Sofermi, GK Fermetures, Futurol…)"),1,fr?"":"alerte"],
     ["vnote","Note",fr?"Relevé exact de cette bibliothèque pas encore fait : lignes du métré, à retrouver dans les listes ProDevis":"",1],
-    ["vdim","Largeur × hauteur (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2],
+    ["vdim","Largeur × hauteur (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["vtp","Type de pose",tp?tp.nom:"",2], ["cof","Coffre",T([l.coffre||v.coffre,l.coffre_hauteur]),2],
     ["vcol","Couleurs",T([v.couleur_tablier&&"Tablier "+v.couleur_tablier,v.couleur_coffre&&"Coffre "+v.couleur_coffre,v.couleur_coulisses&&"Coulisses "+v.couleur_coulisses]),2],
     ["mot","Manœuvre / motorisation",motVR(l,v),2], ["opt","Options",T([v.options_sup,l.option]),2],
@@ -2047,7 +2047,7 @@ function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=to
   $("#pdPrint").onclick=()=>imprimerSaisiePD(d); $("#pdLog").onchange=e=>{ d.tva_logement=e.target.value; save(); const y=scrollY; renderDossier(); scrollTo(0,y); }; maj(); }
 function imprimerSaisiePD(d){ const O=pdOrdre(d), P=posesChiffrees(d);
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Saisie ProDevis – ${esc(d.client.nom||"")}</title><style>body{font:11px Arial,sans-serif;margin:12mm}h1{font-size:15px;margin:0 0 6px}h2{font-size:12px;margin:12px 0 4px;color:#1b2f5e}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 4px;vertical-align:top;text-align:left}th{background:#eef1f7}.c{width:14px;text-align:center;font-size:13px}</style></head><body>
-    <h1>Saisie ProDevis – ${esc(d.client.nom||"")} ${d.devis_nom?"· "+esc(d.devis_nom):""}</h1>
+    <h1>Saisie ProDevis – ${esc(d.client.nom||"")} ${d.devis_nom?"· "+esc(d.devis_nom):""}</h1><p style="margin:0 0 6px;color:#555">${pdEssaiLaloi()?"Laloi, Porteo, Sofermi : lignes dans l'ordre de l'écran ProDevis.":"⚠ Essai « saisie exacte » désactivé : ordre simplifié (bouton 🧪 dans l'onglet pour le réactiver)."}</p>
     ${O.map((o,n)=>`<h2>${n+1}. ${esc(o.repere||"")} ${esc(numP(o))}${estVariante(o)?" (variante)":""}</h2><table>${pdLignesOuv(d,o).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
     ${vrSeparees(d.vr).lignes.map((l,i)=>`<h2>Volet roulant ${i+1}. ${esc(l.repere||"")} – ${esc(fournVR(d.vr)||"fournisseur à choisir")}</h2><table>${pdLignesVR(d,l,i).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
     <h2>Pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${esc(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>

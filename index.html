@@ -1889,7 +1889,7 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,o.obs_libre]),2,seuilEncastre(o)?"alerte":""],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
-/* Sofermi : volets roulants « à part » (pas les monoblocs de la menuiserie) */
+/* Sofermi : volets roulants « à part » (pas les monoblocs de la menuiserie). Sens d'enroulement confirmé par Nicolas le 08/12/2026 : sous linteau int. n°1, sous linteau ext. n°2, applique ext. n°3, applique int. n°1bis */
 const SOFERMI_BIB = "SOFERMI - VOLETS ROULANTS 2026-05 V4";
 const SOFERMI_ENR = {linteau_ext:"Sens d'enroulement : n°2 Enroulement Extérieur", linteau_int:"Sens d'enroulement : n°1 Enroulement Intérieur",
   applique_ext:"Sens d'enroulement : n°3 Enroulement Extérieur en façade (coffre et coulisses compris)", applique_int:"Sens d'enroulement : n°1bis Enroulement Intérieur"};
@@ -1908,7 +1908,7 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["lam","Type de lames","Type de lames : ALU DP39",2,"def"],
     ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
     ["tai","Taille du coffre",`Taille du coffre : ${mm||125} mm`,2,!mm||mm==="125"?"def":""],
-    ["enr","Sens d'enroulement",SOFERMI_ENR[pose]?SOFERMI_ENR[pose]+(pose==="linteau_ext"?"":" (correspondance à vérifier au 1er devis)"):"⚠ Type de pose du volet non choisi",2,pose==="linteau_ext"?"def":"alerte"],
+    ["enr","Sens d'enroulement",SOFERMI_ENR[pose]||"⚠ Type de pose du volet non choisi",2,pose==="linteau_ext"?"def":SOFERMI_ENR[pose]?"":"alerte"],
     ["cou","Coulisses","Coulisses ALU C42 (42×22 mm)",2,"def"],
     ["ct","Couleur tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],

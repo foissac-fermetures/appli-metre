@@ -1941,6 +1941,24 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
     ["obs","Onglet Observations",T([l.fil_coffre&&"Sortie de fil : "+l.fil_coffre,l.obs]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
+/* 08/12/2026 (Nicolas) : volets roulants posés à part (applique, rénovation…) = autre fournisseur que la menuiserie (souvent Sofermi, GK Fermetures, Futurol) ;
+   le monobloc reste chez le fabricant de la menuiserie. v.fournisseur (en-tête de l'onglet Volets roulants) ; coffre Sofermi → Sofermi par défaut. */
+const VR_FOURN = ["Sofermi","GK Fermetures","Futurol","Autre"];
+const VR_BIB = {"Sofermi":"SOFERMI - VOLETS ROULANTS 2026-05 V4","GK Fermetures":"GK FERMETURES - VOLETS ROULANTS 2026-09 V2","Futurol":"FUTUROL - VOLETS ROULANT 2026-05 V6"};
+function fournVR(v){ if(!v) return ""; if(v.fournisseur) return v.fournisseur; return /Compak|Ellipse|CONSEO|ISOBRIK|ALTO|Zigbee|Wake/i.test([v.coffre,v.motorisation].join(" "))?"Sofermi":""; }
+function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
+  if(fr==="Sofermi") return pdLignesSofermi(d,l,i);
+  const T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), f=fabVR(l,v), tp=CAT.vr.types_pose.find(p=>p.id===vrPose(l,v));
+  return [ ["bib","Bibliothèque",VR_BIB[fr]||(fr?`${fr} (bibliothèque à choisir)`:"⚠ Fournisseur à choisir dans l'onglet Volets roulants (Sofermi, GK Fermetures, Futurol…)"),1,fr?"":"alerte"],
+    ["vnote","Note",fr?"Relevé exact de cette bibliothèque pas encore fait : lignes du métré, à retrouver dans les listes ProDevis":"",1],
+    ["vdim","Largeur × hauteur (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2],
+    ["vtp","Type de pose",tp?tp.nom:"",2], ["cof","Coffre",T([l.coffre||v.coffre,l.coffre_hauteur]),2],
+    ["vcol","Couleurs",T([v.couleur_tablier&&"Tablier "+v.couleur_tablier,v.couleur_coffre&&"Coffre "+v.couleur_coffre,v.couleur_coulisses&&"Coulisses "+v.couleur_coulisses]),2],
+    ["mot","Manœuvre / motorisation",motVR(l,v),2], ["opt","Options",T([v.options_sup,l.option]),2],
+    ["per","Perçage des coulisses",l.percage_tableau?"Tableau":l.percage_face?"Face":"⚠ À choisir : Tableau / Face",2,"alerte"],
+    ["cote","Côté de manœuvre / sortie de fil",T([l.fil_droite&&"À droite",l.fil_gauche&&"À gauche",l.fil_coffre&&"Sortie coffre : "+l.fil_coffre])||"⚠ À choisir",2,"alerte"],
+    ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2], ["obs","Observations",l.obs,2],
+    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 function laloiForfaitLaquage(d){ const n={coulissant:0,galandage:0,fr67:0,pl67:0}; d.ouvertures.filter(o=>!estVariante(o)&&o.gamme==="ALU - LALOI"&&laloiHorsStd(o)).forEach(o=>{ const f=laloiFamille(o); if(f) n[f]+=num(o.quantite)||1; });
   const cs=n.coulissant+n.galandage, T=[cs&&`${Math.min(cs,4)} coulissant(s)`,n.fr67&&`${Math.min(n.fr67,4)} frappe(s)`,n.pl67&&`${Math.min(n.pl67,4)} porte(s) lourde(s)`].filter(Boolean);
   return T.length?`Gamme « Forfait laquage » : ${T.join(" + ")} par commande (couleur hors standard)`:""; }
@@ -1976,8 +1994,8 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     h+=`<div class="card pd-card">${tete}${M.length>1?`<div class="pd-grp">🔁 <b>${M.length} menuiseries identiques</b>, seules les cotes changent : ${M.map(cot).join(" · ")}. Tapez celle-ci en entier, puis dupliquez la ligne dans ProDevis.</div>`:""}
       ${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`;
     L.forEach(([k,,v])=>prev[k]=v); });
-  if(pdEssaiLaloi()){ const VS=vrSeparees(d.vr).lignes; if(VS.length){ h+=`<h3 class="pd-bib">📚 ${esc(SOFERMI_BIB)} <small class="pd-ex">mots exacts ProDevis – essai</small></h3>`;
-    VS.forEach((l,i)=>{ const o={id:"vr"+(d.vr.lignes.indexOf(l)), gamme:"SOFERMI"}, L=pdLignesSofermi(d,l,i);
+  { const VS=vrSeparees(d.vr).lignes, fr=fournVR(d.vr); if(VS.length){ h+=`<h3 class="pd-bib">📚 Volets roulants posés à part – ${esc(VR_BIB[fr]||fr||"fournisseur à choisir")} ${fr==="Sofermi"?`<small class="pd-ex">mots exacts ProDevis</small>`:""}</h3>`;
+    VS.forEach((l,i)=>{ const o={id:"vr"+(d.vr.lignes.indexOf(l)), gamme:"VR"}, L=pdLignesVR(d,l,i);
       h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">VR ${i+1} / ${VS.length}</span><b>${esc(l.repere||"Volet sans repère")}</b></div>${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`; }); } }
   h+=`</div></div>`;
   /* fin de liste */
@@ -2031,6 +2049,7 @@ function imprimerSaisiePD(d){ const O=pdOrdre(d), P=posesChiffrees(d);
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Saisie ProDevis – ${esc(d.client.nom||"")}</title><style>body{font:11px Arial,sans-serif;margin:12mm}h1{font-size:15px;margin:0 0 6px}h2{font-size:12px;margin:12px 0 4px;color:#1b2f5e}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 4px;vertical-align:top;text-align:left}th{background:#eef1f7}.c{width:14px;text-align:center;font-size:13px}</style></head><body>
     <h1>Saisie ProDevis – ${esc(d.client.nom||"")} ${d.devis_nom?"· "+esc(d.devis_nom):""}</h1>
     ${O.map((o,n)=>`<h2>${n+1}. ${esc(o.repere||"")} ${esc(numP(o))}${estVariante(o)?" (variante)":""}</h2><table>${pdLignesOuv(d,o).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
+    ${vrSeparees(d.vr).lignes.map((l,i)=>`<h2>Volet roulant ${i+1}. ${esc(l.repere||"")} – ${esc(fournVR(d.vr)||"fournisseur à choisir")}</h2><table>${pdLignesVR(d,l,i).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
     <h2>Pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${esc(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
     ${P.aC.length?`<p>Pose à chiffrer à la main : ${esc(P.aC.join(" · "))}</p>`:""}</body></html>`;
   const f=document.createElement("iframe"); f.style.cssText="position:absolute;width:0;height:0;border:0"; document.body.appendChild(f);
@@ -2488,6 +2507,7 @@ function controleVREntete(v){
   const E=[],W=[]; if(!v.lignes.length) return {E,W};
   if(!v.type_pose) E.push("Type de pose non choisi");
   if(!v.coffre) W.push("Type de coffre non choisi");
+  if(vrSeparees(v).lignes.length && !fournVR(v)) W.push("Fournisseur des volets posés à part non choisi (Sofermi, GK Fermetures, Futurol…)");
   if(!v.motorisation && !v.lignes.every(l=>l.avec_menuiserie||l.motorisation)) E.push("Motorisation non choisie (en-tête, ou volet par volet)");
   if(!v.couleur_coffre && !v.couleur_coulisses && !v.couleur_tablier && v.lignes.some(l=>!VR_COUL.some(([k])=>l[k]))) W.push("Couleurs coffre / coulisses / tablier non renseignées");
   if(!v.manutention) W.push("Manutention (échelle, nacelle…) non renseignée");
@@ -3239,7 +3259,7 @@ function renderVR(t){
   <div class="hint" style="margin:14px 0 6px">Type de pose</div>
   <div class="vrpose">${C.types_pose.map(p=>`<button data-vrpose="${p.id}" class="${v.type_pose===p.id?"on":""}"><img src="${SCHEMAS[p.img]||""}" alt=""><span>${esc(p.nom)}</span></button>`).join("")}</div>
   <div class="grid g4" style="margin-top:14px">
-    ${F.sel("vr.coffre","Coffre",C.coffre,v.coffre)}${F.sel("vr.motorisation","Motorisation",C.motorisation,v.motorisation)}
+    ${F.sel("vr.fournisseur","Fournisseur (volets posés à part – le monobloc reste chez le fabricant de la menuiserie)",VR_FOURN,v.fournisseur||fournVR(v))}${F.sel("vr.coffre","Coffre",C.coffre,v.coffre)}${F.sel("vr.motorisation","Motorisation",C.motorisation,v.motorisation)}
     ${F.sel("vr.options_sup","Options supplémentaires",C.options_sup,v.options_sup)}
     <div class="checks" style="align-items:flex-end">${F.chk("vr.assurance","Assurance",v.assurance)}</div>
     ${F.sel("vr.couleur_coffre","Couleur coffre",C.couleurs,v.couleur_coffre)}${F.sel("vr.couleur_coulisses","Couleur coulisses",C.couleurs,v.couleur_coulisses)}
@@ -9527,7 +9547,7 @@ function construireImpression0(d){
     h+=`<div class="pg">${head(`Volet roulant – ${estDefinitif(d)?"Métré définitif":"Devis"} – ${d.client.nom||""}`)}
       <div class="pcols" style="grid-template-columns:3fr 1fr"><div>
       <table class="pt">${row([["Client",d.client.nom],["Adresse",d.adresse_chantier],["Pose",textePose(d,"vr")],["Type de pose",tp?.nom||""],["Manutention",v.manutention],["Assurance",v.assurance?"Oui":""]])}</table></div>
-      <div><table class="pt">${row([["Coffre",v.coffre],["Couleur coffre",v.couleur_coffre],["Couleur coulisses",v.couleur_coulisses],["Couleur tablier",v.couleur_tablier],["Motorisation",v.motorisation],["Options",v.options_sup]])}</table></div></div>
+      <div><table class="pt">${row([["Fournisseur",fournVR(v)],["Coffre",v.coffre],["Couleur coffre",v.couleur_coffre],["Couleur coulisses",v.couleur_coulisses],["Couleur tablier",v.couleur_tablier],["Motorisation",v.motorisation],["Options",v.options_sup]])}</table></div></div>
       <div class="pcols" style="grid-template-columns:5fr 1fr;align-items:start"><div>
       <table class="pt vrt"><tr><th rowspan="2">Repère</th><th rowspan="2">Qté</th><th colspan="2">Tableau</th><th colspan="2">Fabrication</th><th colspan="2">Sortie de fil<br>vue int.</th><th colspan="2">Perçage<br>coulisse</th><th rowspan="2">Sortie de fil<br>coffre</th><th rowspan="2">Électricité</th><th rowspan="2">Dépose</th><th rowspan="2">Option</th></tr>
         <tr><th>L</th><th>H</th><th>L</th><th>H</th><th>G</th><th>D</th><th>Tab.</th><th>Face</th></tr>

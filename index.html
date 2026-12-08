@@ -1817,7 +1817,7 @@ function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return 
     ["seu","Seuil",T([o.seuil_std&&"Seuil standard",o.seuil_plat&&"Seuil plat",seuilEncastre(o)&&"Seuil encastré",o.seuil_type]),2], ["ela","Élargisseurs",texteElarg(o),2],
     ["vit","Vitrage",T([o.vitrage,o.teinte,o.intercalaire&&"intercalaire "+o.intercalaire]),2], ["pb","Petits bois",textePB(o),2], ["mt","Meneaux / traverses",texteMT(o),2], ["sb","Soubassement",texteSB(o),2], ["af","Allège fixe (bas)",texteAF(o),2],
     ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
-    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",o.obs_libre,2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]
+    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",o.obs_libre,2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]
   ].filter(x=>String(x[2]||"").trim()); }
 /* ---------- 08/12/2026 (Nicolas) : ESSAI « saisie Laloi » – interrupteur 🧪 dans l'onglet Saisie ProDevis (localStorage pd_essai_laloi = "non" pour revenir à l'ancien affichage).
    Lignes dans l'ordre exact de l'écran ProDevis « LALOI MENUISERIES 2026-03 » (relevé du 08/12/2026, voir le projet : guide-saisie-prodevis-laloi.md).
@@ -1832,6 +1832,14 @@ function laloiSens(o){ const f=laloiFamille(o);
   const s=sensInterieur(o); if(!s) return ""; const cote=/droit/i.test(s)?"droite":"gauche";
   if(f==="pl67") return `Ouverture ${porteERP(o)&&o.erp.sens===ERP_SENS[0]?"extérieure":"intérieure"} - Sens d'ouverture à ${cote} (vue intérieure)`;
   return `Sens d'ouverture à ${cote} (vue intérieure)`; }
+/* 08/12/2026 (Nicolas) : montant de la pose à la fin de chaque carte (tarifs TARIFS_POSE, onglet Prestations de ProDevis) */
+function poseCarte(d,o){ const md=modeleDe(o), f=md&&md.famille, v=md?md.vantaux||1:0;
+  const k = f==="of" ? (v<=1?"f1":v===2?"f2":"f3") : f==="pf" ? (v<=2?"pf12":"pf3") : f==="coulissant"?"cs" : f==="galandage"?"ga" : f==="porte"?"pe" : null;
+  const t=[o.accessoires,o.obs_libre,...(o.options||[])].join(" "), P=[];
+  if(k) P.push(`${TARIFS_POSE[k].pu} € HT (${TARIFS_POSE[k].lib.toLowerCase()})`); else P.push("pas de tarif : à chiffrer");
+  if(vrLie(d,o)) P.push(`+ ${TARIFS_POSE.vr.pu} € HT volet roulant (TVA 10 %)`);
+  if(/insectifix/i.test(t)) P.push(`+ ${TARIFS_POSE.ins.pu} € HT Insectifix (TVA 10 %)`); else if(/moustiquaire/i.test(t)) P.push(`+ ${TARIFS_POSE.mou.pu} € HT moustiquaire (TVA 10 %)`);
+  return P.join(" ")+((num(o.quantite)||1)>1?` – par unité (× ${num(o.quantite)})`:""); }
 function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiFamille(o), cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cs=f==="coulissant"||f==="galandage";
   const ci=String(texteCouleur(o,"int")||"").trim(), ce=String(texteCouleur(o,"ext")||"").trim(), pose=pdPose(o), vit=T([o.vitrage,o.teinte]);
   const dor=f==="galandage"?"Dormant pour isolation de 180mm":String(o.dormant_aile||"").trim()||"Dormant pour isolation de 120mm";
@@ -1864,7 +1872,7 @@ function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiF
     ["ela","Élargisseurs (hors liste Laloi)",texteElarg(o),2], ["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["acc","Accessoires / options",T([...(o.accessoires||[]).filter(a=>!erp||!/g[âa]che|ventouse|moleté|maréchal|aileron/i.test(a)),...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
     ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur de fabrication + ${SEUIL_ENC} mm comprise`,o.obs_libre]),2,seuilEncastre(o)?"alerte":""],
-    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]);
+    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
 /* ---------- 08/12/2026 (Nicolas) : ESSAI saisie exacte PORTEO (PVC) et SOFERMI (volets roulants à part) – même interrupteur 🧪 que Laloi.
    Relevé ProDevis du 08/12/2026 : « PORTES-EO - MENUISERIES PVC 2026 V2 » et « SOFERMI - VOLETS ROULANTS 2026-05 V4 » (projet : guide-saisie-prodevis-porteo-sofermi.md). ---------- */
@@ -1900,7 +1908,7 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     ["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
     ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,o.obs_libre]),2,seuilEncastre(o)?"alerte":""],
-    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]);
+    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
 /* Sofermi : volets roulants « à part » (pas les monoblocs de la menuiserie). Sens d'enroulement confirmé par Nicolas le 08/12/2026 : sous linteau int. n°1, sous linteau ext. n°2, applique ext. n°3, applique int. n°1bis */
 const SOFERMI_BIB = "SOFERMI - VOLETS ROULANTS 2026-05 V4";
@@ -1932,7 +1940,7 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["cote","Côté de manœuvre (obligatoire)",l.fil_droite?"Côté de manoeuvre : à droite":l.fil_gauche?"Côté de manoeuvre : à gauche":"⚠ À choisir : à gauche / à droite",2,"alerte"],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
     ["obs","Onglet Observations",T([l.fil_coffre&&"Sortie de fil : "+l.fil_coffre,l.obs]),2],
-    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2] ].filter(x=>String(x[2]||"").trim()); }
+    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 function laloiForfaitLaquage(d){ const n={coulissant:0,galandage:0,fr67:0,pl67:0}; d.ouvertures.filter(o=>!estVariante(o)&&o.gamme==="ALU - LALOI"&&laloiHorsStd(o)).forEach(o=>{ const f=laloiFamille(o); if(f) n[f]+=num(o.quantite)||1; });
   const cs=n.coulissant+n.galandage, T=[cs&&`${Math.min(cs,4)} coulissant(s)`,n.fr67&&`${Math.min(n.fr67,4)} frappe(s)`,n.pl67&&`${Math.min(n.pl67,4)} porte(s) lourde(s)`].filter(Boolean);
   return T.length?`Gamme « Forfait laquage » : ${T.join(" + ")} par commande (couleur hors standard)`:""; }

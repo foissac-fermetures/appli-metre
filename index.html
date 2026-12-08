@@ -160,6 +160,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .pd-card{padding:10px 14px}.pd-et{font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 2px}
 .pd-l{display:flex;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid #eceff4;cursor:pointer}.pd-l input{width:22px;height:22px;flex:none}
 .pd-lib{width:180px;flex:none;color:#6b7280;font-size:13px}.pd-v{flex:1;font-weight:600}.pd-l.fait .pd-v,.pd-tab tr.fait td{color:#9aa3af;text-decoration:line-through}
+.pd-alerte{border-left:4px solid #d3232f;background:#fff4f4}.pd-alerte .pd-v{color:#a1141d;font-weight:600}
 .pd-chg{background:#fff4c2;color:#7a5b00;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;text-decoration:none!important;display:inline-block}.pd-tva{color:#d3232f}
 .pd-def{cursor:default;opacity:.75}.pd-def .pd-v{font-weight:400;color:#6b7280}.pd-okd{width:22px;flex:none;text-align:center;color:#1e7e34;font-weight:700}.pd-db{background:#e6f4ea;color:#1e7e34;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;display:inline-block}
 .pd-cache .pd-def{display:none}.pd-cp{padding:2px 7px!important;min-height:0!important;font-size:12px!important}.pd-grp{margin:6px 0;padding:6px 10px;background:#eef3ff;border-radius:8px;font-size:13px}.pd-idem{border-left:4px solid #8fa8e8}
@@ -1791,7 +1792,7 @@ function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui,tv)=>{ q=Math.max(1,
   if(aPT(d)) d.pt.elements.forEach(e=>add(e.type==="PORTILLON"?"pti":/lectr|solaire/i.test(e.moto||"")?"ptmo":"ptm",1,e.type==="PORTILLON"?"Portillon":"Portail"));
   if(aSB(d)) d.sb.lignes.forEach(l=>add("sb",l.qte,l.repere||"Store"));
   return {L, aC}; }
-function pdLignesOuv(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||"");
+function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return pdLignesLaloi(d,o); const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||"");
   return [
     ["bib","Bibliothèque",PD_BIBLI[o.gamme]||o.gamme,1], ["gam","Gamme",cfg&&md?cfg.gamme(md):"",1], ["pro","Produit",/GARDENGATE/.test(o.gamme||"")&&typeof modelePorteTexte==="function"&&modelePorteTexte(o)?`Modèle ${modelePorteTexte(o)}`:(md?md.nom:""),1],
     ["dim",cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["tc","Type de cote",cfg&&cfg.typeCote||"",2], ["qte","Quantité",o.quantite||"1",2],
@@ -1805,6 +1806,56 @@ function pdLignesOuv(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes
     ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
     ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",o.obs_libre,2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]
   ].filter(x=>String(x[2]||"").trim()); }
+/* ---------- 08/12/2026 (Nicolas) : ESSAI « saisie Laloi » – interrupteur 🧪 dans l'onglet Saisie ProDevis (localStorage pd_essai_laloi = "non" pour revenir à l'ancien affichage).
+   Lignes dans l'ordre exact de l'écran ProDevis « LALOI MENUISERIES 2026-03 » (relevé du 08/12/2026, voir le projet : guide-saisie-prodevis-laloi.md).
+   5e valeur : "def" = déjà la valeur par défaut de ProDevis (rien à toucher) ; "alerte" = obligatoire ou piège (en rouge). Cotes : FABRICATION (choix de Nicolas). ---------- */
+const pdEssaiLaloi = () => localStorage.getItem("pd_essai_laloi")!=="non";
+const LALOI_STD = ["Blanc RAL 9016 satiné","Gris anthracite RAL 7016 granité","Marron RAL 1247 granité","Aluminium blanc RAL 9006 satiné","Noir RAL 2100 sablé"];
+function laloiHorsStd(o){ return ["int","ext"].some(c=>{ const t=String(texteCouleur(o,c)||"").trim(); return t && !/idem/i.test(t) && !LALOI_STD.some(x=>t.toLowerCase().startsWith(x.toLowerCase().slice(0,12))); }); }
+function laloiFamille(o){ const md=modeleDe(o); if(!md) return ""; if(md.famille==="coulissant"||md.famille==="galandage") return md.famille; return /lourde|usage intensif/i.test(md.nom)?"pl67":"fr67"; }
+function laloiSens(o){ const f=laloiFamille(o);
+  if(f==="coulissant"||f==="galandage"){ const v=o.vantaux||{}, D=/OP|serv/i.test(v.D||""), G=/OP|serv/i.test(v.G||"");
+    return D&&!G?"Vantail de service à droite (vue intérieure)":G&&!D?"Vantail de service à gauche (vue intérieure)":""; }
+  const s=sensInterieur(o); if(!s) return ""; const cote=/droit/i.test(s)?"droite":"gauche";
+  if(f==="pl67") return `Ouverture ${porteERP(o)&&o.erp.sens===ERP_SENS[0]?"extérieure":"intérieure"} - Sens d'ouverture à ${cote} (vue intérieure)`;
+  return `Sens d'ouverture à ${cote} (vue intérieure)`; }
+function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiFamille(o), cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cs=f==="coulissant"||f==="galandage";
+  const ci=String(texteCouleur(o,"int")||"").trim(), ce=String(texteCouleur(o,"ext")||"").trim(), pose=pdPose(o), vit=T([o.vitrage,o.teinte]);
+  const dor=f==="galandage"?"Dormant pour isolation de 180mm":String(o.dormant_aile||"").trim()||"Dormant pour isolation de 120mm";
+  const poi=cs?(String(o.poignee||"").trim()||(f==="galandage"?"Poignée 20° sur vantail principal":"Poignée 20° sur vantail principal et vantail secondaire")):"";
+  const sens=laloiSens(o), e=o.erp||{}, erp=f==="pl67"||porteERP(o);
+  const L=[
+    ["bib","Bibliothèque",cfg.bib,1], ["gam","Gamme",md?cfg.gamme(md):"",1], ["pro","Produit",md?md.nom:"",1],
+    ["dim",seuilEncastre(o)?`Largeur × hauteur (fabrication, seuil encastré +${SEUIL_ENC} compris)`:cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["qte","Quantité",o.quantite||"1",2],
+    ["ci","Couleur intérieure",ci?`Couleur intérieure de la menuiserie : ${ci}`:"",2,/9016/.test(ci)?"def":""],
+    ["ce","Couleur extérieure",(!ce||ce===ci||/idem/i.test(ce))?"Couleur extérieure de la menuiserie : idem intérieure":`Couleur extérieure de la menuiserie : ${ce}`,2,(!ce||ce===ci||/idem/i.test(ce))?"def":""],
+    ["pose","Type de pose",pose,2,/^Pose en applique$/.test(pose)?"def":""],
+    ["tc","Type de cote","Dimensions tableau (seul choix ProDevis – on y tape la fabrication)",2,"def"],
+    ["dor","Dormant",dor,2,/120\s*mm|180\s*mm/.test(dor)?"def":""],
+    ["seu","Seuil",f==="pl67"?"Seuil PMR à rupture thermique":"",2,"def"],
+    ["poi","Poignée",poi,2,/^Poignée 20° sur vantail principal( et vantail secondaire)?$/.test(poi)?"def":""],
+    ["fi","Habillages intérieurs",texteFinitions(o,"int").join(" + "),2], ["fe","Habillages extérieurs",texteFinitions(o,"ext").join(" + "),2],
+    ["vit","Vitrage",vit,2,/^(Double vitrage isolant )?4\s*\/\s*20\s*\/\s*4( ITR)?/i.test(vit)&&!o.teinte?"def":""],
+    ["itc","Intercalaire",o.intercalaire?("Intercalaire "+o.intercalaire).replace(/^Intercalaire Intercalaire/i,"Intercalaire"):"Intercalaire Warm Edge coloris noir",2,!o.intercalaire||/warm/i.test(o.intercalaire)?"def":""],
+    ["pb","Type petits-bois",textePB(o),2], ["sb","Soubassement",texteSB(o),2], ["mt","Traverse / meneau",texteMT(o),2],
+    ["ob","Oscillo-battant",sansOB(o)||cs?"":o.ob_type,2] ];
+  if(vr){ L.push(["vr","Volet roulant","Loupe → icône « Volet roulant »",2,"alerte"],
+    ["vrm","Manœuvre du volet",T([vr.manoeuvre_menuis||vr.manoeuvre]),2],
+    ["vrc","Coffre","Coffre compris dans la hauteur, hauteur 205mm (ProDevis propose 168 : à changer)",2,"alerte"],
+    ["vrt","Tablier",vr.couleur_tablier?`Tablier du volet roulant en ALU : ${vr.couleur_tablier}`:"",2],
+    ["vrs","Côté manœuvre / sortie du volet",T([vr.sortie]),2]); }
+  if(cs) L.push(["ver","Verrouillage","Verrouillage 3 points",2,"def"]);
+  L.push(["sens",cs?"Sens (obligatoire)":"Sens d'ouverture (obligatoire)",sens||"⚠ À choisir – sinon ProDevis refuse le calcul",2,"alerte"]);
+  if(erp){ L.push(["erp","Options porte ERP",T([e.ap&&/barre/i.test(e.ap_type||"")&&"Barre anti-panique 3 points",e.groom&&"Ferme porte à glissière"+(e.groom_type&&!/glissi/i.test(e.groom_type)?` (métré : ${e.groom_type} – à vérifier)`:""),...(o.accessoires||[]).filter(a=>/g[âa]che|ventouse|moleté|maréchal|aileron/i.test(a))]),2]); }
+  L.push(["gv","Ventilation",sansGV(o)?"":o.gv,2], ["all","Hauteur d'allège maçonnerie",o.allege,2],
+    ["ela","Élargisseurs (hors liste Laloi)",texteElarg(o),2], ["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
+    ["acc","Accessoires / options",T([...(o.accessoires||[]).filter(a=>!erp||!/g[âa]che|ventouse|moleté|maréchal|aileron/i.test(a)),...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
+    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur de fabrication + ${SEUIL_ENC} mm comprise`,o.obs_libre]),2,seuilEncastre(o)?"alerte":""],
+    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]);
+  return L.filter(x=>String(x[2]||"").trim()); }
+function laloiForfaitLaquage(d){ const n={coulissant:0,galandage:0,fr67:0,pl67:0}; d.ouvertures.filter(o=>!estVariante(o)&&o.gamme==="ALU - LALOI"&&laloiHorsStd(o)).forEach(o=>{ const f=laloiFamille(o); if(f) n[f]+=num(o.quantite)||1; });
+  const cs=n.coulissant+n.galandage, T=[cs&&`${Math.min(cs,4)} coulissant(s)`,n.fr67&&`${Math.min(n.fr67,4)} frappe(s)`,n.pl67&&`${Math.min(n.pl67,4)} porte(s) lourde(s)`].filter(Boolean);
+  return T.length?`Gamme « Forfait laquage » : ${T.join(" + ")} par commande (couleur hors standard)`:""; }
 function pdOrdre(d){ const O=d.ouvertures.slice(); const g=o=>PD_BIBLI[o.gamme]||o.gamme||"~"; return O.map((o,i)=>({o,i})).sort((a,b)=>g(a.o).localeCompare(g(b.o))||(estVariante(a.o)-estVariante(b.o))||a.i-b.i).map(x=>x.o); }
 function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d), tvaD=d.tva||"TVA du devis";
   let prev={}, bibPrec="", h=`<div class="card"><h2><span class="num">📋</span>Saisie du devis dans ProDevis</h2>
@@ -1819,23 +1870,23 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="pdPrint">🖨 Imprimer le récap</button><button class="btn small" id="pdRaz">Tout décocher</button>
     <span class="hint" id="pdAvance"></span></div></div>`;
   const cache=localStorage.getItem("pd_cache")!=="non", compact=localStorage.getItem("pd_compact")==="oui";
-  h=h.replace(`<button class="btn small" id="pdRaz">`,`<button class="btn small" id="pdCache">${cache?"👁 Montrer":"🙈 Cacher"} les lignes déjà bonnes</button><button class="btn small" id="pdCompact">${compact?"📱 Vue normale":"🖥 Vue PC compacte"}</button><button class="btn small" id="pdRaz">`);
+  h=h.replace(`<button class="btn small" id="pdRaz">`,`<button class="btn small" id="pdCache">${cache?"👁 Montrer":"🙈 Cacher"} les lignes déjà bonnes</button><button class="btn small" id="pdCompact">${compact?"📱 Vue normale":"🖥 Vue PC compacte"}</button>${d.ouvertures.some(o=>o.gamme==="ALU - LALOI")?`<button class="btn small" id="pdLaloi" title="Essai du 08/12/2026 : lignes Laloi dans l'ordre exact de l'écran ProDevis">🧪 Essai Laloi : ${pdEssaiLaloi()?"activé":"désactivé"}</button>`:""}<button class="btn small" id="pdRaz">`);
   h+=`<div id="pdWrap" class="${cache?"pd-cache":""} ${compact?"pd-compact":""}"><div class="pd-cards">`;
   const sigs=O.map(o=>pdSig(d,o)), prem={}; O.forEach((o,n)=>{ if(prem[sigs[n]]==null) prem[sigs[n]]=n; });
   const memb=n=>O.map((o,m)=>m).filter(m=>sigs[m]===sigs[n]);
-  const ligne=(o,L,k,lib,v,etape,j)=>{ const id=o.id+":"+k, chg=prev[k]!=null&&prev[k]!==v&&etape===2, f=k==="dim"?pdCotes(o):null, et=etape===0?"":j&&etape!==L[j-1][3]?`<div class="pd-et">Détails du produit</div>`:j===0?`<div class="pd-et">Choisir</div>`:"";
-    if(!f&&pdDejaBon(o,k,v,L)) return `${et}<div class="pd-l pd-def"><span class="pd-okd">✓</span><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)} <span class="pd-db">déjà dans ProDevis</span></span></div>`;
+  const ligne=(o,L,k,lib,v,etape,j,fl)=>{ const id=o.id+":"+k, chg=prev[k]!=null&&prev[k]!==v&&etape===2, f=k==="dim"?pdCotes(o):null, et=etape===0?"":j&&etape!==L[j-1][3]?`<div class="pd-et">Détails du produit</div>`:j===0?`<div class="pd-et">Choisir</div>`:"";
+    if(!f&&(fl==="def"||(fl!=="alerte"&&pdDejaBon(o,k,v,L)))) return `${et}<div class="pd-l pd-def"><span class="pd-okd">✓</span><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)} <span class="pd-db">déjà dans ProDevis</span></span></div>`;
     const cp=f?`<button class="btn small pd-cp" data-pdcp="${f.L}">Copier L</button><button class="btn small pd-cp" data-pdcp="${f.H}">Copier H</button><button class="btn small pd-cp" data-pdcp="${f.L}\t${f.H}" title="Largeur, tabulation, hauteur : à coller dans la case largeur de ProDevis">L ⇥ H</button>`
       :!["tva","sens","tc"].includes(k)?`<button class="btn small pd-cp" data-pdcp="${esc(v)}" title="Copier ce texte">⧉</button>`:"";
-    return `${et}<label class="pd-l ${ok[id]?"fait":""}"><input type="checkbox" data-pdok="${esc(id)}" ${ok[id]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)}${chg?` <span class="pd-chg">change</span>`:""}</span>${cp}</label>`; };
+    return `${et}<label class="pd-l ${ok[id]?"fait":""} ${fl==="alerte"?"pd-alerte":""}"><input type="checkbox" data-pdok="${esc(id)}" ${ok[id]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)}${chg?` <span class="pd-chg">change</span>`:""}</span>${cp}</label>`; };
   O.forEach((o,n)=>{ const bib=PD_BIBLI[o.gamme]||o.gamme||"Gamme non choisie"; if(bib!==bibPrec){ h+=`<h3 class="pd-bib">📚 ${esc(bib)}${PD_EXACT.has(o.gamme)?` <small class="pd-ex">mots exacts ProDevis</small>`:""}</h3>`; prev={}; bibPrec=bib; }
     const L=pdLignesOuv(d,o), M=memb(n), p=prem[sigs[n]], tete=`<div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">${n+1} / ${O.length}</span><b>${esc(o.repere||"Sans repère")}</b> <span class="hint">${esc(numP(o))}${estVariante(o)?" · variante":""}</span></div>`;
     if(p!==n){ const o0=O[p];
       h+=`<div class="card pd-card pd-idem">${tete}<div class="pd-grp">🔁 <b>Identique au n° ${p+1}</b> (${esc(o0.repere||"sans repère")}) : dupliquez sa ligne dans ProDevis et changez seulement :</div>
-        ${L.map(([k,lib,v,etape],j)=>PD_COTES_K.has(k)?ligne(o,L,k,lib,v,0,1):"").join("")}</div>`; return; }
+        ${L.map(([k,lib,v,etape,fl],j)=>PD_COTES_K.has(k)||k==="obs"?ligne(o,L,k,lib,v,0,1,fl):"").join("")}</div>`; return; }
     const cot=m=>{ const c=pdCotes(O[m]); return `${esc(O[m].repere||"n° "+(m+1))} ${c.L??"?"} × ${c.H??"?"}${num(O[m].quantite)>1?` (×${O[m].quantite})`:""}`; };
     h+=`<div class="card pd-card">${tete}${M.length>1?`<div class="pd-grp">🔁 <b>${M.length} menuiseries identiques</b>, seules les cotes changent : ${M.map(cot).join(" · ")}. Tapez celle-ci en entier, puis dupliquez la ligne dans ProDevis.</div>`:""}
-      ${L.map(([k,lib,v,etape],j)=>ligne(o,L,k,lib,v,etape,j)).join("")}</div>`;
+      ${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`;
     L.forEach(([k,,v])=>prev[k]=v); });
   h+=`</div></div>`;
   /* fin de liste */
@@ -1844,6 +1895,7 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
   const tot={}; P.L.forEach(x=>{ const t=tvaTxt(x.tva); tot[t]=(tot[t]||0)+x.q*x.pu; });
   h+=`<div class="card"><h2><span class="num">+</span>Fin du devis</h2>
     ${autres.map(([n,lib,k])=>`<label class="pd-l ${ok["z:"+k]?"fait":""}"><input type="checkbox" data-pdok="z:${k}" ${ok["z:"+k]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${n} ligne(s) – voir l'onglet de la fiche</span></label>`).join("")}
+    ${pdEssaiLaloi()&&laloiForfaitLaquage(d)?`<label class="pd-l pd-alerte ${ok["z:laq"]?"fait":""}"><input type="checkbox" data-pdok="z:laq" ${ok["z:laq"]?"checked":""}><span class="pd-lib">Laloi – Forfait laquage</span><span class="pd-v">${esc(laloiForfaitLaquage(d))}</span></label>`:""}
     ${dep?`<label class="pd-l ${ok["z:dep"]?"fait":""}"><input type="checkbox" data-pdok="z:dep" ${ok["z:dep"]?"checked":""}><span class="pd-lib">Dépose totale</span><span class="pd-v">${dep} menuiserie(s)</span></label>`:""}
     <div class="pd-et">Pose (tarifs HT)</div>
     <table class="pt pd-tab"><tr><th></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>
@@ -1878,6 +1930,7 @@ function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=to
   $$("[data-pdcp]",t).forEach(b=>b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); pdCopier(b.dataset.pdcp); });
   const bis=()=>{ const y=scrollY; renderDossier(); scrollTo(0,y); };
   $("#pdCache").onclick=()=>{ localStorage.setItem("pd_cache",localStorage.getItem("pd_cache")==="non"?"oui":"non"); bis(); };
+  const bL=$("#pdLaloi"); if(bL) bL.onclick=()=>{ localStorage.setItem("pd_essai_laloi",pdEssaiLaloi()?"non":"oui"); bis(); };
   $("#pdCompact").onclick=()=>{ localStorage.setItem("pd_compact",localStorage.getItem("pd_compact")==="oui"?"non":"oui"); bis(); };
   $("#pdCpPose").onclick=()=>{ const P=posesChiffrees(d); pdCopier(P.L.map(x=>`${x.lib}\t${x.q}\t${x.pu}\t${tvaTxt(x.tva)}`).join("\n")); };
   $("#pdPdf").onchange=e=>{ const f=e.target.files[0]; if(f) controlerPDFProDevis(d,f); e.target.value=""; };

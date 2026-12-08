@@ -53,3 +53,10 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 ## Nicolas
 
 Répondre en français, simplement. Avant une nouvelle fonction, lui proposer une liste d'options à cocher. Tester avant de dire que c'est fait.
+
+## ESSAI saisie ProDevis Laloi (08/12/2026, métré v293 – en test, Nicolas décide de garder / modifier / retirer)
+
+- `pdEssaiLaloi()` (localStorage `pd_essai_laloi`, « non » = éteint) ; bouton `#pdLaloi` « 🧪 Essai Laloi » dans l'onglet Saisie ProDevis.
+- `pdLignesOuv` → `pdLignesLaloi(d,o)` pour la gamme « ALU - LALOI » : lignes dans l'ordre exact de l'écran ProDevis (relevé dans le projet : `guide-saisie-prodevis-laloi.md`). 5e valeur `"def"` (déjà par défaut dans ProDevis) / `"alerte"` (classe `.pd-alerte`, rouge). Cotes = FABRICATION (choix de Nicolas) alors que ProDevis n'affiche que « Dimensions tableau ».
+- Coffre VR toujours 205 (ProDevis propose 168) ; seuil encastré → ligne « Onglet Observations » (`SEUIL_ENC`) ; options ERP PL67 ; `laloiForfaitLaquage(d)` dans « Fin du devis » si couleur hors standard (`LALOI_STD`).
+- Retour arrière complet : branche `sauvegarde-avant-essai-laloi` (= 9106f5a, version d'avant l'essai) – remettre `index.html` de cette branche + augmenter `metre-vNN`.

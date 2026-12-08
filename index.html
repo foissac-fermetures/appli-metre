@@ -1926,16 +1926,16 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
   const idem=x=>!x||x===ct, m=sofermiMot(mot);
   return [ ["bib","Bibliothèque",SOFERMI_BIB,1], ["gam","Gamme",gam,1], ["pro","Produit",pro,1],
     ["vdim","Largeur DDC × Hauteur CC (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
-    ["lam","Type de lames","Type de lames : ALU DP39",2,"def"],
+    ["lam","Type de lames",SOFERMI_LAME[v.lame]||SOFERMI_LAME[VR_LAMES[0]],2,!v.lame||v.lame===VR_LAMES[0]?"def":""],
     ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
     ["tai","Taille du coffre",`Taille du coffre : ${mm||125} mm`,2,!mm||mm==="125"?"def":""],
     ["enr","Sens d'enroulement",SOFERMI_ENR[pose]||"⚠ Type de pose du volet non choisi",2,pose==="linteau_ext"?"def":SOFERMI_ENR[pose]?"":"alerte"],
-    ["cou","Coulisses","Coulisses ALU C42 (42×22 mm)",2,"def"],
+    ["cou","Coulisses",(x=>v.arrets_bas?x.replace(/\)$/,") avec arrêts bas").replace("ailes) avec arrêts bas","ailes) et arrêts bas"):x)(SOFERMI_COUL[v.coulisses_type]||SOFERMI_COUL[VR_COULISSES[0]]),2,(!v.coulisses_type||v.coulisses_type===VR_COULISSES[0])&&!v.arrets_bas?"def":""],
     ["ct","Couleur tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
     ["mot","Manoeuvre",sol?"Produit « solaire » : la manœuvre est comprise":m,2,/Z300/.test(m)&&!sol?"def":""],
     ["em","Commande individuelle","Emetteur mural CalypsOne",2,"def"],
-    ["opt","Commande générale / options",T([v.options_sup,l.option]),2],
+    ["opt","Commande générale / options",T([v.cde_generale&&"Autres options : Commande générale (à choisir dans la liste)",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
     ["per","Perçage des coulisses (obligatoire)",l.percage_tableau?"Perçage des coulisses : Tableau":l.percage_face?"Perçage des coulisses : Face":"⚠ À choisir : Tableau / Face / Sans",2,"alerte"],
     ["cote","Côté de manœuvre (obligatoire)",l.fil_droite?"Côté de manoeuvre : à droite":l.fil_gauche?"Côté de manoeuvre : à gauche":"⚠ À choisir : à gauche / à droite",2,"alerte"],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
@@ -1944,6 +1944,10 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
 /* 08/12/2026 (Nicolas) : volets roulants posés à part (applique, rénovation…) = autre fournisseur que la menuiserie (souvent Sofermi, GK Fermetures, Futurol) ;
    le monobloc reste chez le fabricant de la menuiserie. v.fournisseur (en-tête de l'onglet Volets roulants) ; coffre Sofermi → Sofermi par défaut. */
 const VR_FOURN = ["Sofermi","GK Fermetures","Futurol","Autre"];
+const VR_LAMES = ["Alu standard","Alu thermique","Grande lame alu","PVC"];
+const VR_COULISSES = ["Standard","Grandes coulisses","Coulisses avec ailes"];
+const SOFERMI_LAME = {"Alu standard":"Type de lames : ALU DP39","Alu thermique":"Type de lames : ALU DP39 Thermique","Grande lame alu":"Type de lames : ALU DP55","PVC":"Type de lames : PVC P40"};
+const SOFERMI_COUL = {"Standard":"Coulisses ALU C42 (42×22 mm)","Grandes coulisses":"Coulisses ALU C56 (56×22 mm)","Coulisses avec ailes":"Coulisses ALU C56L (56×22 mm avec ailes)"};
 const VR_BIB = {"Sofermi":"SOFERMI - VOLETS ROULANTS 2026-05 V4","GK Fermetures":"GK FERMETURES - VOLETS ROULANTS 2026-09 V2","Futurol":"FUTUROL - VOLETS ROULANT 2026-05 V6"};
 function fournVR(v){ if(!v) return ""; if(v.fournisseur) return v.fournisseur; return /Compak|Ellipse|CONSEO|ISOBRIK|ALTO|Zigbee|Wake/i.test([v.coffre,v.motorisation].join(" "))?"Sofermi":""; }
 function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
@@ -1954,7 +1958,8 @@ function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
     ["vdim","Largeur × hauteur (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["vtp","Type de pose",tp?tp.nom:"",2], ["cof","Coffre",T([l.coffre||v.coffre,l.coffre_hauteur]),2],
     ["vcol","Couleurs",T([v.couleur_tablier&&"Tablier "+v.couleur_tablier,v.couleur_coffre&&"Coffre "+v.couleur_coffre,v.couleur_coulisses&&"Coulisses "+v.couleur_coulisses]),2],
-    ["mot","Manœuvre / motorisation",motVR(l,v),2], ["opt","Options",T([v.options_sup,l.option]),2],
+    ["lam","Type de lame",v.lame||VR_LAMES[0],2], ["cou","Coulisses",T([v.coulisses_type||VR_COULISSES[0],v.arrets_bas&&"arrêts bas"]),2],
+    ["mot","Manœuvre / motorisation",motVR(l,v),2], ["opt","Options",T([v.cde_generale&&"Commande générale / box",v.options_sup,l.option]),2],
     ["per","Perçage des coulisses",l.percage_tableau?"Tableau":l.percage_face?"Face":"⚠ À choisir : Tableau / Face",2,"alerte"],
     ["cote","Côté de manœuvre / sortie de fil",T([l.fil_droite&&"À droite",l.fil_gauche&&"À gauche",l.fil_coffre&&"Sortie coffre : "+l.fil_coffre])||"⚠ À choisir",2,"alerte"],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2], ["obs","Observations",l.obs,2],
@@ -3262,6 +3267,8 @@ function renderVR(t){
     ${F.sel("vr.fournisseur","Fournisseur (volets posés à part – le monobloc reste chez le fabricant de la menuiserie)",VR_FOURN,v.fournisseur||fournVR(v))}${F.sel("vr.coffre","Coffre",C.coffre,v.coffre)}${F.sel("vr.motorisation","Motorisation",C.motorisation,v.motorisation)}
     ${F.sel("vr.options_sup","Options supplémentaires",C.options_sup,v.options_sup)}
     <div class="checks" style="align-items:flex-end">${F.chk("vr.assurance","Assurance",v.assurance)}</div>
+    ${fournVR(v)&&vrSeparees(v).lignes.length?`${F.sel("vr.lame","Type de lame (volets à part)",VR_LAMES,v.lame||VR_LAMES[0])}${F.sel("vr.coulisses_type","Coulisses (volets à part)",VR_COULISSES,v.coulisses_type||VR_COULISSES[0])}
+    <div class="checks" style="align-items:flex-end">${F.chk("vr.arrets_bas","Arrêts bas sur coulisses",v.arrets_bas)}${F.chk("vr.cde_generale","Commande générale / box",v.cde_generale)}</div>`:""}
     ${F.sel("vr.couleur_coffre","Couleur coffre",C.couleurs,v.couleur_coffre)}${F.sel("vr.couleur_coulisses","Couleur coulisses",C.couleurs,v.couleur_coulisses)}
     ${F.sel("vr.couleur_tablier","Couleur tablier",C.couleurs,v.couleur_tablier)}
   </div><div id="vrCtlH" style="margin-top:12px"></div></div>
@@ -9547,7 +9554,7 @@ function construireImpression0(d){
     h+=`<div class="pg">${head(`Volet roulant – ${estDefinitif(d)?"Métré définitif":"Devis"} – ${d.client.nom||""}`)}
       <div class="pcols" style="grid-template-columns:3fr 1fr"><div>
       <table class="pt">${row([["Client",d.client.nom],["Adresse",d.adresse_chantier],["Pose",textePose(d,"vr")],["Type de pose",tp?.nom||""],["Manutention",v.manutention],["Assurance",v.assurance?"Oui":""]])}</table></div>
-      <div><table class="pt">${row([["Fournisseur",fournVR(v)],["Coffre",v.coffre],["Couleur coffre",v.couleur_coffre],["Couleur coulisses",v.couleur_coulisses],["Couleur tablier",v.couleur_tablier],["Motorisation",v.motorisation],["Options",v.options_sup]])}</table></div></div>
+      <div><table class="pt">${row([["Fournisseur",fournVR(v)],["Lame / coulisses",fournVR(v)&&vrSeparees(v).lignes.length?[v.lame||VR_LAMES[0],v.coulisses_type||VR_COULISSES[0],v.arrets_bas&&"arrêts bas",v.cde_generale&&"commande générale"].filter(Boolean).join(" · "):""],["Coffre",v.coffre],["Couleur coffre",v.couleur_coffre],["Couleur coulisses",v.couleur_coulisses],["Couleur tablier",v.couleur_tablier],["Motorisation",v.motorisation],["Options",v.options_sup]])}</table></div></div>
       <div class="pcols" style="grid-template-columns:5fr 1fr;align-items:start"><div>
       <table class="pt vrt"><tr><th rowspan="2">Repère</th><th rowspan="2">Qté</th><th colspan="2">Tableau</th><th colspan="2">Fabrication</th><th colspan="2">Sortie de fil<br>vue int.</th><th colspan="2">Perçage<br>coulisse</th><th rowspan="2">Sortie de fil<br>coffre</th><th rowspan="2">Électricité</th><th rowspan="2">Dépose</th><th rowspan="2">Option</th></tr>
         <tr><th>L</th><th>H</th><th>L</th><th>H</th><th>G</th><th>D</th><th>Tab.</th><th>Face</th></tr>

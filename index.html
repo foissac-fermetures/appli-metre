@@ -8047,7 +8047,9 @@ const mtPlat = L => (L||[]).flatMap(x=>typeof x==="string"?[x]:Array.isArray(x)?
 const mtNorm = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[²]/g,"2").replace(/[^a-z0-9/.,+]+/g," ").trim();
 function mtMeilleure(liste, voulu){ const L=mtPlat(liste); if(!voulu) return null; const ex=L.find(x=>x===voulu); if(ex) return ex;
   const v=mtNorm(voulu), m=v.split(" ").filter(w=>w.length>1||/\d/.test(w)); if(!m.length) return null;
-  const ok=L.filter(x=>{ const n=" "+mtNorm(x)+" "; return m.every(w=>n.includes(w)); }); if(!ok.length) return null;
+  let ok=L.filter(x=>{ const n=" "+mtNorm(x)+" "; return m.every(w=>n.includes(w)); });
+  if(!ok.length){ const m2=m.filter(w=>L.some(x=>(" "+mtNorm(x)+" ").includes(w))); if(m2.length && m2.length<m.length) ok=L.filter(x=>{ const n=" "+mtNorm(x)+" "; return m2.every(w=>n.includes(w)); }); }   /* 08/12 : « collés pour Millet-Sybaie » → on ignore « Millet Sybaie » */
+  if(!ok.length) return null;
   return ok.sort((a,b)=>(mtNorm(a)===v?-1:0)-(mtNorm(b)===v?-1:0)||a.length-b.length)[0]; }
 /* cibles : une par menuiserie (ou par volet roulant pour les champs vr) */
 function mtCibles(d, ch){ if(!ch.vr) return d.ouvertures.filter(o=>!estVariante(o)&&(!ch.seulSi||ch.seulSi(o))).map(o=>({o, obj:o, nom:o.repere||"Sans repère", cle:ch.cle(o), liste:ch.liste(o)}));
@@ -8064,7 +8066,10 @@ function mtLirePhrase(txt){ let t=String(txt||"").trim(), sauf=[]; const ms=t.ma
   else if(en) v=t.slice(en.index+en[0].length);
   else champs.forEach(c=>{ v=v.replace(c.mots,""); });
   v=v.replace(/\b(mets?|mettre|moi|change[rz]?|passe[rz]?|toutes?|tous|les?|la|l'|des?|du|couleurs?|poign[ée]es?|partout|menuiseries?|fen[eê]tres?|volets?)\b/gi," ").replace(/\s+/g," ").trim();
-  return {champs, valeur:v, sauf}; }
+  const MT_FRN=[["millet","BOIS - MILLET-SYBAIE"],["sybaie","BOIS - MILLET-SYBAIE"],["mi sib","BOIS - MILLET-SYBAIE"],["porteo","PVC - REHAU PORTEO"],["rehau","PVC - REHAU PORTEO"],["laloi","ALU - LALOI"],["laloy","ALU - LALOI"],["wibaie","ALU - WIBAIE"],["meo","MIXTE - MEO"],["fenstar","PVC - FENSTAR"],["premium","PVC - PREMIUM OUVERTURES"],["zilten","PORTES - ZILTEN"],["gardengate","GARDENGATE"],["garden gate","GARDENGATE"]];
+  const tn=" "+mtNorm(txt)+" ", gammes=[...new Set(MT_FRN.filter(([k])=>tn.includes(" "+k+" ")).map(x=>x[1]))];   /* 08/12/2026 : « pour Millet-Sybaie » = seulement cette gamme */
+  if(gammes.length){ const kill=new RegExp("\\b("+MT_FRN.map(x=>x[0].replace(" ","\\s+")).join("|")+"|pour|chez)\\b","gi"); v=mtNorm(v).replace(kill," ").replace(/\s+/g," ").trim(); }
+  return {champs, valeur:v, sauf, gammes}; }
 function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
   const m=document.createElement("div"); m.className="modal open"; m.id="mMT";
   m.innerHTML=`<div class="box" style="max-width:760px"><h2 style="text-transform:none;letter-spacing:0;font-size:20px">🪄 Modifier tout d'un coup</h2>
@@ -8076,11 +8081,12 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
     <div class="row" style="margin-top:16px;gap:8px"><span class="hint">↶ annule après coup</span><span class="spacer"></span><button class="btn" id="mtNon">Fermer</button><button class="btn primary" id="mtOui" disabled>Appliquer</button></div></div>`;
   document.body.appendChild(m); const fin=()=>m.remove(); m.querySelector("#mtNon").onclick=fin;
   let plan=[];
+  let gammesPh=[];
   const apercu=(champs,valeur,sauf=[])=>{ plan=[]; const z=m.querySelector("#mtPrev");
     if(!champs.length){ z.innerHTML=`<p class="hint" style="color:var(--err)">Je n'ai pas compris quel champ changer. Choisissez-le dans la liste.</p>`; m.querySelector("#mtOui").disabled=true; return; }
     if(!valeur){ z.innerHTML=`<p class="hint" style="color:var(--err)">Il manque la nouvelle valeur.</p>`; m.querySelector("#mtOui").disabled=true; return; }
     const sn=sauf.map(mtNorm);
-    champs.forEach(ch=>mtCibles(d,ch).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av0=c.obj[c.cle], av=Array.isArray(av0)?av0.join(" + "):(av0||""), exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s));
+    champs.forEach(ch=>mtCibles(d,ch).filter(c=>!gammesPh.length||(c.o&&gammesPh.some(g=>String(c.o.gamme||"").includes(g)))).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av0=c.obj[c.cle], av=Array.isArray(av0)?av0.join(" + "):(av0||""), exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s));
       plan.push({ch,c,nv,av,coche:!!nv&&nv!==av&&!exclu,exclu}); }));
     z.innerHTML=plan.length?`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
         <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td>
@@ -8092,7 +8098,7 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
     dl.innerHTML=ch?[...new Set(mtCibles(d,ch).flatMap(c=>mtPlat(c.liste)))].map(x=>`<option value="${esc(x)}">`).join(""):"";
     if(ch && m.querySelector("#mtVal").value.trim()) apercu([ch], m.querySelector("#mtVal").value.trim()); };
   m.querySelector("#mtCh").onchange=parChamp; m.querySelector("#mtVal").onchange=parChamp; m.querySelector("#mtVal").onkeyup=e=>{ if(e.key==="Enter") parChamp(); };
-  const lire=()=>{ const r=mtLirePhrase(m.querySelector("#mtPh").value); if(r.champs.length===1){ m.querySelector("#mtCh").value=r.champs[0].id; m.querySelector("#mtVal").value=r.valeur; parChamp(); } apercu(r.champs,r.valeur,r.sauf); };
+  const lire=()=>{ const r=mtLirePhrase(m.querySelector("#mtPh").value); gammesPh=r.gammes||[]; if(r.champs.length===1){ m.querySelector("#mtCh").value=r.champs[0].id; m.querySelector("#mtVal").value=r.valeur; parChamp(); } apercu(r.champs,r.valeur,r.sauf); };
   m.querySelector("#mtLire").onclick=lire; m.querySelector("#mtPh").onkeyup=e=>{ if(e.key==="Enter") lire(); };
   m.querySelector("#mtOui").onclick=()=>{ const P=plan.filter(p=>p.coche); P.forEach(p=>{ p.c.obj[p.c.cle]=p.ch.multi?[p.nv]:p.nv; }); if(!P.length) return;
     try{ d.ouvertures.forEach(o=>{ const l=vrLie(d,o); if(l&&P.some(p=>p.c.obj===o&&/^couleur_/.test(p.c.cle))){ const cm=couleurVRDepuis(o); VR_COUL.forEach(([c])=>{ const v2=couleurVRAuto(l,c,cm); if(!l[c]||l[c]===l["_auto_"+c]){ l[c]=v2; l["_auto_"+c]=v2; } }); } }); }catch(e){}

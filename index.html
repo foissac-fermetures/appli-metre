@@ -1792,7 +1792,7 @@ function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui,tv)=>{ q=Math.max(1,
   if(aPT(d)) d.pt.elements.forEach(e=>add(e.type==="PORTILLON"?"pti":/lectr|solaire/i.test(e.moto||"")?"ptmo":"ptm",1,e.type==="PORTILLON"?"Portillon":"Portail"));
   if(aSB(d)) d.sb.lignes.forEach(l=>add("sb",l.qte,l.repere||"Store"));
   return {L, aC}; }
-function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return pdLignesLaloi(d,o); const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||"");
+function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return pdLignesLaloi(d,o); if(o.gamme==="PVC - REHAU PORTEO" && pdEssaiLaloi()) return pdLignesPorteo(d,o); const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||"");
   return [
     ["bib","Bibliothèque",PD_BIBLI[o.gamme]||o.gamme,1], ["gam","Gamme",cfg&&md?cfg.gamme(md):"",1], ["pro","Produit",/GARDENGATE/.test(o.gamme||"")&&typeof modelePorteTexte==="function"&&modelePorteTexte(o)?`Modèle ${modelePorteTexte(o)}`:(md?md.nom:""),1],
     ["dim",cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["tc","Type de cote",cfg&&cfg.typeCote||"",2], ["qte","Quantité",o.quantite||"1",2],
@@ -1853,6 +1853,73 @@ function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiF
     ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur de fabrication + ${SEUIL_ENC} mm comprise`,o.obs_libre]),2,seuilEncastre(o)?"alerte":""],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
+/* ---------- 08/12/2026 (Nicolas) : ESSAI saisie exacte PORTEO (PVC) et SOFERMI (volets roulants à part) – même interrupteur 🧪 que Laloi.
+   Relevé ProDevis du 08/12/2026 : « PORTES-EO - MENUISERIES PVC 2026 V2 » et « SOFERMI - VOLETS ROULANTS 2026-05 V4 » (projet : guide-saisie-prodevis-porteo-sofermi.md). ---------- */
+const PORTEO_FRAPPE = new Set(["f1","f2","pf1","pf2","pf2t","fixe_d","fixe_fo","souf","ps1","ps1o","ps1mv"]);
+function porteoGamme(md){ if(!md) return ""; if(md.famille==="coulissant") return "PVC - Menuiseries coulissantes"; if(/^p[ep]\d/.test(md.id)) return "PVC - Portes d'entrée"; return PORTEO_FRAPPE.has(md.id)?"PVC - Menuiseries à frappe":"PVC - Menuiseries avec composés"; }
+function porteoGV(g){ g=String(g||""); if(!g) return ""; if(/hygro/i.test(g)) return "1 mortaise + grille hygroréglable 6 à 45m3/h 39dB sur menuiserie"; if(/auto/i.test(g)) return "1 mortaise + grille autoréglable 30m3/h 30dB sur menuiserie"; if(/grille/i.test(g)) return "1 mortaise seule (250 × 12) + grille extérieure de ventilation sur menuiserie"; return g; }
+function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cs=md&&md.famille==="coulissant";
+  const ci=String(texteCouleur(o,"int")||"").trim(), ce=String(texteCouleur(o,"ext")||"").trim(), pose=pdPose(o), vit=T([o.vitrage,o.teinte]);
+  const dor=String(o.dormant_aile||"").trim()||(cs?"Dormant 80 mm sans aile":"Dormant 60 mm sans aile");
+  const s0=sensInterieur(o), sens=cs?(()=>{ const v=o.vantaux||{}, D=/OP|serv/i.test(v.D||""), G=/OP|serv/i.test(v.G||""); return D&&!G?"Ouvrant principal à droite (vue intérieure)":G&&!D?"Ouvrant principal à gauche (vue intérieure)":""; })()
+    : s0?`Ouverture intérieure - ${/droit/i.test(s0)?"Droite":"Gauche"} tirant (vue intérieure)`:"";
+  const sansSens=md&&["fixe"].includes(md.famille), poi=T([o.poignee_modele,o.poignee]);
+  const L=[ ["bib","Bibliothèque",cfg.bib,1], ["gam","Gamme",porteoGamme(md),1], ["pro","Produit",md?md.nom.replace(/ SLINOVA$/,"").replace(/VEKA HI5$/,"VEKA"):"",1],
+    ["dim",seuilEncastre(o)?`${cc.lib} – seuil encastré +${SEUIL_ENC} compris`:cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["qte","Quantité",o.quantite||"1",2],
+    ["gpv","Gamme PVC",cs?"Menuiserie PVC - Gamme SLINOVA":"Menuiserie PVC - Gamme ARALYA Droite REHAU",2,"def"],
+    ["ci","Couleur intérieure",`Couleur intérieure de la menuiserie : ${ci||"Blanc teinté masse, approchant RAL 9016"}`,2,!ci||/^Blanc teinté masse/i.test(ci)?"def":""],
+    ["ce","Couleur extérieure",(!ce||ce===ci||/idem/i.test(ce))?"Couleur extérieure de la menuiserie : idem intérieure":`Couleur extérieure de la menuiserie : ${ce}`,2,(!ce||ce===ci||/idem/i.test(ce))?"def":""],
+    ["pose","Type de pose",pose,2,/^Pose en applique$/.test(pose)?"def":""],
+    ["tc","Type de cote","Dimensions tableau",2,"def"],
+    ["dor","Dormant",dor,2,/^Dormant (60|80) mm sans aile$/.test(dor)?"def":""],
+    ["app","Appui et seuil",/appui/i.test(o.appui_bas||"")?o.appui_bas.replace(/^Pièce d'appui élargie \(dos de dormant\) /,"Pièce d'appui élargie "):"Dormant périphérique",2,/appui/i.test(o.appui_bas||"")?"":"def"],
+    ["fi","Habillage intérieur",texteFinitions(o,"int").map(x=>/^Habillage/.test(x)?x:"Habillage intérieur : "+x).join(" + "),2], ["fe","Habillage extérieur",texteFinitions(o,"ext").join(" + "),2],
+    ["ela","Élargisseurs (Elargisseur de N mm à gauche / droite / en haut)",texteElarg(o),2],
+    ["vit","Vitrage",vit||"Double vitrage isolant 4FE/20/4 Faible émissivité Warm edge + gaz argon Ug = 1,1",2,!vit||/^4\s*FE\s*\/\s*20\s*\/\s*4\b/i.test(vit)&&!o.teinte?"def":""],
+    ["pb","Type petits-bois",textePB(o),2], ["sb","Soubassement",texteSB(o),2], ["mt","Traverse / meneau",texteMT(o),2],
+    ["sens","Sens d'ouverture (obligatoire)",sansSens?"":(sens||"⚠ À choisir – sinon ProDevis refuse le calcul"),2,"alerte"],
+    ["ob","Oscillo-battant",sansOB(o)||cs?"":o.ob_type,2],
+    ["fer","Type de ferrage",cs?"":"Type de ferrage : Fiches standards",2,"def"], ["fermc","Fermeture",cs?"":"Fermeture par crémone simple",2,"def"],
+    ["poi","Poignée",poi||"Poignée tournante standard blanche",2,poi?"":"def"],
+    ["sf","Fermeture semi-fixe",o.semi_fixe&&!/^Pas de verrou/i.test(o.semi_fixe)?"Fermeture semi-fixe : "+o.semi_fixe:"",2] ];
+  if(vr) L.push(["vr","Volet roulant (Porteo)",T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.coffre_hauteur,vr.couleur_tablier&&"Tablier "+vr.couleur_tablier]),2,"alerte"]);
+  L.push(["gv","Ventilation",sansGV(o)?"":porteoGV(o.gv),2], ["all","Hauteur d'allège maçonnerie",o.allege,2],
+    ["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
+    ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
+    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,o.obs_libre]),2,seuilEncastre(o)?"alerte":""],
+    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2]);
+  return L.filter(x=>String(x[2]||"").trim()); }
+/* Sofermi : volets roulants « à part » (pas les monoblocs de la menuiserie) */
+const SOFERMI_BIB = "SOFERMI - VOLETS ROULANTS 2026-05 V4";
+const SOFERMI_ENR = {linteau_ext:"Sens d'enroulement : n°2 Enroulement Extérieur", linteau_int:"Sens d'enroulement : n°1 Enroulement Intérieur",
+  applique_ext:"Sens d'enroulement : n°3 Enroulement Extérieur en façade (coffre et coulisses compris)", applique_int:"Sens d'enroulement : n°1bis Enroulement Intérieur"};
+function sofermiMot(t){ t=String(t||""); if(/z300/i.test(t)) return "Manoeuvre électrique : Moteur RADIO Zigbee Z300"; if(/zbl302/i.test(t)) return "Manoeuvre électrique : Moteur RADIO Zigbee ZBL302";
+  if(/filaire/i.test(t)) return /somfy/i.test(t)?"Manoeuvre électrique : Moteur FILAIRE Somfy":"Manoeuvre électrique : Moteur FILAIRE Wake";
+  if(/rs100|somfy|\bio\b/i.test(t)&&!/solaire/i.test(t)) return "Manoeuvre électrique : Moteur RADIO Somfy RS100"; if(/treuil/i.test(t)) return "Manoeuvre manuelle : Treuil";
+  if(/tirage direct/i.test(t)) return "Manoeuvre manuelle : "+t.replace(/^Tirage/,"Tirage"); if(/solaire/i.test(t)) return ""; return t?`${t} (à trouver dans la liste Manoeuvre)`:"Manoeuvre électrique : Moteur RADIO Zigbee Z300"; }
+function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cof=String(l.coffre||v.coffre||""), mot=String(motVR(l,v)||""), f=fabVR(l,v), pose=vrPose(l,v);
+  const tunnel=/tunnel/i.test(cof), tradi=/alto|tradi/i.test(cof), sol=/solaire/i.test(mot), mous=/moustiquaire/i.test([l.option,v.options_sup].join(" "));
+  const gam=tunnel?"Coffres tunnels (ou Volets montés en coffre tunnel)":tradi?"Volets traditionnels":"Volets rénovations";
+  const pro=tunnel||tradi?"À choisir dans la liste de la gamme":`Volet roulant rénovation${sol?" solaire":""}${mous?" avec moustiquaire intégrée":""}`;
+  const mm=(cof.match(/(\d{3})\s*mm/)||[])[1], ct=String(l.couleur_tablier||v.couleur_tablier||"Blanc"), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
+  const idem=x=>!x||x===ct, m=sofermiMot(mot);
+  return [ ["bib","Bibliothèque",SOFERMI_BIB,1], ["gam","Gamme",gam,1], ["pro","Produit",pro,1],
+    ["vdim","Largeur DDC × Hauteur CC (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2],
+    ["lam","Type de lames","Type de lames : ALU DP39",2,"def"],
+    ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
+    ["tai","Taille du coffre",`Taille du coffre : ${mm||125} mm`,2,!mm||mm==="125"?"def":""],
+    ["enr","Sens d'enroulement",SOFERMI_ENR[pose]?SOFERMI_ENR[pose]+(pose==="linteau_ext"?"":" (correspondance à vérifier au 1er devis)"):"⚠ Type de pose du volet non choisi",2,pose==="linteau_ext"?"def":"alerte"],
+    ["cou","Coulisses","Coulisses ALU C42 (42×22 mm)",2,"def"],
+    ["ct","Couleur tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
+    ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
+    ["mot","Manoeuvre",sol?"Produit « solaire » : la manœuvre est comprise":m,2,/Z300/.test(m)&&!sol?"def":""],
+    ["em","Commande individuelle","Emetteur mural CalypsOne",2,"def"],
+    ["opt","Commande générale / options",T([v.options_sup,l.option]),2],
+    ["per","Perçage des coulisses (obligatoire)",l.percage_tableau?"Perçage des coulisses : Tableau":l.percage_face?"Perçage des coulisses : Face":"⚠ À choisir : Tableau / Face / Sans",2,"alerte"],
+    ["cote","Côté de manœuvre (obligatoire)",l.fil_droite?"Côté de manoeuvre : à droite":l.fil_gauche?"Côté de manoeuvre : à gauche":"⚠ À choisir : à gauche / à droite",2,"alerte"],
+    ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
+    ["obs","Onglet Observations",T([l.fil_coffre&&"Sortie de fil : "+l.fil_coffre,l.obs]),2],
+    ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2] ].filter(x=>String(x[2]||"").trim()); }
 function laloiForfaitLaquage(d){ const n={coulissant:0,galandage:0,fr67:0,pl67:0}; d.ouvertures.filter(o=>!estVariante(o)&&o.gamme==="ALU - LALOI"&&laloiHorsStd(o)).forEach(o=>{ const f=laloiFamille(o); if(f) n[f]+=num(o.quantite)||1; });
   const cs=n.coulissant+n.galandage, T=[cs&&`${Math.min(cs,4)} coulissant(s)`,n.fr67&&`${Math.min(n.fr67,4)} frappe(s)`,n.pl67&&`${Math.min(n.pl67,4)} porte(s) lourde(s)`].filter(Boolean);
   return T.length?`Gamme « Forfait laquage » : ${T.join(" + ")} par commande (couleur hors standard)`:""; }
@@ -1870,7 +1937,7 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="pdPrint">🖨 Imprimer le récap</button><button class="btn small" id="pdRaz">Tout décocher</button>
     <span class="hint" id="pdAvance"></span></div></div>`;
   const cache=localStorage.getItem("pd_cache")!=="non", compact=localStorage.getItem("pd_compact")==="oui";
-  h=h.replace(`<button class="btn small" id="pdRaz">`,`<button class="btn small" id="pdCache">${cache?"👁 Montrer":"🙈 Cacher"} les lignes déjà bonnes</button><button class="btn small" id="pdCompact">${compact?"📱 Vue normale":"🖥 Vue PC compacte"}</button>${d.ouvertures.some(o=>o.gamme==="ALU - LALOI")?`<button class="btn small" id="pdLaloi" title="Essai du 08/12/2026 : lignes Laloi dans l'ordre exact de l'écran ProDevis">🧪 Essai Laloi : ${pdEssaiLaloi()?"activé":"désactivé"}</button>`:""}<button class="btn small" id="pdRaz">`);
+  h=h.replace(`<button class="btn small" id="pdRaz">`,`<button class="btn small" id="pdCache">${cache?"👁 Montrer":"🙈 Cacher"} les lignes déjà bonnes</button><button class="btn small" id="pdCompact">${compact?"📱 Vue normale":"🖥 Vue PC compacte"}</button>${(d.ouvertures.some(o=>["ALU - LALOI","PVC - REHAU PORTEO"].includes(o.gamme))||vrSeparees(d.vr).lignes.length)?`<button class="btn small" id="pdLaloi" title="Essai du 08/12/2026 : lignes Laloi dans l'ordre exact de l'écran ProDevis">🧪 Essai saisie exacte (Laloi, Porteo, Sofermi) : ${pdEssaiLaloi()?"activé":"désactivé"}</button>`:""}<button class="btn small" id="pdRaz">`);
   h+=`<div id="pdWrap" class="${cache?"pd-cache":""} ${compact?"pd-compact":""}"><div class="pd-cards">`;
   const sigs=O.map(o=>pdSig(d,o)), prem={}; O.forEach((o,n)=>{ if(prem[sigs[n]]==null) prem[sigs[n]]=n; });
   const memb=n=>O.map((o,m)=>m).filter(m=>sigs[m]===sigs[n]);
@@ -1888,6 +1955,9 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     h+=`<div class="card pd-card">${tete}${M.length>1?`<div class="pd-grp">🔁 <b>${M.length} menuiseries identiques</b>, seules les cotes changent : ${M.map(cot).join(" · ")}. Tapez celle-ci en entier, puis dupliquez la ligne dans ProDevis.</div>`:""}
       ${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`;
     L.forEach(([k,,v])=>prev[k]=v); });
+  if(pdEssaiLaloi()){ const VS=vrSeparees(d.vr).lignes; if(VS.length){ h+=`<h3 class="pd-bib">📚 ${esc(SOFERMI_BIB)} <small class="pd-ex">mots exacts ProDevis – essai</small></h3>`;
+    VS.forEach((l,i)=>{ const o={id:"vr"+(d.vr.lignes.indexOf(l)), gamme:"SOFERMI"}, L=pdLignesSofermi(d,l,i);
+      h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">VR ${i+1} / ${VS.length}</span><b>${esc(l.repere||"Volet sans repère")}</b></div>${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`; }); } }
   h+=`</div></div>`;
   /* fin de liste */
   const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon (GardenGate : pas de bibliothèque ProDevis, ligne libre)","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports (GardenGate : pas de bibliothèque ProDevis, ligne libre)","per"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);

@@ -8036,6 +8036,8 @@ const MT_CHAMPS = [
   {id:"vitrage", lib:"Vitrage", mots:/vitrage/i, cle:()=>"vitrage", liste:o=>listeVitrages(o.gamme)},
   {id:"intercalaire", lib:"Intercalaire", mots:/intercalaire/i, cle:()=>"intercalaire", liste:o=>FRN(o.gamme).intercalaires||[]},
   {id:"dormant_aile", lib:"Dormant / aile", mots:/dormant|\bailes?\b/i, cle:()=>"dormant_aile", liste:o=>listeDormants(o)},
+  /* 08/12/2026 (Nicolas) : « sur toutes les menuiseries où j'ai mis des petits bois, mets-les collés 25 mm » – seulement celles qui ont des petits bois */
+  {id:"pb", lib:"Petits bois (type)", multi:1, seulSi:o=>(o.petits_bois||[]).length>0||!!o.pb_motif, mots:/petits?[ -]?bois/i, cle:()=>"petits_bois", liste:o=>listePetitsBois(o.gamme)},
   {id:"gv", lib:"Grille de ventilation", mots:/grille|ventil|mortaise/i, cle:()=>"gv", liste:o=>listeGV(o.gamme)},
   {id:"vr_man", lib:"Manœuvre des volets roulants", vr:1, mots:/man(œ|oe)uvre|motoris|moteur|radio|filaire|solaire|manivelle/i, cle:()=>"manoeuvre_menuis", liste:(o,l)=>l.avec_menuiserie?(listeManoeuvreVR(o?o.gamme:"")||[]):[]},
   {id:"vr_tablier", lib:"Couleur du tablier (volets)", vr:1, mots:/tablier/i, cle:()=>"couleur_tablier", liste:()=>CAT.vr.couleurs},
@@ -8048,7 +8050,7 @@ function mtMeilleure(liste, voulu){ const L=mtPlat(liste); if(!voulu) return nul
   const ok=L.filter(x=>{ const n=" "+mtNorm(x)+" "; return m.every(w=>n.includes(w)); }); if(!ok.length) return null;
   return ok.sort((a,b)=>(mtNorm(a)===v?-1:0)-(mtNorm(b)===v?-1:0)||a.length-b.length)[0]; }
 /* cibles : une par menuiserie (ou par volet roulant pour les champs vr) */
-function mtCibles(d, ch){ if(!ch.vr) return d.ouvertures.filter(o=>!estVariante(o)).map(o=>({o, obj:o, nom:o.repere||"Sans repère", cle:ch.cle(o), liste:ch.liste(o)}));
+function mtCibles(d, ch){ if(!ch.vr) return d.ouvertures.filter(o=>!estVariante(o)&&(!ch.seulSi||ch.seulSi(o))).map(o=>({o, obj:o, nom:o.repere||"Sans repère", cle:ch.cle(o), liste:ch.liste(o)}));
   return (d.vr&&d.vr.lignes||[]).map(l=>{ const o=d.ouvertures.find(x=>vrLie(d,x)===l)||null; return {o, obj:l, nom:"Volet "+(l.repere||"sans repère"), cle:ch.cle(o), liste:ch.liste(o,l)}; }).filter(c=>mtPlat(c.liste).length); }
 /* lecture d'une phrase : champ(s), valeur, exceptions (« sauf … ») */
 function mtLirePhrase(txt){ let t=String(txt||"").trim(), sauf=[]; const ms=t.match(/\b(sauf|sans|except[ée]?|à part)\b(.*)$/i); if(ms){ sauf=ms[2].split(/,| et /).map(x=>x.replace(/\b(l[ae]s?|l'|la|le|les|du|de|des)\b/gi," ").trim()).filter(Boolean); t=t.slice(0,ms.index); }
@@ -8056,7 +8058,10 @@ function mtLirePhrase(txt){ let t=String(txt||"").trim(), sauf=[]; const ms=t.ma
   if(champs.some(c=>c.id==="couleur_int"||c.id==="couleur_ext")) champs=champs.filter(c=>!/^vr_/.test(c.id)||c.mots.test(t.replace(/couleur/gi,"")));
   if(!champs.length && /couleur/i.test(t)) champs=MT_CHAMPS.filter(c=>c.id==="couleur_int"||c.id==="couleur_ext");
   if(champs.some(c=>c.id==="poignee")) champs=champs.filter(c=>c.id==="poignee");   // « poignées en couleur inox » = la poignée seulement
-  let v=t; const en=[...t.matchAll(/\s(en|:|=|→|par|avec)\s/gi)].pop(); if(en) v=t.slice(en.index+en[0].length);
+  let v=t; const en=[...t.matchAll(/\s(en|:|=|→|par|avec)\s/gi)].pop();
+  if(champs.length===1 && champs[0].id==="pb"){ const stop=new Set("ou j ai mis qu qu' ils elles il elle soient soit sont en sur dans par exemple modifie modifier modifiez moi mets mettre met toutes tous toute les des de du la le l d que aussi menuiseries menuiserie fenetres fenetre partout avec".split(" "));
+    v=mtNorm(t.replace(champs[0].mots," ")).split(" ").filter(w=>w&&!/^[,./+]+$/.test(w)&&!stop.has(w)).join(" "); }   /* 08/12 : « collés en 25 mm » → garder « collés » */
+  else if(en) v=t.slice(en.index+en[0].length);
   else champs.forEach(c=>{ v=v.replace(c.mots,""); });
   v=v.replace(/\b(mets?|mettre|moi|change[rz]?|passe[rz]?|toutes?|tous|les?|la|l'|des?|du|couleurs?|poign[ée]es?|partout|menuiseries?|fen[eê]tres?|volets?)\b/gi," ").replace(/\s+/g," ").trim();
   return {champs, valeur:v, sauf}; }
@@ -8075,7 +8080,7 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
     if(!champs.length){ z.innerHTML=`<p class="hint" style="color:var(--err)">Je n'ai pas compris quel champ changer. Choisissez-le dans la liste.</p>`; m.querySelector("#mtOui").disabled=true; return; }
     if(!valeur){ z.innerHTML=`<p class="hint" style="color:var(--err)">Il manque la nouvelle valeur.</p>`; m.querySelector("#mtOui").disabled=true; return; }
     const sn=sauf.map(mtNorm);
-    champs.forEach(ch=>mtCibles(d,ch).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av=c.obj[c.cle]||"", exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s));
+    champs.forEach(ch=>mtCibles(d,ch).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av0=c.obj[c.cle], av=Array.isArray(av0)?av0.join(" + "):(av0||""), exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s));
       plan.push({ch,c,nv,av,coche:!!nv&&nv!==av&&!exclu,exclu}); }));
     z.innerHTML=plan.length?`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
         <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td>
@@ -8089,7 +8094,7 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
   m.querySelector("#mtCh").onchange=parChamp; m.querySelector("#mtVal").onchange=parChamp; m.querySelector("#mtVal").onkeyup=e=>{ if(e.key==="Enter") parChamp(); };
   const lire=()=>{ const r=mtLirePhrase(m.querySelector("#mtPh").value); if(r.champs.length===1){ m.querySelector("#mtCh").value=r.champs[0].id; m.querySelector("#mtVal").value=r.valeur; parChamp(); } apercu(r.champs,r.valeur,r.sauf); };
   m.querySelector("#mtLire").onclick=lire; m.querySelector("#mtPh").onkeyup=e=>{ if(e.key==="Enter") lire(); };
-  m.querySelector("#mtOui").onclick=()=>{ const P=plan.filter(p=>p.coche); P.forEach(p=>{ p.c.obj[p.c.cle]=p.nv; }); if(!P.length) return;
+  m.querySelector("#mtOui").onclick=()=>{ const P=plan.filter(p=>p.coche); P.forEach(p=>{ p.c.obj[p.c.cle]=p.ch.multi?[p.nv]:p.nv; }); if(!P.length) return;
     try{ d.ouvertures.forEach(o=>{ const l=vrLie(d,o); if(l&&P.some(p=>p.c.obj===o&&/^couleur_/.test(p.c.cle))){ const cm=couleurVRDepuis(o); VR_COUL.forEach(([c])=>{ const v2=couleurVRAuto(l,c,cm); if(!l[c]||l[c]===l["_auto_"+c]){ l[c]=v2; l["_auto_"+c]=v2; } }); } }); }catch(e){}
     save(); fin(); const y=scrollY; if(S.view==="ouverture"&&S.ouv) renderOuverture(); else renderDossier(); scrollTo(0,y); toast(`${P.length} modification(s) faite(s) – ↶ pour annuler`); };
   setTimeout(()=>m.querySelector("#mtPh").focus(),60); }

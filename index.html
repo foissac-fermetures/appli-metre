@@ -8391,7 +8391,8 @@ function pagesFC(d){ const f=d.fc; if(!f) return ""; const L=f.taches.filter(x=>
     <table class="pt"><tr><th>Client</th><td>${esc(d.client.nom||"")}</td><th>Point fait le</th><td>${esc(dateLongue(f.le))}</td></tr>
       <tr><th>Chantier</th><td>${esc(ad)}</td><th>Téléphone</th><td>${esc(d.client.telephone||"")}</td></tr>${f.presents?`<tr><th>Présents</th><td colspan="3">${esc(f.presents)}</td></tr>`:""}</table>
     ${f.notes?`<div class="fc-notes"><b>Notes :</b> ${esc(f.notes).replace(/\n/g,"<br>")}</div>`:""}
-    <h3 class="fc-h">À FAIRE (${R.length})${R.some(x=>x.urgent)?` – dont ${R.filter(x=>x.urgent).length} urgente(s)`:""}</h3>${R.map(bloc).join("")||"<p>Rien à faire : chantier terminé.</p>"}
+    <h3 class="fc-h">À FAIRE (${R.length})${R.some(x=>x.urgent)?` – dont ${R.filter(x=>x.urgent).length} urgente(s)`:""}</h3>${R.slice(0,2).map(bloc).join("")||"<p>Rien à faire : chantier terminé.</p>"}
+    ${(()=>{ /* 09/12/2026 : 3 tâches par page (2 sur la 1re) au lieu de tout serrer sur une seule feuille */ let x=""; for(let k=2;k<R.length;k+=3) x+=`</div><div class="pg fc-pg"><h3 class="fc-h">À FAIRE (suite) – ${esc(d.client.nom||"")}</h3>${R.slice(k,k+3).map(bloc).join("")}`; return x; })()}
     ${F2.length?`<h3 class="fc-h">DÉJÀ FAIT (${F2.length})</h3><ul class="fc-ok">${F2.map(x=>`<li>✔ ${n(x)}. ${esc(x.lieu||"")} – ${esc(x.quoi||"")}</li>`).join("")}</ul>`:""}
     <div class="fc-sig"><div>Travaux terminés le : ____________</div><div>Signature du poseur :</div><div>Signature du client :</div></div></div>`; }
 const nomRecapFC = d => `${(d.client.nom||"SANS NOM").trim().toUpperCase().replace(/[\\/:*?"<>|]+/g," ")} Récap fin de chantier ${d.fc&&d.fc.le||""}.pdf`;
@@ -9678,7 +9679,10 @@ function boutonsVarLignes(){ const d=S.dossier, k=S.tab, a=LVAR[k]; if(S.view!==
       n.id=uid(); n.variante_de=l.id; n.var_lettre=lettre; const rb=String(l.repere||`Ligne ${i+1}`).trim(); n.repere=`${rb} – variante ${lettre}`; L.splice(i+1+fr.length,0,n); save();
       const y=scrollY; renderDossier(); scrollTo(0,y); toast(`Variante ${lettre} de « ${rb} » créée juste en dessous : change ce qui doit changer`); };
     b.insertAdjacentElement("beforebegin",v); }); }
-function construireImpression(d){ return marquerVariantesPDF(construireImpression1(d)); }   // 07/12/2026 (Nicolas) : plus de plans de réservation dans le PDF du métré → PDF à part pour le client (bouton « 📐 Plans client »)
+function construireImpression(d){ const h=marquerVariantesPDF(construireImpression1(d));
+  /* 09/12/2026 (Nicolas, SCI LA POMME) : une fiche « Fin de chantier » seule donnait une feuille blanche → on imprime le récap de fin de chantier */
+  if(d.fc && (d.fc.taches||[]).some(x=>x.quoi||x.lieu||(x.photos||[]).length)){ const f=pagesFC(d); return (h&&/class="pg/.test(h)) ? h+f : f; }
+  return h; }   // 07/12/2026 (Nicolas) : plus de plans de réservation dans le PDF du métré → PDF à part pour le client (bouton « 📐 Plans client »)
 function construireImpression1(d){
   const K=VPARTS.filter(k=>vpartListe(d,k)); if(aSAV(d)||!K.length) return construireImpression0(d);
   const sans=Object.assign({},d); K.forEach(k=>sans[k]=null); let h=construireImpression0(sans);

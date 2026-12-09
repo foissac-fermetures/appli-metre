@@ -1970,7 +1970,7 @@ function fournVR(v){ if(!v) return ""; if(v.fournisseur) return v.fournisseur; r
 /* 09/12/2026 : relevé exact ProDevis (lecture seule, rien enregistré) – GK FERMETURES « Volets Roulants Rénovations » et FUTUROL « RENOROL » */
 function vrCouleur(v,l){ return String(l.couleur_tablier||v.couleur_tablier||"Blanc"); }
 function vrCoteMan(l){ return l.fil_droite?"droite":l.fil_gauche?"gauche":""; }
-function gkMot(t){ t=String(t||""); if(/solaire/i.test(t)) return /rts/i.test(t)?"Manoeuvre solaire SOMFY RTS":/rs100|io/i.test(t)?"Manoeuvre solaire SOMFY RS100 IO":"Solution solaire GK FERMETURES : Motorisation NICE";
+function gkMot(t){ t=String(t||""); if(/solaire/i.test(t)) return /rts/i.test(t)?"Manoeuvre solaire SOMFY RTS":/rs100|\bio\b|somfy/i.test(t)?"Manoeuvre solaire SOMFY RS100 IO":"Solution solaire GK FERMETURES : Motorisation NICE";
   if(/filaire/i.test(t)) return /somfy/i.test(t)?"Manoeuvre filaire SOMFY":"Solution GK Fermetures filaire";
   if(/rts/i.test(t)) return "Manoeuvre radio SOMFY RTS"; if(/rs100|somfy|\bio\b/i.test(t)) return "Manoeuvre radio SOMFY RS100 IO";
   if(/radio|moteur|motoris/i.test(t)) return "Solution GK Fermetures radio"; if(/treuil|manivelle|manuel/i.test(t)) return "Manoeuvre manuelle par treuil";
@@ -1978,23 +1978,31 @@ function gkMot(t){ t=String(t||""); if(/solaire/i.test(t)) return /rts/i.test(t)
 function pdLignesGK(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cof=String(l.coffre||v.coffre||""), f=fabVR(l,v), pose=vrPose(l,v), ct=vrCouleur(v,l), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
   const mous=/moustiquaire/i.test([l.option,v.options_sup].join(" ")), lam={"Alu standard":"ALU de 39 × 9","Grande lame alu":"ALU de 56 × 14","Alu thermique":"Basse émissivité","PVC":"⚠ pas de lame PVC en rénovation chez GK"}[v.lame||VR_LAMES[0]];
   const mm=(cof.match(/(150|165|180|205)\s*mm/)||[])[1], typ=/quart/i.test(cof)?"Quart de rond":/carr/i.test(cof)?"Carré":"Pan Coupé", idem=x=>!x||x===ct, cote=vrCoteMan(l), m=gkMot(motVR(l,v));
+  /* 09/12/2026 : relevé exact ProDevis (GK FERMETURES - VOLETS ROULANTS 2026-09 V2, produit fictif non enregistré) */
+  const opts=[l.option,v.options_sup].join(" "), manu=/treuil/.test(m), sol=/solaire/i.test(m), plus=f.plusL||f.plusH;
+  const emet=/situo|portati|t[ée]l[ée]commande/i.test(opts)?"Commandes : Emetteur portatif 1 canal Situo 1 IO":/smoove/i.test(opts)?"Commandes : Emetteur mural 1 canal Smoove RS100 IO":"Commandes : Emetteur mural 1 canal Amy io sun protect";
+  const fc=String(l.fil_coffre||""), sortie=/arri/i.test(fc)?"Arrière":/haut|dessus/i.test(fc)?"Dessus":/c[ôo]t[ée]/i.test(fc)?"Côté":/face/i.test(fc)?"Sur la face":/dessous|coulisse/i.test(fc)?"Dans la coulisse":"";
   return [ ["bib","Bibliothèque",VR_BIB["GK Fermetures"],1], ["gam","Gamme",/linteau/.test(pose)?"Volets Roulants Traditionnels (sous linteau) – ou Rénovations si coffre visible":"Volets Roulants Rénovations",1],
     ["pro","Produit",`Volet Roulant Rénovation${mous?" Moustiquaire":""} - Lames ${lam}`,1,/⚠/.test(lam)?"alerte":""],
     ["vdim","Largeur × hauteur (fabrication"+pdCotesVR(l,v).tab+")",pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["tp","Type de pose",pose==="applique_ext"||pose==="applique_int"?"Type de pose : Face":"Type de pose : Tableau",2,pose==="applique_ext"||pose==="applique_int"?"":"def"],
-    ["dim","Dimensions","Dimensions : Execution",2,"def"],
+    ["vdt","Dimensions",plus?"Dimensions : ajouter coffre + coulisses":"Dimensions : Execution",2,plus?"":"def"],
     ["cou","Type de coulisse",v.coulisses_type==="Coulisses avec ailes"?"Type de coulisse : Avec aile 60×22":"Type de coulisse : Standard 53mm",2,v.coulisses_type==="Coulisses avec ailes"?"":"def"],
     ["mot","Manoeuvre",m,2,/treuil/.test(m)?"def":/⚠/.test(m)?"alerte":""],
+    ["pan","Panneau solaire",sol?(/d[ée]port/i.test(opts)?"Panneau déporté : Câble de 5m (ou Câble de 1m)":"Pas de Panneau déporté"):"",2,/d[ée]port/i.test(opts)?"":"def"],
     ["cof","Type de coffre",`Type de coffre : ${typ}`,2,typ==="Pan Coupé"?"def":""],
     ["enr","Type d'enroulement",pose==="linteau_int"||pose==="applique_int"?"Type d'enroulement : Intérieur":"Type d'enroulement : Extérieur",2,pose==="linteau_int"||pose==="applique_int"?"":"def"],
     ["tai","Taille de coffre",`Taille de coffre : ${mm||150} mm`,2,!mm||mm==="150"?"def":""],
+    ["emt","Commandes (émetteur)",manu?"":emet,2,/Amy/.test(emet)?"def":""],
+    ["opt","Autres options : Commande Supplémentaire",T([v.cde_generale&&"Commande générale : pas de choix « commande générale » chez GK – émetteur en plus ici, ou à voir avec GK",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
     ["ct","Couleur Tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
-    ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"Idem Couleur Tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
-    ["opt","Commandes / options",T([v.cde_generale&&"Autres options : Commandes (commande générale à choisir)",v.arrets_bas&&"arrêts bas (à préciser)",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
+    ["cc","Couleur Coffre / Coulisses / Lame Finale",idem(cc)&&idem(cl)?"Idem Couleur Tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
     ["all","Hauteur d'allège",l.allege?`Hauteur d'allège : ${l.allege} mm`:"",2],
     ["cote","Côté de manœuvre (obligatoire)",cote?`Côté de manoeuvre vue intérieure : à ${cote}`:"⚠ À choisir : à gauche / à droite (vue intérieure)",2,"alerte"],
+    ["sca","Sortie câble (obligatoire si moteur radio / filaire)",manu||sol?"":sortie?`Sortie Câble : ${sortie}`:"⚠ À choisir : Arrière / Dessus / Côté / Dans la coulisse / Sur la face",2,"alerte"],
+    ["str","Sortie Treuil",manu?"Sortie Treuil : Sous coffre (ou Face à 90°)":"",2,"def"],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
-    ["obs","Onglet Observations",T([l.fil_coffre&&"Sortie de fil : "+l.fil_coffre,l.obs]),2],
+    ["obs","Onglet Observations",T([v.arrets_bas&&"Arrêts bas de coulisses (pas de ligne chez GK)",l.obs]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 function futurolMot(t){ t=String(t||""); if(/filaire/i.test(t)) return "Manoeuvre électrique filaire Futur'auto"; if(/csi/i.test(t)) return "Manoeuvre électrique Somfy CSI (commande secours intégrée)";
   if(/rts/i.test(t)) return "Manoeuvre électrique multicom CSI RTS"; if(/delta|tymoov/i.test(t)) return "Manoeuvre électrique Delta Dore (Moteur Tymoov)";
@@ -2002,20 +2010,25 @@ function futurolMot(t){ t=String(t||""); if(/filaire/i.test(t)) return "Manoeuvr
   if(/tringle|manivelle|treuil/i.test(t)) return "Manoeuvre par tringle oscillante"; if(/sangle/i.test(t)) return "Manoeuvre par sangle"; if(/tirage/i.test(t)) return "Manoeuvre par tirage direct";
   return t?`${t} (à trouver dans la liste)`:"⚠ Manœuvre à choisir"; }
 function pdLignesFuturol(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cof=String(l.coffre||v.coffre||""), f=fabVR(l,v), pose=vrPose(l,v), ct=vrCouleur(v,l), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
-  const lam={"Alu standard":"RENOROL lame ALU ROL'43ST","Alu thermique":"RENOROL lame ALU ROL'43EE (à confirmer)","Grande lame alu":"RENOROL lame ALU ROL'51ST","PVC":"RENOROL lame PVC 40"}[v.lame||VR_LAMES[0]];
+  /* 09/12/2026 : relevé exact ProDevis (FUTUROL - VOLETS ROULANT 2026-05 V6) – solaire = gamme SUN'ROL, moustiquaire = RENOROL MOUSTIQUAIRE */
+  const opts=[l.option,v.options_sup].join(" "), sol=/solaire/i.test(String(motVR(l,v)||"")), mous=/moustiquaire/i.test(opts), gam=sol?"SUN'ROL":mous?"RENOROL MOUSTIQUAIRE":"RENOROL";
+  const lam0={"Alu standard":"lame ALU ROL'43ST","Alu thermique":"lame ALU ROL'43EE","Grande lame alu":"lame ALU ROL'51ST","PVC":"lame PVC 40"}[v.lame||VR_LAMES[0]];
+  const lam=sol?`SUN'ROL${mous?" Moustiquaire":""} ${lam0}`+(/51ST/.test(lam0)?" (pas de ROL'51 en SUN'ROL : ROL'43ST ou EE)":""):mous?`RENOROL Moustiquaire ${lam0} (nom exact à choisir dans la gamme)`:`RENOROL ${lam0}`;
+  const pc=/situo|portati|t[ée]l[ée]commande/i.test(opts)?"Télécommande Situo 1 IO Pure":"Point de commande Amy 1 io";
   const typ=/ellipse|pan rond/i.test(cof)?"Coffre Elipse":/quart/i.test(cof)?"Coffre Quart de rond":/droit|carr/i.test(cof)?"Coffre droit 90°":"Coffre Pan coupé 45°", idem=x=>!x||x===ct, cote=vrCoteMan(l), ext=!(pose==="linteau_int"||pose==="applique_int"), m=futurolMot(motVR(l,v));
   const coul=(v.coulisses_type==="Grandes coulisses"?"Coulisse 58×25":v.coulisses_type==="Coulisses avec ailes"?"Coulisse à aile 45×55":"Coulisse 45×25")+(l.percage_tableau?" - Perçage tableau":l.percage_face?" - Perçage de face":" - Sans perçage");
-  return [ ["bib","Bibliothèque",VR_BIB["Futurol"],1], ["gam","Gamme",/linteau/.test(pose)?"RENOROL (ou TRAD'ROL' CLASSIQUE si sous linteau sans coffre visible)":"RENOROL",1], ["pro","Produit",lam,1,/confirmer/.test(lam)?"alerte":""],
+  return [ ["bib","Bibliothèque",VR_BIB["Futurol"],1], ["gam","Gamme",/linteau/.test(pose)?`${gam} (ou TRAD'ROL' CLASSIQUE si sous linteau sans coffre visible)`:gam,1], ["pro","Produit",lam,1,/choisir|pas de/.test(lam)?"alerte":""],
     ["vdim","Largeur × hauteur hors tout (fini)"+pdCotesVR(l,v).tab,pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
-    ["cof","Coffre",typ,2,typ==="Coffre Pan coupé 45°"?"def":""], ["dim","Dimensions","Dimensions hors tout (fini)",2,"def"],
-    ["mot","Manoeuvre",m,2,/RS 100 IO/.test(m)?"def":/⚠/.test(m)?"alerte":""], ["pc","Point de commande","Point de commande Amy 1 io",2,"def"],
-    ["opt","Commandes générales / options",T([v.cde_generale&&"Autres options : Commandes générales (à choisir)",v.arrets_bas&&"Autres options : Arrêts bas de coulisses",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
+    ["cof","Coffre",typ,2,typ==="Coffre Pan coupé 45°"?"def":""], ["vdt","Dimensions","Dimensions hors tout (fini)",2,"def"],
+    ["mot","Manoeuvre",sol?"Manoeuvre radio Somfy RS100 io solaire":m,2,sol||/RS 100 IO/.test(m)?"def":/⚠/.test(m)?"alerte":""], ["pc","Point de commande",sol&&!/Situo/.test(pc)?"Amy 1 io":pc,2,/Amy/.test(pc)?"def":""],
+    ["opt","Commandes générales / options",T([v.cde_generale&&"Autres options : Commandes générales → Télécommande Situo 5 IO Pure, Smoove Uno IO, Chronis IO, Amy 4, Ysia Patio io… (à choisir)",sol&&/d[ée]port/i.test(opts)&&"Autres options : Kit panneaux solaires déportés",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
     ["cote","Enroulement / côté de manœuvre (obligatoire)",cote?`Manoeuvre à ${cote} - Enroulement ${ext?"extérieur":"intérieur"}`:`⚠ À choisir : Manoeuvre à gauche / à droite - Enroulement ${ext?"extérieur":"intérieur"}`,2,"alerte"],
     ["sor","Sortie de fil (obligatoire)",l.fil_coffre?`Sortie de fil : ${l.fil_coffre} → choisir « Sortie n°… » dans la liste (n°1 à 9)`:"⚠ Sortie de fil à préciser (Sortie n°1 à 9)",2,"alerte"],
     ["ct","Couleur lame",`Couleur lame : ${/^Blanc$/i.test(ct)?"Blanc 99 FS":ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["tai","Taille du coffre","Taille du coffre : calculée par ProDevis (Ht 137 (C1) par défaut)",2,"def"],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur lame":T([!idem(cc)&&"Couleur coffre : "+cc,!idem(cl)&&"Couleur coulisses : "+cl]),2,idem(cc)&&idem(cl)?"":""],
-    ["cou","Coulisse",coul,2,coul==="Coulisse 45×25 - Sans perçage"?"def":""],
+    ["cou","Coulisse",coul,2,coul===(sol?"Coulisse 45×25 - Perçage tableau":"Coulisse 45×25 - Sans perçage")?"def":""],
+    ["arb","Autres options : Arrêts bas de coulisses",v.arrets_bas?"Arrêts bas de coulisses":"",2],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
     ["obs","Onglet Observations",T([l.obs,l.allege&&"Hauteur d'allège : "+l.allege+" mm"]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }

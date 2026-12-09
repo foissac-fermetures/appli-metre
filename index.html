@@ -1880,9 +1880,13 @@ function ensVersArbre(o){ const e=o.ens; if(!e||e.root||!(e.parties||[]).length)
   e.root=rows.length===1?mid:{id:ens2Id(),dir:"v",c:rows}; e.W=String(c.Lt); e.H=String(c.Ht); e.ancien=e.parties; e.parties=[]; e.imposte_h=""; e.bas_h=""; return true; }
 const ens2Pos = (x,R,e) => { const W=num(e.W)||1, H=num(e.H)||1, cx=x.x+x.w/2, cy=x.y+x.h/2, nc=new Set(R.map(r=>r.x)).size>1, nr=new Set(R.map(r=>r.y)).size>1;
   return [nr?(cy<H/3?"en haut":cy>2*H/3?"en bas":"au milieu"):"", nc?(cx<W/3?"à gauche":cx>2*W/3?"à droite":"au centre"):""].filter(Boolean).join(", "); };
+/* 09/12/2026 (Nicolas, Mairie du Vigan : « un montant central au milieu du fixe ») : montants / traverses DANS un élément, répartis régulièrement */
+const ens2MT = p => ({m:ens2Profil(p.type)||/Coulissant|Fenêtre|Porte/.test(p.type)?0:(+p.montants||0), t:ens2Profil(p.type)?0:(+p.traverses||0)});
+function ens2TexteMT(p,r){ const {m,t}=ens2MT(p); if(!m&&!t) return ""; const nv=(m+1)*(t+1);
+  return [m&&(m===1?"1 montant central":m+" montants"), t&&(t===1?"1 traverse au milieu":t+" traverses")].filter(Boolean).join(" + ")+(r&&!/Fenêtre|Porte/.test(p.type)?` (${nv} vitrages${/Panneau/.test(p.type)?"/panneaux":""} d'env. ${Math.round(r.w/(m+1))} × ${Math.round(r.h/(t+1))})`:""); }
 function ens2Det(p,R0,e){ const Hs=num(e.soub_h)||0, enc=!!p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type);
   return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau|Tube|Élargisseur/.test(p.type)?"":ensSens(p), p.ob&&"oscillo-battant",
-    p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?"soubassement "+Hs+" (à l'axe de la traverse)":"", enc&&`seuil encastré : +${SEUIL_ENC} mm compris dans la hauteur`].filter(Boolean).join(" · "); }
+    p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?"soubassement "+Hs+" (à l'axe de la traverse)":"", ens2TexteMT(p,R0), enc&&`seuil encastré : +${SEUIL_ENC} mm compris dans la hauteur`].filter(Boolean).join(" · "); }
 const ens2Nom = (p,r) => ens2Profil(p.type) ? (r?ens2Barre(p,r):p.type) : p.type==="Panneau plein" ? "Panneau plein" : ensNom(p);
 const ens2HFab = (p,h) => Math.round(h)+(p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type)?SEUIL_ENC:0);
 function dessinEnsLibre(o, opt={}){
@@ -1892,6 +1896,7 @@ function dessinEnsLibre(o, opt={}){
   const t=(x,y,s2,sz=12,col=NAVY,rot=0)=>`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-size="${sz}" font-weight="700" fill="${col}"${rot?` transform="rotate(${rot} ${x} ${y})"`:""}>${s2}</text>`;
   const pill=(x,y,v,rot=0)=>opt.mini?"":`<g${rot?` transform="rotate(${rot} ${x} ${y})"`:""}><rect x="${x-22}" y="${y-9}" width="44" height="18" rx="9" fill="#fff" stroke="${RED}"/>${t(x,y+1,v,11,RED)}</g>`;
   const fleche=(x1,x2,y)=>{ const d=x2>x1?1:-1, h=Math.min(7,Math.abs(x2-x1)/3); return l(x1,y,x2,y,1.8,RED)+`<path d="M${x2} ${y} l${-d*h} ${-h*0.7} M${x2} ${y} l${-d*h} ${h*0.7}" stroke="${RED}" stroke-width="1.8" fill="none"/>`; };
+  const t2=(x,y,s2,ep,vert)=>t(x,y+0.5,s2,Math.max(6,Math.min(9,ep*0.8)),NAVY,vert?-90:0);
   let g=`<rect x="${X(0)}" y="${Y(0)}" width="${Wt*sc}" height="${H}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`, zones="";
   const Hs=num(e.soub_h)||0, mot=motifPB(o);
   R.forEach(r=>{ const p=r.n, xa=X(r.x), xb=X(r.x+r.w), ya=Y(r.y), yb=Y(r.y+r.h), cx=(xa+xb)/2, dr=/droite/i.test(p.poignee||""), fs=Math.max(7,Math.min(14,(xb-xa)/6,(yb-ya)/4));
@@ -1900,6 +1905,10 @@ function dessinEnsLibre(o, opt={}){
     if(sb) g+=`<rect x="${xa+2}" y="${yv}" width="${xb-xa-4}" height="${sb-2}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+(opt.mini?"":t(cx,yv+sb/2,/vitr/i.test(o.sb_type||"")?"SOUB. VITRÉ":"SOUB. PLEIN",Math.min(fs,10)));
     if(mot && p.pb!==false && !/Porte lourde|Panneau plein/.test(p.type)){ const m4=opt.mini?1:5, n=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1;
       for(let q=0;q<n;q++){ const va=xa+(xb-xa)*q/n, vb=xa+(xb-xa)*(q+1)/n; g+=grillePB(mot,va+m4,ya+m4,vb-va-2*m4,yv-ya-2*m4,l,!opt.mini); } }
+    { const {m,t:tr}=ens2MT(p); if(m||tr){ const ep=Math.max(opt.mini?2:6,50*sc), lim=p.soub&&sb?yv:yb;
+        for(let q=1;q<=tr;q++){ const y=ya+(lim-ya)*q/(tr+1); g+=`<rect x="${xa+2}" y="${y-ep/2}" width="${xb-xa-4}" height="${ep}" fill="#c9cfdb" stroke="${NAVY}" stroke-width="1.2"/>`+(opt.mini?"":t2(cx,y,"TRAVERSE",ep)); }
+        for(let q=1;q<=m;q++){ const x=xa+(xb-xa)*q/(m+1); g+=`<rect x="${x-ep/2}" y="${ya+2}" width="${ep}" height="${lim-ya-4}" fill="#c9cfdb" stroke="${NAVY}" stroke-width="1.2"/>`+(opt.mini?"":t2(x,(ya+lim)/2,"MONTANT",ep,true)); }
+        if(!opt.mini && m) for(let q=0;q<=m;q++){ const x=xa+(xb-xa)*(q+0.5)/(m+1); g+=`<rect x="${x-24}" y="${ya+30}" width="48" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(x,ya+38.5,"≈ "+Math.round(r.w/(m+1)),9.5,RED); } } }
     const bas=!opt.mini && (yb-ya)<75 && (xb-xa)>200, cxT=bas?xa+(xb-xa)*0.3:cx;   /* élément peu haut : texte à gauche, cote à droite */
     if(ens2Profil(p.type)){ const tube=p.type==="Tube", vert=(yb-ya)>=(xb-xa), ep=Math.round(Math.min(r.w,r.h)), pid="hb"+p.id;
       g+=`<defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8a93a6" stroke-width="1.2"/></pattern></defs><rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="${tube?"#c9cfdb":"#e7eaf0"}"/>${tube?`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="url(#${pid})"/>`:""}<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="none" stroke="${NAVY}" stroke-width="1.6"/>`;
@@ -1915,7 +1924,7 @@ function dessinEnsLibre(o, opt={}){
       if(opt.edit && !opt.mini) zones+=`<rect data-enspart="${p.id}" x="${xa-3}" y="${ya-3}" width="${xb-xa+6}" height="${yb-ya+6}" fill="transparent" style="cursor:pointer"><title>${esc(ens2Barre(p,r))} : toucher pour le sélectionner</title></rect>`;
       if(opt.sel===p.id) g+=`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="none" stroke="#f0a500" stroke-width="3"/>`;
       return; }
-    if(p.type==="Fixe") g+=t(cxT,(ya+yv)/2,"FIXE",opt.mini?7:fs);
+    if(p.type==="Fixe"){ const m=ens2MT(p).m; if(m) for(let q=0;q<=m;q++) g+=t(xa+(xb-xa)*(q+0.5)/(m+1),(ya+yv)/2,"FIXE",opt.mini?6:Math.min(fs,(xb-xa)/(m+1)/4)); else g+=t(cxT,(ya+yv)/2,"FIXE",opt.mini?7:fs); }
     else if(p.type==="Panneau plein") g+=`<rect x="${xa+3}" y="${ya+3}" width="${xb-xa-6}" height="${yb-ya-6}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+(opt.mini?"":t(cxT,(ya+yb)/2,"PANNEAU PLEIN",Math.min(fs,(xb-xa)/9)));
     else if(p.type==="Soufflet") g+=l(xa,yb,cx,ya)+l(xb,yb,cx,ya)+(opt.mini?"":`<rect x="${cx-14}" y="${ya+4}" width="28" height="6" rx="2" fill="${RED}"/>`);
     else if(p.type==="Coulissant"){ const n=+p.vantaux||2, vw=(xb-xa)/n, ym=(ya+yb)/2;
@@ -1983,6 +1992,7 @@ function carteEnsLibre(o){ const e=o.ens;
       <label class="f" style="max-width:120px">Hauteur<input data-ensdim="${p.id}:v" inputmode="decimal" value="${Math.round(r.h)}"></label>
       ${ensVantaux(p.type).length?F.sel(`${i}.vantaux`,"Vantaux",ensVantaux(p.type),p.vantaux):""}
       ${p.type==="Coulissant"?F.sel(`${i}.rails`,"Rails",ENS_RAILS,ensRails(p)):""}
+      ${/Fixe|Soufflet|Panneau plein/.test(p.type)?F.sel(`${i}.montants`,"Montants",["0","1","2","3"],p.montants||"0"):""}${!ens2Profil(p.type)?F.sel(`${i}.traverses`,"Traverses",["0","1","2","3"],p.traverses||"0"):""}
       ${ouv?F.sel(`${i}.poignee`,p.type==="Coulissant"?"Vantail principal (vue int.)":"Poignée (vue int.)",p.type==="Coulissant"?ENS_PRINCIPAL:ENS_POIGNEE,p.poignee):""}
       <div class="checks">${/Fenêtre|Porte/.test(p.type)?F.chk(`${i}.soub`,"Soubassement",p.soub):""}${/Fenêtre|Porte-fenêtre/.test(p.type)?F.chk(`${i}.ob`,"Oscillo-battant",p.ob):""}${/Coulissant|Porte-fenêtre/.test(p.type)?F.chk(`${i}.seuil_enc`,`Seuil encastré (+${SEUIL_ENC})`,p.seuil_enc):""}${!/Porte lourde|Panneau plein|Tube|Élargisseur/.test(p.type)?F.chk(`${i}.pb`,"Petits bois",p.pb!==false):""}</div>
       <button class="btn small danger" data-ens2del="${p.id}" aria-label="Supprimer l'élément">✕</button></div></div>`; };
@@ -2000,6 +2010,7 @@ function carteEnsLibre(o){ const e=o.ens;
         <span class="hint" style="align-self:center">${(S.ens2Mode||"dans")==="dans"?"dans":"contre"} : <b>${sel==="root"?"tout l'ensemble":`l'élément ${rs.num} (${esc(ens2Nom(rs.n).toLowerCase())})`}</b>${sel==="root"?"":` <button class="btn small" data-ens2sel="root">tout l'ensemble</button>`}</span>
         <label class="f" style="max-width:170px">${ens2Profil(typ)?(typ==="Tube"?"Épaisseur du tube":"Épaisseur de l'élargisseur"):(A==="largeur"?"Largeur":"Hauteur")+" "+(/^[AEÉIOU]/.test(typ)?"de l'":"du ")+esc(typ.toLowerCase())} (mm)<input id="ens2D" inputmode="decimal" value=""></label>
         <button class="btn primary" id="ens2Add">Ajouter</button>
+        ${sel!=="root"&&/Fixe|Soufflet|Panneau plein/.test(rs.n.type)?`<button class="btn" data-ens2mt="${sel}:montants">┃ Montant au milieu</button>`:""}${sel!=="root"&&!ens2Profil(rs.n.type)?`<button class="btn" data-ens2mt="${sel}:traverses">━ Traverse au milieu</button>`:""}
         ${sel!=="root"?`<button class="btn danger" data-ens2del="${sel}">🗑 Supprimer l'élément ${rs.num}</button>`:""}
         <button class="btn" id="ens2Undo" title="Annuler la dernière action">↶ Annuler</button></div>
       <p class="hint" style="margin:6px 0 0">Touche un élément sur le dessin pour le sélectionner (il devient orange) : le nouvel élément se colle contre lui seul, et tu peux le supprimer. ${(S.ens2Mode||"dans")==="dans"?"✂ Le nouvel élément prend sa cote dans l'élément sélectionné (ou dans tout l'ensemble) : l'autre garde le reste, calculé tout seul.":"➕ Les cotes s'additionnent : l'ensemble grandit, les voisins s'allongent."}</p></div>
@@ -2011,8 +2022,10 @@ function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(
   if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(e.W), H:String(e.H)}; e.fab_sync=String(e.W)+"x"+String(e.H); } }
 /* actions du constructeur */
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev.target.closest) return; const e=o.ens;
-  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
+  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],[data-ens2mt],#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
   if(b.id==="ens2Undo"){ histPas(-1); return; }
+  if(b.dataset.ens2mt){ const [id,k]=b.dataset.ens2mt.split(":"), r=ens2Elements(e).find(x=>x.n.id===id); if(!r) return; const n=+r.n[k]||0; r.n[k]=String(Math.min(3,n+1));
+    toast(`${k==="montants"?"Montant":"Traverse"} ajouté${k==="montants"?"":"e"} – ${ens2TexteMT(r.n,r)}`); const y=scrollY; save(); renderOuverture(); scrollTo(0,y); return; }
   const re=()=>{ const y=scrollY; ens2SyncFab(o); save(); renderOuverture(); scrollTo(0,y); };
   if(b.dataset.ens2type){ S.ens2Type=b.dataset.ens2type; return re(); }
   if(b.dataset.ens2side){ S.ens2Side=b.dataset.ens2side; return re(); }
@@ -3429,7 +3442,7 @@ document.addEventListener("change", e=>{ if(e.target.matches("select[data-k],sel
 
 function refreshLive(k){
   { const m=String(k).match(/^vr\.lignes\.(\d+)\.coffre_peint$/); if(m){ const l=S.dossier.vr.lignes[+m[1]]; if(l){ const o=S.ouv||(S.dossier.ouvertures||[]).find(x=>x.id===l.ouv_id), v2=l.coffre_peint?(o?couleurVRDepuis(o):l.couleur_tablier):COFFRE_STD; l.couleur_coffre=v2; l._auto_couleur_coffre=v2; save(); try{ renderVRInline(); }catch(_){ renderDossier(); } } return; } }
-  if(S.view==="ouverture" && /^ens\./.test(k)){ if(/^ens\.actif$|\.(type|vantaux|seuil_enc|ob)$/.test(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
+  if(S.view==="ouverture" && /^ens\./.test(k)){ if(/^ens\.actif$|\.(type|vantaux|seuil_enc|ob|montants|traverses)$/.test(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     const r=$("#ensRes"); if(r) r.innerHTML=dessinEnsemble(S.ouv,{edit:true}); const ds=$("#dessin"); if(ds) ds.innerHTML=dessinMenuiserie(S.ouv); try{ majControle(); }catch(_){} save(); return; }
   if(S.view==="ouverture"){
     if(k==="depose_totale" && S.ouv.depose_totale) S.ouv.pas_depose=false; if(k==="pas_depose" && S.ouv.pas_depose) S.ouv.depose_totale=false;   // 01/12 : l'une ou l'autre

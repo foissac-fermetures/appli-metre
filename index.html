@@ -2087,7 +2087,7 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     <p>À retrouver dans ProDevis : <b>${O.filter(o=>!estVariante(o)).length} menuiserie(s)</b>, <b>${nPieces} pièce(s)</b>${d.vr.lignes.length?`, <b>${d.vr.lignes.reduce((s,l)=>s+(num(l.qte||l.quantite)||1),0)} volet(s) roulant(s)</b>`:""}${O.some(estVariante)?`, plus ${O.filter(estVariante).length} variante(s)`:""}.</p>
     <div class="pd-et">Contrôler le devis ProDevis avant de l'envoyer au client</div>
     <p class="hint">Dans ProDevis, enregistrez le devis en PDF, puis choisissez-le ici : l'appli le compare au métré (menuiserie oubliée ou en trop, cotes à plus de ${CTLDV_ECART} mm, quantité, gamme, modèle, sens, couleurs, vitrage, volet roulant, soubassement). Rien n'est modifié.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="pdDC" title="Lit le PDF du devis dans Mon Drive › ${DRIVE_RACINE} › ${DRIVE_PRODEVIS}, le compare au métré, et vous choisissez la bonne réponse pour chaque différence">🔎 Double contrôle ProDevis (Drive)</button>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="pdDC" title="Lit le PDF du devis dans ${DRIVE_PRODEVIS_CHEMIN}, le compare au métré, et vous choisissez la bonne réponse pour chaque différence">🔎 Double contrôle ProDevis (Drive)</button>
     <label class="btn" style="display:inline-block">📄 Choisir le PDF sur l'appareil<input type="file" id="pdPdf" accept="application/pdf,.pdf" hidden></label></div>
     ${d.pd_dc?`<span class="hint"> Dernier double contrôle : ${esc(d.pd_dc.fichier)} le ${new Date(d.pd_dc.le).toLocaleString("fr-FR")} – ${d.pd_dc.n} réponse(s) notée(s), ${d.pd_dc.corr} correction(s) du métré</span><br>`:""}
     ${d.pd_ctl?`<span class="hint"> Dernier contrôle : ${esc(d.pd_ctl.fichier)} le ${new Date(d.pd_ctl.le).toLocaleString("fr-FR")} – ${d.pd_ctl.n?`${d.pd_ctl.n} différence(s)`:"aucune différence"}</span>`:""}
@@ -2099,8 +2099,11 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
    ProDevis choisi → le métré est corrigé (champs simples). Chaque réponse est notée dans le journal des corrections (quoi:"double_controle"),
    envoyé sur le Drive, pour améliorer la feuille de métré (bilan de la semaine). ProDevis n'est jamais modifié. ---------- */
 const DRIVE_PRODEVIS = "Devis ProDevis à contrôler";
+const DRIVE_PRODEVIS_CHEMIN = "Mon Drive › 02 -Appli métré – Dossiers › Devis ProDevis à contrôler";   // sur le PC : G:\\Mon Drive\\02 -Appli métré – Dossiers\\Devis ProDevis à contrôler
 const dcNorm = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-async function dcTrouverPDF(d){ const racine=await dossierConnu("racine",()=>dossierDrive(DRIVE_RACINE)), dos=await dossierDrive(DRIVE_PRODEVIS, racine);
+async function dcTrouverPDF(d){ const qd=`name='${q_(DRIVE_PRODEVIS)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+  const fd=await gdrive("https://www.googleapis.com/drive/v3/files?fields=files(id)&q="+encodeURIComponent(qd));
+  const dos=(fd.files&&fd.files[0]&&fd.files[0].id) || await dossierDrive(DRIVE_PRODEVIS, await dossierConnu("racine",()=>dossierDrive(DRIVE_RACINE)));
   const q=`'${dos}' in parents and trashed=false and mimeType='application/pdf'`;
   const r=await gdrive("https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime desc&pageSize=100&fields=files(id,name,modifiedTime,webViewLink)&q="+encodeURIComponent(q));
   const mots=dcNorm(d.client&&d.client.nom).split(" ").filter(w=>w.length>2), F=r.files||[];
@@ -2119,10 +2122,10 @@ function dcValeursOuv(o,r){ const L=[], f=calcFab(o), add=(cle,lib,met,dev,appl,
   return L; }
 async function doubleControleProDevis(d){ const z=$("#pdCtlZone"); if(!z) return;
   if(!driveDispo()){ z.innerHTML=`<p style="color:var(--err)">Google Drive n'est pas disponible (réseau ?). Vous pouvez choisir le PDF sur l'appareil.</p>`; return; }
-  z.innerHTML=`<p class="hint">Recherche du devis dans Mon Drive › ${esc(DRIVE_RACINE)} › ${esc(DRIVE_PRODEVIS)}…</p>`;
+  z.innerHTML=`<p class="hint">Recherche du devis dans ${esc(DRIVE_PRODEVIS_CHEMIN)}…</p>`;
   try{ await demanderJeton(); const T=await dcTrouverPDF(d);
     const choisir=(L,msg)=>{ z.innerHTML=`<p>${msg}</p>${L.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${L.slice(0,12).map((f,i)=>`<button class="btn small" data-dcf="${i}">📄 ${esc(f.name)}</button>`).join("")}</div>`:""}
-      <p class="hint">Dans ProDevis : enregistrez le devis en PDF dans <b>Mon Drive › ${esc(DRIVE_RACINE)} › ${esc(DRIVE_PRODEVIS)}</b> (le nom du client dans le nom du fichier), puis relancez.</p>`;
+      <p class="hint">Dans ProDevis : enregistrez le devis en PDF dans <b>${esc(DRIVE_PRODEVIS_CHEMIN)}</b> (le nom du client dans le nom du fichier), puis relancez.</p>`;
       $$("[data-dcf]",z).forEach(b=>b.onclick=()=>dcLire(d,L[+b.dataset.dcf])); };
     if(T.bons.length===1 || (T.bons.length>1 && dcNorm(T.bons[0].name)!==dcNorm(T.bons[1].name) && T.bons[0].modifiedTime>T.bons[1].modifiedTime)) return dcLire(d,T.bons[0]);
     if(T.bons.length) return choisir(T.bons,`Plusieurs devis au nom de « ${esc(d.client.nom||"")} » : lequel ?`);

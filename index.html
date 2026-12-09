@@ -1648,7 +1648,7 @@ const ENS_PRINCIPAL = ["Principal à droite","Principal à gauche"];
 const ENS_ALLEGE = ["Fixe vitré","Panneau plein"];
 const ENS_VIDE = () => ({actif:false, parties:[], imposte_h:"", imposte_type:ENS_IMPOSTE[0], soub_h:""});
 const ensPartie = (type, vantaux) => ({id:uid(), type, L:"", vantaux:vantaux||(type==="Coulissant"?"2":/Porte /.test(type)||type==="Fixe"||type==="Soufflet"?"1":"2"), poignee:ENS_POIGNEE[0], soub:!/Porte |Coulissant|Soufflet/.test(type)});
-const ensVantaux = t => /Porte /.test(t) ? ["1","2","Tiercés"] : t==="Coulissant" ? ["2","3","4"] : t==="Fixe"||t==="Soufflet"||t==="Panneau plein" ? [] : ["1","2"];
+const ensVantaux = t => /Porte /.test(t) ? ["1","2","Tiercés"] : t==="Coulissant" ? ["2","3","4"] : t==="Fixe"||t==="Soufflet"||t==="Panneau plein"||t==="Tube"||t==="Élargisseur" ? [] : ["1","2"];
 const ensRails = p => p.rails || (p.vantaux==="3"?"3 rails":"2 rails");
 const ensOuvrant = t => t!=="Fixe";
 /* nom de la partie, comme dans ProDevis */
@@ -1694,6 +1694,8 @@ function controleEnsemble(o,E,W){ if(!ensActif(o)) return; if(ensLibre(o)) retur
 /* petites icônes des types de partie (boutons « + … ») */
 function ensIcone(t){ const s=(x)=>`<svg width="26" height="30" viewBox="0 0 26 30" style="vertical-align:middle;margin-right:4px"><rect x="1.5" y="1.5" width="23" height="27" fill="#fff" stroke="#1b2f5e" stroke-width="2"/>${x}</svg>`, L=(a,b,c,d,dash)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#1b2f5e" stroke-width="1.3"${dash?' stroke-dasharray="2 2"':""}/>`;
   if(t==="Panneau plein") return s(`<rect x="4" y="4" width="18" height="22" fill="#d9dee8"/>`);
+  if(t==="Tube") return s(`<rect x="10" y="2" width="6" height="26" fill="#8a93a6"/>`);
+  if(t==="Élargisseur") return s(`<rect x="2" y="2" width="22" height="5" fill="#c9cfdb" stroke="#1b2f5e" stroke-width="0.8"/>`);
   if(t==="Fixe") return s(`<text x="13" y="18" text-anchor="middle" font-size="7" font-weight="700" fill="#1b2f5e" font-family="Arial">FIXE</text>`);
   if(t==="Coulissant") return s(L(13,2,13,28)+`<path d="M5 15h6m-2-2.5l2.5 2.5-2.5 2.5M21 15h-6m2-2.5l-2.5 2.5 2.5 2.5" stroke="#d3232f" stroke-width="1.4" fill="none"/>`);
   if(t==="Soufflet") return s(L(2,28,13,2)+L(24,28,13,2));
@@ -1822,7 +1824,10 @@ document.addEventListener("click", ev=>{ const z=ev.target.closest&&ev.target.cl
    o.ens.root = arbre : élément {id, type, vantaux, …, s} ou découpe {id, dir:"h"|"v", c:[…], s} ; s = taille de l'enfant dans le sens de la découpe du parent.
    o.ens.W / o.ens.H = dimensions totales. Ajout à gauche / droite / en haut / en bas de l'élément touché (ou de tout l'ensemble) : les cotes S'ADDITIONNENT
    (l'élément garde sa taille, l'ensemble grandit, les voisins s'allongent). Les anciens ensembles (parties de gauche à droite) sont convertis tout seuls (ensVersArbre). */
-const ENS2_TYPES = ["Coulissant","Fixe","Fenêtre","Porte-fenêtre","Soufflet","Porte habitat","Porte lourde","Panneau plein"];
+const ENS2_TYPES = ["Coulissant","Fixe","Fenêtre","Porte-fenêtre","Soufflet","Porte habitat","Porte lourde","Panneau plein","Tube","Élargisseur"];
+/* 09/12/2026 (Nicolas) : tubes (montants / traverses) et élargisseurs du fabricant, aux dimensions voulues, partout (haut, côtés, entre deux éléments) */
+const ens2Profil = t => t==="Tube"||t==="Élargisseur";
+const ens2Barre = (p,r) => { const ep=Math.round(Math.min(r.w,r.h)), vert=r.h>=r.w; return p.type==="Tube" ? `Tube ${ep} mm (${vert?"montant":"traverse"})` : `Élargisseur ${ep} mm (${vert?"vertical":"horizontal"})`; };
 const ENS2_COTES = {left:"à gauche",right:"à droite",top:"en haut",bottom:"en bas"};
 const ensLibre = o => !!(o && o.ens && o.ens.root);
 const ens2Id = () => "n"+uid();
@@ -1835,7 +1840,7 @@ function ens2Chemin(e,id){ const P=[], go=n=>{ P.push(n); if(n.id===id) return t
 function ens2Grandir(e,id,A,d){ const P=ens2Chemin(e,id); if(!P||!d) return; for(let i=P.length-1;i>0;i--){ if(P[i-1].dir===A) P[i].s=String((num(P[i].s)||0)+d); }
   if(A==="h") e.W=String((num(e.W)||0)+d); else e.H=String((num(e.H)||0)+d); }
 function ens2Ajouter(e,cible,cote,type,d){ const A=cote==="left"||cote==="right"?"h":"v", avant=cote==="left"||cote==="top", X=Object.assign(ensPartie(type),{id:ens2Id(),s:String(d)});
-  if(type==="Panneau plein"){ X.soub=false; X.pb=false; }
+  if(type==="Panneau plein"||ens2Profil(type)){ X.soub=false; X.pb=false; }
   const M=ens2Rects(e), ext=n=>{ const r=M.get(n.id); return A==="h"?r.w:r.h; };
   if(!cible || cible==="root" || cible===e.root.id){ const R=e.root;
     if(R.c && R.dir===A){ avant?R.c.unshift(X):R.c.push(X); }
@@ -1847,13 +1852,17 @@ function ens2Ajouter(e,cible,cote,type,d){ const A=cote==="left"||cote==="right"
   return X.id; }
 /* 09/12/2026 (Nicolas : « si je fais un fixe de 1000, tu me calcules directement la hauteur du coulissant au-dessus ») :
    mode DÉCOUPER – le nouvel élément prend d mm dans l'élément touché (ou dans tout l'ensemble), qui garde le reste ; le total ne bouge pas */
+/* un élément découpé qui rétrécit de d dans son propre sens : la place est prise dans l'enfant du côté de l'ajout (jamais dans un tube / élargisseur s'il y a autre chose) */
+function ens2Retrecir(n,A,d,debut){ if(!n.c) return; if(n.dir===A){ const L=debut?n.c:[...n.c].reverse(), k=L.find(x=>!(x.type&&ens2Profil(x.type)))||L[0]; k.s=String(Math.round((num(k.s)||0)-d)); ens2Retrecir(k,A,d,debut); }
+  else n.c.forEach(k=>ens2Retrecir(k,A,d,debut)); }
 function ens2Decouper(e,cible,cote,type,d){ const A=cote==="left"||cote==="right"?"h":"v", avant=cote==="left"||cote==="top", X=Object.assign(ensPartie(type),{id:ens2Id(),s:String(d)});
-  if(type==="Panneau plein"){ X.soub=false; X.pb=false; }
+  if(type==="Panneau plein"||ens2Profil(type)){ X.soub=false; X.pb=false; }
   const M=ens2Rects(e), ext=n=>{ const r=M.get(n.id); return A==="h"?r.w:r.h; };
   const tid=(!cible||cible==="root")?e.root.id:cible, P=ens2Chemin(e,tid); if(!P) return {err:"élément introuvable"}; const T=P[P.length-1], par=P[P.length-2];
   if(d>=ext(T)-100) return {err:`il ne reste pas assez de place (${Math.round(ext(T))} mm disponibles)`};
-  if(par && par.dir===A){ const j=par.c.indexOf(T); T.s=String(Math.round(ext(T)-d)); par.c.splice(avant?j:j+1,0,X); }
-  else { const S2={id:ens2Id(), dir:A, s:T.s}; T.s=String(Math.round(ext(T)-d)); S2.c=avant?[X,T]:[T,X]; if(par) par.c[par.c.indexOf(T)]=S2; else e.root=S2; }
+  if(T.c && T.dir===A){ ens2Retrecir(T,A,d,avant); avant?T.c.unshift(X):T.c.push(X); }   /* déjà découpé dans ce sens : on ajoute au bout, la place est prise dans le voisin */
+  else if(par && par.dir===A){ const j=par.c.indexOf(T); T.s=String(Math.round(ext(T)-d)); ens2Retrecir(T,A,d,avant); par.c.splice(avant?j:j+1,0,X); }
+  else { const S2={id:ens2Id(), dir:A, s:T.s}; T.s=String(Math.round(ext(T)-d)); ens2Retrecir(T,A,d,avant); S2.c=avant?[X,T]:[T,X]; if(par) par.c[par.c.indexOf(T)]=S2; else e.root=S2; }
   return {id:X.id, reste:Math.round(ext(T)-d)}; }
 function ens2Supprimer(e,id){ const P=ens2Chemin(e,id); if(!P) return; if(P.length===1){ e.root=null; e.W=""; e.H=""; return; }
   const T=P[P.length-1], par=P[P.length-2]; ens2Grandir(e,par.id,par.dir,-(num(T.s)||0)); par.c.splice(par.c.indexOf(T),1);
@@ -1872,9 +1881,9 @@ function ensVersArbre(o){ const e=o.ens; if(!e||e.root||!(e.parties||[]).length)
 const ens2Pos = (x,R,e) => { const W=num(e.W)||1, H=num(e.H)||1, cx=x.x+x.w/2, cy=x.y+x.h/2, nc=new Set(R.map(r=>r.x)).size>1, nr=new Set(R.map(r=>r.y)).size>1;
   return [nr?(cy<H/3?"en haut":cy>2*H/3?"en bas":"au milieu"):"", nc?(cx<W/3?"à gauche":cx>2*W/3?"à droite":"au centre"):""].filter(Boolean).join(", "); };
 function ens2Det(p,R0,e){ const Hs=num(e.soub_h)||0, enc=!!p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type);
-  return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau/.test(p.type)?"":ensSens(p), p.ob&&"oscillo-battant",
+  return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau|Tube|Élargisseur/.test(p.type)?"":ensSens(p), p.ob&&"oscillo-battant",
     p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?"soubassement "+Hs+" (à l'axe de la traverse)":"", enc&&`seuil encastré : +${SEUIL_ENC} mm compris dans la hauteur`].filter(Boolean).join(" · "); }
-const ens2Nom = p => p.type==="Panneau plein" ? "Panneau plein" : ensNom(p);
+const ens2Nom = (p,r) => ens2Profil(p.type) ? (r?ens2Barre(p,r):p.type) : p.type==="Panneau plein" ? "Panneau plein" : ensNom(p);
 const ens2HFab = (p,h) => Math.round(h)+(p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type)?SEUIL_ENC:0);
 function dessinEnsLibre(o, opt={}){
   const NAVY="#1b2f5e", RED="#d3232f", GREY="#d9dee8", e=o.ens, R=ens2Elements(e), Wt=num(e.W)||1, Ht=num(e.H)||1;
@@ -1892,6 +1901,20 @@ function dessinEnsLibre(o, opt={}){
     if(mot && p.pb!==false && !/Porte lourde|Panneau plein/.test(p.type)){ const m4=opt.mini?1:5, n=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1;
       for(let q=0;q<n;q++){ const va=xa+(xb-xa)*q/n, vb=xa+(xb-xa)*(q+1)/n; g+=grillePB(mot,va+m4,ya+m4,vb-va-2*m4,yv-ya-2*m4,l,!opt.mini); } }
     const bas=!opt.mini && (yb-ya)<75 && (xb-xa)>200, cxT=bas?xa+(xb-xa)*0.3:cx;   /* élément peu haut : texte à gauche, cote à droite */
+    if(ens2Profil(p.type)){ const tube=p.type==="Tube", vert=(yb-ya)>=(xb-xa), ep=Math.round(Math.min(r.w,r.h)), pid="hb"+p.id;
+      g+=`<defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8a93a6" stroke-width="1.2"/></pattern></defs><rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="${tube?"#c9cfdb":"#e7eaf0"}"/>${tube?`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="url(#${pid})"/>`:""}<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="none" stroke="${NAVY}" stroke-width="1.6"/>`;
+      if(!opt.mini){ const lab=(tube?"TUBE ":"ÉLARG. ")+ep, ept=vert?(xb-xa):(yb-ya);
+        if(ept>=11){ const fz=Math.max(6,Math.min(10,ept*0.75)); g+=vert?t(cx,(ya+yb)/2,lab,fz,NAVY,-90):t(cx,(ya+yb)/2,lab,fz); }
+        else { /* barre trop fine : nom (avec son numéro) écrit à l'extérieur du cadre, ou à côté si elle est à l'intérieur */
+          const L2=`${r.num} · ${lab}`, gauche=r.x<1, droite=Math.abs(r.x+r.w-Wt)<1, haut=r.y<1, bas2=Math.abs(r.y+r.h-Ht)<1;
+          if(vert && gauche) g+=t(xa-11,(ya+yb)/2,L2,9,"#5b6478",-90);
+          else if(vert && droite) g+=t(xb+11,(ya+yb)/2-60,L2,9,"#5b6478",-90);
+          else if(!vert && haut) g+=t(cx,ya-9,L2,9,"#5b6478");
+          else if(!vert && bas2) g+=t(cx-80,yb+8,L2,9,"#5b6478");
+          else g+=vert?`<rect x="${cx-7}" y="${(ya+yb)/2-34}" width="14" height="68" rx="3" fill="#fff" stroke="${NAVY}" stroke-width="0.6"/>`+t(cx,(ya+yb)/2,L2,8,NAVY,-90):`<rect x="${cx-40}" y="${(ya+yb)/2-7}" width="80" height="14" rx="3" fill="#fff" stroke="${NAVY}" stroke-width="0.6"/>`+t(cx,(ya+yb)/2,L2,8); } }
+      if(opt.edit && !opt.mini) zones+=`<rect data-enspart="${p.id}" x="${xa-3}" y="${ya-3}" width="${xb-xa+6}" height="${yb-ya+6}" fill="transparent" style="cursor:pointer"><title>${esc(ens2Barre(p,r))} : toucher pour le sélectionner</title></rect>`;
+      if(opt.sel===p.id) g+=`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="none" stroke="#f0a500" stroke-width="3"/>`;
+      return; }
     if(p.type==="Fixe") g+=t(cxT,(ya+yv)/2,"FIXE",opt.mini?7:fs);
     else if(p.type==="Panneau plein") g+=`<rect x="${xa+3}" y="${ya+3}" width="${xb-xa-6}" height="${yb-ya-6}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+(opt.mini?"":t(cxT,(ya+yb)/2,"PANNEAU PLEIN",Math.min(fs,(xb-xa)/9)));
     else if(p.type==="Soufflet") g+=l(xa,yb,cx,ya)+l(xb,yb,cx,ya)+(opt.mini?"":`<rect x="${cx-14}" y="${ya+4}" width="28" height="6" rx="2" fill="${RED}"/>`);
@@ -1920,27 +1943,27 @@ function dessinEnsLibre(o, opt={}){
       else g+=t(cx,yb-12,lab,8,RED);
       if(opt.edit) zones+=`<rect data-enspart="${p.id}" x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="transparent" style="cursor:pointer"><title>Élément ${r.num} : toucher pour le sélectionner</title></rect>`; } });
   if(!opt.mini){ /* cotes : chaîne du bas (éléments posés en bas) et de droite (éléments à droite) + totaux */
-    R.filter(r=>Math.abs(r.y+r.h-Ht)<1).forEach(r=>{ g+=l(X(r.x),Y(Ht)+8,X(r.x),Y(Ht)+26,1,RED)+pill(X(r.x+r.w/2),Y(Ht)+20,String(Math.round(r.w))); });
-    R.filter(r=>Math.abs(r.x+r.w-Wt)<1).forEach(r=>{ g+=pill(X(Wt)+24,Y(r.y+r.h/2),String(Math.round(r.h)),-90); });
+    R.filter(r=>Math.abs(r.y+r.h-Ht)<1 && r.w*sc>=46).forEach(r=>{ g+=l(X(r.x),Y(Ht)+8,X(r.x),Y(Ht)+26,1,RED)+pill(X(r.x+r.w/2),Y(Ht)+20,String(Math.round(r.w))); });
+    R.filter(r=>Math.abs(r.x+r.w-Wt)<1 && r.h*sc>=46).forEach(r=>{ g+=pill(X(Wt)+24,Y(r.y+r.h/2),String(Math.round(r.h)),-90); });
     g+=l(X(0),Y(Ht)+44,X(Wt),Y(Ht)+44,1,RED)+pill(X(Wt/2),Y(Ht)+44,String(Math.round(Wt)));
     g+=l(X(Wt)+50,Y(0),X(Wt)+50,Y(Ht),1,RED)+pill(X(Wt)+50,Y(Ht/2),String(Math.round(Ht)),-90);
     g+=t(X(Wt/2),Y(Ht)+62,"Ensemble composé – vue de l'intérieur"+(opt.edit?" · touche un élément pour le sélectionner":""),10,"#5b6478"); }
   const svg=`<svg ${opt.mini?'class="mini" ':''}viewBox="0 0 ${Wt*sc+2*M+(opt.mini?0:30)} ${H+M+MB}" xmlns="http://www.w3.org/2000/svg" ${opt.cls?`class="${opt.cls}"`:""} style="max-width:100%;height:auto">${g}${zones}</svg>`;
   if(opt.mini) return svg;
-  const tab=`<table class="pt" style="margin-top:6px"><tr><th>N°</th><th>Élément</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Place</th><th>Détail</th></tr>${R.map(r=>`<tr><td><b>${r.num}</b></td><td>${esc(ens2Nom(r.n))}</td><td>${Math.round(r.w)}</td><td>${ens2HFab(r.n,r.h)}</td><td>${esc(ens2Pos(r,R,e))}</td><td>${esc(ens2Det(r.n,r,e))}</td></tr>`).join("")}</table>`;
+  const tab=`<table class="pt" style="margin-top:6px"><tr><th>N°</th><th>Élément</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Place</th><th>Détail</th></tr>${R.map(r=>`<tr><td><b>${r.num}</b></td><td>${esc(ens2Nom(r.n,r))}</td><td>${Math.round(r.w)}</td><td>${ens2HFab(r.n,r.h)}</td><td>${esc(ens2Pos(r,R,e))}</td><td>${esc(ens2Det(r.n,r,e))}</td></tr>`).join("")}</table>`;
   return svg+tab; }
 function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W), Ht=num(e.H), f=calcFab(o), fL=num(f.L), fH=num(f.H);
   if(fL!=null && Wt!=null && Math.abs(fL-Wt)>2) E.push(`Ensemble composé : il fait ${Wt} de large, la fabrication du bloc 3 dit ${fL} (bouton « Prendre ces cotes » dans l'ensemble)`);
   if(fH!=null && Ht!=null && Math.abs(fH-Ht)>2) E.push(`Ensemble composé : il fait ${Ht} de haut, la fabrication du bloc 3 dit ${fH}`);
   R.forEach(r=>{ const p=r.n, n=`Ensemble composé, élément ${r.num} (${ens2Nom(p).toLowerCase()})`;
-    if(r.w<200||r.h<200) E.push(`${n} : ${Math.round(r.w)} × ${Math.round(r.h)} – trop petit`);
+    if(!ens2Profil(p.type) && (r.w<200||r.h<200)) E.push(`${n} : ${Math.round(r.w)} × ${Math.round(r.h)} – trop petit`);
     if(p.type==="Coulissant"){ const nv=+p.vantaux||2; if(r.w/nv<400) W.push(`${n} : vantaux de ${Math.round(r.w/nv)} mm – coulissant très étroit, voir le fournisseur`); if(nv===3&&ensRails(p)==="2 rails") W.push(`${n} : 3 vantaux sur 2 rails – vérifier que le fournisseur le fait`); }
     if(p.type==="Soufflet" && r.h>1000) W.push(`${n} : soufflet de ${Math.round(r.h)} mm de haut – grand pour un soufflet`);
     if(p.ob && p.type==="Porte-fenêtre" && r.w>1600) W.push(`${n} : porte-fenêtre oscillo-battante de ${Math.round(r.w)} mm – vérifier le maxi OB du fournisseur`);
     if(/Porte /.test(p.type) && p.soub && num(e.soub_h)) W.push(`${n} : soubassement sur une porte – voulu ?`); }); }
 function pdLignesEnsLibre(o){ const e=o.ens, R=ens2Elements(e);
   const L=[["ensg","Ensemble composé",`Larg ${e.W} × Haut ${e.H} – ${R.length} élément(s) (numéros du dessin, vue intérieure)`,2,"alerte"]];
-  R.forEach(r=>L.push(["ens"+r.num,`Élément ${r.num}`,`${ens2Nom(r.n)} : Larg ${Math.round(r.w)} × Haut ${ens2HFab(r.n,r.h)}`+[ens2Pos(r,R,e),ens2Det(r.n,r,e)].filter(Boolean).map(x=>" · "+x).join(""),2]));
+  R.forEach(r=>L.push(["ens"+r.num,`Élément ${r.num}`,`${ens2Nom(r.n,r)} : Larg ${Math.round(r.w)} × Haut ${ens2HFab(r.n,r.h)}`+[ens2Pos(r,R,e),ens2Det(r.n,r,e)].filter(Boolean).map(x=>" · "+x).join(""),2]));
   return L; }
 function carteEnsLibre(o){ const e=o.ens;
   ens2Elements(e).forEach(({n:p})=>{ const g=/gauche/i.test(p.poignee||""); p.poignee = p.type==="Coulissant" ? (g?ENS_PRINCIPAL[1]:ENS_PRINCIPAL[0]) : (g?ENS_POIGNEE[1]:ENS_POIGNEE[0]);
@@ -1952,7 +1975,7 @@ function carteEnsLibre(o){ const e=o.ens;
     <div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">${ENS2_TYPES.map(t=>ico(t,`data-ens2type="${esc(t)}"`,t===typ)).join("")}</div>
     <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap"><label class="f" style="max-width:180px">Largeur (mm)<input id="ens2L" inputmode="decimal" value="${num(f.L)??""}"></label><label class="f" style="max-width:180px">Hauteur (mm)<input id="ens2H" inputmode="decimal" value="${num(f.H)??""}"></label>
     <button class="btn primary" id="ens2Go">Poser ${esc(typ.toLowerCase())}</button></div></div>`;
-  const ligne=r=>{ const p=r.n, i=r.ch, ouv=!/Fixe|Soufflet|Panneau plein/.test(p.type);
+  const ligne=r=>{ const p=r.n, i=r.ch, ouv=!/Fixe|Soufflet|Panneau plein|Tube|Élargisseur/.test(p.type);
     return `<div class="ens-l" id="ensl${p.id}" style="border-top:1px solid var(--line);padding:8px 6px 0;margin-top:8px${sel===p.id?";background:#fff3d6;border-radius:8px":""}">
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end"><button class="btn small${sel===p.id?" primary":""}" data-ens2sel="${p.id}" title="Sélectionner (pour ajouter à côté de lui)" style="font-size:16px;font-weight:800;min-width:40px">${r.num}</button>
       ${F.sel(`${i}.type`,"Élément",ENS2_TYPES,p.type)}
@@ -1961,7 +1984,7 @@ function carteEnsLibre(o){ const e=o.ens;
       ${ensVantaux(p.type).length?F.sel(`${i}.vantaux`,"Vantaux",ensVantaux(p.type),p.vantaux):""}
       ${p.type==="Coulissant"?F.sel(`${i}.rails`,"Rails",ENS_RAILS,ensRails(p)):""}
       ${ouv?F.sel(`${i}.poignee`,p.type==="Coulissant"?"Vantail principal (vue int.)":"Poignée (vue int.)",p.type==="Coulissant"?ENS_PRINCIPAL:ENS_POIGNEE,p.poignee):""}
-      <div class="checks">${/Fenêtre|Porte/.test(p.type)?F.chk(`${i}.soub`,"Soubassement",p.soub):""}${/Fenêtre|Porte-fenêtre/.test(p.type)?F.chk(`${i}.ob`,"Oscillo-battant",p.ob):""}${/Coulissant|Porte-fenêtre/.test(p.type)?F.chk(`${i}.seuil_enc`,`Seuil encastré (+${SEUIL_ENC})`,p.seuil_enc):""}${!/Porte lourde|Panneau plein/.test(p.type)?F.chk(`${i}.pb`,"Petits bois",p.pb!==false):""}</div>
+      <div class="checks">${/Fenêtre|Porte/.test(p.type)?F.chk(`${i}.soub`,"Soubassement",p.soub):""}${/Fenêtre|Porte-fenêtre/.test(p.type)?F.chk(`${i}.ob`,"Oscillo-battant",p.ob):""}${/Coulissant|Porte-fenêtre/.test(p.type)?F.chk(`${i}.seuil_enc`,`Seuil encastré (+${SEUIL_ENC})`,p.seuil_enc):""}${!/Porte lourde|Panneau plein|Tube|Élargisseur/.test(p.type)?F.chk(`${i}.pb`,"Petits bois",p.pb!==false):""}</div>
       <button class="btn small danger" data-ens2del="${p.id}" aria-label="Supprimer l'élément">✕</button></div></div>`; };
   const ecart=(num(f.L)!=null&&Math.abs(num(f.L)-num(e.W))>2)||(num(f.H)!=null&&Math.abs(num(f.H)-num(e.H))>2);
   return `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0"><b style="font-size:17px">Ensemble : ${esc(e.W)} × ${esc(e.H)}</b>
@@ -1975,7 +1998,7 @@ function carteEnsLibre(o){ const e=o.ens;
         <button class="btn${S.ens2Mode==="plus"?" primary":""}" data-ens2mode="plus">➕ Il s'ajoute (l'ensemble grandit)</button></div>
       <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap;margin-top:8px">
         <span class="hint" style="align-self:center">${(S.ens2Mode||"dans")==="dans"?"dans":"contre"} : <b>${sel==="root"?"tout l'ensemble":`l'élément ${rs.num} (${esc(ens2Nom(rs.n).toLowerCase())})`}</b>${sel==="root"?"":` <button class="btn small" data-ens2sel="root">tout l'ensemble</button>`}</span>
-        <label class="f" style="max-width:170px">${A==="largeur"?"Largeur":"Hauteur"} du ${esc(typ.toLowerCase())} (mm)<input id="ens2D" inputmode="decimal" value=""></label>
+        <label class="f" style="max-width:170px">${ens2Profil(typ)?(typ==="Tube"?"Épaisseur du tube":"Épaisseur de l'élargisseur"):(A==="largeur"?"Largeur":"Hauteur")+" "+(/^[AEÉIOU]/.test(typ)?"de l'":"du ")+esc(typ.toLowerCase())} (mm)<input id="ens2D" inputmode="decimal" value=""></label>
         <button class="btn primary" id="ens2Add">Ajouter</button>
         ${sel!=="root"?`<button class="btn danger" data-ens2del="${sel}">🗑 Supprimer l'élément ${rs.num}</button>`:""}
         <button class="btn" id="ens2Undo" title="Annuler la dernière action">↶ Annuler</button></div>

@@ -460,6 +460,15 @@ input:disabled{background:#eef1f7;color:#4a5368}
   .pposetitre{background:#d3232f;color:#fff;font-weight:800;font-size:10pt;padding:3px 6px;margin:-6px -6px 6px;border-radius:4px 4px 0 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pok{border:2px solid #1f8a4c;color:#1f8a4c;padding:4px 8px;margin-top:6px;font-weight:700}
 }
+.ctl-pastille{border:2px solid;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;cursor:pointer;margin-left:6px;background:#fff}
+.ctl-pastille.ko{border-color:#d3232f;color:#d3232f;background:#fff1f1}.ctl-pastille.ok{border-color:#1e7e34;color:#1e7e34;background:#eefaf1}
+.ctl-pastille.on{background:#1f3a5f;border-color:#1f3a5f;color:#fff}
+.plus-menu{position:relative}.plus-menu>summary{list-style:none;cursor:pointer}.plus-menu>summary::-webkit-details-marker{display:none}
+.plus-pan{position:absolute;right:0;top:calc(100% + 6px);z-index:50;background:#fff;border:1px solid #d6dbe4;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:230px}
+.plus-pan button{justify-content:flex-start;text-align:left;width:100%}
+.plus-pt{color:#e08a00}
+.plus-pan .tab-add{border:none!important;background:#eef2f8!important;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;color:#1f2d45;margin:0}
+@media print{.plus-menu,.ctl-pastille{display:none}}
 </style>
 </head>
 <body>
@@ -3263,15 +3272,24 @@ function renderDossier0(){
       <small class="clem-etat">${der?`✓ Envoyé le ${new Date(der.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} → ${esc(der.dossier)}${E.length>1?` (${E.length} envois)`:""}`:`→ ECHANGES › ${esc(cibleClemence(d).nom)}`}</small>`; })()}</div>
   </div>
   <div class="row" style="margin-bottom:12px">
-    <div class="tabs" style="margin:0">${T.filter(([k])=>ongletsVisibles(d).includes(k)).map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${l}</button>`).join("")}<button id="tabAdd" class="tab-add" title="Ajouter un portail, des volets, une clim…">+ Ajouter…</button><button id="tabDAO" class="tab-add" title="Dessiner le plan de ce client dans la Mini DAO (le PDF « Plan … » sera joint à ce métré)">📐 Dessiner le plan</button><button id="tabCRM" class="tab-add" title="Ouvrir la fiche de ce client dans le CRM">📇 Fiche CRM</button></div>
+    <div class="tabs" style="margin:0">${T.filter(([k])=>ongletsVisibles(d).includes(k) && k!=="controle").map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${l}</button>`).join("")}</div>
+    ${(()=>{ /* 09/12/2026 (Nicolas) : plus d'onglet Contrôle → pastille toujours visible qui ouvre la même liste */ let n=0; try{ n=listeErreurs(d).length; }catch(e){}
+      return `<button id="tabCtl" class="ctl-pastille ${n?"ko":"ok"} ${S.tab==="controle"?"on":""}" title="Ouvrir la liste du contrôle">${S.tab==="controle"?"✕ Fermer le contrôle":n?`⚠ ${n} à corriger`:"✔ Contrôle OK"}</button>`; })()}
     <span class="spacer"></span>
-    ${aSAV(d)?"":`<button class="btn small" id="dVar">Variante</button>`}
-    <button class="btn small" id="dPrint">Imprimer / PDF</button>
-    ${!aSAV(d)&&plansAEnvoyer(d).length?`<button class="btn small" id="dPlans" title="PDF à part avec les plans de réservation, à envoyer au client">📐 Plans client (${plansAEnvoyer(d).length})</button>`:""}
-    <button class="btn small" id="dSave" title="Enregistrement automatique au retour à la liste. Toucher pour forcer un envoi.${d.drive?" Dernier envoi : "+new Date(d.drive.le).toLocaleString("fr-FR"):""}" aria-label="Forcer l'enregistrement dans le Drive">☁ Drive${d.drive_attente?" (en attente)":d.drive?" ✓":""}</button>
+    <details class="plus-menu" id="plusMenu"><summary class="btn small">⋯ Plus${d.drive_attente?" <span class=\"plus-pt\" title=\"Drive en attente\">●</span>":""}</summary><div class="plus-pan">
+      <button id="tabAdd" class="tab-add" title="Ajouter un portail, des volets, une clim…">+ Ajouter…</button>
+      <button id="tabDAO" class="tab-add" title="Dessiner le plan de ce client dans la Mini DAO (le PDF « Plan … » sera joint à ce métré)">📐 Dessiner le plan</button>
+      <button id="tabCRM" class="tab-add" title="Ouvrir la fiche de ce client dans le CRM">📇 Fiche CRM</button>
+      ${aSAV(d)?"":`<button class="btn small" id="dVar">Variante</button>`}
+      <button class="btn small" id="dPrint">🖨 Imprimer / PDF</button>
+      ${!aSAV(d)&&plansAEnvoyer(d).length?`<button class="btn small" id="dPlans" title="PDF à part avec les plans de réservation, à envoyer au client">📐 Plans client (${plansAEnvoyer(d).length})</button>`:""}
+      <button class="btn small" id="dSave" title="Enregistrement automatique au retour à la liste. Toucher pour forcer un envoi.${d.drive?" Dernier envoi : "+new Date(d.drive.le).toLocaleString("fr-FR"):""}" aria-label="Forcer l'enregistrement dans le Drive">☁ Drive${d.drive_attente?" (en attente)":d.drive?" ✓":""}</button>
+    </div></details>
   </div>
   <div id="posePart"></div><div id="tab"></div>`;
   $$("[data-tab]").forEach(b=>b.onclick=()=>{ S.tab=b.dataset.tab; retenirOnglet(S.dossier,S.tab); renderDossier(); });
+  $("#tabCtl").onclick=()=>{ if(S.tab==="controle"){ S.tab=S.tabAvantCtl&&ongletsVisibles(d).includes(S.tabAvantCtl)?S.tabAvantCtl:ongletsVisibles(d)[0]; } else { S.tabAvantCtl=S.tab; S.tab="controle"; } renderDossier(); scrollTo(0,0); };
+  { const pm=$("#plusMenu"); if(pm){ pm.querySelectorAll(".plus-pan button").forEach(b=>b.addEventListener("click",()=>{ pm.open=false; })); } if(!window.__plusClic){ window.__plusClic=1; document.addEventListener("click",ev=>{ const m=document.getElementById("plusMenu"); if(m&&m.open&&!m.contains(ev.target)) m.open=false; }); } }
   $("#tabAdd").onclick=()=>ajouterAuMetre(d);
   $("#tabDAO").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="dao/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim())+"&retour="+encodeURIComponent(d.id); };   // Mini DAO (voir CLAUDE.md du dépôt)
   $("#tabCRM").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="crm/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim()); };   // lien direct vers le CRM (19/11/2026, voir CLAUDE.md du dépôt)
@@ -4991,7 +5009,7 @@ function ongletsVisibles(d){
   if(vrSeparees(d.vr).lignes.length || (t.has("vr") && !(d.vr&&d.vr.lignes.length))) v.push("vr");   // seulement s'il y a des volets à part (pas les monoblocs posés sur la menuiserie)
   if(t.has("pt") || aPT(d)) v.push("pt"); if(t.has("vb") || aVB(d)) v.push("vb"); if(t.has("zip") || aZIP(d)) v.push("zip"); if(t.has("vit") || aVIT(d)) v.push("vit"); if(t.has("per") || aPER(d)) v.push("per"); if(t.has("gar") || aGAR(d)) v.push("gar"); if(t.has("gca") || aGCA(d)) v.push("gca"); if(t.has("sb") || aSB(d)) v.push("sb"); if(t.has("pp") || aPP(d)) v.push("pp"); if(t.has("pi") || aPI(d)) v.push("pi"); if(t.has("rm") || aRM(d)) v.push("rm"); if(t.has("vt") || aVT(d)) v.push("vt");
   if(aClim(d)) v.push("clim");
-  if(!aClim(d) && v.length>1 && (v.length>2||!(t.has("fc")||d.fc))) v.push("pd");
+  if(!aClim(d) && v.length>1 && (v.length>2||!(t.has("fc")||d.fc)) && pdSurPC()) v.push("pd");   // 09/12 : Saisie ProDevis seulement sur le PC
   if(t.has("fc") || d.fc) v.push("fc");   // 03/12 : fiche pour taper le devis dans ProDevis
   v.push("controle"); return v;
 }

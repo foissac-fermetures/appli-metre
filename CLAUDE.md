@@ -52,7 +52,7 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 
 ## Nicolas
 
-Répondre en français, simplement. Avant une nouvelle fonction, lui proposer une liste d'options à cocher. Tester avant de dire que c'est fait.
+Répondre en français, simplement. **TOUT en français, sans exception** : réponses, mais aussi les petits messages écrits pendant le travail entre deux actions (Nicolas les voit) et les descriptions d'actions. Il l'a redemandé plusieurs fois (09/12/2026). Avant une nouvelle fonction, lui proposer une liste d'options à cocher. Tester avant de dire que c'est fait.
 
 ## ESSAI saisie ProDevis Laloi (08/12/2026, métré v293 – en test, Nicolas décide de garder / modifier / retirer)
 

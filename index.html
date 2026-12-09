@@ -900,6 +900,9 @@ function seuilPMRFrn(g){ const L=listeSeuilsFrn(g)||[]; return L.find(x=>/pmr/i.
 function seuilPMRAuto(o){ try{ const fam=(modeleDe(o)||{}).famille; if(o.seuil_auto && !o.seuil_type){ o.seuil_pmr_non=true; o.seuil_auto=""; }   // vidé à la main : on ne le remet plus
   if(!["pf","porte"].includes(fam) || o.seuil_type || o.seuil_std || o.seuil_encastre || o.seuil_pmr_non) return false;
   const v=seuilPMRFrn(o.gamme); if(!v) return false; o.seuil_type=v; o.seuil_auto=v; return true; }catch(e){ return false; } }
+/* 09/12/2026 (Nicolas) : on ne travaille plus avec Fenstar (seulement Premium pour le PVC hors Porteo) → retiré des choix ; les anciens métrés Fenstar restent lisibles */
+const GAMMES_RETIREES = ["PVC - FENSTAR FLAT (droit)","PVC - FENSTAR NEW (arrondie)"];
+const gammesChoix = actuelle => CAT.gammes.filter(g=>!GAMMES_RETIREES.includes(g)||g===actuelle);
 function normaliser(d){ (d.ouvertures||[]).forEach(o=>{ if(!o.ens || !o.ens.actif) seuilPMRAuto(o); }); ((d.vr&&d.vr.lignes)||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(typeof l[k]==="string" && /compris dans la hauteur, hauteur 205 mm/.test(l[k]) && !/non compris/.test(l[k])) l[k]=l[k].replace(/coffre compris/i,m=>m[0]==="C"?"Coffre non compris":"coffre non compris"); }); });   /* 06/12/2026 (Nicolas) : volet intégré Laloi = coffre NON compris (fab 2190 + coffre 205 = 2395) */
   (d.ouvertures||[]).forEach(o=>{ if(o.gv==="Mortaise de ventilation sur menuiserie") o.gv="Mortaise + grille de ventilation sur menuiserie"; });   /* 05/12/2026 : une mortaise = toujours avec sa grille */
   try{ majDurees(d); }catch(e){} try{ migrerPlusVR(d); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} (d.vr&&d.vr.lignes||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(/hauteur 168 mm/.test(l[k]||"")) l[k]=l[k].replace("hauteur 168 mm","hauteur 205 mm"); }); });   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
@@ -3447,7 +3450,7 @@ function renderOuverture(){
     <label class="f">N° poseur <span class="fabhint">(écrit sur la menuiserie)</span><input data-k="num_poseur" inputmode="numeric" value="${esc(o.num_poseur||"")}" placeholder="1, 2, 3…" style="font-weight:800;font-size:20px;color:var(--red,#d3232f)"></label>
     ${F.numb("quantite","Quantité",o.quantite)}
     ${modeleDe(o)&&modeleDe(o).famille==="porte"&&!ensActif(o)?`<div style="align-self:end"><button class="btn small" data-ensfixe="1" title="Porte + châssis fixe à côté (devanture) : ouvre l'ensemble composé">🧩 Ajouter un fixe à côté</button></div>`:""}
-    <div style="grid-column:span 2">${F.sel("gamme","Produit et gamme",CAT.gammes,o.gamme)}</div>
+    <div style="grid-column:span 2">${F.sel("gamme","Produit et gamme",gammesChoix(o.gamme),o.gamme)}</div>
     ${F.sel("couleur_int",FRN(o.gamme).lib_int||"Couleur intérieure",groupesCouleur(o.gamme,"int"),o.couleur_int)}
     ${F.sel("couleur_ext",FRN(o.gamme).lib_ext||"Couleur extérieure",groupesCouleur(o.gamme,"ext"),o.couleur_ext)}
     ${couleurAPreciser(o.couleur_int)?F.text("couleur_int_ref","Couleur intérieure – quel RAL / quelle référence ?",o.couleur_int_ref||"",'placeholder="ex. RAL 7016" list="dlRalCoul"'):""}${couleurAPreciser(o.couleur_ext)?F.text("couleur_ext_ref","Couleur extérieure – quel RAL / quelle référence ?",o.couleur_ext_ref||"",'placeholder="ex. RAL 7016" list="dlRalCoul"'):""}
@@ -9367,7 +9370,7 @@ function pagesPT(d){
 /* ---------- Variante ---------- */
 function ouvrirVariante(){ const d=S.dossier, T=ongletsVariante(d);
   $("#varQuoi").innerHTML=T.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join("");
-  $("#varGamme").innerHTML=opts(CAT.gammes,"","Choisir…"); $("#varNom").value="";
+  $("#varGamme").innerHTML=opts(gammesChoix(),"","Choisir…"); $("#varNom").value="";
   const maj=()=>{ const q=$("#varQuoi").value, g=q==="gamme", m=q==="menus_b"||q==="menus_v2"; $("#varBlocGamme").style.display=g?"":"none"; $("#varBlocAutre").style.display=g||m?"none":""; $("#varBlocMenus").style.display=m?"":"none";
     $("#varBlocV2Nom").style.display=q==="menus_v2"?"":"none"; $("#varIntro").style.display=q==="menus_b"?"none":"";
     $("#varMenusHint").textContent = q==="menus_b" ? "Chaque menuiserie cochée reçoit une variante B (ou C…) juste en dessous, en option sur le même PDF. Les décochées n'ont pas de variante."
@@ -9383,7 +9386,7 @@ function varPreparerMenus(d){ const L=d.ouvertures.filter(o=>!estVariante(o));
   $$("#varOuvs input").forEach(i=>i.onchange=()=>i.closest("label").classList.toggle("on",i.checked));
   $("#varTout").onclick=()=>$$("#varOuvs input").forEach(i=>{ i.checked=true; i.closest("label").classList.add("on"); });
   $("#varRien").onclick=()=>$$("#varOuvs input").forEach(i=>{ i.checked=false; i.closest("label").classList.remove("on"); });
-  $("#varMGamme").innerHTML=opts(CAT.gammes,"","— garder —");
+  $("#varMGamme").innerHTML=opts(gammesChoix(),"","— garder —");
   const couleurs=()=>{ const g=$("#varMGamme").value||(L.find(o=>o.gamme)||{}).gamme||d.gamme_defaut||""; $("#varMCi").innerHTML=opts(groupesCouleur(g,"int"),"","— garder —"); $("#varMCe").innerHTML=opts(groupesCouleur(g,"ext"),"","— garder —"); };
   $("#varMGamme").onchange=couleurs; couleurs(); }
 function varChangements(){ return { g:$("#varMGamme").value, ci:$("#varMCi").value, ce:$("#varMCe").value, ids:new Set($$("#varOuvs input").filter(i=>i.checked).map(i=>i.dataset.varo)) }; }

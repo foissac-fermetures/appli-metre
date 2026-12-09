@@ -898,7 +898,7 @@ function lignesVRPDF(d,o){ const l=vrLie(d,o); if(!l) return []; if(!l.avec_menu
   const typ=String(l.avec_menuiserie).replace(/\s*\(([^)]*)\)\s*/," – $1").trim(), ch=l.coffre_hauteur&&!vrDejaDit(l.avec_menuiserie,l.coffre_hauteur)?l.coffre_hauteur:"";   // 05/12 : plus de doublon « coffre compris dans la hauteur, 205 mm »
   const fil=[l.fil_coffre&&("sortie de fil "+String(l.fil_coffre).toLowerCase()), l.fil_droite&&"sortie de fil à droite", l.fil_gauche&&"sortie de fil à gauche"].filter(Boolean).join(", ");
   return [["Volet roulant",[typ,ch].filter(Boolean).join(" – ")],["Vendu avec la menuiserie","Oui"],["Coffre",l.coffre_peint?`PEINT À LA COULEUR (option) – ${l.couleur_coffre||""}`:(l.couleur_coffre||"")],["Coulisses",l.couleur_coulisses||""],["Tablier",l.couleur_tablier||""],
-    ["Motorisation",[l.manoeuvre_menuis,fil].filter(Boolean).join(" – ")],["Option volet",l.option||""]]; }
+    ["Motorisation",[l.manoeuvre_menuis,fil].filter(Boolean).join(" – ")],["Option volet",optVR(l)||l.option||""]]; }
 /* hauteur du coffre : choix « coffre compris… » puis le texte du volet intégré (ex. Laloi « hauteur 205 mm »), sinon 195 */
 const hauteurCoffreVR = l => { const m=String((l&&l.coffre_hauteur)||"").match(/(\d{2,4})\s*mm/) || String((l&&l.avec_menuiserie)||"").match(/(\d{2,4})\s*mm/); return m?+m[1]:null; };
 function migrerPlusVR(d){ (d.vr&&d.vr.lignes||[]).forEach(l=>{ [["plus_coulisses","L"],["plus_coffre","H"]].forEach(([k,K])=>{ if(l[k]){ const [f,t,suf]=VR_PLUS[K]; if(!plusVR(l,K)){ const b=numFab(l[f])??num(l[t]); l[f]=(b!=null?b+" ":"")+suf; } } delete l[k]; }); }); }
@@ -914,7 +914,7 @@ const GAMMES_RETIREES = ["PVC - FENSTAR FLAT (droit)","PVC - FENSTAR NEW (arrond
 const gammesChoix = actuelle => CAT.gammes.filter(g=>!GAMMES_RETIREES.includes(g)||g===actuelle);
 function normaliser(d){ (d.ouvertures||[]).forEach(o=>{ if(!o.ens || !o.ens.actif) seuilPMRAuto(o); }); ((d.vr&&d.vr.lignes)||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(typeof l[k]==="string" && /compris dans la hauteur, hauteur 205 mm/.test(l[k]) && !/non compris/.test(l[k])) l[k]=l[k].replace(/coffre compris/i,m=>m[0]==="C"?"Coffre non compris":"coffre non compris"); }); });   /* 06/12/2026 (Nicolas) : volet intégré Laloi = coffre NON compris (fab 2190 + coffre 205 = 2395) */
   (d.ouvertures||[]).forEach(o=>{ if(o.gv==="Mortaise de ventilation sur menuiserie") o.gv="Mortaise + grille de ventilation sur menuiserie"; });   /* 05/12/2026 : une mortaise = toujours avec sa grille */
-  try{ majDurees(d); }catch(e){} try{ migrerPlusVR(d); }catch(e){} try{ (d.vr&&d.vr.lignes||[]).forEach(l=>recalcPlusVR(l,d.vr)); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} (d.vr&&d.vr.lignes||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(/hauteur 168 mm/.test(l[k]||"")) l[k]=l[k].replace("hauteur 168 mm","hauteur 205 mm"); }); });   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
+  try{ majDurees(d); }catch(e){} try{ migrerPlusVR(d); }catch(e){} try{ migrerOptsVR(d); }catch(e){} try{ (d.vr&&d.vr.lignes||[]).forEach(l=>recalcPlusVR(l,d.vr)); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} (d.vr&&d.vr.lignes||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(/hauteur 168 mm/.test(l[k]||"")) l[k]=l[k].replace("hauteur 168 mm","hauteur 205 mm"); }); });   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
   migrerPose(d); try{ migrerPoseParties(d); }catch(e){} (d.ouvertures||[]).forEach(o=>["fermeture","profil"].forEach(k=>{ if(typeof o[k]==="string" && /G63|G75/.test(o[k])) o[k]=o[k].replace("6 points","5 points"); }));   /* 26/11/2026 : GardenGate G63/G75 = serrure 5 points */
   (d.ouvertures||[]).forEach(o=>["poignee_modele","poignee","accessoires_poignee"].forEach(k=>{ if(typeof o[k]==="string" && /F9$/.test(o[k])) o[k]=o[k]+" (inox)"; })); if(d.vb) migrerVB(d.vb); d.ouvertures.forEach(nettoyerOuv); if(!d.vr) d.vr=nouveauVR(); d.ouvertures.forEach(migrerObs); d.ouvertures.forEach(o=>{ if(o.semi_fixe && modeleDe(o) && !aSemiFixe(o)) o.semi_fixe=""; }); d.ouvertures.forEach(o=>{ o.comp=Object.assign(COMP_VIDE(), o.comp||{}); }); if(d.clim && !d.clim.tableau) d.clim.tableau={img:"",txt:"",place:""}; d.ouvertures.forEach(o=>{ o.gc=Object.assign(GC_VIDE(), o.gc||{}); o.erp=Object.assign(ERP_VIDE(), o.erp||{}); }); d.ouvertures.forEach((o,i)=>{ if(o.num_poseur===undefined) o.num_poseur=String(i+1); if(!Array.isArray(o.photos)) o.photos=[]; }); d.ouvertures.forEach(o=>repriseCotes(o,d)); if(!d.equipe_pose && d.vr.equipe) d.equipe_pose={"Seul":"Tout seul"}[d.vr.equipe]||d.vr.equipe; d.ouvertures.forEach(o=>{ normFinitions(o); if(typeof reglesPose==='function') reglesPose(o); }); return d; }
 /* Volet roulant lié à une ouverture : repère, quantité et cotes tableau suivent la fiche ouverture */
@@ -1945,7 +1945,7 @@ function sofermiMot(t){ t=String(t||""); if(/z300/i.test(t)) return "Manoeuvre �
   if(/rs100|somfy|\bio\b/i.test(t)&&!/solaire/i.test(t)) return "Manoeuvre électrique : Moteur RADIO Somfy RS100"; if(/treuil/i.test(t)) return "Manoeuvre manuelle : Treuil";
   if(/tirage direct/i.test(t)) return "Manoeuvre manuelle : "+t.replace(/^Tirage/,"Tirage"); if(/solaire/i.test(t)) return ""; return t?`${t} (à trouver dans la liste Manoeuvre)`:"Manoeuvre électrique : Moteur RADIO Zigbee Z300"; }
 function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cof=String(l.coffre||v.coffre||""), mot=String(motVR(l,v)||""), f=fabVR(l,v), pose=vrPose(l,v);
-  const tunnel=/tunnel/i.test(cof), tradi=/alto|tradi/i.test(cof), sol=/solaire/i.test(mot), mous=/moustiquaire/i.test([l.option,v.options_sup].join(" "));
+  const tunnel=/tunnel/i.test(cof), tradi=/alto|tradi/i.test(cof), sol=/solaire/i.test(mot), mous=!!l.moust||/moustiquaire/i.test(optVR(l));
   const gam=tunnel?"Coffres tunnels (ou Volets montés en coffre tunnel)":tradi?"Volets traditionnels":"Volets rénovations";
   const pro=tunnel||tradi?"À choisir dans la liste de la gamme":`Volet roulant rénovation${sol?" solaire":""}${mous?" avec moustiquaire intégrée":""}`;
   const mm=(cof.match(/(\d{3})\s*mm/)||[])[1], ct=String(l.couleur_tablier||v.couleur_tablier||"Blanc"), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
@@ -1956,12 +1956,12 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
     ["tai","Taille du coffre",`Taille du coffre : ${mm||l.calc_cof||125} mm`+(!mm&&l.calc_cof&&l.calc_cof_prov?" (calculée, tableau provisoire)":""),2,!mm&&!l.calc_cof||(mm||String(l.calc_cof))==="125"?"def":""],
     ["enr","Sens d'enroulement",SOFERMI_ENR[pose]||"⚠ Type de pose du volet non choisi",2,pose==="linteau_ext"?"def":SOFERMI_ENR[pose]?"":"alerte"],
-    ["cou","Coulisses",(x=>v.arrets_bas?x.replace(/\)$/,") avec arrêts bas").replace("ailes) avec arrêts bas","ailes) et arrêts bas"):x)(SOFERMI_COUL[v.coulisses_type]||SOFERMI_COUL[VR_COULISSES[0]]),2,(!v.coulisses_type||v.coulisses_type===VR_COULISSES[0])&&!v.arrets_bas?"def":""],
+    ["cou","Coulisses",(x=>arretsBasVR(l,v)?x.replace(/\)$/,") avec arrêts bas").replace("ailes) avec arrêts bas","ailes) et arrêts bas"):x)(SOFERMI_COUL[v.coulisses_type]||SOFERMI_COUL[VR_COULISSES[0]]),2,(!v.coulisses_type||v.coulisses_type===VR_COULISSES[0])&&!arretsBasVR(l,v)?"def":""],
     ["ct","Couleur tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
     ["mot","Manoeuvre",sol?"Produit « solaire » : la manœuvre est comprise":m,2,/Z300/.test(m)&&!sol?"def":""],
-    ["em","Commande individuelle","Emetteur mural CalypsOne",2,"def"],
-    ["opt","Commande générale / options",T([v.cde_generale&&"Autres options : Commande générale (à choisir dans la liste)",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
+    ["em","Commande individuelle",sol||!vrMotorise(l,v)?"":`Commande individuelle : ${emetVR(l,v)}`,2,/CalypsOne/.test(emetVR(l,v))?"def":""],
+    ["opt","Options du volet",T([mous&&`${l.moust||"Moustiquaire"} (produit « avec moustiquaire intégrée »)`,...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]),l.opt_autre]),2],
     ["per","Perçage des coulisses (obligatoire)",l.percage_tableau?"Perçage des coulisses : Tableau":l.percage_face?"Perçage des coulisses : Face":"⚠ À choisir : Tableau / Face / Sans",2,"alerte"],
     ["cote","Côté de manœuvre (obligatoire)",l.fil_droite?"Côté de manoeuvre : à droite":l.fil_gauche?"Côté de manoeuvre : à gauche":"⚠ À choisir : à gauche / à droite",2,"alerte"],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
@@ -1970,6 +1970,50 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
 /* 08/12/2026 (Nicolas) : volets roulants posés à part (applique, rénovation…) = autre fournisseur que la menuiserie (souvent Sofermi, GK Fermetures, Futurol) ;
    le monobloc reste chez le fabricant de la menuiserie. v.fournisseur (en-tête de l'onglet Volets roulants) ; coffre Sofermi → Sofermi par défaut. */
 const VR_FOURN = ["Sofermi","GK Fermetures","Futurol","Autre"];
+/* 09/12/2026 (Nicolas) : options des volets plus complètes, PAR FOURNISSEUR – par volet : moustiquaire intégrée, émetteur, arrêts bas, options cochées ;
+   pour le chantier : commande générale, box TaHoma, chargeur solaire, émetteurs en plus, télécommande de garage, digicode, contacteur à clé.
+   Mots repris des relevés ProDevis (GK, Futurol) et de la feuille de mesure Sofermi 2026 (CalypsOne / CalypsALL / CalypsHOME, ROX, NEOSOL, Somfy Situo / Amy / TaHoma, Booster +). */
+const VR_EMETTEURS = {
+  "Sofermi":["Emetteur mural CalypsOne (Zigbee)","Amy 1 io (mural)","Situo 1 io (télécommande)","RoXOne (ROX)","NeosoL ONE (solaire NEOSOL)","Sans émetteur"],
+  "GK Fermetures":["Emetteur mural 1 canal Amy io sun protect","Emetteur mural 1 canal Smoove RS100 IO","Emetteur portatif 1 canal Situo 1 IO","Sans émetteur"],
+  "Futurol":["Point de commande Amy 1 io","Télécommande Situo 1 IO Pure","Sans émetteur"],
+  "":["Amy 1 io (mural)","Situo 1 io (télécommande)","Smoove (mural)","Telis 1 (télécommande)","Sans émetteur"] };
+const VR_CDE_GEN = {
+  "Sofermi":["Situo 1 IO Pure (centralisation)","Situo 5 IO","Amy 1 IO (centralisation)","CalypsALL (Zigbee)","CalypsONE (Zigbee)","NOE (ROX)","RoXOne (ROX)","NeosoL ONE (NEOSOL)"],
+  "GK Fermetures":["Situo 5 io","Situo 1 io","Smoove RS100 io"],
+  "Futurol":["Télécommande Situo 1 IO Pure","Télécommande Situo 5 IO Pure","Smoove Uno IO","Chronis IO","Point de commande Amy 1 io","Amy 4","Amy Sun Protect","Ysia Patio io"],
+  "":["Situo 5 io","Situo 1 io","Amy 4","Smoove"] };
+const VR_BOX = { "Sofermi":["TaHoma Switch","Box CalypsHOME (Zigbee)","Box CalypsHOME (ROX / NEOSOL)"], "GK Fermetures":["TaHoma Switch"], "Futurol":["Boîtier Tahoma"], "":["TaHoma Switch"] };
+const VR_CHARGEUR = { "Sofermi":"Chargeur Booster +", "GK Fermetures":"Chargeur de batterie (à voir avec GK)", "Futurol":"Chargeur batterie", "":"Chargeur de batterie solaire" };
+const VR_CONTACTEUR = ["En saillie – radio","Encastré – radio","En saillie – filaire","Encastré – filaire"];
+const VR_MOUST = ["Moustiquaire manuelle","Moustiquaire motorisée"];
+const VR_OPT_LIGNE = [["secours","Manœuvre de secours"],["serrure","Serrure lame finale"],["caches_alu","Caches alu laqués","Sofermi"],["joues_alu","Joues aluminium","GK Fermetures"],
+  ["treuil_dep","Treuil déporté","GK Fermetures"],["sous_face","Accès sous-face","Futurol"],["cable_long","Câble long","Futurol"],["tablier_seul","Tablier seul"],["kit_rempl","Kit de remplacement complet"],["moteur_rempl","Remplacement moteur"]];
+const frVR = v => { const f=fournVR(v); return VR_EMETTEURS[f]?f:""; };
+const arretsBasVR = (l,v) => l.arrets_bas===undefined ? !!(v&&v.arrets_bas) : !!l.arrets_bas;
+function vrMotorise(l,v){ const m=String(motVR(l,v)||""); return !!m && !/manuel|treuil|tirage|sangle|tringle|choisir/i.test(m); }
+function emetDefVR(l,v){ const f=frVR(v), m=String(motVR(l,v)||""); if(f==="Sofermi") return /neosol/i.test(m)?"NeosoL ONE (solaire NEOSOL)":/rox/i.test(m)?"RoXOne (ROX)":/zigbee|z300|zbl/i.test(m)||!/somfy|\bio\b|rs100|solaire/i.test(m)?"Emetteur mural CalypsOne (Zigbee)":"Amy 1 io (mural)"; return VR_EMETTEURS[f][0]; }
+const emetVR = (l,v) => vrMotorise(l,v) ? (l.emetteur||emetDefVR(l,v)) : "";
+function optVR(l){ return [l.moust, ...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]), l.opt_autre].filter(Boolean).join(" · "); }
+function texteAccVR(v){ const f=frVR(v), q=x=>num(x)||1;
+  return [v.cde_generale&&`Commande générale : ${q(v.cde_gen_qte)} × ${v.cde_gen_type||"à choisir"}`, v.box&&`${q(v.box_qte)} × ${v.box}`, v.chargeur&&VR_CHARGEUR[f],
+    num(v.emet_plus_qte)&&`${num(v.emet_plus_qte)} émetteur(s) en plus${v.emet_plus_type?" ("+v.emet_plus_type+")":""}`,
+    num(v.tlc_garage_qte)&&`${num(v.tlc_garage_qte)} télécommande(s) de porte de garage / portail${v.tlc_garage_modele?" ("+v.tlc_garage_modele+")":""}`,
+    num(v.digicode_qte)&&`${num(v.digicode_qte)} digicode(s)${v.digicode_pour?" – "+v.digicode_pour:""}`,
+    (v.contacteur_type||num(v.contacteur_qte))&&`${q(v.contacteur_qte)} contacteur(s) à clé${v.contacteur_type?" "+v.contacteur_type.toLowerCase():""}`].filter(Boolean); }
+/* anciennes données : « Option » (une seule) et « Options supplémentaires » de l'en-tête → nouvelles cases */
+function migrerOptsVR(d){ const v=d&&d.vr; if(!v) return;
+  if(v.options_sup){ const o=String(v.options_sup), f=frVR(v);
+    if(/garage/i.test(o)) v.tlc_garage_qte=v.tlc_garage_qte||"1";
+    else if(/5 canaux/i.test(o)){ v.cde_generale=true; v.cde_gen_type=v.cde_gen_type||(VR_CDE_GEN[f].find(x=>/5/.test(x))||""); v.cde_gen_qte=v.cde_gen_qte||"1"; }
+    else if(/1 canal/i.test(o)) v.emet_plus_qte=v.emet_plus_qte||"1";
+    v.options_sup=""; }
+  (v.lignes||[]).forEach(l=>{ if(!l.opts||typeof l.opts!=="object"||Array.isArray(l.opts)) l.opts={};
+    if(l.option && l.option!==l._optc){ const o=String(l.option);   // texte venu d'ailleurs (ancienne liste, devis signé…)
+      if(/moustiquaire/i.test(o)) l.moust=/motoris/i.test(o)?"Moustiquaire motorisée":"Moustiquaire manuelle";
+      else if(/secours/i.test(o)) l.opts.secours=true; else if(/^serrure/i.test(o)) l.opts.serrure=true; else if(/remplacement moteur/i.test(o)) l.opts.moteur_rempl=true;
+      else { if(/tablier seul/i.test(o)) l.opts.tablier_seul=true; else if(/^kit/i.test(o)) l.opts.kit_rempl=true; if(!/^(tablier seul|kit)/i.test(o)||/agrafes|tube|moteur/i.test(o)) l.opt_autre=[l.opt_autre,o].filter(Boolean).join(" · "); } }
+    l.option=l._optc=optVR(l); }); }
 const VR_LAMES = ["Alu standard","Alu thermique","Grande lame alu","PVC"];
 const VR_COULISSES = ["Standard","Grandes coulisses","Coulisses avec ailes"];
 const SOFERMI_LAME = {"Alu standard":"Type de lames : ALU DP39","Alu thermique":"Type de lames : ALU DP39 Thermique","Grande lame alu":"Type de lames : ALU DP55","PVC":"Type de lames : PVC P40"};
@@ -1985,11 +2029,11 @@ function gkMot(t){ t=String(t||""); if(/solaire/i.test(t)) return /rts/i.test(t)
   if(/radio|moteur|motoris/i.test(t)) return "Solution GK Fermetures radio"; if(/treuil|manivelle|manuel/i.test(t)) return "Manoeuvre manuelle par treuil";
   return t?`${t} (à trouver dans la liste)`:"⚠ Manœuvre à choisir"; }
 function pdLignesGK(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cof=String(l.coffre||v.coffre||""), f=fabVR(l,v), pose=vrPose(l,v), ct=vrCouleur(v,l), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
-  const mous=/moustiquaire/i.test([l.option,v.options_sup].join(" ")), lam={"Alu standard":"ALU de 39 × 9","Grande lame alu":"ALU de 56 × 14","Alu thermique":"Basse émissivité","PVC":"⚠ pas de lame PVC en rénovation chez GK"}[v.lame||VR_LAMES[0]];
+  const mous=!!l.moust||/moustiquaire/i.test(optVR(l)), lam={"Alu standard":"ALU de 39 × 9","Grande lame alu":"ALU de 56 × 14","Alu thermique":"Basse émissivité","PVC":"⚠ pas de lame PVC en rénovation chez GK"}[v.lame||VR_LAMES[0]];
   const mm=(cof.match(/(150|165|180|205)\s*mm/)||[])[1], typ=/quart/i.test(cof)?"Quart de rond":/carr/i.test(cof)?"Carré":"Pan Coupé", idem=x=>!x||x===ct, cote=vrCoteMan(l), m=gkMot(motVR(l,v));
   /* 09/12/2026 : relevé exact ProDevis (GK FERMETURES - VOLETS ROULANTS 2026-09 V2, produit fictif non enregistré) */
-  const opts=[l.option,v.options_sup].join(" "), manu=/treuil/.test(m), sol=/solaire/i.test(m), plus=f.plusL||f.plusH;
-  const emet=/situo|portati|t[ée]l[ée]commande/i.test(opts)?"Commandes : Emetteur portatif 1 canal Situo 1 IO":/smoove/i.test(opts)?"Commandes : Emetteur mural 1 canal Smoove RS100 IO":"Commandes : Emetteur mural 1 canal Amy io sun protect";
+  const opts=[optVR(l),l.ps_deporte?"déporté":""].join(" "), manu=/treuil/.test(m), sol=/solaire/i.test(m), plus=f.plusL||f.plusH;
+  const em=emetVR(l,v)||"Emetteur mural 1 canal Amy io sun protect", emet=/^Sans/.test(em)?"Commandes : Sans émetteur":"Commandes : "+em;
   const fc=String(l.fil_coffre||""), sortie=/arri/i.test(fc)?"Arrière":/haut|dessus/i.test(fc)?"Dessus":/c[ôo]t[ée]/i.test(fc)?"Côté":/face/i.test(fc)?"Sur la face":/dessous|coulisse/i.test(fc)?"Dans la coulisse":"";
   return [ ["bib","Bibliothèque",VR_BIB["GK Fermetures"],1], ["gam","Gamme",/linteau/.test(pose)?"Volets Roulants Traditionnels (sous linteau) – ou Rénovations si coffre visible":"Volets Roulants Rénovations",1],
     ["pro","Produit",`Volet Roulant Rénovation${mous?" Moustiquaire":""} - Lames ${lam}`,1,/⚠/.test(lam)?"alerte":""],
@@ -2003,7 +2047,7 @@ function pdLignesGK(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean
     ["enr","Type d'enroulement",pose==="linteau_int"||pose==="applique_int"?"Type d'enroulement : Intérieur":"Type d'enroulement : Extérieur",2,pose==="linteau_int"||pose==="applique_int"?"":"def"],
     ["tai","Taille de coffre",`Taille de coffre : ${mm||l.calc_cof||150} mm`,2,(mm||String(l.calc_cof||150))==="150"?"def":""],
     ["emt","Commandes (émetteur)",manu?"":emet,2,/Amy/.test(emet)?"def":""],
-    ["opt","Autres options : Commande Supplémentaire",T([v.cde_generale&&"Commande générale : pas de choix « commande générale » chez GK – émetteur en plus ici, ou à voir avec GK",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
+    ["opt","Options du volet",T([...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]),l.opt_autre]),2],
     ["ct","Couleur Tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["cc","Couleur Coffre / Coulisses / Lame Finale",idem(cc)&&idem(cl)?"Idem Couleur Tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
     ["all","Hauteur d'allège",l.allege?`Hauteur d'allège : ${l.allege} mm`:"",2],
@@ -2011,7 +2055,7 @@ function pdLignesGK(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean
     ["sca","Sortie câble (obligatoire si moteur radio / filaire)",manu||sol?"":sortie?`Sortie Câble : ${sortie}`:"⚠ À choisir : Arrière / Dessus / Côté / Dans la coulisse / Sur la face",2,"alerte"],
     ["str","Sortie Treuil",manu?"Sortie Treuil : Sous coffre (ou Face à 90°)":"",2,"def"],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
-    ["obs","Onglet Observations",T([v.arrets_bas&&"Arrêts bas de coulisses (pas de ligne chez GK)",l.obs]),2],
+    ["obs","Onglet Observations",T([arretsBasVR(l,v)&&"Arrêts bas de coulisses (pas de ligne chez GK)",l.obs]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 function futurolMot(t){ t=String(t||""); if(/filaire/i.test(t)) return "Manoeuvre électrique filaire Futur'auto"; if(/csi/i.test(t)) return "Manoeuvre électrique Somfy CSI (commande secours intégrée)";
   if(/rts/i.test(t)) return "Manoeuvre électrique multicom CSI RTS"; if(/delta|tymoov/i.test(t)) return "Manoeuvre électrique Delta Dore (Moteur Tymoov)";
@@ -2020,27 +2064,37 @@ function futurolMot(t){ t=String(t||""); if(/filaire/i.test(t)) return "Manoeuvr
   return t?`${t} (à trouver dans la liste)`:"⚠ Manœuvre à choisir"; }
 function pdLignesFuturol(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cof=String(l.coffre||v.coffre||""), f=fabVR(l,v), pose=vrPose(l,v), ct=vrCouleur(v,l), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
   /* 09/12/2026 : relevé exact ProDevis (FUTUROL - VOLETS ROULANT 2026-05 V6) – solaire = gamme SUN'ROL, moustiquaire = RENOROL MOUSTIQUAIRE */
-  const opts=[l.option,v.options_sup].join(" "), sol=/solaire/i.test(String(motVR(l,v)||"")), mous=/moustiquaire/i.test(opts), gam=sol?"SUN'ROL":mous?"RENOROL MOUSTIQUAIRE":"RENOROL";
+  const opts=[optVR(l),l.ps_deporte?"déporté":""].join(" "), sol=/solaire/i.test(String(motVR(l,v)||"")), mous=!!l.moust||/moustiquaire/i.test(opts), gam=sol?"SUN'ROL":mous?"RENOROL MOUSTIQUAIRE":"RENOROL";
   const lam0={"Alu standard":"lame ALU ROL'43ST","Alu thermique":"lame ALU ROL'43EE","Grande lame alu":"lame ALU ROL'51ST","PVC":"lame PVC 40"}[v.lame||VR_LAMES[0]];
   const lam=sol?`SUN'ROL${mous?" Moustiquaire":""} ${lam0}`+(/51ST/.test(lam0)?" (pas de ROL'51 en SUN'ROL : ROL'43ST ou EE)":""):mous?`RENOROL Moustiquaire ${lam0} (nom exact à choisir dans la gamme)`:`RENOROL ${lam0}`;
-  const pc=/situo|portati|t[ée]l[ée]commande/i.test(opts)?"Télécommande Situo 1 IO Pure":"Point de commande Amy 1 io";
+  const pc=emetVR(l,v)||"Point de commande Amy 1 io";
   const typ=/ellipse|pan rond/i.test(cof)?"Coffre Elipse":/quart/i.test(cof)?"Coffre Quart de rond":/droit|carr/i.test(cof)?"Coffre droit 90°":"Coffre Pan coupé 45°", idem=x=>!x||x===ct, cote=vrCoteMan(l), ext=!(pose==="linteau_int"||pose==="applique_int"), m=futurolMot(motVR(l,v));
   const coul=(v.coulisses_type==="Grandes coulisses"?"Coulisse 58×25":v.coulisses_type==="Coulisses avec ailes"?"Coulisse à aile 45×55":"Coulisse 45×25")+(l.percage_tableau?" - Perçage tableau":l.percage_face?" - Perçage de face":" - Sans perçage");
   return [ ["bib","Bibliothèque",VR_BIB["Futurol"],1], ["gam","Gamme",/linteau/.test(pose)?`${gam} (ou TRAD'ROL' CLASSIQUE si sous linteau sans coffre visible)`:gam,1], ["pro","Produit",lam,1,/choisir|pas de/.test(lam)?"alerte":""],
     ["vdim","Largeur × hauteur hors tout (fini)"+pdCotesVR(l,v).tab,pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["cof","Coffre",typ,2,typ==="Coffre Pan coupé 45°"?"def":""], ["vdt","Dimensions","Dimensions hors tout (fini)",2,"def"],
-    ["mot","Manoeuvre",sol?"Manoeuvre radio Somfy RS100 io solaire":m,2,sol||/RS 100 IO/.test(m)?"def":/⚠/.test(m)?"alerte":""], ["pc","Point de commande",sol&&!/Situo/.test(pc)?"Amy 1 io":pc,2,/Amy/.test(pc)?"def":""],
-    ["opt","Commandes générales / options",T([v.cde_generale&&"Autres options : Commandes générales → Télécommande Situo 5 IO Pure, Smoove Uno IO, Chronis IO, Amy 4, Ysia Patio io… (à choisir)",sol&&/d[ée]port/i.test(opts)&&"Autres options : Kit panneaux solaires déportés",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
+    ["mot","Manoeuvre",sol?"Manoeuvre radio Somfy RS100 io solaire":m,2,sol||/RS 100 IO/.test(m)?"def":/⚠/.test(m)?"alerte":""], ["pc","Point de commande",sol&&/Amy/.test(pc)?"Amy 1 io":pc,2,/Amy/.test(pc)?"def":""],
+    ["opt","Autres options",T([sol&&/d[ée]port/i.test(opts)&&"Autres options : Kit panneaux solaires déportés",...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]),l.opt_autre]),2],
     ["cote","Enroulement / côté de manœuvre (obligatoire)",cote?`Manoeuvre à ${cote} - Enroulement ${ext?"extérieur":"intérieur"}`:`⚠ À choisir : Manoeuvre à gauche / à droite - Enroulement ${ext?"extérieur":"intérieur"}`,2,"alerte"],
     ["sor","Sortie de fil (obligatoire)",l.fil_coffre?`Sortie de fil : ${l.fil_coffre} → choisir « Sortie n°… » dans la liste (n°1 à 9)`:"⚠ Sortie de fil à préciser (Sortie n°1 à 9)",2,"alerte"],
     ["ct","Couleur lame",`Couleur lame : ${/^Blanc$/i.test(ct)?"Blanc 99 FS":ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["tai","Taille du coffre",l.calc_cof&&VR_COFFRE_TAB.Futurol.nom[l.calc_cof]?`Taille du coffre : ${VR_COFFRE_TAB.Futurol.nom[l.calc_cof]}`:"Taille du coffre : calculée par ProDevis (Ht 137 (C1) par défaut)",2,!l.calc_cof||l.calc_cof===137?"def":""],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur lame":T([!idem(cc)&&"Couleur coffre : "+cc,!idem(cl)&&"Couleur coulisses : "+cl]),2,idem(cc)&&idem(cl)?"":""],
     ["cou","Coulisse",coul,2,coul===(sol?"Coulisse 45×25 - Perçage tableau":"Coulisse 45×25 - Sans perçage")?"def":""],
-    ["arb","Autres options : Arrêts bas de coulisses",v.arrets_bas?"Arrêts bas de coulisses":"",2],
+    ["arb","Autres options : Arrêts bas de coulisses",arretsBasVR(l,v)?"Arrêts bas de coulisses":"",2],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
     ["obs","Onglet Observations",T([l.obs,l.allege&&"Hauteur d'allège : "+l.allege+" mm"]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
+/* 09/12/2026 : commandes et accessoires du chantier (onglet Volets) → une carte « Accessoires » dans la saisie ProDevis */
+function pdLignesAccVR(d){ const v=d.vr; if(!v) return []; const f=frVR(v), q=x=>num(x)||1, sol=(v.lignes||[]).some(l=>vrSolaire(l,v));
+  const ou={"Sofermi":" – Sofermi : ligne « CENTRALISATION » (émetteur de centralisation)","Futurol":" – Futurol : gamme « Commandes générales multicom et Futur'com » (ou Autres options d'un volet)","GK Fermetures":" – GK : pas de commande générale, « Autres options : Commande Supplémentaire » sur un volet"}[f]||"";
+  return [ v.cde_generale&&["cg","Commande générale",`${q(v.cde_gen_qte)} × ${v.cde_gen_type||"⚠ modèle à choisir"}${ou}`,2,v.cde_gen_type?"":"alerte"],
+    v.box&&["box","Box domotique",`${q(v.box_qte)} × ${v.box}`,2],
+    v.chargeur&&sol&&["chg","Chargeur solaire",VR_CHARGEUR[f],2],
+    num(v.emet_plus_qte)&&["emp","Émetteurs en plus",`${num(v.emet_plus_qte)} × ${v.emet_plus_type||"⚠ modèle à choisir"}${f==="GK Fermetures"?" – « Autres options : Commande Supplémentaire »":""}`,2,v.emet_plus_type?"":"alerte"],
+    num(v.tlc_garage_qte)&&["tg","Télécommande porte de garage / portail",`${num(v.tlc_garage_qte)} × ${v.tlc_garage_modele||"modèle à préciser"} (avec la porte / le portail, ou ligne libre)`,2,v.tlc_garage_modele?"":"alerte"],
+    num(v.digicode_qte)&&["dg","Digicode",`${num(v.digicode_qte)} × digicode${v.digicode_pour?" – "+v.digicode_pour:""} (ligne libre)`,2],
+    (v.contacteur_type||num(v.contacteur_qte))&&["ck","Contacteur à clé",`${q(v.contacteur_qte)} × contacteur à clé ${v.contacteur_type?v.contacteur_type.toLowerCase():"⚠ type à choisir"}`,2,v.contacteur_type?"":"alerte"] ].filter(Boolean); }
 function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
   if(fr==="Sofermi") return pdLignesSofermi(d,l,i);
   if(fr==="GK Fermetures") return pdLignesGK(d,l,i);
@@ -2051,8 +2105,8 @@ function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
     ["vdim","Largeur × hauteur (fabrication"+pdCotesVR(l,v).tab+")",pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["vtp","Type de pose",tp?tp.nom:"",2], ["cof","Coffre",T([l.coffre||v.coffre,l.coffre_hauteur]),2],
     ["vcol","Couleurs",T([v.couleur_tablier&&"Tablier "+v.couleur_tablier,v.couleur_coffre&&"Coffre "+v.couleur_coffre,v.couleur_coulisses&&"Coulisses "+v.couleur_coulisses]),2],
-    ["lam","Type de lame",v.lame||VR_LAMES[0],2], ["cou","Coulisses",T([v.coulisses_type||VR_COULISSES[0],v.arrets_bas&&"arrêts bas"]),2],
-    ["mot","Manœuvre / motorisation",motVR(l,v),2], ["opt","Options",T([v.cde_generale&&"Commande générale / box",v.options_sup,l.option]),2],
+    ["lam","Type de lame",v.lame||VR_LAMES[0],2], ["cou","Coulisses",T([v.coulisses_type||VR_COULISSES[0],arretsBasVR(l,v)&&"arrêts bas"]),2],
+    ["mot","Manœuvre / motorisation",motVR(l,v),2], ["opt","Options",T([emetVR(l,v)&&"Émetteur : "+emetVR(l,v),optVR(l)]),2],
     ["per","Perçage des coulisses",l.percage_tableau?"Tableau":l.percage_face?"Face":"⚠ À choisir : Tableau / Face",2,"alerte"],
     ["cote","Côté de manœuvre / sortie de fil",T([l.fil_droite&&"À droite",l.fil_gauche&&"À gauche",l.fil_coffre&&"Sortie coffre : "+l.fil_coffre])||"⚠ À choisir",2,"alerte"],
     ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2], ["obs","Observations",l.obs,2],
@@ -2096,7 +2150,9 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     L.forEach(([k,,v])=>prev[k]=v); });
   { const VS=vrSeparees(d.vr).lignes, fr=fournVR(d.vr); if(VS.length){ h+=`<h3 class="pd-bib">📚 Volets roulants posés à part – ${esc(VR_BIB[fr]||fr||"fournisseur à choisir")} ${fr==="Sofermi"?`<small class="pd-ex">mots exacts ProDevis</small>`:""}</h3>`;
     VS.forEach((l,i)=>{ const o={id:"vr"+(d.vr.lignes.indexOf(l)), gamme:"VR"}, L=pdLignesVR(d,l,i);
-      h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">VR ${i+1} / ${VS.length}</span><b>${esc(l.repere||"Volet sans repère")}</b></div>${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`; }); } }
+      h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">VR ${i+1} / ${VS.length}</span><b>${esc(l.repere||"Volet sans repère")}</b></div>${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`; }); }
+    const LA=pdLignesAccVR(d); if(LA.length){ const o={id:"vracc", gamme:"VR"};
+      h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">Accessoires</span><b>Commandes et accessoires des volets (tout le chantier)</b></div>${LA.map(([k,lib,v,etape,fl],j)=>ligne(o,LA,k,lib,v,etape,j,fl)).join("")}</div>`; } }
   h+=`</div></div>`;
   /* fin de liste */
   const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon (GardenGate : pas de bibliothèque ProDevis, ligne libre)","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports (GardenGate : pas de bibliothèque ProDevis, ligne libre)","per"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
@@ -2266,6 +2322,7 @@ function imprimerSaisiePD(d){ const O=pdOrdre(d), P=posesChiffrees(d);
     <h1>Saisie ProDevis – ${esc(d.client.nom||"")} ${d.devis_nom?"· "+esc(d.devis_nom):""}</h1><p style="margin:0 0 6px;color:#555">${pdEssaiLaloi()?"Laloi, Porteo, Sofermi : lignes dans l'ordre de l'écran ProDevis.":"⚠ Essai « saisie exacte » désactivé : ordre simplifié (bouton 🧪 dans l'onglet pour le réactiver)."}</p>
     ${O.map((o,n)=>`<h2>${n+1}. ${esc(o.repere||"")} ${esc(numP(o))}${estVariante(o)?" (variante)":""}</h2><table>${pdLignesOuv(d,o).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
     ${vrSeparees(d.vr).lignes.map((l,i)=>`<h2>Volet roulant ${i+1}. ${esc(l.repere||"")} – ${esc(fournVR(d.vr)||"fournisseur à choisir")}</h2><table>${pdLignesVR(d,l,i).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
+    ${pdLignesAccVR(d).length?`<h2>Commandes et accessoires des volets (tout le chantier)</h2><table>${pdLignesAccVR(d).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`:""}
     <h2>Pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${esc(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
     ${P.aC.length?`<p>Pose à chiffrer à la main : ${esc(P.aC.join(" · "))}</p>`:""}</body></html>`;
   const f=document.createElement("iframe"); f.style.cssText="position:absolute;width:0;height:0;border:0"; document.body.appendChild(f);
@@ -2699,14 +2756,14 @@ const VR_COUL_MM = {
   "Futurol":      {"Standard":[45,"45×25"],"Grandes coulisses":[58,"58×25"],"Coulisses avec ailes":[45,"à aile 45×55"]} };
 /* [taille du coffre, hauteur maxi coffre compris] par type de lame (alu standard / thermique / grande lame / PVC) */
 const VR_COFFRE_TAB = {
-  "Sofermi": { provisoire:true, std:[[137,1500],[150,1900],[165,2300],[180,2850]] },
+  "Sofermi": { provisoire:true, std:[[137,1500],[150,1900],[165,2300],[180,2850]], mous:[[150,1900],[165,2300],[180,2850]] },
   "GK Fermetures": { std:[[150,1800],[165,2100],[180,2500],[205,2700]], therm:[[150,1550],[165,1900],[180,2450],[205,3000]], grande:[[150,900],[165,1100],[180,1400],[205,2300]] },
   "Futurol": { nom:{137:"Ht 137 (C1)",150:"Ht 150 (C2)",165:"Ht 165 (C3)",190:"Ht 190 (C4)"},
-    std:[[137,1400],[150,1800],[165,2200],[190,3000]], grande:[[165,1300],[190,2700]], pvc:[[137,1100],[150,1500],[165,1700],[190,2300]] } };
+    std:[[137,1400],[150,1800],[165,2200],[190,3000]], grande:[[165,1300],[190,2700]], pvc:[[137,1100],[150,1500],[165,1700],[190,2300]], mous:[[165,1100],[190,2400]] } };
 function vrCoulMM(v){ const t=VR_COUL_MM[fournVR(v)]; return t ? (t[v.coulisses_type]||t["Standard"]) : null; }
 function vrCoffreAuto(v, l, hTab){ const f=fournVR(v), T=VR_COFFRE_TAB[f]; if(!T||hTab==null) return null;
   const forc=(String(l.coffre||v.coffre||"").match(/(\d{3})\s*mm/)||[])[1];
-  const lame=v.lame||"Alu standard", L=(lame==="Grande lame alu"&&T.grande)||(lame==="PVC"&&T.pvc)||(lame==="Alu thermique"&&T.therm)||T.std;
+  const lame=v.lame||"Alu standard", L=(l.moust&&T.mous)||(lame==="Grande lame alu"&&T.grande)||(lame==="PVC"&&T.pvc)||(lame==="Alu thermique"&&T.therm)||T.std;
   if(forc) return {mm:+forc, auto:false, prov:false, trop:false};
   const ok=L.find(([c,mx])=>hTab+c<=mx); if(ok) return {mm:ok[0], auto:true, prov:!!T.provisoire, trop:false};
   const g=L[L.length-1]; return {mm:g[0], auto:true, prov:!!T.provisoire, trop:true, max:g[1]}; }
@@ -2763,6 +2820,14 @@ function controleVREntete(v){
   if(!v.motorisation && !v.lignes.every(l=>l.avec_menuiserie||l.motorisation)) E.push("Motorisation non choisie (en-tête, ou volet par volet)");
   if(!v.couleur_coffre && !v.couleur_coulisses && !v.couleur_tablier && v.lignes.some(l=>!VR_COUL.some(([k])=>l[k]))) W.push("Couleurs coffre / coulisses / tablier non renseignées");
   if(!v.manutention) W.push("Manutention (échelle, nacelle…) non renseignée");
+  /* 09/12/2026 : commandes et accessoires */
+  const f=frVR(v);
+  if(v.cde_generale && !v.cde_gen_type) E.push("Commande générale : modèle à choisir");
+  else if(v.cde_generale && !VR_CDE_GEN[f].includes(v.cde_gen_type)) W.push(`Commande générale « ${v.cde_gen_type} » : pas dans la liste ${f||""} – à rechoisir`);
+  if(num(v.emet_plus_qte) && !v.emet_plus_type) W.push("Émetteurs en plus : modèle à choisir");
+  if(num(v.contacteur_qte) && !v.contacteur_type) E.push("Contacteur à clé : type à choisir (saillie / encastré, radio / filaire)");
+  if(f==="Sofermi" && !v.chargeur && v.lignes.some(l=>!vrUsine(l)&&vrSolaire(l,v))) W.push("Volets solaires Sofermi : chargeur Booster + conseillé");
+  if(f==="GK Fermetures" && v.cde_generale) W.push("GK : pas de « commande générale » dans ProDevis – émetteur en « Commande Supplémentaire » ou voir avec GK");
   return {E,W};
 }
 function controleLigneVR(l, v){
@@ -2772,6 +2837,15 @@ function controleLigneVR(l, v){
     if(inc.marques.length>1 && ma && ma!==inc.marques[0]) W.push(`Motorisation « ${motVR(l,v)} » : marque différente des autres volets (${inc.marques[0]}) – à vérifier (demande du client ?)`);
     else if(inc.protos.length>1 && pr && pr!==inc.protos[0]) W.push(`Motorisation « ${motVR(l,v)} » : radio ${pr} alors que les autres sont en ${inc.protos[0]} (télécommandes pas compatibles) – à vérifier`); }catch(e){}
   if(tL==null||tH==null) E.push("Cote tableau manquante");
+  /* 09/12/2026 : options du volet, règles des fournisseurs */
+  if(!vrUsine(l)){ const f=fournVR(v), lame=v.lame||"Alu standard", sol=vrSolaire(l,v), em=emetVR(l,v);
+    if(l.emetteur && vrMotorise(l,v) && !VR_EMETTEURS[frVR(v)].includes(l.emetteur)) W.push(`Émetteur « ${l.emetteur} » : pas dans la liste ${f||""} – à rechoisir`);
+    if(f==="Sofermi" && /CalypsOne/.test(em) && /somfy|\bio\b|rs100/i.test(String(motVR(l,v)||""))) E.push("Émetteur CalypsOne (Zigbee) avec un moteur Somfy io : pas compatible – prendre Amy 1 io ou Situo 1 io");
+    if(f==="Sofermi" && sol && (lame==="Grande lame alu"||lame==="PVC")) E.push("Sofermi : volet solaire seulement en lame DP39");
+    if(l.moust){
+      if(f==="Sofermi"){ if(lame!=="Alu standard") E.push("Sofermi : moustiquaire intégrée (Quiétis) seulement en lame DP39"); if(/_int$/.test(vrPose(l,v))) E.push("Sofermi : moustiquaire intégrée seulement en enroulement extérieur"); }
+      if(f==="GK Fermetures"){ if(lame==="Grande lame alu") E.push("GK : pas de moustiquaire avec la lame 56 × 14"); if(v.coulisses_type==="Coulisses avec ailes") E.push("GK : moustiquaire impossible avec les coulisses à ailes"); }
+      if(f==="Futurol"){ if(lame==="Grande lame alu"||lame==="PVC") E.push("Futurol : moustiquaire seulement avec les lames ROL'43ST / ROL'43EE"); if(/motoris/i.test(l.moust)&&!sol) W.push("Futurol : moustiquaire motorisée = gamme SUN'ROL (solaire)"); } } }
   if(l.calc_l!=null && !v.coulisses_type) W.push("Type de coulisses non choisi en haut de l'onglet : largeur calculée avec les coulisses standard");
   if(l.calc_h!=null && l.calc_cof_trop) E.push(`Hauteur ${l.fab_h} trop grande pour les coffres ${fournVR(v)} – voir le fournisseur`);
   else if(l.calc_h!=null && l.calc_cof_prov) W.push(`Coffre ${l.calc_cof} choisi avec le tableau Sofermi PROVISOIRE – à vérifier`);
@@ -3521,6 +3595,33 @@ function renderDossier0(){
 /* ---------- Volets roulants ---------- */
 const VR_PS_COTES=["Gauche","Droite","Au-dessus","Sur un autre mur"];
 const VR_PS_EMPL=["À côté de la gouttière","Sur la poutre / le chevron bois","Sous l'avancée de toit / la génoise","Sur la façade (mur)","Sur le garde-corps / la rambarde","Sur la pergola / l'auvent","Sur le toit","Autre (voir précision)"];
+/* 09/12/2026 : options par volet (moustiquaire, émetteur, arrêts bas, options cochées) – listes du fournisseur choisi en haut */
+function blocOptsLigneVR(l,v,k){ const f=frVR(v), mot=vrMotorise(l,v), E=VR_EMETTEURS[f], hors=l.emetteur&&!E.includes(l.emetteur);
+  return `<div class="vr-opts" style="margin-top:12px;padding:10px 12px;border:1px dashed #c7cfdd;border-radius:10px">
+    <div class="hint" style="margin-bottom:6px"><b>Options du volet</b>${f?` – listes ${esc(f)}`:" – choisis le fournisseur en haut pour avoir ses listes"}</div>
+    <div class="row" style="gap:14px;align-items:flex-end;flex-wrap:wrap">
+      <div style="min-width:210px">${F.sel(`${k}.moust`,"Moustiquaire intégrée",VR_MOUST,l.moust)}</div>
+      ${mot?`<div style="min-width:280px">${F.sel(`${k}.emetteur`,`Émetteur (vide = ${emetDefVR(l,v)})`,hors?[...E,l.emetteur]:E,l.emetteur)}</div>`:`<div class="hint" style="align-self:center">Volet manuel : pas d'émetteur</div>`}
+      <div class="checks">${F.chk(`${k}.arrets_bas`,"Arrêts bas sur coulisses",arretsBasVR(l,v))}</div></div>
+    <div class="checks" style="margin-top:8px;flex-wrap:wrap">${VR_OPT_LIGNE.filter(x=>!x[2]||x[2]===fournVR(v)||(l.opts&&l.opts[x[0]])).map(([o,lab])=>F.chk(`${k}.opts.${o}`,lab,l.opts&&l.opts[o])).join("")}</div>
+    <label class="f" style="margin-top:6px">Autre option (texte libre)<input data-k="${k}.opt_autre" value="${esc(l.opt_autre||"")}" placeholder="ex. tablier seul agrafes comprises"></label></div>`; }
+/* 09/12/2026 : commandes et accessoires pour tout le chantier */
+function blocAccVR(v){ const f=frVR(v), sol=(v.lignes||[]).some(l=>vrSolaire(l,v));
+  return `<div class="card"><h2>Commandes et accessoires – tout le chantier</h2>
+  <p class="hint">Listes ${f?esc(f):"générales (choisis le fournisseur des volets en haut)"} · une quantité vide = 1.</p>
+  <div class="grid g4" style="align-items:end">
+    <div class="checks">${F.chk("vr.cde_generale","Commande générale",v.cde_generale)}</div>
+    ${v.cde_generale?`${F.sel("vr.cde_gen_type","Modèle de commande générale",VR_CDE_GEN[f],v.cde_gen_type)}${F.numb("vr.cde_gen_qte","Quantité",v.cde_gen_qte)}<div></div>`:`<div></div><div></div><div></div>`}
+    ${F.sel("vr.box","Box domotique",VR_BOX[f],v.box)}${v.box?F.numb("vr.box_qte","Quantité",v.box_qte):"<div></div>"}
+    ${sol?`<div class="checks">${F.chk("vr.chargeur",VR_CHARGEUR[f]+(f==="Sofermi"?" (conseillé en solaire)":""),v.chargeur)}</div>`:"<div></div>"}<div></div>
+    ${F.numb("vr.emet_plus_qte","Émetteurs en plus (nombre)",v.emet_plus_qte)}${num(v.emet_plus_qte)?F.sel("vr.emet_plus_type","Modèle des émetteurs en plus",VR_EMETTEURS[f],v.emet_plus_type):"<div></div>"}<div></div><div></div>
+  </div>
+  <div class="hint" style="margin:12px 0 4px"><b>Accès et garage</b></div>
+  <div class="grid g4" style="align-items:end">
+    ${F.numb("vr.tlc_garage_qte","Télécommande porte de garage / portail (nombre)",v.tlc_garage_qte)}${F.text("vr.tlc_garage_modele","Modèle / porte concernée",v.tlc_garage_modele)}
+    ${F.numb("vr.digicode_qte","Digicode (nombre)",v.digicode_qte)}${F.text("vr.digicode_pour","Digicode pour (garage, portail…)",v.digicode_pour)}
+    ${F.sel("vr.contacteur_type","Contacteur à clé",VR_CONTACTEUR,v.contacteur_type)}${F.numb("vr.contacteur_qte","Contacteurs à clé (nombre)",v.contacteur_qte)}
+  </div></div>`; }
 function renderVR(t){
   const d=S.dossier, v=d.vr, C=CAT.vr;
   v.lignes.forEach(l=>{ if(!Array.isArray(l.photos)) l.photos=[]; if(!Array.isArray(l.photos_corbeille)) l.photos_corbeille=[]; });
@@ -3531,13 +3632,13 @@ function renderVR(t){
   <div class="vrpose">${C.types_pose.map(p=>`<button data-vrpose="${p.id}" class="${v.type_pose===p.id?"on":""}"><img src="${SCHEMAS[p.img]||""}" alt=""><span>${esc(p.nom)}</span></button>`).join("")}</div>
   <div class="grid g4" style="margin-top:14px">
     ${F.sel("vr.fournisseur","Fournisseur (volets posés à part – le monobloc reste chez le fabricant de la menuiserie)",VR_FOURN,v.fournisseur||fournVR(v))}${F.sel("vr.coffre","Coffre",C.coffre,v.coffre)}${F.sel("vr.motorisation","Motorisation",C.motorisation,v.motorisation)}
-    ${F.sel("vr.options_sup","Options supplémentaires",C.options_sup,v.options_sup)}
     <div class="checks" style="align-items:flex-end">${F.chk("vr.assurance","Assurance",v.assurance)}</div>
     ${fournVR(v)&&vrSeparees(v).lignes.length?`${F.sel("vr.lame","Type de lame (volets à part)",VR_LAMES,v.lame||VR_LAMES[0])}${F.sel("vr.coulisses_type","Coulisses (volets à part)",VR_COULISSES,v.coulisses_type||VR_COULISSES[0])}
-    <div class="checks" style="align-items:flex-end">${F.chk("vr.arrets_bas","Arrêts bas sur coulisses",v.arrets_bas)}${F.chk("vr.cde_generale","Commande générale / box",v.cde_generale)}</div>`:""}
+    <div class="checks" style="align-items:flex-end">${F.chk("vr.arrets_bas","Arrêts bas sur TOUS les volets",v.arrets_bas)}</div>`:""}
     ${F.sel("vr.couleur_coffre","Couleur coffre",C.couleurs,v.couleur_coffre)}${F.sel("vr.couleur_coulisses","Couleur coulisses",C.couleurs,v.couleur_coulisses)}
     ${F.sel("vr.couleur_tablier","Couleur tablier",C.couleurs,v.couleur_tablier)}
   </div><div id="vrCtlH" style="margin-top:12px"></div></div>
+  ${blocAccVR(v)}
   <div class="row" style="margin-bottom:12px"><span class="hint">Une ligne par repère.</span><span class="spacer"></span><button class="btn primary" id="vrAdd">+ Ajouter un volet roulant</button></div>
   <datalist id="dlPiecesVR">${listePiecesDL()}</datalist>
   ${v.lignes.map((l,i)=>{ const k=`vr.lignes.${i}`, lie=!!l.ouv_id, ro=lie?' disabled title="Repris de la fiche ouverture"':""; return `<div class="card vrl" data-vrl="${l.id}">
@@ -3562,8 +3663,9 @@ function renderVR(t){
     </div>
     <div class="grid g4">
       ${F.sel(`${k}.fil_coffre`,"Sortie de fil – coffre",C.sortie_fil_coffre,l.fil_coffre)}${F.sel(`${k}.electricite`,"Électricité",C.electricite,l.electricite)}
-      ${F.sel(`${k}.depose`,"Dépose à faire",C.depose,l.depose)}${F.sel(`${k}.option`,"Option",C.option,l.option)}
+      ${F.sel(`${k}.depose`,"Dépose à faire",C.depose,l.depose)}
     </div>
+    ${blocOptsLigneVR(l,v,k)}
     ${vrSolaire(l,v)?`<div class="row vr-ps" style="margin-top:12px;gap:14px;align-items:flex-end;flex-wrap:wrap">
       <div class="checks">${F.chk(`${k}.ps_deporte`,"☀️ Panneau solaire déporté",l.ps_deporte)}</div>
       ${l.ps_deporte?`<div style="min-width:200px">${F.sel(`${k}.ps_cote`,"Côté du déport (vue intérieure)",VR_PS_COTES,l.ps_cote)}</div>
@@ -3587,6 +3689,10 @@ function renderVR(t){
   const reVR=()=>{ const y=scrollY; renderDossier(); scrollTo(0,y); };
   $$("[data-vrlpose]").forEach(b=>b.onclick=()=>{ const [i,id]=b.dataset.vrlpose.split(":"), l=v.lignes[+i]; l.type_pose = (id && id!==v.type_pose) ? id : ""; save(); reVR(); });
   $$('[data-k$=".ps_deporte"]').forEach(c=>c.addEventListener("change",()=>setTimeout(reVR,0)));
+  /* 09/12/2026 : options des volets – réaffichage quand un choix change ce qui est proposé ; « Arrêts bas sur TOUS » coche / décoche chaque volet */
+  $$('[data-k="vr.fournisseur"],[data-k="vr.cde_generale"],[data-k="vr.motorisation"],[data-k="vr.lame"],[data-k="vr.coulisses_type"],[data-k="vr.box"],[data-k="vr.emet_plus_qte"],[data-k$=".moust"],[data-k*=".opts."],[data-k$=".opt_autre"],[data-k$=".emetteur"],[data-k$=".motorisation"],[data-k$=".arrets_bas"]').forEach(c=>c.addEventListener("change",()=>setTimeout(()=>{
+    if(c.dataset.k==="vr.arrets_bas") v.lignes.forEach(l=>{ l.arrets_bas=!!v.arrets_bas; });
+    v.lignes.forEach(l=>{ l.option=l._optc=optVR(l); recalcPlusVR(l,v); }); save(); reVR(); },0)));
   $$("[data-vrph]").forEach(inp=>inp.onchange=async()=>{ const l=v.lignes[+inp.dataset.vrph], fs=[...inp.files]; if(!fs.length) return; toast("Ajout de la photo…");
     for(const f of fs){ try{ l.photos.push({id:uid(), img:await reduirePhoto(f), txt:""}); }catch(e){ toast("Photo illisible"); } } save(); reVR(); });
   $$("[data-vrphedit]").forEach(b=>b.onclick=()=>{ const [i,j]=b.dataset.vrphedit.split(":").map(Number); annoterPhoto(j, v.lignes[i], reVR); });
@@ -3877,7 +3983,7 @@ function renderVRInline(){
       <div><div class="hint">Sortie de fil (vue int.)</div><div class="checks">${F.chk(`${k}.fil_gauche`,"Gauche",l.fil_gauche)}${F.chk(`${k}.fil_droite`,"Droite",l.fil_droite)}</div></div>
       ${vrUsine(l)?"":`<div><div class="hint">Perçage coulisse</div><div class="checks">${F.chk(`${k}.percage_tableau`,"Tableau",l.percage_tableau)}${F.chk(`${k}.percage_face`,"De face",l.percage_face)}</div></div>`}
       ${F.sel(`${k}.fil_coffre`,"Sortie de fil – coffre",C.sortie_fil_coffre,l.fil_coffre)}${vrUsine(l)?"":F.sel(`${k}.electricite`,"Électricité",C.electricite,l.electricite)}
-      ${vrUsine(l)?"":F.sel(`${k}.depose`,"Dépose à faire",C.depose,l.depose)}${F.sel(`${k}.option`,"Option",C.option,l.option)}
+      ${vrUsine(l)?"":F.sel(`${k}.depose`,"Dépose à faire",C.depose,l.depose)}${F.sel(`${k}.moust`,"Moustiquaire intégrée",VR_MOUST,l.moust)}
     </div>${vrUsine(l)?`<div class="hint" style="margin-top:6px">Volet posé sur la menuiserie : perçage des coulisses et électricité faits par l'usine, pas de dépose.</div>`:""}`;
   box.innerHTML = html.replace(/data-k="/g,'data-dk="');
   $("#vrLieDel").onclick=async()=>{ if(!await demander("Retirer le volet roulant de cette ouverture ?","Retirer")) return; d.vr.lignes=d.vr.lignes.filter(x=>x!==l); save(); renderVRInline(); };
@@ -9826,12 +9932,12 @@ function construireImpression0(d){
     h+=`<div class="pg">${head(`Volet roulant – ${estDefinitif(d)?"Métré définitif":"Devis"} – ${d.client.nom||""}`)}
       <div class="pcols" style="grid-template-columns:3fr 1fr"><div>
       <table class="pt">${row([["Client",d.client.nom],["Adresse",d.adresse_chantier],["Pose",textePose(d,"vr")],["Type de pose",tp?.nom||""],["Manutention",v.manutention],["Assurance",v.assurance?"Oui":""]])}</table></div>
-      <div><table class="pt">${row([["Fournisseur",fournVR(v)],["Lame / coulisses",fournVR(v)&&vrSeparees(v).lignes.length?[v.lame||VR_LAMES[0],v.coulisses_type||VR_COULISSES[0],v.arrets_bas&&"arrêts bas",v.cde_generale&&"commande générale"].filter(Boolean).join(" · "):""],["Coffre",v.coffre],["Couleur coffre",v.couleur_coffre],["Couleur coulisses",v.couleur_coulisses],["Couleur tablier",v.couleur_tablier],["Motorisation",v.motorisation],["Options",v.options_sup]])}</table></div></div>
+      <div><table class="pt">${row([["Fournisseur",fournVR(v)],["Lame / coulisses",fournVR(v)&&vrSeparees(v).lignes.length?[v.lame||VR_LAMES[0],v.coulisses_type||VR_COULISSES[0]].filter(Boolean).join(" · "):""],["Coffre",v.coffre],["Couleur coffre",v.couleur_coffre],["Couleur coulisses",v.couleur_coulisses],["Couleur tablier",v.couleur_tablier],["Motorisation",v.motorisation],["Commandes et accessoires",texteAccVR(v).join(" · ")]])}</table></div></div>
       <div class="pcols" style="grid-template-columns:5fr 1fr;align-items:start"><div>
       <table class="pt vrt"><tr><th rowspan="2">Repère</th><th rowspan="2">Qté</th><th colspan="2">Tableau</th><th colspan="2">Fabrication</th><th colspan="2">Sortie de fil<br>vue int.</th><th colspan="2">Perçage<br>coulisse</th><th rowspan="2">Sortie de fil<br>coffre</th><th rowspan="2">Électricité</th><th rowspan="2">Dépose</th><th rowspan="2">Option</th></tr>
         <tr><th>L</th><th>H</th><th>L</th><th>H</th><th>G</th><th>D</th><th>Tab.</th><th>Face</th></tr>
         ${v.lignes.map(l=>`<tr><td><b>${l.num_poseur?"N°"+esc(l.num_poseur)+" ":""}${esc(l.repere)}</b>${l.avec_menuiserie?`<br><small>${esc(l.avec_menuiserie)} (avec menuiserie)${l.manoeuvre_menuis?"<br>"+esc(l.manoeuvre_menuis):""}${l.coffre_hauteur?"<br>"+esc(l.coffre_hauteur):""}</small>`:""}${VR_COUL.some(([c])=>l[c]&&l[c]!==v[c])?`<br><small>${esc(VR_COUL.filter(([c])=>l[c]).map(([c,lab])=>lab.replace("Couleur ","")+" "+l[c]).join(" · "))}</small>`:""}</td><td>${esc(l.quantite)}</td><td>${esc(l.tab_l)}</td><td>${esc(l.tab_h)}</td>${vrUsine(l)?`<td colspan="2"><small>usine</small></td>`:`<td><b>${esc(texteFabVR(l,v,"L"))}</b></td><td><b>${esc(texteFabVR(l,v,"H"))}</b></td>`}
-          <td>${ck(l.fil_gauche)}</td><td>${ck(l.fil_droite)}</td><td>${ck(l.percage_tableau)}</td><td>${ck(l.percage_face)}</td><td>${esc(l.fil_coffre)}</td><td>${esc(l.electricite)}</td><td>${esc(l.depose)}</td><td>${esc(l.option)}</td></tr>${
+          <td>${ck(l.fil_gauche)}</td><td>${ck(l.fil_droite)}</td><td>${ck(l.percage_tableau)}</td><td>${ck(l.percage_face)}</td><td>${esc(l.fil_coffre)}</td><td>${esc(l.electricite)}</td><td>${esc(l.depose)}</td><td>${esc([optVR(l),arretsBasVR(l,v)&&"arrêts bas",emetVR(l,v)&&"émetteur "+emetVR(l,v)].filter(Boolean).join(" · "))}</td></tr>${
           (()=>{ const det=[!l.avec_menuiserie&&l.motorisation&&l.motorisation!==v.motorisation?"MOTORISATION : "+l.motorisation.toUpperCase():"", l.type_pose&&l.type_pose!==v.type_pose?"POSE : "+(CAT.vr.types_pose.find(p=>p.id===l.type_pose)?.nom||l.type_pose).toUpperCase():"", l.ps_deporte&&vrSolaire(l,v)?`☀️ Panneau solaire DÉPORTÉ${l.ps_cote?" – "+l.ps_cote.toLowerCase()+" (vue int.)":""}${num(l.ps_dist)!=null?" – "+String(l.ps_dist).replace(".",",")+" m":" – distance ?"}${l.ps_empl?" – "+l.ps_empl.toLowerCase():""}${l.ps_prec?" ("+l.ps_prec+")":""}`:"", l.obs?"Observation : "+l.obs:"", (l.photos||[]).length?`📷 ${l.photos.length} photo(s)`:""].filter(Boolean);
             return det.length?`<tr><td colspan="14" style="text-align:left"><small>${esc(det.join(" · "))}</small></td></tr>`:""; })()}`).join("")}
       </table>

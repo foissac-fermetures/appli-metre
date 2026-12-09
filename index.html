@@ -2087,10 +2087,77 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     <p>À retrouver dans ProDevis : <b>${O.filter(o=>!estVariante(o)).length} menuiserie(s)</b>, <b>${nPieces} pièce(s)</b>${d.vr.lignes.length?`, <b>${d.vr.lignes.reduce((s,l)=>s+(num(l.qte||l.quantite)||1),0)} volet(s) roulant(s)</b>`:""}${O.some(estVariante)?`, plus ${O.filter(estVariante).length} variante(s)`:""}.</p>
     <div class="pd-et">Contrôler le devis ProDevis avant de l'envoyer au client</div>
     <p class="hint">Dans ProDevis, enregistrez le devis en PDF, puis choisissez-le ici : l'appli le compare au métré (menuiserie oubliée ou en trop, cotes à plus de ${CTLDV_ECART} mm, quantité, gamme, modèle, sens, couleurs, vitrage, volet roulant, soubassement). Rien n'est modifié.</p>
-    <label class="btn primary" style="display:inline-block">📄 Choisir le PDF du devis ProDevis<input type="file" id="pdPdf" accept="application/pdf,.pdf" hidden></label>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="pdDC" title="Lit le PDF du devis dans Mon Drive › ${DRIVE_RACINE} › ${DRIVE_PRODEVIS}, le compare au métré, et vous choisissez la bonne réponse pour chaque différence">🔎 Double contrôle ProDevis (Drive)</button>
+    <label class="btn" style="display:inline-block">📄 Choisir le PDF sur l'appareil<input type="file" id="pdPdf" accept="application/pdf,.pdf" hidden></label></div>
+    ${d.pd_dc?`<span class="hint"> Dernier double contrôle : ${esc(d.pd_dc.fichier)} le ${new Date(d.pd_dc.le).toLocaleString("fr-FR")} – ${d.pd_dc.n} réponse(s) notée(s), ${d.pd_dc.corr} correction(s) du métré</span><br>`:""}
     ${d.pd_ctl?`<span class="hint"> Dernier contrôle : ${esc(d.pd_ctl.fichier)} le ${new Date(d.pd_ctl.le).toLocaleString("fr-FR")} – ${d.pd_ctl.n?`${d.pd_ctl.n} différence(s)`:"aucune différence"}</span>`:""}
     <div id="pdCtlZone"></div></div>`;
   return h; }
+/* ---------- 09/12/2026 (Nicolas) : DOUBLE CONTRÔLE ProDevis ↔ métré.
+   Nicolas corrige dans ProDevis, enregistre le devis en PDF dans Mon Drive › Appli métré – Dossiers › « Devis ProDevis à contrôler ».
+   L'appli lit ce PDF, le compare au métré et, pour chaque différence, Nicolas coche la bonne réponse (ProDevis ou métré).
+   ProDevis choisi → le métré est corrigé (champs simples). Chaque réponse est notée dans le journal des corrections (quoi:"double_controle"),
+   envoyé sur le Drive, pour améliorer la feuille de métré (bilan de la semaine). ProDevis n'est jamais modifié. ---------- */
+const DRIVE_PRODEVIS = "Devis ProDevis à contrôler";
+const dcNorm = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+async function dcTrouverPDF(d){ const racine=await dossierConnu("racine",()=>dossierDrive(DRIVE_RACINE)), dos=await dossierDrive(DRIVE_PRODEVIS, racine);
+  const q=`'${dos}' in parents and trashed=false and mimeType='application/pdf'`;
+  const r=await gdrive("https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime desc&pageSize=100&fields=files(id,name,modifiedTime,webViewLink)&q="+encodeURIComponent(q));
+  const mots=dcNorm(d.client&&d.client.nom).split(" ").filter(w=>w.length>2), F=r.files||[];
+  const sc=f=>{ const n=" "+dcNorm(f.name)+" "; return mots.filter(w=>n.includes(" "+w+" ")||n.includes(w)).length; };
+  const bons=F.filter(f=>mots.length&&sc(f)>0).sort((a,b)=>sc(b)-sc(a)||String(b.modifiedTime).localeCompare(String(a.modifiedTime)));
+  return {bons, tous:F, dossier:dos}; }
+function dcValeursOuv(o,r){ const L=[], f=calcFab(o), add=(cle,lib,met,dev,appl,def)=>{ if(dev==null||dev==="") return; if(String(met??"")===String(dev)) return; L.push({cle,lib,met:met??"",dev,appl,def}); };
+  const dl=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)>CTLDV_ECART;
+  if(dl(f.L??num(coteTab(o,"L")),r.L)) add("L","Largeur (fabrication)",f.L??num(coteTab(o,"L")),r.L,(o,v)=>{ o.fab_force=o.fab_force||{L:"",H:""}; o.fab_force.L=String(v); },"");
+  if(dl(f.H??num(coteTab(o,"H")),r.H)) add("H","Hauteur (fabrication)",f.H??num(coteTab(o,"H")),r.H,(o,v)=>{ o.fab_force=o.fab_force||{L:"",H:""}; o.fab_force.H=String(v); },"");
+  if(r.qte && +o.quantite!==r.qte) add("quantite","Quantité",o.quantite,r.qte,(o,v)=>{ o.quantite=String(v); },"dev");
+  if(r.ci && o.couleur_int!==r.ci) add("couleur_int","Couleur intérieure",o.couleur_int,r.ci,(o,v)=>{ o.couleur_int=v; },"dev");
+  if(r.ce && o.couleur_ext!==r.ce) add("couleur_ext","Couleur extérieure",o.couleur_ext,r.ce,(o,v)=>{ o.couleur_ext=v; },"dev");
+  if(r.vitrage && o.vitrage!==r.vitrage) add("vitrage","Vitrage",o.vitrage,r.vitrage,(o,v)=>{ o.vitrage=v; },"dev");
+  if(r.gamme && r.modele && o.modele && o.modele!==r.modele && o.gamme===r.gamme && !ensActif(o)) add("modele","Modèle",(modeleDe(o)||{}).nom||o.modele,r.modele_nom||r.modele,(o,v)=>{ o.modele=r.modele; },"dev");
+  return L; }
+async function doubleControleProDevis(d){ const z=$("#pdCtlZone"); if(!z) return;
+  if(!driveDispo()){ z.innerHTML=`<p style="color:var(--err)">Google Drive n'est pas disponible (réseau ?). Vous pouvez choisir le PDF sur l'appareil.</p>`; return; }
+  z.innerHTML=`<p class="hint">Recherche du devis dans Mon Drive › ${esc(DRIVE_RACINE)} › ${esc(DRIVE_PRODEVIS)}…</p>`;
+  try{ await demanderJeton(); const T=await dcTrouverPDF(d);
+    const choisir=(L,msg)=>{ z.innerHTML=`<p>${msg}</p>${L.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${L.slice(0,12).map((f,i)=>`<button class="btn small" data-dcf="${i}">📄 ${esc(f.name)}</button>`).join("")}</div>`:""}
+      <p class="hint">Dans ProDevis : enregistrez le devis en PDF dans <b>Mon Drive › ${esc(DRIVE_RACINE)} › ${esc(DRIVE_PRODEVIS)}</b> (le nom du client dans le nom du fichier), puis relancez.</p>`;
+      $$("[data-dcf]",z).forEach(b=>b.onclick=()=>dcLire(d,L[+b.dataset.dcf])); };
+    if(T.bons.length===1 || (T.bons.length>1 && dcNorm(T.bons[0].name)!==dcNorm(T.bons[1].name) && T.bons[0].modifiedTime>T.bons[1].modifiedTime)) return dcLire(d,T.bons[0]);
+    if(T.bons.length) return choisir(T.bons,`Plusieurs devis au nom de « ${esc(d.client.nom||"")} » : lequel ?`);
+    choisir(T.tous,`Aucun PDF au nom de « ${esc(d.client.nom||"?")} » dans le dossier.${T.tous.length?" Choisissez-le dans la liste :":""}`); }
+  catch(e){ z.innerHTML=`<p style="color:var(--err)">Double contrôle impossible : ${esc(e.message)}</p>`; } }
+async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(fic.name)} »…</p>`;
+  try{ const dv=await lireDevisDrive(fic.id);
+    const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))})); c.devis_signe=dv; c.ctl_devis={}; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
+    ["vb","vr","zip","sb","gar","per"].forEach(k=>c[k]&&(c[k].lignes||[]).forEach(l=>delete l.devis)); if(c.pt) (c.pt.elements||[]).forEach(e=>delete e.devis);
+    const X=ecartsDevis(c)||[]; const P=[];   // P : différences avec une réponse à cocher
+    c.ouvertures.forEach(co=>{ const o=d.ouvertures.find(x=>x.id===co.id); if(!o||!co.devis) return; dcValeursOuv(co,co.devis).forEach(v=>P.push({...v,o,ou:pdOu(o)})); });
+    const faits=new Set(P.map(p=>`o${p.o.id}`+({L:"L",H:"H",quantite:"q",couleur_int:"ci",couleur_ext:"ce",vitrage:"vi",modele:"m"}[p.cle])));
+    X.filter(x=>!faits.has(x.cle)).forEach(x=>P.push({cle:x.cle,lib:x.qui,ou:x.qui,txt:x.txt.replace(/devis/g,"ProDevis"),info:1}));
+    S.dcPlan={d,P,fichier:fic.name,num:dv.num};
+    z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} ») comparé au métré.</p>
+      ${!P.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence : le métré et ProDevis disent la même chose.</p>`:`
+      <p><b>${P.length} différence(s)</b> – cochez la bonne réponse. « ProDevis » corrige le métré ; « Métré » = c'est ProDevis qui est faux (à corriger vous-même dans ProDevis).</p>
+      <table class="pt" style="width:100%"><tr><th>Menuiserie</th><th>Quoi</th><th>ProDevis</th><th>Métré</th></tr>
+      ${P.map((p,i)=>p.info?`<tr><td><b>${esc(p.ou)}</b></td><td colspan="1">${esc(p.txt)}</td><td><label><input type="radio" name="dc${i}" value="dev"> ProDevis juste</label></td><td><label><input type="radio" name="dc${i}" value="met"> Métré juste</label></td></tr>`
+        :`<tr><td><b>${esc(p.ou)}</b></td><td>${esc(p.lib)}</td><td><label><input type="radio" name="dc${i}" value="dev" ${p.def==="dev"?"checked":""}> ${esc(p.dev)}</label></td><td><label><input type="radio" name="dc${i}" value="met"> ${esc(p.met||"—")}</label></td></tr>`).join("")}</table>
+      <p class="hint">Cotes : pas de réponse cochée d'office (ProDevis peut être en cotes tableau). Les lignes « à vérifier » ne changent rien au métré : votre réponse est seulement notée.</p>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="dcOk">✔ Valider mes réponses</button><span class="hint">↶ annule après coup</span></div>`}</div>`;
+    d.pd_dc={fichier:fic.name, le:new Date().toISOString(), n:0, corr:0, num:dv.num||""}; save();
+    if($("#dcOk")) $("#dcOk").onclick=()=>dcValider(); }
+  catch(e){ z.innerHTML=`<p style="color:var(--err)">Lecture impossible : ${esc(e.message)}</p>`; } }
+function dcValider(){ const R=S.dcPlan; if(!R) return; const {d,P}=R; let n=0, corr=0;
+  P.forEach((p,i)=>{ const v=(document.querySelector(`input[name="dc${i}"]:checked`)||{}).value; if(!v) return; n++;
+    if(v==="dev" && p.appl){ p.appl(p.o,p.dev); corr++; }
+    journaliser(d,{quoi:"double_controle",ou:p.ou,champ:p.lib,cle:"dc."+(p.cle||i),avant:p.info?p.txt:String(p.met||"—"),apres:p.info?(v==="dev"?"ProDevis juste":"Métré juste"):String(v==="dev"?p.dev:(p.met||"—")),
+      texte:`double contrôle ProDevis (devis n° ${R.num||"?"}) – bonne réponse : ${v==="dev"?"ProDevis":"métré"}`}); });
+  if(!n){ toast("Cochez au moins une réponse"); return; }
+  const aPD=P.filter((p,i)=>(document.querySelector(`input[name="dc${i}"]:checked`)||{}).value==="met").length;
+  d.pd_dc={...(d.pd_dc||{}), n, corr}; save(); if(G_JETON) envoyerJournal(d).catch(()=>{});
+  S.dcPlan=null; const y=scrollY; renderDossier(); scrollTo(0,y);
+  toast(`${n} réponse(s) notée(s) · ${corr} correction(s) du métré${aPD?` · ${aPD} point(s) à corriger dans ProDevis`:""}`); }
 /* idée 3 : compare le PDF du devis ProDevis (avant envoi au client) avec le métré, sur une COPIE du métré (le devis signé et les liens ne bougent pas) */
 async function controlerPDFProDevis(d,f){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(f.name)} »…</p>`;
   try{ const Lg=await lignesPDF(await f.arrayBuffer()); if(Lg.map(l=>l.t).join("").length<300) throw new Error("ce PDF n'a pas de texte lisible (scanné ?)");
@@ -2150,6 +2217,7 @@ function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=to
   $("#pdCompact").onclick=()=>{ localStorage.setItem("pd_compact",localStorage.getItem("pd_compact")==="oui"?"non":"oui"); bis(); };
   $("#pdCpPose").onclick=()=>{ const P=posesChiffrees(d); pdCopier(P.L.map(x=>`${x.lib}\t${x.q}\t${x.pu}\t${tvaTxt(x.tva)}`).join("\n")); };
   $("#pdPdf").onchange=e=>{ const f=e.target.files[0]; if(f) controlerPDFProDevis(d,f); e.target.value=""; };
+  if($("#pdDC")) $("#pdDC").onclick=()=>doubleControleProDevis(d);
   $("#pdRaz").onclick=()=>{ if(!confirm("Tout décocher ?")) return; d.pd_ok={}; save(); renderDossier(); };
   $("#pdPrint").onclick=()=>imprimerSaisiePD(d); $("#pdLog").onchange=e=>{ d.tva_logement=e.target.value; save(); const y=scrollY; renderDossier(); scrollTo(0,y); }; maj(); }
 function imprimerSaisiePD(d){ const O=pdOrdre(d), P=posesChiffrees(d);

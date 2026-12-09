@@ -2130,20 +2130,20 @@ function dcValeursOuv(o,r){ const L=[], f=calcFab(o), add=(cle,lib,met,dev,appl,
 async function doubleControleProDevis(d){ const z=$("#pdCtlZone"); if(!z) return;
   if(!driveDispo()){ z.innerHTML=`<p style="color:var(--err)">Google Drive n'est pas disponible (réseau ?). Vous pouvez choisir le PDF sur l'appareil.</p>`; return; }
   z.innerHTML=`<p class="hint">Recherche du devis dans ${esc(DRIVE_PRODEVIS_CHEMIN)}…</p>`;
-  try{ await demanderJeton(); const T=await dcTrouverPDF(d);
+  S.dcChoisir=null; try{ await demanderJeton(); const T=await dcTrouverPDF(d);
     const choisir=(L,msg)=>{ z.innerHTML=`<p>${msg}</p>${L.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${L.slice(0,12).map((f,i)=>`<button class="btn small" data-dcf="${i}">📄 ${esc(f.name)}</button>`).join("")}</div>`:""}
       <p class="hint">Dans ProDevis : enregistrez le devis en PDF dans <b>${esc(DRIVE_PRODEVIS_CHEMIN)}</b> (le nom du client dans le nom du fichier), puis relancez.</p>`;
       $$("[data-dcf]",z).forEach(b=>b.onclick=()=>dcLire(d,L[+b.dataset.dcf])); };
-    if(T.bons.length===1 || (T.bons.length>1 && dcNorm(T.bons[0].name)!==dcNorm(T.bons[1].name) && T.bons[0].modifiedTime>T.bons[1].modifiedTime)) return dcLire(d,T.bons[0]);
-    if(T.bons.length) return choisir(T.bons,`Plusieurs devis au nom de « ${esc(d.client.nom||"")} » : lequel ?`);
+    /* 09/12/2026 (Nicolas) : plusieurs PDF du client → on prend d'office le PLUS RÉCENT (re-contrôle après corrections) ; « Choisir un autre PDF » reste possible */
+    S.dcChoisir=()=>choisir([...(T.bons.length?T.bons:T.tous)].sort((x,y)=>String(y.modifiedTime).localeCompare(String(x.modifiedTime))),`Devis ProDevis du dossier (le plus récent en premier) : lequel ?`);
+    if(T.bons.length) return dcLire(d,[...T.bons].sort((x,y)=>String(y.modifiedTime).localeCompare(String(x.modifiedTime)))[0]);
     /* 09/12/2026 : les devis rangés tout seuls par le PC s'appellent « Devis ProDevis <date>.pdf » → on cherche le nom du client DANS le PDF (10 plus récents) */
     const mots=dcNorm(d.client&&d.client.nom).split(" ").filter(w=>w.length>2);
     if(mots.length){ z.innerHTML=`<p class="hint">Recherche du devis de « ${esc(d.client.nom)} » dans les PDF du dossier…</p>`;
       const trouves=[];
       for(const f of T.tous.slice(0,10)){ try{ const r=await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+G_JETON}}); if(!r.ok) continue;
           const t=" "+dcNorm((await lignesPDF(await r.arrayBuffer())).map(l=>l.t).join(" "))+" "; if(mots.every(w=>t.includes(" "+w+" "))) trouves.push(f); }catch(_){} }
-      if(trouves.length===1) return dcLire(d,trouves[0]);
-      if(trouves.length>1) return choisir(trouves,`${trouves.length} devis ProDevis pour « ${esc(d.client.nom)} » (le plus récent en premier) : lequel ?`); }
+      if(trouves.length){ S.dcChoisir=()=>choisir(trouves,`${trouves.length} devis ProDevis pour « ${esc(d.client.nom)} » (le plus récent en premier) : lequel ?`); return dcLire(d,trouves[0]); } }
     choisir(T.tous,`Aucun PDF au nom de « ${esc(d.client.nom||"?")} » dans le dossier.${T.tous.length?" Choisissez-le dans la liste :":""}`); }
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Double contrôle impossible : ${esc(e.message)}</p>`; } }
 async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(fic.name)} »…</p>`;
@@ -2155,7 +2155,7 @@ async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hi
     const faits=new Set(P.map(p=>`o${p.o.id}`+({L:"L",H:"H",quantite:"q",couleur_int:"ci",couleur_ext:"ce",vitrage:"vi",modele:"m"}[p.cle])));
     X.filter(x=>!faits.has(x.cle)).forEach(x=>P.push({cle:x.cle,lib:x.qui,ou:x.qui,txt:x.txt.replace(/devis/g,"ProDevis"),info:1}));
     S.dcPlan={d,P,fichier:fic.name,num:dv.num};
-    z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} ») comparé au métré.</p>
+    z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} »${fic.modifiedTime?`, du ${new Date(fic.modifiedTime).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:""}) comparé au métré.${S.dcChoisir?` <button class="btn small" id="dcAutre">Choisir un autre PDF</button>`:""}</p>
       ${!P.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence : le métré et ProDevis disent la même chose.</p>`:`
       <p><b>${P.length} différence(s)</b> – cochez la bonne réponse. « ProDevis » corrige le métré ; « Métré » = c'est ProDevis qui est faux (à corriger vous-même dans ProDevis).</p>
       <table class="pt" style="width:100%"><tr><th>Menuiserie</th><th>Quoi</th><th>ProDevis</th><th>Métré</th></tr>
@@ -2164,7 +2164,7 @@ async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hi
       <p class="hint">Cotes : pas de réponse cochée d'office (ProDevis peut être en cotes tableau). Les lignes « à vérifier » ne changent rien au métré : votre réponse est seulement notée.</p>
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="dcOk">✔ Valider mes réponses</button><span class="hint">↶ annule après coup</span></div>`}</div>`;
     d.pd_dc={fichier:fic.name, le:new Date().toISOString(), n:0, corr:0, num:dv.num||""}; save();
-    if($("#dcOk")) $("#dcOk").onclick=()=>dcValider(); }
+    if($("#dcOk")) $("#dcOk").onclick=()=>dcValider(); if($("#dcAutre")) $("#dcAutre").onclick=()=>S.dcChoisir&&S.dcChoisir(); }
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Lecture impossible : ${esc(e.message)}</p>`; } }
 function dcValider(){ const R=S.dcPlan; if(!R) return; const {d,P}=R; let n=0, corr=0;
   P.forEach((p,i)=>{ const v=(document.querySelector(`input[name="dc${i}"]:checked`)||{}).value; if(!v) return; n++;

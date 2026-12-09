@@ -160,6 +160,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .pd-card{padding:10px 14px}.pd-et{font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 2px}
 .pd-l{display:flex;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid #eceff4;cursor:pointer}.pd-l input{width:22px;height:22px;flex:none}
 .pd-lib{width:180px;flex:none;color:#6b7280;font-size:13px}.pd-v{flex:1;font-weight:600}.pd-l.fait .pd-v,.pd-tab tr.fait td{color:#9aa3af;text-decoration:line-through}
+.pd-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center}.pd-mbox{background:#fff;padding:16px;border-radius:12px;width:min(560px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.3)}.pd-mbox input,.pd-mbox textarea{width:100%;box-sizing:border-box;font-size:15px;padding:8px}.pd-ed{margin-left:4px}
 .pd-alerte{border-left:4px solid #d3232f;background:#fff4f4}.pd-alerte .pd-v{color:#a1141d;font-weight:600}
 .pd-chg{background:#fff4c2;color:#7a5b00;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;text-decoration:none!important;display:inline-block}.pd-tva{color:#d3232f}
 .pd-def{cursor:default;opacity:.75}.pd-def .pd-v{font-weight:400;color:#6b7280}.pd-okd{width:22px;flex:none;text-align:center;color:#1e7e34;font-weight:700}.pd-db{background:#e6f4ea;color:#1e7e34;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;display:inline-block}
@@ -1986,10 +1987,11 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
   const sigs=O.map(o=>pdSig(d,o)), prem={}; O.forEach((o,n)=>{ if(prem[sigs[n]]==null) prem[sigs[n]]=n; });
   const memb=n=>O.map((o,m)=>m).filter(m=>sigs[m]===sigs[n]);
   const ligne=(o,L,k,lib,v,etape,j,fl)=>{ const id=o.id+":"+k, chg=prev[k]!=null&&prev[k]!==v&&etape===2, f=k==="dim"?pdCotes(o):null, et=etape===0?"":j&&etape!==L[j-1][3]?`<div class="pd-et">Détails du produit</div>`:j===0?`<div class="pd-et">Choisir</div>`:"";
-    if(!f&&(fl==="def"||(fl!=="alerte"&&pdDejaBon(o,k,v,L)))) return `${et}<div class="pd-l pd-def"><span class="pd-okd">✓</span><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)} <span class="pd-db">déjà dans ProDevis</span></span></div>`;
+    const ed=pdSurPC()&&!["bib","tva","tc","pos","vnote"].includes(k)?`<button class="btn small pd-cp pd-ed" data-pdedit="${esc(o.id+"|"+k)}" title="Corriger le métré (noté dans le journal des corrections)">✏️</button>`:"";
+    if(!f&&(fl==="def"||(fl!=="alerte"&&pdDejaBon(o,k,v,L)))) return `${et}<div class="pd-l pd-def"><span class="pd-okd">✓</span><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)} <span class="pd-db">déjà dans ProDevis</span></span>${ed}</div>`;
     const cp=f?`<button class="btn small pd-cp" data-pdcp="${f.L}">Copier L</button><button class="btn small pd-cp" data-pdcp="${f.H}">Copier H</button><button class="btn small pd-cp" data-pdcp="${f.L}\t${f.H}" title="Largeur, tabulation, hauteur : à coller dans la case largeur de ProDevis">L ⇥ H</button>`
       :!["tva","sens","tc"].includes(k)?`<button class="btn small pd-cp" data-pdcp="${esc(v)}" title="Copier ce texte">⧉</button>`:"";
-    return `${et}<label class="pd-l ${ok[id]?"fait":""} ${fl==="alerte"?"pd-alerte":""}"><input type="checkbox" data-pdok="${esc(id)}" ${ok[id]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)}${chg?` <span class="pd-chg">change</span>`:""}</span>${cp}</label>`; };
+    return `${et}<label class="pd-l ${ok[id]?"fait":""} ${fl==="alerte"?"pd-alerte":""}"><input type="checkbox" data-pdok="${esc(id)}" ${ok[id]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${esc(v)}${chg?` <span class="pd-chg">change</span>`:""}</span>${cp}${ed}</label>`; };
   O.forEach((o,n)=>{ const bib=PD_BIBLI[o.gamme]||o.gamme||"Gamme non choisie"; if(bib!==bibPrec){ h+=`<h3 class="pd-bib">📚 ${esc(bib)}${PD_EXACT.has(o.gamme)?` <small class="pd-ex">mots exacts ProDevis</small>`:""}</h3>`; prev={}; bibPrec=bib; }
     const L=pdLignesOuv(d,o), M=memb(n), p=prem[sigs[n]], tete=`<div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">${n+1} / ${O.length}</span><b>${esc(o.repere||"Sans repère")}</b> <span class="hint">${esc(numP(o))}${estVariante(o)?" · variante":""}</span></div>`;
     if(p!==n){ const o0=O[p];
@@ -2039,9 +2041,45 @@ async function controlerPDFProDevis(d,f){ const z=$("#pdCtlZone"); z.innerHTML=`
       :`<p style="color:var(--err);font-weight:700">⚠ ${X.length} différence(s) à regarder avant d'envoyer le devis :</p>${Object.entries(grp).map(([q,L])=>`<p style="margin:6px 0 2px"><b>${esc(q)}</b></p><ul style="margin:0 0 0 18px;padding:0">${L.map(x=>`<li>${esc(x.txt.replace(/devis/g,"ProDevis"))}</li>`).join("")}</ul>`).join("")}`}
       <p class="hint">Cotes : ProDevis peut être en cotes tableau et le métré en fabrication – un petit écart est normal.</p></div>`; }
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Lecture impossible : ${esc(e.message)}</p>`; } }
+/* ---------- 08/12/2026 (Nicolas) : corriger le métré depuis la saisie ProDevis (PC seulement) – ✏️ au bout de chaque ligne.
+   Champs simples : petite fenêtre (valeur, Enlever) ; le reste : ouvre la fiche (ou l'onglet Volets), et au retour sur l'onglet Saisie ProDevis
+   les différences sont notées. Chaque correction → journal des corrections (quoi:"saisie_prodevis"), envoyé sur le Drive si Google est connecté. ---------- */
+const PD_EDIT = {rep:["repere","Repère"],qte:["quantite","Quantité","n"],ci:["couleur_int","Couleur intérieure","couleurs_menuiserie"],ce:["couleur_ext","Couleur extérieure","couleurs_menuiserie"],
+  vit:["vitrage","Vitrage","vitrage*"],itc:["intercalaire","Intercalaire"],dor:["dormant_aile","Dormant","dormant_aile"],app:["appui_bas","Appui","appui_bas"],poi:["poignee","Poignée","poignee"],
+  ob:["ob_type","Oscillo-battant"],gv:["gv","Ventilation","gv*"],all:["allege","Hauteur d'allège","n"],obs:["obs_libre","Observations","t"],sf:["semi_fixe","Fermeture semi-fixe"]};
+const pdSurPC = () => !(/iPad|iPhone|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Mac/i.test(navigator.platform)));
+function pdListe(spec){ const out=new Set(), add=x=>{ if(Array.isArray(x)) x.forEach(add); else if(x&&typeof x==="object"){ if(x.items) add(x.items); } else if(x) out.add(String(x)); };
+  if(!spec) return []; if(spec.endsWith("*")){ const p=spec.slice(0,-1); Object.keys(CAT).filter(k=>k.startsWith(p)).forEach(k=>add(CAT[k])); } else add(CAT[spec]); return [...out]; }
+const pdSnapOuv = o => instantaneDossier({ouvertures:[o],vr:{lignes:[]}}).ouv[o.id]||{};
+const pdSnapVR = l => instantaneDossier({ouvertures:[],vr:{lignes:[l]}}).vr[l.id]||{};
+const pdOu = o => `${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"ouverture"}`;
+function pdNoterDiff(d,avant,apres,ou,pref,o){ let n=0;
+  for(const p of new Set([...Object.keys(avant||{}),...Object.keys(apres||{})])){ const x=(avant||{})[p]??"", y=(apres||{})[p]??""; if(String(x)===String(y) || /(^|\.)_/.test(p) || (o&&valJ(o,p,x)===valJ(o,p,y))) continue;
+    journaliser(d,{quoi:"saisie_prodevis",ou,champ:o?libChamp(o,p):p.replace(/_/g," "),cle:pref+p,avant:o?valJ(o,p,x):String(x===""?"—":x),apres:o?valJ(o,p,y):String(y===""?"—":y),texte:"corrigé pendant la saisie ProDevis"}); n++; }
+  if(n && G_JETON) envoyerJournal(d).catch(()=>{}); return n; }
+function pdRetourFiche(d){ const r=S.pdEdit; if(!r) return; S.pdEdit=null; let n=0;
+  if(r.vr){ const l=(d.vr.lignes||[]).find(x=>x.id===r.id); if(l) n=pdNoterDiff(d,r.snap,pdSnapVR(l),`Volet ${l.repere||""}`.trim(),"vr.",null); }
+  else { const o=d.ouvertures.find(x=>x.id===r.id); if(o) n=pdNoterDiff(d,r.snap,pdSnapOuv(o),pdOu(o),"",o); }
+  if(n){ save(); setTimeout(()=>toast(`${n} correction${n>1?"s":""} notée${n>1?"s":""} dans le journal`),300); } }
+function pdVersFiche(d,o){ S.ouv=o; renderOuverture(); S.pdEdit={id:o.id,snap:pdSnapOuv(o)}; scrollTo(0,0); toast("Corrige dans la fiche, puis reviens sur l'onglet « Saisie ProDevis » : la correction sera notée"); }
+function pdEditer(d,id,k){
+  if(/^vr\d+$/.test(id)){ const l=d.vr.lignes[+id.slice(2)]; if(!l) return; S.tab="vr"; renderDossier(); S.pdEdit={vr:true,id:l.id,snap:pdSnapVR(l)}; scrollTo(0,0); toast("Corrige le volet ici, puis reviens sur l'onglet « Saisie ProDevis » : la correction sera notée"); return; }
+  const o=d.ouvertures.find(x=>x.id===id); if(!o) return; const m=PD_EDIT[k]; if(!m) return pdVersFiche(d,o);
+  const [ch,lib,spec]=m, val=o[ch]??"", L=spec&&spec!=="n"&&spec!=="t"?pdListe(spec):[];
+  const w=document.createElement("div"); w.className="pd-modal"; w.innerHTML=`<div class="pd-mbox"><h3 style="margin-top:0">✏️ ${esc(lib)} – ${esc(pdOu(o))}</h3>
+    ${spec==="t"?`<textarea id="pdEv" rows="4">${esc(val)}</textarea>`:`<input id="pdEv" ${spec==="n"?'type="number"':''} list="pdEl" value="${esc(val)}" autocomplete="off"><datalist id="pdEl">${L.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`}
+    <p class="hint">Le métré est corrigé directement, et la correction est notée dans le journal (« corrigé pendant la saisie ProDevis »).${L.length?" Tape quelques lettres pour voir la liste.":""}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="pdEfiche">Ouvrir la fiche</button><button class="btn small" id="pdEvide">Enlever</button><span class="spacer"></span><button class="btn small" id="pdEann">Annuler</button><button class="btn small primary" id="pdEok">Enregistrer</button></div></div>`;
+  document.body.appendChild(w); const inp=$("#pdEv",w); inp.focus(); if(inp.select) inp.select();
+  const fin=v=>{ w.remove(); if(v===undefined) return; const avant=pdSnapOuv(o); if(v==="") delete o[ch]; else o[ch]=spec==="n"?num(v):v;
+    const n=pdNoterDiff(d,avant,pdSnapOuv(o),pdOu(o),"",o); save(); const y=scrollY; renderDossier(); scrollTo(0,y); toast(n?"Métré corrigé et noté dans le journal":"Rien n'a changé"); };
+  $("#pdEok",w).onclick=()=>fin(inp.value.trim()); $("#pdEvide",w).onclick=()=>fin(""); $("#pdEann",w).onclick=()=>fin(undefined);
+  $("#pdEfiche",w).onclick=()=>{ w.remove(); pdVersFiche(d,o); }; w.onclick=e=>{ if(e.target===w) fin(undefined); };
+  inp.onkeydown=e=>{ if(e.key==="Enter"&&spec!=="t"){ e.preventDefault(); $("#pdEok",w).click(); } if(e.key==="Escape") fin(undefined); }; }
 function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=tous.filter(x=>x.checked).length, a=$("#pdAvance"); if(a) a.textContent=`${f} / ${tous.length} lignes tapées`; };
   $$("[data-pdok]",t).forEach(c=>c.onchange=()=>{ d.pd_ok=d.pd_ok||{}; if(c.checked) d.pd_ok[c.dataset.pdok]=true; else delete d.pd_ok[c.dataset.pdok]; c.closest(".pd-l,tr")?.classList.toggle("fait",c.checked); save(); maj(); });
   $$("[data-pdcp]",t).forEach(b=>b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); pdCopier(b.dataset.pdcp); });
+  $$("[data-pdedit]",t).forEach(b=>b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); const i=b.dataset.pdedit.lastIndexOf("|"); pdEditer(d,b.dataset.pdedit.slice(0,i),b.dataset.pdedit.slice(i+1)); });
   const bis=()=>{ const y=scrollY; renderDossier(); scrollTo(0,y); };
   $("#pdCache").onclick=()=>{ localStorage.setItem("pd_cache",localStorage.getItem("pd_cache")==="non"?"oui":"non"); bis(); };
   const bL=$("#pdLaloi"); if(bL) bL.onclick=()=>{ localStorage.setItem("pd_essai_laloi",pdEssaiLaloi()?"non":"oui"); bis(); };
@@ -3214,7 +3252,7 @@ function renderDossier0(){
   if(S.tab==="vt") renderVT(t);
   if(S.tab==="pt") renderPT(t);
   }
-  if(S.tab==="pd"){ t.innerHTML=htmlSaisiePD(d); initSaisiePD(d,t); }
+  if(S.tab==="pd"){ pdRetourFiche(d); t.innerHTML=htmlSaisiePD(d); initSaisiePD(d,t); }
   if(S.tab==="fc") renderFC(t);
   if(S.tab==="controle"){
     const L=[]; CTL_BRUT=true;

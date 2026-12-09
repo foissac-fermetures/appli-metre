@@ -893,7 +893,14 @@ function lignesVRPDF(d,o){ const l=vrLie(d,o); if(!l) return []; if(!l.avec_menu
 /* hauteur du coffre : choix « coffre compris… » puis le texte du volet intégré (ex. Laloi « hauteur 205 mm »), sinon 195 */
 const hauteurCoffreVR = l => { const m=String((l&&l.coffre_hauteur)||"").match(/(\d{2,4})\s*mm/) || String((l&&l.avec_menuiserie)||"").match(/(\d{2,4})\s*mm/); return m?+m[1]:null; };
 function migrerPlusVR(d){ (d.vr&&d.vr.lignes||[]).forEach(l=>{ [["plus_coulisses","L"],["plus_coffre","H"]].forEach(([k,K])=>{ if(l[k]){ const [f,t,suf]=VR_PLUS[K]; if(!plusVR(l,K)){ const b=numFab(l[f])??num(l[t]); l[f]=(b!=null?b+" ":"")+suf; } } delete l[k]; }); }); }
-function normaliser(d){ ((d.vr&&d.vr.lignes)||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(typeof l[k]==="string" && /compris dans la hauteur, hauteur 205 mm/.test(l[k]) && !/non compris/.test(l[k])) l[k]=l[k].replace(/coffre compris/i,m=>m[0]==="C"?"Coffre non compris":"coffre non compris"); }); });   /* 06/12/2026 (Nicolas) : volet intégré Laloi = coffre NON compris (fab 2190 + coffre 205 = 2395) */
+/* 09/12/2026 (Nicolas) : portes-fenêtres et portes → le seuil PMR du fournisseur déjà écrit dans la feuille (case vide seulement) */
+const SEUILS_EN_PLUS = { "ALU - LALOI":["Seuil PMR à rupture thermique"] };
+const listeSeuilsFrn = g => FRN(g).seuils || SEUILS_EN_PLUS[g] || null;
+function seuilPMRFrn(g){ const L=listeSeuilsFrn(g)||[]; return L.find(x=>/pmr/i.test(x)&&!/élargi|elargi|long|coulissant/i.test(x)) || L.find(x=>/pmr/i.test(x)) || ""; }
+function seuilPMRAuto(o){ try{ const fam=(modeleDe(o)||{}).famille; if(o.seuil_auto && !o.seuil_type){ o.seuil_pmr_non=true; o.seuil_auto=""; }   // vidé à la main : on ne le remet plus
+  if(!["pf","porte"].includes(fam) || o.seuil_type || o.seuil_std || o.seuil_encastre || o.seuil_pmr_non) return false;
+  const v=seuilPMRFrn(o.gamme); if(!v) return false; o.seuil_type=v; o.seuil_auto=v; return true; }catch(e){ return false; } }
+function normaliser(d){ (d.ouvertures||[]).forEach(o=>{ if(!o.ens || !o.ens.actif) seuilPMRAuto(o); }); ((d.vr&&d.vr.lignes)||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(typeof l[k]==="string" && /compris dans la hauteur, hauteur 205 mm/.test(l[k]) && !/non compris/.test(l[k])) l[k]=l[k].replace(/coffre compris/i,m=>m[0]==="C"?"Coffre non compris":"coffre non compris"); }); });   /* 06/12/2026 (Nicolas) : volet intégré Laloi = coffre NON compris (fab 2190 + coffre 205 = 2395) */
   (d.ouvertures||[]).forEach(o=>{ if(o.gv==="Mortaise de ventilation sur menuiserie") o.gv="Mortaise + grille de ventilation sur menuiserie"; });   /* 05/12/2026 : une mortaise = toujours avec sa grille */
   try{ majDurees(d); }catch(e){} try{ migrerPlusVR(d); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} (d.vr&&d.vr.lignes||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(/hauteur 168 mm/.test(l[k]||"")) l[k]=l[k].replace("hauteur 168 mm","hauteur 205 mm"); }); });   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
   migrerPose(d); try{ migrerPoseParties(d); }catch(e){} (d.ouvertures||[]).forEach(o=>["fermeture","profil"].forEach(k=>{ if(typeof o[k]==="string" && /G63|G75/.test(o[k])) o[k]=o[k].replace("6 points","5 points"); }));   /* 26/11/2026 : GardenGate G63/G75 = serrure 5 points */
@@ -2837,6 +2844,7 @@ function refreshLive(k){
     const r=$("#ensRes"); if(r) r.innerHTML=dessinEnsemble(S.ouv); const ds=$("#dessin"); if(ds) ds.innerHTML=dessinMenuiserie(S.ouv); try{ majControle(); }catch(_){} save(); return; }
   if(S.view==="ouverture"){
     if(k==="depose_totale" && S.ouv.depose_totale) S.ouv.pas_depose=false; if(k==="pas_depose" && S.ouv.pas_depose) S.ouv.depose_totale=false;   // 01/12 : l'une ou l'autre
+    if(k==="gamme" && S.ouv.seuil_auto && S.ouv.seuil_type===S.ouv.seuil_auto){ S.ouv.seuil_type=""; S.ouv.seuil_auto=""; }   // 09/12 : seuil PMR du nouveau fournisseur
     if(k==="gamme"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(String(k).startsWith("erp.")){ if(["erp.actif","erp.ap","erp.ap_type","erp.groom"].includes(k)) syncAccessoiresERP(S.ouv); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="gc.etage") etageRepere(S.ouv);
@@ -3417,7 +3425,7 @@ document.addEventListener("click", e=>{ const d=S.dossier; if(!d || !d.vr || !e.
 /* ---------- Fiche ouverture ---------- */
 function renderOuverture(){
   if(S._ouvId!==S.ouv.id){ S.modOuvert=false; S._ouvId=S.ouv.id; }
-  S.view="ouverture"; const o=S.ouv, d=S.dossier, P=CAT.poses[o.pose]; normFinitions(o); if(reglesPose(o)|appliquerRegles(o)) save(); const dImp=dormantImpose(o);
+  S.view="ouverture"; const o=S.ouv, d=S.dossier, P=CAT.poses[o.pose]; normFinitions(o); if(reglesPose(o)|appliquerRegles(o)|seuilPMRAuto(o)) save(); const dImp=dormantImpose(o);
   setBar(`${d.client.nom||"Client"} · ${o.repere||"Nouvelle ouverture"}`, true);
   const cotesBox=(k,titre,schema)=>`<div class="cote-box"><h3>${titre}</h3>
     ${schema&&SCHEMAS[schema]?`<div class="schema" id="sch${k}">${schemaHTML(o,k)}</div>`:""}
@@ -3497,7 +3505,7 @@ function renderOuverture(){
 
   <div class="card${estFixe(o)?" q-fixe":""}"><h2><span class="num">7</span>Quincaillerie, seuil et appui <small style="font-weight:400;text-transform:none">– poignées, serrures, seuil ou appui bas</small></h2><div class="grid g4">
     ${FRN(o.gamme).poignees?F.sel("poignee_modele",`Poignée ${esc(FRN(o.gamme).fournisseur||"")}`,listePoignees(o,FRN(o.gamme).poignees),o.poignee_modele):F.sel("poignee","Poignée (position / type)",listePoignees(o,CAT.poignee),o.poignee)}${FRN(o.gamme).fermeture?F.sel("fermeture","Fermeture / serrure",FRN(o.gamme).fermeture,o.fermeture):""}
-    ${FRN(o.gamme).seuils?F.sel("seuil_type","Seuil (fournisseur)",FRN(o.gamme).seuils,o.seuil_type):""}${(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux)&&porteEntree(o)?F.sel("modele_porte","Modèle / panneau de porte",(L=>typeof L[0]==="string"?[PORTE_ATTENTE,...L]:[{groupe:"Pas encore choisi",items:[PORTE_ATTENTE]},...L])(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux),o.modele_porte):""}${FRN(o.gamme).sens_porte&&(modeleDe(o)?.famille==="porte")?F.sel("sens_porte","Sens d'ouverture (vue extérieure)",FRN(o.gamme).sens_porte,o.sens_porte):""}
+    ${listeSeuilsFrn(o.gamme)?F.sel("seuil_type",o.seuil_auto&&o.seuil_type===o.seuil_auto?"Seuil (fournisseur) – PMR mis d'office":"Seuil (fournisseur)",listeSeuilsFrn(o.gamme),o.seuil_type):""}${(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux)&&porteEntree(o)?F.sel("modele_porte","Modèle / panneau de porte",(L=>typeof L[0]==="string"?[PORTE_ATTENTE,...L]:[{groupe:"Pas encore choisi",items:[PORTE_ATTENTE]},...L])(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux),o.modele_porte):""}${FRN(o.gamme).sens_porte&&(modeleDe(o)?.famille==="porte")?F.sel("sens_porte","Sens d'ouverture (vue extérieure)",FRN(o.gamme).sens_porte,o.sens_porte):""}
   </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre",`Seuil encastré ${SEUIL_ENC/10} cm (hauteur de fabrication + ${SEUIL_ENC} mm)`,o.seuil_encastre):""}</div>${resaCSPossible(o)?`<p class="hint" style="margin:6px 0 0">📐 Plan de réservation : voir le bloc « Plan de réservation » plus haut.</p>`:""}
   ${seuilSansAppui(o)&&!o.appui_bas?`<div class="hint" style="margin-top:8px">Seuil choisi : pas d'appui bas ni d'allège à remplir.</div>`:`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2">${F.sel("appui_bas","Profil : appui bas"+(peutDormantPeri(o)?" (ou dormant en périphérique)":""),(()=>{ const la=listeAppuis(o.gamme); return o.appui_bas&&!dansListe(la,o.appui_bas)?[...la,{groupe:"Ancienne valeur",items:[o.appui_bas]}]:la; })(),o.appui_bas)}</div></div>`}
   <div class="grid g4" style="margin-top:12px">${F.sel("comp.type","Compensateur sous la menuiserie",COMP_TYPES,o.comp.type)}
@@ -10529,7 +10537,7 @@ function ouvertureDepuisDevis(d, dv, li, i){
   o.fermeture = essai(()=>trouverDans(fr.fermeture, opt(/^Fermeture par|^Crémone/i).replace(/^Fermeture par\s*/i,""), true));
   o.poignee_modele = essai(()=>trouverDans(fr.poignees, opt(/^(Poignée(?! décentrée)|Béquille)/i), true));
   o.semi_fixe = essai(()=>trouverDans(listeSemiFixe(g), valeurOpt(li,/^Fermeture semi-fixe/i), true));
-  o.seuil_type= essai(()=>trouverDans(fr.seuils, opt(/^Seuil/i), true));
+  o.seuil_type= essai(()=>trouverDans(listeSeuilsFrn(g), opt(/^Seuil/i), true));
   o.gv        = essai(()=>trouverDans(listeGV(g), opt(/grille|mortaise/i), true));
   o.appui_bas = essai(()=>trouverDans(listeAppuis(g), opt(/pièce d.appui/i), true));
   o.dormant_aile = essai(()=>trouverDans(listeDormants(o), opt(/^Dormant(?! périph)/i), true));

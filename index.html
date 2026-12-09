@@ -1774,10 +1774,16 @@ const PD_COTES_K = new Set(["dim","qte","all"]);
 const pdSig = (d,o) => JSON.stringify([PD_BIBLI[o.gamme]||o.gamme||"", estVariante(o), pdLignesOuv(d,o).filter(x=>!PD_COTES_K.has(x[0])).map(x=>[x[0],x[2]])]);
 const pdCopier = v => (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast(`Copié : ${v.length>60?v.slice(0,60)+"…":v.replace(/\t/g," ⇥ ")}`),()=>toast(`À taper : ${v}`));
 function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.renovation) return c.reno; return c.pose[o.pose]||libellePose(o); }
-function pdCotes(o){ const c=PD_CFG[o.gamme], f=calcFab(o);
-  if(c&&c.cote==="tab"&&!creationOuv(o)){ const L=num(coteTab(o,"L")), H=num(coteTab(o,"H")); return {L,H,lib:"Largeur × hauteur (tableau)"}; }
-  if((f.L==null||f.H==null) && tabSeul(o)) return {L:f.L??num(coteTab(o,"L")),H:f.H??num(coteTab(o,"H")),lib:"Largeur × hauteur (TABLEAU – pas de cote de fabrication)"};
-  return {L:f.L,H:f.H,lib:c&&c.cote==="tab"?"Largeur × hauteur (fabrication – création d'ouverture)":"Largeur × hauteur (fabrication)"}; }
+/* 09/12/2026 (Nicolas) : dans la saisie ProDevis, TOUJOURS la cote de fabrication (tous fournisseurs) ;
+   la cote tableau seulement quand la fabrication n'est pas indiquée (le libellé le dit en majuscules). */
+function pdCotes(o){ const f=calcFab(o), tL=num(coteTab(o,"L")), tH=num(coteTab(o,"H"));
+  if(f.L!=null&&f.H!=null) return {L:f.L,H:f.H,lib:"Largeur × hauteur (fabrication)"};
+  if(f.L==null&&f.H==null) return {L:tL,H:tH,lib:tL!=null||tH!=null?"Largeur × hauteur (TABLEAU – pas de cote de fabrication)":"Largeur × hauteur (fabrication)"};
+  return {L:f.L??tL,H:f.H??tH,lib:`Largeur × hauteur (fabrication – ${f.L==null?"largeur":"hauteur"} = TABLEAU, pas de cote de fabrication)`}; }
+/* même règle pour les volets : fabrication, sinon tableau */
+function pdCotesVR(l,v){ const f=fabVR(l,v), tL=num(l.tab_l), tH=num(l.tab_h), L=f.L??tL, H=f.H??tH;
+  const t=[f.L==null&&tL!=null?"largeur":"",f.H==null&&tH!=null?"hauteur":""].filter(Boolean);
+  return {L,H,v:L!=null&&H!=null?`${L} × ${H}`:"",tab:t.length?(t.length===2?" – TABLEAU, pas de cote de fabrication":` – ${t[0]} = TABLEAU, pas de cote de fabrication`):""}; }
 /* Tarifs de pose HT (Nicolas, 03/12/2026). La TVA est calculée par tvaMenuiserie / tvaAutre (règles officielles), plus par ce tableau. */
 const TARIFS_POSE = {
   f1:{lib:"Pose fenêtre 1 vantail",pu:150}, f2:{lib:"Pose fenêtre 2 vantaux",pu:200}, f3:{lib:"Pose fenêtre 3 vantaux",pu:250},
@@ -1902,7 +1908,7 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     ["ci","Couleur intérieure",`Couleur intérieure de la menuiserie : ${ci||"Blanc teinté masse, approchant RAL 9016"}`,2,!ci||/^Blanc teinté masse/i.test(ci)?"def":""],
     ["ce","Couleur extérieure",(!ce||ce===ci||/idem/i.test(ce))?"Couleur extérieure de la menuiserie : idem intérieure":`Couleur extérieure de la menuiserie : ${ce}`,2,(!ce||ce===ci||/idem/i.test(ce))?"def":""],
     ["pose","Type de pose",pose,2,/^Pose en applique$/.test(pose)?"def":""],
-    ["tc","Type de cote","Dimensions tableau",2,"def"],
+    ["tc","Type de cote","Dimensions tableau (seul choix ProDevis – on y tape la fabrication)",2,"def"],
     ["dor","Dormant",dor,2,/^Dormant (60|80) mm sans aile$/.test(dor)?"def":""],
     ["app","Appui et seuil",/appui/i.test(o.appui_bas||"")?o.appui_bas.replace(/^Pièce d'appui élargie \(dos de dormant\) /,"Pièce d'appui élargie "):"Dormant périphérique",2,/appui/i.test(o.appui_bas||"")?"":"def"],
     ["fi","Habillage intérieur",texteFinitions(o,"int").map(x=>/^Habillage/.test(x)?x:"Habillage intérieur : "+x).join(" + "),2], ["fe","Habillage extérieur",texteFinitions(o,"ext").join(" + "),2],
@@ -1936,7 +1942,7 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
   const mm=(cof.match(/(\d{3})\s*mm/)||[])[1], ct=String(l.couleur_tablier||v.couleur_tablier||"Blanc"), cc=String(v.couleur_coffre||""), cl=String(v.couleur_coulisses||"");
   const idem=x=>!x||x===ct, m=sofermiMot(mot);
   return [ ["bib","Bibliothèque",SOFERMI_BIB,1], ["gam","Gamme",gam,1], ["pro","Produit",pro,1],
-    ["vdim","Largeur DDC × Hauteur CC (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
+    ["vdim","Largeur DDC × Hauteur CC (fabrication"+pdCotesVR(l,v).tab+")",pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["lam","Type de lames",SOFERMI_LAME[v.lame]||SOFERMI_LAME[VR_LAMES[0]],2,!v.lame||v.lame===VR_LAMES[0]?"def":""],
     ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
     ["tai","Taille du coffre",`Taille du coffre : ${mm||125} mm`,2,!mm||mm==="125"?"def":""],
@@ -1974,7 +1980,7 @@ function pdLignesGK(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean
   const mm=(cof.match(/(150|165|180|205)\s*mm/)||[])[1], typ=/quart/i.test(cof)?"Quart de rond":/carr/i.test(cof)?"Carré":"Pan Coupé", idem=x=>!x||x===ct, cote=vrCoteMan(l), m=gkMot(motVR(l,v));
   return [ ["bib","Bibliothèque",VR_BIB["GK Fermetures"],1], ["gam","Gamme",/linteau/.test(pose)?"Volets Roulants Traditionnels (sous linteau) – ou Rénovations si coffre visible":"Volets Roulants Rénovations",1],
     ["pro","Produit",`Volet Roulant Rénovation${mous?" Moustiquaire":""} - Lames ${lam}`,1,/⚠/.test(lam)?"alerte":""],
-    ["vdim","Largeur × hauteur (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
+    ["vdim","Largeur × hauteur (fabrication"+pdCotesVR(l,v).tab+")",pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["tp","Type de pose",pose==="applique_ext"||pose==="applique_int"?"Type de pose : Face":"Type de pose : Tableau",2,pose==="applique_ext"||pose==="applique_int"?"":"def"],
     ["dim","Dimensions","Dimensions : Execution",2,"def"],
     ["cou","Type de coulisse",v.coulisses_type==="Coulisses avec ailes"?"Type de coulisse : Avec aile 60×22":"Type de coulisse : Standard 53mm",2,v.coulisses_type==="Coulisses avec ailes"?"":"def"],
@@ -2000,7 +2006,7 @@ function pdLignesFuturol(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
   const typ=/ellipse|pan rond/i.test(cof)?"Coffre Elipse":/quart/i.test(cof)?"Coffre Quart de rond":/droit|carr/i.test(cof)?"Coffre droit 90°":"Coffre Pan coupé 45°", idem=x=>!x||x===ct, cote=vrCoteMan(l), ext=!(pose==="linteau_int"||pose==="applique_int"), m=futurolMot(motVR(l,v));
   const coul=(v.coulisses_type==="Grandes coulisses"?"Coulisse 58×25":v.coulisses_type==="Coulisses avec ailes"?"Coulisse à aile 45×55":"Coulisse 45×25")+(l.percage_tableau?" - Perçage tableau":l.percage_face?" - Perçage de face":" - Sans perçage");
   return [ ["bib","Bibliothèque",VR_BIB["Futurol"],1], ["gam","Gamme",/linteau/.test(pose)?"RENOROL (ou TRAD'ROL' CLASSIQUE si sous linteau sans coffre visible)":"RENOROL",1], ["pro","Produit",lam,1,/confirmer/.test(lam)?"alerte":""],
-    ["vdim","Largeur × hauteur hors tout (fini)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
+    ["vdim","Largeur × hauteur hors tout (fini)"+pdCotesVR(l,v).tab,pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["cof","Coffre",typ,2,typ==="Coffre Pan coupé 45°"?"def":""], ["dim","Dimensions","Dimensions hors tout (fini)",2,"def"],
     ["mot","Manoeuvre",m,2,/RS 100 IO/.test(m)?"def":/⚠/.test(m)?"alerte":""], ["pc","Point de commande","Point de commande Amy 1 io",2,"def"],
     ["opt","Commandes générales / options",T([v.cde_generale&&"Autres options : Commandes générales (à choisir)",v.arrets_bas&&"Autres options : Arrêts bas de coulisses",v.options_sup,l.option]),2,v.cde_generale?"alerte":""],
@@ -2020,7 +2026,7 @@ function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
   const T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), f=fabVR(l,v), tp=CAT.vr.types_pose.find(p=>p.id===vrPose(l,v));
   return [ ["bib","Bibliothèque",VR_BIB[fr]||(fr?`${fr} (bibliothèque à choisir)`:"⚠ Fournisseur à choisir dans l'onglet Volets roulants (Sofermi, GK Fermetures, Futurol…)"),1,fr?"":"alerte"],
     ["vnote","Note",fr?"Relevé exact de cette bibliothèque pas encore fait : lignes du métré, à retrouver dans les listes ProDevis":"",1],
-    ["vdim","Largeur × hauteur (fabrication)",f.L!=null&&f.H!=null?`${f.L} × ${f.H}`:"",2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
+    ["vdim","Largeur × hauteur (fabrication"+pdCotesVR(l,v).tab+")",pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",l.repere,2],
     ["vtp","Type de pose",tp?tp.nom:"",2], ["cof","Coffre",T([l.coffre||v.coffre,l.coffre_hauteur]),2],
     ["vcol","Couleurs",T([v.couleur_tablier&&"Tablier "+v.couleur_tablier,v.couleur_coffre&&"Coffre "+v.couleur_coffre,v.couleur_coulisses&&"Coulisses "+v.couleur_coulisses]),2],
     ["lam","Type de lame",v.lame||VR_LAMES[0],2], ["cou","Coulisses",T([v.coulisses_type||VR_COULISSES[0],v.arrets_bas&&"arrêts bas"]),2],

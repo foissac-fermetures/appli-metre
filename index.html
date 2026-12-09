@@ -2142,7 +2142,7 @@ async function doubleControleProDevis(d){ const z=$("#pdCtlZone"); if(!z) return
     if(mots.length){ z.innerHTML=`<p class="hint">Recherche du devis de « ${esc(d.client.nom)} » dans les PDF du dossier…</p>`;
       const trouves=[];
       for(const f of T.tous.slice(0,10)){ try{ const r=await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+G_JETON}}); if(!r.ok) continue;
-          const t=" "+dcNorm((await lignesPDF(await r.arrayBuffer())).map(l=>l.t).join(" "))+" "; if(mots.every(w=>t.includes(" "+w+" "))) trouves.push(f); }catch(_){} }
+          const t=" "+dcNorm((await lignesPDF(await r.arrayBuffer())).map(l=>l.t).join(" "))+" "; const tc=t.replace(/ /g,""); if(mots.every(w=>t.includes(" "+w+" ")||tc.includes(w))) trouves.push(f); /* 09/12 : « LE RETEUX » = « LERETEUX » dans ProDevis */ }catch(_){} }
       if(trouves.length){ S.dcChoisir=()=>choisir(trouves,`${trouves.length} devis ProDevis pour « ${esc(d.client.nom)} » (le plus récent en premier) : lequel ?`); return dcLire(d,trouves[0]); } }
     choisir(T.tous,`Aucun PDF au nom de « ${esc(d.client.nom||"?")} » dans le dossier.${T.tous.length?" Choisissez-le dans la liste :":""}`); }
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Double contrôle impossible : ${esc(e.message)}</p>`; } }

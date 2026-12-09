@@ -1845,6 +1845,16 @@ function ens2Ajouter(e,cible,cote,type,d){ const A=cote==="left"||cote==="right"
   if(par.dir===A){ const j=par.c.indexOf(T); par.c.splice(avant?j:j+1,0,X); ens2Grandir(e,par.id,A,d); }
   else { const S2={id:ens2Id(), dir:A, s:T.s}; T.s=String(ext(T)); S2.c=avant?[X,T]:[T,X]; par.c[par.c.indexOf(T)]=S2; ens2Grandir(e,S2.id,A,d); }
   return X.id; }
+/* 09/12/2026 (Nicolas : « si je fais un fixe de 1000, tu me calcules directement la hauteur du coulissant au-dessus ») :
+   mode DÉCOUPER – le nouvel élément prend d mm dans l'élément touché (ou dans tout l'ensemble), qui garde le reste ; le total ne bouge pas */
+function ens2Decouper(e,cible,cote,type,d){ const A=cote==="left"||cote==="right"?"h":"v", avant=cote==="left"||cote==="top", X=Object.assign(ensPartie(type),{id:ens2Id(),s:String(d)});
+  if(type==="Panneau plein"){ X.soub=false; X.pb=false; }
+  const M=ens2Rects(e), ext=n=>{ const r=M.get(n.id); return A==="h"?r.w:r.h; };
+  const tid=(!cible||cible==="root")?e.root.id:cible, P=ens2Chemin(e,tid); if(!P) return {err:"élément introuvable"}; const T=P[P.length-1], par=P[P.length-2];
+  if(d>=ext(T)-100) return {err:`il ne reste pas assez de place (${Math.round(ext(T))} mm disponibles)`};
+  if(par && par.dir===A){ const j=par.c.indexOf(T); T.s=String(Math.round(ext(T)-d)); par.c.splice(avant?j:j+1,0,X); }
+  else { const S2={id:ens2Id(), dir:A, s:T.s}; T.s=String(Math.round(ext(T)-d)); S2.c=avant?[X,T]:[T,X]; if(par) par.c[par.c.indexOf(T)]=S2; else e.root=S2; }
+  return {id:X.id, reste:Math.round(ext(T)-d)}; }
 function ens2Supprimer(e,id){ const P=ens2Chemin(e,id); if(!P) return; if(P.length===1){ e.root=null; e.W=""; e.H=""; return; }
   const T=P[P.length-1], par=P[P.length-2]; ens2Grandir(e,par.id,par.dir,-(num(T.s)||0)); par.c.splice(par.c.indexOf(T),1);
   if(par.c.length===1){ const k=par.c[0]; k.s=par.s; if(P.length===2) e.root=k; else { const gp=P[P.length-3]; gp.c[gp.c.indexOf(par)]=k; } } }
@@ -1960,13 +1970,16 @@ function carteEnsLibre(o){ const e=o.ens;
     <div class="card" style="background:#f7f9fc;margin-top:8px"><b>Ajouter un élément</b>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">${ENS2_TYPES.map(t=>ico(t,`data-ens2type="${esc(t)}"`,t===typ)).join("")}</div>
       <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="hint">Où :</span>${Object.entries({left:"← à gauche",right:"à droite →",top:"↑ en haut",bottom:"↓ en bas"}).map(([k,lab])=>`<button class="btn${k===cote?" primary":""}" data-ens2side="${k}" style="min-width:110px">${lab}</button>`).join("")}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><span class="hint">Cotes :</span>
+        <button class="btn${(S.ens2Mode||"dans")==="dans"?" primary":""}" data-ens2mode="dans">✂ Il prend sa place dedans (le total ne bouge pas)</button>
+        <button class="btn${S.ens2Mode==="plus"?" primary":""}" data-ens2mode="plus">➕ Il s'ajoute (l'ensemble grandit)</button></div>
       <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap;margin-top:8px">
-        <span class="hint" style="align-self:center">de : <b>${sel==="root"?"tout l'ensemble":`l'élément ${rs.num} (${esc(ens2Nom(rs.n).toLowerCase())})`}</b>${sel==="root"?"":` <button class="btn small" data-ens2sel="root">tout l'ensemble</button>`}</span>
+        <span class="hint" style="align-self:center">${(S.ens2Mode||"dans")==="dans"?"dans":"contre"} : <b>${sel==="root"?"tout l'ensemble":`l'élément ${rs.num} (${esc(ens2Nom(rs.n).toLowerCase())})`}</b>${sel==="root"?"":` <button class="btn small" data-ens2sel="root">tout l'ensemble</button>`}</span>
         <label class="f" style="max-width:170px">${A==="largeur"?"Largeur":"Hauteur"} du ${esc(typ.toLowerCase())} (mm)<input id="ens2D" inputmode="decimal" value=""></label>
         <button class="btn primary" id="ens2Add">Ajouter</button>
         ${sel!=="root"?`<button class="btn danger" data-ens2del="${sel}">🗑 Supprimer l'élément ${rs.num}</button>`:""}
         <button class="btn" id="ens2Undo" title="Annuler la dernière action">↶ Annuler</button></div>
-      <p class="hint" style="margin:6px 0 0">Touche un élément sur le dessin pour le sélectionner (il devient orange) : le nouvel élément se colle contre lui seul, et tu peux le supprimer. Les cotes s'additionnent : l'ensemble grandit, les voisins s'allongent.</p></div>
+      <p class="hint" style="margin:6px 0 0">Touche un élément sur le dessin pour le sélectionner (il devient orange) : le nouvel élément se colle contre lui seul, et tu peux le supprimer. ${(S.ens2Mode||"dans")==="dans"?"✂ Le nouvel élément prend sa cote dans l'élément sélectionné (ou dans tout l'ensemble) : l'autre garde le reste, calculé tout seul.":"➕ Les cotes s'additionnent : l'ensemble grandit, les voisins s'allongent."}</p></div>
     ${R.map(ligne).join("")}
     <div class="grid g4" style="margin-top:10px">${F.numb("ens.soub_h","Soubassement : hauteur (mm, éléments cochés)",e.soub_h)}</div>
     <div class="row" style="margin-top:8px"><button class="btn small danger" id="ens2Raz">Tout effacer et recommencer</button></div>`; }
@@ -1975,7 +1988,7 @@ function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(
   if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(e.W), H:String(e.H)}; e.fab_sync=String(e.W)+"x"+String(e.H); } }
 /* actions du constructeur */
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev.target.closest) return; const e=o.ens;
-  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
+  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
   if(b.id==="ens2Undo"){ histPas(-1); return; }
   const re=()=>{ const y=scrollY; ens2SyncFab(o); save(); renderOuverture(); scrollTo(0,y); };
   if(b.dataset.ens2type){ S.ens2Type=b.dataset.ens2type; return re(); }
@@ -1985,7 +1998,9 @@ document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev
   if(b.id==="ens2Go"){ const L=num($("#ens2L").value), H=num($("#ens2H").value); if(!L||!H){ toast("Tape la largeur et la hauteur"); return; }
     e.root=Object.assign(ensPartie(S.ens2Type||"Fixe"),{id:ens2Id()}); if(e.root.type==="Panneau plein"){ e.root.soub=false; e.root.pb=false; } e.W=String(L); e.H=String(H); e.parties=[]; S.ens2Sel="root"; S.ens2Type="Fixe"; return re(); }
   if(b.id==="ens2Add"){ const d=num($("#ens2D").value); if(!d||d<=0){ toast("Tape la cote du nouvel élément"); $("#ens2D")?.focus(); return; }
-    ens2Ajouter(e,S.ens2Sel||"root",S.ens2Side||"right",S.ens2Type||"Fixe",d); return re(); }
+    if((S.ens2Mode||"dans")==="dans"){ const r=ens2Decouper(e,S.ens2Sel||"root",S.ens2Side||"right",S.ens2Type||"Fixe",d); if(r.err){ toast("Impossible : "+r.err); return; } toast(`Ajouté – l'élément d'à côté fait maintenant ${r.reste} mm`); }
+    else ens2Ajouter(e,S.ens2Sel||"root",S.ens2Side||"right",S.ens2Type||"Fixe",d); return re(); }
+  if(b.dataset.ens2mode){ S.ens2Mode=b.dataset.ens2mode; return re(); }
   if(b.id==="ens2Fab"){ o.fab_force={...(o.fab_force||{}), L:String(e.W), H:String(e.H)}; e.fab_sync=String(e.W)+"x"+String(e.H); toast("Cotes de fabrication mises à jour"); return re(); }
   if(b.id==="ens2Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.root=null; e.W=""; e.H=""; S.ens2Sel="root"; return re(); } });
 document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.closest("[data-ensdim]"); if(!x||!S.ouv||!ensLibre(S.ouv)) return; const [id,A]=x.dataset.ensdim.split(":");

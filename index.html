@@ -1963,8 +1963,10 @@ function carteEnsLibre(o){ const e=o.ens;
       <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap;margin-top:8px">
         <span class="hint" style="align-self:center">de : <b>${sel==="root"?"tout l'ensemble":`l'élément ${rs.num} (${esc(ens2Nom(rs.n).toLowerCase())})`}</b>${sel==="root"?"":` <button class="btn small" data-ens2sel="root">tout l'ensemble</button>`}</span>
         <label class="f" style="max-width:170px">${A==="largeur"?"Largeur":"Hauteur"} du ${esc(typ.toLowerCase())} (mm)<input id="ens2D" inputmode="decimal" value=""></label>
-        <button class="btn primary" id="ens2Add">Ajouter</button></div>
-      <p class="hint" style="margin:6px 0 0">Touche un élément sur le dessin pour coller le nouvel élément contre lui seul. Les cotes s'additionnent : l'ensemble grandit, les voisins s'allongent.</p></div>
+        <button class="btn primary" id="ens2Add">Ajouter</button>
+        ${sel!=="root"?`<button class="btn danger" data-ens2del="${sel}">🗑 Supprimer l'élément ${rs.num}</button>`:""}
+        <button class="btn" id="ens2Undo" title="Annuler la dernière action">↶ Annuler</button></div>
+      <p class="hint" style="margin:6px 0 0">Touche un élément sur le dessin pour le sélectionner (il devient orange) : le nouvel élément se colle contre lui seul, et tu peux le supprimer. Les cotes s'additionnent : l'ensemble grandit, les voisins s'allongent.</p></div>
     ${R.map(ligne).join("")}
     <div class="grid g4" style="margin-top:10px">${F.numb("ens.soub_h","Soubassement : hauteur (mm, éléments cochés)",e.soub_h)}</div>
     <div class="row" style="margin-top:8px"><button class="btn small danger" id="ens2Raz">Tout effacer et recommencer</button></div>`; }
@@ -1973,7 +1975,8 @@ function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(
   if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(e.W), H:String(e.H)}; e.fab_sync=String(e.W)+"x"+String(e.H); } }
 /* actions du constructeur */
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev.target.closest) return; const e=o.ens;
-  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],#ens2Go,#ens2Add,#ens2Fab,#ens2Raz"); if(!b) return; ev.preventDefault();
+  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
+  if(b.id==="ens2Undo"){ histPas(-1); return; }
   const re=()=>{ const y=scrollY; ens2SyncFab(o); save(); renderOuverture(); scrollTo(0,y); };
   if(b.dataset.ens2type){ S.ens2Type=b.dataset.ens2type; return re(); }
   if(b.dataset.ens2side){ S.ens2Side=b.dataset.ens2side; return re(); }

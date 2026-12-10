@@ -1932,10 +1932,12 @@ function dessinEnsLibre(o, opt={}){
     if(sb) g+=`<rect x="${xa+2}" y="${yv}" width="${xb-xa-4}" height="${sb-2}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+(opt.mini?"":t(cx,yv+sb/2,/vitr/i.test(o.sb_type||"")?"SOUB. VITRÉ":"SOUB. PLEIN",Math.min(fs,10)));
     if(mot && p.pb!==false && !/Porte lourde|Panneau plein/.test(p.type)){ const m4=opt.mini?1:5, n=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1;
       for(let q=0;q<n;q++){ const va=xa+(xb-xa)*q/n, vb=xa+(xb-xa)*(q+1)/n; g+=grillePB(mot,va+m4,ya+m4,vb-va-2*m4,yv-ya-2*m4,l,!opt.mini); } }
-    { const {m,t:tr}=ens2MT(p); if(m||tr){ const ep=Math.max(opt.mini?2:6,50*sc), lim=p.soub&&sb?yv:yb;
-        for(let q=1;q<=tr;q++){ const y=ya+(lim-ya)*q/(tr+1); g+=`<rect x="${xa+2}" y="${y-ep/2}" width="${xb-xa-4}" height="${ep}" fill="#c9cfdb" stroke="${NAVY}" stroke-width="1.2"/>`+(opt.mini?"":t2(cx,y,"TRAVERSE",ep)); }
+    /* 10/12/2026 (v335) : montants / traverses dessinés APRÈS le fond gris du panneau plein (avant, le panneau les cachait) */
+    const dessMT=()=>{ let g=""; const {m,t:tr}=ens2MT(p); if(m||tr){ const ep=Math.max(opt.mini?2:6,50*sc), lim=p.soub&&sb?yv:yb;
+        for(let q=1;q<=tr;q++){ const y=ya+(lim-ya)*q/(tr+1); g+=`<rect x="${xa+2}" y="${y-ep/2}" width="${xb-xa-4}" height="${ep}" fill="#c9cfdb" stroke="${NAVY}" stroke-width="1.2"/>`+(opt.mini?"":t2(m?xa+(xb-xa)/(2*(m+1)):cx,y,"TRAVERSE",ep)); }
         for(let q=1;q<=m;q++){ const x=xa+(xb-xa)*q/(m+1); g+=`<rect x="${x-ep/2}" y="${ya+2}" width="${ep}" height="${lim-ya-4}" fill="#c9cfdb" stroke="${NAVY}" stroke-width="1.2"/>`+(opt.mini?"":t2(x,(ya+lim)/2,"MONTANT",ep,true)); }
-        if(!opt.mini && m) for(let q=0;q<=m;q++){ const x=xa+(xb-xa)*(q+0.5)/(m+1); g+=`<rect x="${x-24}" y="${ya+30}" width="48" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(x,ya+38.5,"≈ "+Math.round(r.w/(m+1)),9.5,RED); } } }
+        if(!opt.mini && m) for(let q=0;q<=m;q++){ const x=xa+(xb-xa)*(q+0.5)/(m+1); g+=`<rect x="${x-24}" y="${ya+30}" width="48" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(x,ya+38.5,"≈ "+Math.round(r.w/(m+1)),9.5,RED); } } return g; };
+    if(p.type!=="Panneau plein") g+=dessMT();
     const bas=!opt.mini && (yb-ya)<75 && (xb-xa)>200, cxT=bas?xa+(xb-xa)*0.3:cx;   /* élément peu haut : texte à gauche, cote à droite */
     if(ens2Profil(p.type)){ const tube=p.type==="Tube", vert=(yb-ya)>=(xb-xa), ep=Math.round(Math.min(r.w,r.h)), pid="hb"+p.id;
       g+=`<defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8a93a6" stroke-width="1.2"/></pattern></defs><rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="${tube?"#c9cfdb":"#e7eaf0"}"/>${tube?`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="url(#${pid})"/>`:""}<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="none" stroke="${NAVY}" stroke-width="1.6"/>`;
@@ -1953,7 +1955,8 @@ function dessinEnsLibre(o, opt={}){
       return; }
     if(p.type==="Fixe"){ const m=ens2MT(p).m; if(m) for(let q=0;q<=m;q++) g+=t(xa+(xb-xa)*(q+0.5)/(m+1),(ya+yv)/2,"FIXE",opt.mini?6:Math.min(fs,(xb-xa)/(m+1)/4)); else g+=t(cxT,(ya+yv)/2,"FIXE",opt.mini?7:fs); }
     else if(ens2Vide(p.type)){ const vid="hv"+p.id; g+=`<defs><pattern id="${vid}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="#f0c36d" stroke-width="2"/></pattern></defs><rect x="${xa+2}" y="${ya+2}" width="${xb-xa-4}" height="${yb-ya-4}" fill="url(#${vid})" stroke="#e0a100" stroke-dasharray="6 4"/>`+t(cxT,(ya+yb)/2-(opt.mini?0:8),"À DÉFINIR",opt.mini?6:Math.min(fs,(xb-xa)/7),"#a86b00")+(opt.mini||!opt.edit?"":t(cxT,(ya+yb)/2+9,"touche-le, puis choisis",Math.max(7,Math.min(10,(xb-xa)/18)),"#a86b00")); }
-    else if(p.type==="Panneau plein") g+=`<rect x="${xa+3}" y="${ya+3}" width="${xb-xa-6}" height="${yb-ya-6}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+(opt.mini?"":t(cxT,(ya+yb)/2,"PANNEAU PLEIN",Math.min(fs,(xb-xa)/9)));
+    else if(p.type==="Panneau plein"){ const {m:mP,t:tP}=ens2MT(p); g+=`<rect x="${xa+3}" y="${ya+3}" width="${xb-xa-6}" height="${yb-ya-6}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+dessMT();
+      if(!opt.mini){ for(let q=0;q<=mP;q++){ const sx=xa+(xb-xa)*(q+0.5)/(mP+1), lw=(xb-xa)/(mP+1); for(let u=0;u<=tP;u++){ const sy=ya+(yb-ya)*(u+0.5)/(tP+1); g+=t(mP||tP?sx:cxT,sy+(mP&&u===0?16:0),"PANNEAU PLEIN",Math.min(fs,lw/11)); } } } }
     else if(p.type==="Soufflet") g+=l(xa,yb,cx,ya)+l(xb,yb,cx,ya)+(opt.mini?"":`<rect x="${cx-14}" y="${ya+4}" width="28" height="6" rx="2" fill="${RED}"/>`);
     else if(p.type==="Coulissant"){ const n=+p.vantaux||2, vw=(xb-xa)/n, ym=(ya+yb)/2;
       for(let q=1;q<n;q++) g+=l(xa+vw*q,ya,xa+vw*q,yb,1.8);

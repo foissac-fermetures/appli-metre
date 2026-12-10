@@ -182,6 +182,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .ctldv-g{margin:10px 0;padding:8px 10px;border:1px solid #dfe3ea;border-radius:10px}.ctldv-l{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #e4e7ee}
 .ctldv-g>b+.ctldv-l{border-top:0}.ctldv-t{flex:1 1 260px}.ctldv-l.ok .ctldv-t{color:#1e8e3e}.ctldv-l.ko .ctldv-t{color:#d3232f;font-weight:700}
 .clem-bloc{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-left:auto}.clem-btn{white-space:nowrap}.clem-etat{color:#2d6a4f;font-size:12px}
+.clem-bloc+.clem-bloc{margin-left:0}.circuit .clem-btn{min-width:0;padding:8px 10px;font-size:14px}.circuit button[data-circuit]{min-width:0;padding:8px 12px}.circuit{gap:8px}.circuit-lbl{font-size:14px}
 #confTxt{white-space:pre-line;max-height:60vh;overflow:auto}
 .circuit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:#fff;border:1px solid #d6dbe6;border-radius:14px}
 .circuit-lbl{font-weight:700;color:#1b2f5e;margin-right:4px}
@@ -2791,16 +2792,17 @@ function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=to
   if($("#pdDCHaut")) $("#pdDCHaut").onclick=()=>{ const z=$("#pdCtlZone"); if(z) z.scrollIntoView({behavior:"smooth",block:"start"}); doubleControleProDevis(d); };   // 09/12 : aussi en haut de l'onglet
   $("#pdRaz").onclick=()=>{ if(!confirm("Tout décocher ?")) return; d.pd_ok={}; save(); renderDossier(); };
   $("#pdPrint").onclick=()=>imprimerSaisiePD(d); $("#pdLog").onchange=e=>{ d.tva_logement=e.target.value; save(); const y=scrollY; renderDossier(); scrollTo(0,y); }; maj(); }
-function imprimerSaisiePD(d){ const O=pdOrdre(d), P=posesChiffrees(d);
-  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Saisie ProDevis – ${esc(d.client.nom||"")}</title><style>body{font:11px Arial,sans-serif;margin:12mm}h1{font-size:15px;margin:0 0 6px}h2{font-size:12px;margin:12px 0 4px;color:#1b2f5e}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 4px;vertical-align:top;text-align:left}th{background:#eef1f7}.c{width:14px;text-align:center;font-size:13px}</style></head><body>
+function imprimerSaisiePD(d){ const html=htmlSaisiePDImpr(d);
+  const f=document.createElement("iframe"); f.style.cssText="position:absolute;width:0;height:0;border:0"; document.body.appendChild(f);
+  f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close(); setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ toast("Impression impossible sur cet appareil"); } setTimeout(()=>f.remove(),60000); },300); }
+function htmlSaisiePDImpr(d){ const O=pdOrdre(d), P=posesChiffrees(d);
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Saisie ProDevis – ${esc(d.client.nom||"")}</title><style>body{font:11px Arial,sans-serif;margin:12mm}h1{font-size:15px;margin:0 0 6px}h2{font-size:12px;margin:12px 0 4px;color:#1b2f5e}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 4px;vertical-align:top;text-align:left}th{background:#eef1f7}.c{width:14px;text-align:center;font-size:13px}</style></head><body>
     <h1>Saisie ProDevis – ${esc(d.client.nom||"")} ${d.devis_nom?"· "+esc(d.devis_nom):""}</h1><p style="margin:0 0 6px;color:#555">${pdEssaiLaloi()?"Laloi, Porteo, Sofermi : lignes dans l'ordre de l'écran ProDevis.":"⚠ Essai « saisie exacte » désactivé : ordre simplifié (bouton 🧪 dans l'onglet pour le réactiver)."}</p>
     ${O.map((o,n)=>`<h2>${n+1}. ${esc(o.repere||"")} ${esc(numP(o))}${estVariante(o)?" (variante)":""}</h2><table>${pdLignesOuv(d,o).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
     ${vrSeparees(d.vr).lignes.map((l,i)=>`<h2>Volet roulant ${i+1}. ${esc(l.repere||"")} – ${esc(fournVR(d.vr)||"fournisseur à choisir")}</h2><table>${pdLignesVR(d,l,i).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`).join("")}
     ${pdLignesAccVR(d).length?`<h2>Commandes et accessoires des volets (tout le chantier)</h2><table>${pdLignesAccVR(d).map(([,lib,v])=>`<tr><td class="c">☐</td><th style="width:30%">${esc(lib)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`:""}
     <h2>Pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${esc(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
-    ${P.aC.length?`<p>Pose à chiffrer à la main : ${esc(P.aC.join(" · "))}</p>`:""}</body></html>`;
-  const f=document.createElement("iframe"); f.style.cssText="position:absolute;width:0;height:0;border:0"; document.body.appendChild(f);
-  f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close(); setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ toast("Impression impossible sur cet appareil"); } setTimeout(()=>f.remove(),60000); },300); }
+    ${P.aC.length?`<p>Pose à chiffrer à la main : ${esc(P.aC.join(" · "))}</p>`:""}</body></html>`; }
 /* ---------- 01/12/2026 (Nicolas) : onglet Contrôle – ✔ OK / ✖ Pas OK sur chaque message, et toucher un message = aller à la case ----------
    d.ctl_ok["<portée>|<message>"] = {ok, le}. Un message validé OK : vert dans l'onglet Contrôle, retiré des compteurs et du PDF
    (les fonctions controle… sont enveloppées : elles l'enlèvent, sauf pendant l'affichage de l'onglet Contrôle, CTL_BRUT).
@@ -3865,6 +3867,11 @@ function renderDossier0(){
     <button class="${def?"on":""}" data-circuit="definitif" aria-pressed="${def}">Métré définitif<small>Clémence : METRES DEFINITIF</small></button>`}
     <div class="clem-bloc">${(()=>{ const E=envoisClemence(d), der=E[E.length-1]; const qui=typeof destinataire==="function"?destinataire(d):"Clémence"; return `<button class="btn ${E.length?"":"primary"} clem-btn" id="dClem">📨 ${E.length?`Renvoyer à ${qui} (modif)`:`Envoyer à ${qui}`}</button>
       <small class="clem-etat">${der?`✓ Envoyé le ${new Date(der.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} → ${esc(der.dossier)}${E.length>1?` (${E.length} envois)`:""}`:`→ ECHANGES › ${esc(cibleClemence(d).nom)}`}</small>`; })()}</div>
+    ${aSAV(d)?"":(()=>{ /* 10/12/2026 (Nicolas) : « Devis à faire ProDevis » (Claude fera le devis quand Nicolas le demandera) + « Créer dans le CRM », sur la même ligne */
+      const E=envoisPD(d), der=E[E.length-1];
+      return `<div class="clem-bloc"><button class="btn clem-btn" id="dPD" title="Range ce métré dans Mon Drive › Appli métré – Dossiers › ${DRIVE_PD_AFAIRE} : Claude fera le devis dans ProDevis quand tu le lui demanderas">📤 ${E.length?"Redonner à faire (modif)":"Devis à faire ProDevis"}</button>
+        <small class="clem-etat">${der?`✓ À faire depuis le ${new Date(der.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}${E.length>1?` (${E.length} envois)`:""}`:`→ ${DRIVE_PD_AFAIRE}`}</small></div>
+      <div class="clem-bloc"><button class="btn clem-btn" id="dCRMnew" title="Ajoute ce client dans le CRM s'il n'y est pas encore, sinon ouvre sa fiche">📇 Créer dans le CRM</button><small class="clem-etat">tu valides la fiche</small></div>`; })()}
   </div>
   <div class="row" style="margin-bottom:12px">
     <div class="tabs" style="margin:0">${T.filter(([k])=>ongletsVisibles(d).includes(k) && k!=="controle").map(([k,l])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${l}</button>`).join("")}</div>
@@ -3889,7 +3896,7 @@ function renderDossier0(){
   $("#tabDAO").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="dao/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim())+"&retour="+encodeURIComponent(d.id); };   // Mini DAO (voir CLAUDE.md du dépôt)
   $("#tabCRM").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="crm/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim()); };   // lien direct vers le CRM (19/11/2026, voir CLAUDE.md du dépôt)
   $$("[data-circuit]").forEach(b=>b.onclick=()=>choisirCircuit(b.dataset.circuit));
-  $("#dClem").onclick=envoiAvecControleDevis; $("#dPrint").onclick=imprimer; if($("#dPlans")) $("#dPlans").onclick=()=>apercuPlansResa(); $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
+  $("#dClem").onclick=envoiAvecControleDevis; if($("#dPD")) $("#dPD").onclick=envoyerAProDevis; if($("#dCRMnew")) $("#dCRMnew").onclick=()=>creerDansCRM(d); $("#dPrint").onclick=imprimer; if($("#dPlans")) $("#dPlans").onclick=()=>apercuPlansResa(); $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
   const t=$("#tab"), FIC=CAT.fic;
   if(S.tab==="client"){
     const nbCom=[d.client.origine,d.client.situation,d.client.travail,d.logement.maison,d.logement.motivation1,d.logement.motivation2,d.logement.precisions,
@@ -10773,6 +10780,52 @@ async function envoyerClemence(){
   }catch(e){   // 19/11 : échec bien visible (SAV Chartendrault jamais arrivé) + on ne garde pas « envoyé »
     d.clemence.envoye=envoisClemence(d).length>0; try{ await DB.put(d); }catch(_){} renderDossier();
     await demander(`⚠ Le PDF N'EST PAS arrivé chez ${qui} (ECHANGES › ${cible.nom}).\n\n${/Failed to fetch|network/i.test(e.message)?"Réseau coupé.":"Erreur : "+e.message}\n\nRéessaie avec le bouton « 📨 Envoyer à ${qui} » dès que tu as du réseau.`,"Compris"); }
+}
+/* ---------- 10/12/2026 (Nicolas) : « 📤 Devis à faire ProDevis » ----------
+   Range le métré pour que Claude fasse le devis dans ProDevis quand Nicolas le demande (« fais mes devis ») :
+   Mon Drive › Appli métré – Dossiers › Devis à faire ProDevis › « NOM ME ….pdf » (métré), « ….json » (données), « … – Saisie ProDevis.html ».
+   Clémence ne reçoit rien. Renvoi après modification : « … modif », « … modif 2 »… Quand le devis est fait, Claude range les fichiers dans « Fait ». */
+const DRIVE_PD_AFAIRE = "Devis à faire ProDevis";
+const envoisPD = d => (d.prodevis && d.prodevis.envois) || [];
+async function envoyerAProDevis(){
+  const d=S.dossier; if(!d) return;
+  if(!driveDispo()){ toast("Envoi impossible ici : ouvre l'appli en ligne (foissac-fermetures.github.io)"); return; }
+  if(!navigator.onLine){ toast("Pas de réseau : réessaie quand tu seras connecté"); return; }
+  const errs=listeErreurs(d);
+  if(errs.length){
+    if(typeof journaliser==="function") errs.slice(0,20).forEach(x=>journaliser(d,{quoi:"erreur",ou:x.ou,texte:x.e}));
+    if(await demander(`⚠ Attention : ${errs.length} erreur${errs.length>1?"s":""} à corriger avant de donner ce devis à faire :\n\n`+errs.slice(0,12).map(x=>`• ${x.ou} : ${x.e}`).join("\n")+(errs.length>12?`\n… et ${errs.length-12} autre(s)`:"")+`\n\nTu veux corriger maintenant ?`,"Corriger maintenant","Continuer quand même")){ allerErreur(errs[0].go); return; }
+  }
+  const qs=typeof questionsDossier==="function"?questionsDossier(d):[];
+  if(qs.length && await demander(`❓ ${qs.length} question${qs.length>1?"s":""} à valider avant :\n\n`+qs.slice(0,10).map(q=>`• ${q.ou} : ${q.q}`).join("\n")+`\n\nTu veux y répondre maintenant ?`,"Répondre maintenant","Continuer quand même")){ allerErreur(qs[0].go); return; }
+  const E=envoisPD(d), n=E.length, base=nomMetre(d)+(n?` modif${n>1?" "+(n):""}`:"");
+  if(!await demander(`Ranger « ${base} » dans Mon Drive › Appli métré – Dossiers › ${DRIVE_PD_AFAIRE} ?\n\nJe ferai le devis dans ProDevis quand tu me le demanderas (« fais mes devis »). Clémence ne reçoit rien.`
+    +(n?`\n\nDéjà donné à faire le ${new Date(E[n-1].le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} : cette version « modif » remplace l'ancienne.`:"")+(errs.length?`\n\n⚠ ${errs.length} erreur(s) non corrigée(s).`:"\n\n✓ Contrôle OK : aucune erreur."), n?"Ranger la modif":"Ranger")) return;
+  const b=$("#dPD"); if(b){ b.disabled=true; b.textContent="Rangement en cours…"; }
+  try{
+    await demanderJeton();
+    await envoyerDossierDrive(d);
+    const pdf=envoyerDossierDrive.dernierPDF||await genererPDF(d);
+    const dos=await dossierDrive(DRIVE_PD_AFAIRE, DOSSIERS_CONNUS.racine);
+    const desc=`Devis à faire dans ProDevis – donné le ${new Date().toLocaleString("fr-FR")} – métré ${d.id}`;
+    const f=await deposerDrive(base+".pdf", pdf, dos, desc);
+    if(!f||!f.id) throw new Error("Google Drive n'a pas confirmé le dépôt");
+    await deposerDrive(base+".json", new Blob([JSON.stringify(d,null,1)],{type:"application/json"}), dos, desc);
+    try{ await deposerDrive(base+" – Saisie ProDevis.html", new Blob([htmlSaisiePDImpr(d)],{type:"text/html"}), dos, desc); }catch(e){ console.warn("saisie ProDevis",e); }
+    d.prodevis=d.prodevis||{envois:[]}; d.prodevis.envois.push({le:new Date().toISOString(), nom:base, id:f.id, lien:f.webViewLink||""});
+    await DB.put(d); renderDossier(); toast(`✓ Rangé dans « ${DRIVE_PD_AFAIRE} » : ${base}`);
+  }catch(e){ renderDossier();
+    await demander(`⚠ Le métré N'EST PAS rangé dans « ${DRIVE_PD_AFAIRE} ».\n\n${/Failed to fetch|network/i.test(e.message)?"Réseau coupé.":"Erreur : "+e.message}\n\nRéessaie avec le bouton « 📤 Devis à faire ProDevis ».`,"Compris"); }
+}
+/* ---------- 10/12/2026 (Nicolas) : « 📇 Créer dans le CRM » : ouvre le CRM ; client déjà présent → sa fiche, sinon la fenêtre « Nouveau client » pré-remplie (crm/import.js) ---------- */
+async function creerDansCRM(d){
+  const c=d.client||{}, nom=(c.nom||"").trim(); if(!nom){ toast("Mets d'abord le nom du client"); return; }
+  clearTimeout(S.saveT); await DB.put(d);
+  const mots=nom.split(/\s+/), maj=mots.filter(m=>m.length>1&&m===m.toUpperCase()), pre=mots.filter(m=>!(m.length>1&&m===m.toUpperCase()));
+  const P=new URLSearchParams({client:nom, nouveau:"1", nom:(maj.length&&pre.length?maj:mots).join(" "), prenom:maj.length&&pre.length?pre.join(" "):"",
+    tel:c.telephone||"", mail:c.email||"", adr:c.adresse||d.adresse_chantier||"", proj:contenuDevis(d), fic:c.date_rdv||"", note:d.notes_client||""});
+  [...P.keys()].forEach(k=>{ if(!P.get(k)) P.delete(k); });
+  location.href="crm/?"+P.toString();
 }
 /* Journal des corrections (19/11/2026) : Mon Drive › Appli métré – Dossiers › « Journal des corrections (appli métré).json » – lu par Claude pour le bilan du lundi */
 const JOURNAL_NOM = "Journal des corrections (appli métré).json";

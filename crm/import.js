@@ -142,13 +142,22 @@
     if (qi) qi.addEventListener("keydown", e => { if (e.key !== "Enter" || !qi.value.trim()) return; const l = filtered(); if (l.length) { e.preventDefault(); openDossier(l[0].id); } }); }
 
   /* -- ?client=<nom> : ouvrir la fiche de ce client (retour du métré ou de la Mini DAO) -- */
-  { let cible = ""; try { const P = new URLSearchParams(location.search); cible = (P.get("client") || "").trim(); if (cible) { P.delete("client"); history.replaceState(null, "", location.pathname + (P.toString() ? "?" + P : "") + location.hash); } } catch(_){}
+  /* 10/12/2026 : &nouveau=1 (bouton « 📇 Créer dans le CRM » du métré) → client absent : fenêtre « Nouveau client » pré-remplie (nom, prenom, tel, mail, adr, adc, proj, fic, note), Nicolas valide */
+  { let cible = "", nv = null; try { const P = new URLSearchParams(location.search); cible = (P.get("client") || "").trim();
+      if (P.get("nouveau")) { nv = {}; ["nom","prenom","tel","mail","adr","adc","proj","fic","note"].forEach(k => { nv[k] = P.get(k) || ""; P.delete(k); }); P.delete("nouveau"); }
+      if (cible || nv) { P.delete("client"); history.replaceState(null, "", location.pathname + (P.toString() ? "?" + P : "") + location.hash); } } catch(_){}
+    const nouveauPre = () => { if (typeof openNewClient !== "function") { toast("Création impossible ici"); return; } openNewClient(null);
+      const set = (id, v) => { const el = q$(id); if (el && v) { el.value = v; el.dispatchEvent(new Event("change")); } };
+      set("#ncnom", nv.nom || cible); set("#ncpre", nv.prenom); set("#nctel", nv.tel); set("#ncmail", nv.mail); set("#ncadr", nv.adr); set("#ncadc", nv.adc); set("#ncproj", nv.proj); set("#ncfic", nv.fic); set("#ncnote", nv.note);
+      toast("Fiche pré-remplie depuis le métré : vérifie puis « Créer la fiche »"); };
     if (cible) { const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
       const n = norm(cible), n1 = n.split(" ")[0] || ""; let essais = 0;
-      const t = setInterval(() => { essais++; if (!rows.length) { if (essais > 60) clearInterval(t); return; } clearInterval(t);
+      const t = setInterval(() => { essais++; if (!rows.length) { if (essais > 60) { clearInterval(t); if (nv) nouveauPre(); } return; } clearInterval(t);
         let r = rows.find(x => norm(x.client) === n || norm(aliasOf(x)) === n);
         if (!r && n1.length >= 3) { const M = rows.filter(x => norm(x.client).split(" ").includes(n1)); if (M.length === 1) r = M[0]; }
-        if (r) openDossier(r.id); else { const qi = q$("#q"); if (qi) { qi.value = cible; qi.dispatchEvent(new Event("input")); } toast("Client « " + cible + " » : pas trouvé tel quel, voici la recherche"); } }, 500); } }
+        if (r) { openDossier(r.id); if (nv) toast("« " + r.client + " » est déjà dans le CRM : voici sa fiche"); }
+        else if (nv) nouveauPre();
+        else { const qi = q$("#q"); if (qi) { qi.value = cible; qi.dispatchEvent(new Event("input")); } toast("Client « " + cible + " » : pas trouvé tel quel, voici la recherche"); } }, 500); } }
 })();
 
 /* ---------- Journal d'utilisation (19/11/2026, projet « Réorganisation des logiciels », voir CLAUDE.md du dépôt) ----------

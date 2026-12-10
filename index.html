@@ -1839,6 +1839,10 @@ function ensTirant(p){ if(p.tirant) return p.tirant; const dr=/droite/i.test(p.p
 function ens2PoigneeDe(p){ const d=/droit/i.test(ensTirant(p)); return ens2Un(p)?(d?ENS_POIGNEE[1]:ENS_POIGNEE[0]):(d?ENS_POIGNEE[0]:ENS_POIGNEE[1]); }
 const ens2TirLab = p => ens2Un(p) ? ["Tirant droit (paumelles à droite)","Tirant gauche (paumelles à gauche)"] : ["Tirant droit (vantail principal à droite)","Tirant gauche (vantail principal à gauche)"];
 const ens2Vit = p => [p.vit, p.verre].filter(Boolean).join(" – ");
+/* 10/12/2026 (v336) : volet roulant MONOBLOC au-dessus d'un élément (p.vr, p.vr_coffre mm compris dans la hauteur, p.vr_cde, p.vr_coul) */
+const ens2VRok = p => !!p && /Fenêtre|Porte-fenêtre|Coulissant|Fixe|Soufflet/.test(p.type);
+const ENS2_VR_CDE = ["Filaire Droite","Filaire Gauche","Radio IO","Radio RTS","Solaire IO","Solaire RTS","Manuel Droite","Manuel gauche"];
+const ens2VRCoffreDef = o => /LALOI/i.test((o&&o.gamme)||"") ? "205" : "195";
 const ens2GVok = p => !!p && !/Panneau plein|Tube|Élargisseur|À définir|Porte habitat|Porte lourde/.test(p.type);
 const ens2AVitrage = t => !/Panneau plein|Tube|Élargisseur|À définir/.test(t);
 function ens2Bloc(type,A,d,cross,crossExt,cale){ const X=Object.assign(ensPartie(type),{id:ens2Id(),s:String(d)}); if(type==="Panneau plein"||ens2Profil(type)||ens2Vide(type)){ X.soub=false; X.pb=false; }
@@ -1912,7 +1916,7 @@ const ens2MT = p => ({m:ens2Profil(p.type)||ens2Vide(p.type)||/Coulissant|Fenêt
 function ens2TexteMT(p,r){ const {m,t}=ens2MT(p); if(!m&&!t) return ""; const nv=(m+1)*(t+1);
   return [m&&(m===1?"1 montant central":m+" montants"), t&&(t===1?"1 traverse au milieu":t+" traverses")].filter(Boolean).join(" + ")+(r&&!/Fenêtre|Porte/.test(p.type)?` (${nv} vitrages${/Panneau/.test(p.type)?"/panneaux":""} d'env. ${Math.round(r.w/(m+1))} × ${Math.round(r.h/(t+1))})`:""); }
 function ens2Det(p,R0,e){ const Hs=num(e.soub_h)||0, enc=!!p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type);
-  return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau|Tube|Élargisseur|À définir/.test(p.type)?"":p.type==="Coulissant"?ensSens(p):ensTirant(p).toLowerCase()+" (vue int.)", p.ob&&"oscillo-battant", ens2AVitrage(p.type)&&p.vit&&"vitrage "+p.vit, ens2GVok(p)&&p.gv&&String(p.gv).replace(/ sur menuiserie$/,"").toLowerCase(), ens2AVitrage(p.type)&&p.verre&&"verre "+String(p.verre).toLowerCase(),
+  return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau|Tube|Élargisseur|À définir/.test(p.type)?"":p.type==="Coulissant"?ensSens(p):ensTirant(p).toLowerCase()+" (vue int.)", p.ob&&"oscillo-battant", ens2AVitrage(p.type)&&p.vit&&"vitrage "+p.vit, ens2GVok(p)&&p.gv&&String(p.gv).replace(/ sur menuiserie$/,"").toLowerCase()+(p.vr&&ens2VRok(p)?" (sur le coffre)":""), p.vr&&ens2VRok(p)&&`volet roulant monobloc (coffre ${p.vr_coffre||"?"} compris dans la hauteur${p.vr_cde?" · "+p.vr_cde.toLowerCase():""}${p.vr_coul?" · "+p.vr_coul:""})`, ens2AVitrage(p.type)&&p.verre&&"verre "+String(p.verre).toLowerCase(),
     p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?"soubassement "+Hs+" (à l'axe de la traverse)":"", ens2TexteMT(p,R0), enc&&`seuil encastré : +${SEUIL_ENC} mm compris dans la hauteur`].filter(Boolean).join(" · "); }
 const ens2Nom = (p,r) => ens2Profil(p.type) ? (r?ens2Barre(p,r):p.type) : ens2Vide(p.type) ? "À définir" : p.type==="Panneau plein" ? "Panneau plein" : ensNom(p);
 const ens2HFab = (p,h) => Math.round(h)+(p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type)?SEUIL_ENC:0);
@@ -1926,8 +1930,9 @@ function dessinEnsLibre(o, opt={}){
   const t2=(x,y,s2,ep,vert)=>t(x,y+0.5,s2,Math.max(6,Math.min(9,ep*0.8)),NAVY,vert?-90:0);
   let g=`<rect x="${X(0)}" y="${Y(0)}" width="${Wt*sc}" height="${H}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`, zones="";
   const Hs=num(e.soub_h)||0, mot=motifPB(o);
-  R.forEach(r=>{ const p=r.n, xa=X(r.x), xb=X(r.x+r.w), ya=Y(r.y), yb=Y(r.y+r.h), cx=(xa+xb)/2, dr=/droite/i.test(p.poignee||""), fs=Math.max(7,Math.min(14,(xb-xa)/6,(yb-ya)/4));
+  R.forEach(r=>{ const p=r.n, xa=X(r.x), xb=X(r.x+r.w), ya0=Y(r.y), chV=p.vr&&ens2VRok(p)?Math.max(opt.mini?3:14,(num(p.vr_coffre)||195)*sc):0, ya=ya0+chV, yb=Y(r.y+r.h), cx=(xa+xb)/2, dr=/droite/i.test(p.poignee||""), fs=Math.max(7,Math.min(14,(xb-xa)/6,(yb-ya)/4));
     g+=`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="${opt.sel===p.id?"#fff3d6":"none"}" stroke="${NAVY}" stroke-width="2.4"/>`;
+    if(chV) g+=`<rect x="${xa}" y="${ya0}" width="${xb-xa}" height="${chV}" fill="#eef1f6" stroke="${NAVY}" stroke-width="2.4"/>`+(opt.mini?"":t((()=>{ const nV=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1, aG=p.gv&&!GV_SANS.includes(p.gv); return !aG?xa+(xb-xa)/2:nV===1?xa+(xb-xa)*0.22:(dr?xa+(xb-xa)*0.75:xa+(xb-xa)*0.25); })(),ya0+chV/2,`Coffre VR ${p.vr_coffre||""}`,Math.max(7,Math.min(10,chV*0.6)),"#5b6478"));
     const sb=p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?Math.min(Hs*sc,(yb-ya)*0.6):0, yv=yb-sb;
     if(sb) g+=`<rect x="${xa+2}" y="${yv}" width="${xb-xa-4}" height="${sb-2}" fill="${GREY}" stroke="${NAVY}" stroke-width="1"/>`+(opt.mini?"":t(cx,yv+sb/2,/vitr/i.test(o.sb_type||"")?"SOUB. VITRÉ":"SOUB. PLEIN",Math.min(fs,10)));
     if(mot && p.pb!==false && !/Porte lourde|Panneau plein/.test(p.type)){ const m4=opt.mini?1:5, n=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1;
@@ -1974,9 +1979,11 @@ function dessinEnsLibre(o, opt={}){
         if(principal && p.ob) g+=l(va,yb,(va+vb)/2,ya,1.2,NAVY,"5 4")+l(vb,yb,(va+vb)/2,ya,1.2,NAVY,"5 4");
         if(principal && !opt.mini) g+=`<rect x="${charn==="G"?vb-9:va+3}" y="${(ya+yv)/2-14}" width="6" height="28" rx="2" fill="${RED}"/>`; }
       if(/Porte /.test(p.type) && !opt.mini) g+=t(cx,ya+16,p.type==="Porte lourde"?"PORTE LOURDE":"PORTE",Math.min(11,fs));
-      const yTir=ya+(/Porte /.test(p.type)?30:16); if(!opt.mini) g+=`<rect x="${cx-46}" y="${yTir-8}" width="92" height="16" rx="8" fill="#fff" stroke="#1f6fb2"/>`+t(cx,yTir+0.5,ensTirant(p).toUpperCase(),Math.max(7,Math.min(9.5,(xb-xa)/12)),"#1f6fb2");
+      const yTir=ya+(/Porte /.test(p.type)?30:16)+(p.gv&&!GV_SANS.includes(p.gv)&&!chV&&ens2Un(p)?10:0); if(!opt.mini) g+=`<rect x="${cx-46}" y="${yTir-8}" width="92" height="16" rx="8" fill="#fff" stroke="#1f6fb2"/>`+t(cx,yTir+0.5,ensTirant(p).toUpperCase(),Math.max(7,Math.min(9.5,(xb-xa)/12)),"#1f6fb2");
       if(p.ob && !opt.mini) g+=t(cx,yTir+18,"OB",10,"#1f6fb2"); }
-    if(!opt.mini && p.gv && ens2GVok(p)){ const gw=Math.min(90,(xb-xa)*0.5), gy=/Fixe|Soufflet/.test(p.type)?ya+10:ya+(/Porte/.test(p.type)?30:16)+12+(p.ob?18:0); g+=`<rect x="${cx-gw/2}" y="${gy}" width="${gw}" height="9" fill="#fff" stroke="#1b2f5e"/><path d="${Array.from({length:Math.max(2,Math.floor(gw/7))},(_,j)=>`M${cx-gw/2+4+j*7} ${gy+2}v5`).join("")}" stroke="#1b2f5e" stroke-width="1"/>`+t(cx,gy+20,/hygro/i.test(p.gv)?"GRILLE HYGRO":/auto/i.test(p.gv)?"GRILLE AUTO":"GRILLE",8,"#1b2f5e"); }
+    if(p.gv && ens2GVok(p) && !GV_SANS.includes(p.gv)){   /* comme les fiches des ouvertures : barre bleu foncé en haut du vantail opposé à la poignée, ou sur le coffre */
+      const nV=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1, vw=(xb-xa)/nV, qG=nV===1?0:(dr?0:nV-1), gx=xa+vw*(qG+0.5), gw=Math.min(56,vw*0.6);
+      g+=`<rect x="${gx-gw/2}" y="${chV?ya0+chV/2-3:ya+3}" width="${gw}" height="6" fill="${NAVY}" stroke="#fff" stroke-width="0.8"/>`; }
     if(!opt.mini && p.verre && !/^clair$/i.test(p.verre) && ens2AVitrage(p.type)) g+=t(cx,(ya+yv)/2+(p.type==="Fixe"?18:22),"VERRE "+p.verre.toUpperCase(),Math.max(7,Math.min(10,(xb-xa)/16)),"#1f6fb2");
     if(p.seuil_enc && /Coulissant|Porte-fenêtre/.test(p.type) && !opt.mini) g+=t(cx,yb-8,"SEUIL ENCASTRÉ",9,"#1f6fb2");
     if(!opt.mini){ /* numéro + dimensions de chaque élément, dans l'élément */
@@ -1984,7 +1991,7 @@ function dessinEnsLibre(o, opt={}){
       const lab=`${Math.round(r.w)} × ${ens2HFab(p,r.h)}`; if(bas) g+=`<rect x="${xa+(xb-xa)*0.68-lab.length*3.4-6}" y="${(ya+yb)/2-8}" width="${lab.length*6.8+12}" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(xa+(xb-xa)*0.68,(ya+yb)/2,lab,10,RED);
       else if(xb-xa>70) g+=`<rect x="${cx-lab.length*3.4-6}" y="${yb-(p.seuil_enc?34:22)}" width="${lab.length*6.8+12}" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(cx,yb-(p.seuil_enc?26:14),lab,10,RED);
       else g+=t(cx,yb-12,lab,8,RED);
-      if(opt.edit) zones+=`<rect data-enspart="${p.id}" x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="transparent" style="cursor:pointer"><title>Élément ${r.num} : toucher pour le sélectionner</title></rect>`; } });
+      if(opt.edit) zones+=`<rect data-enspart="${p.id}" x="${xa}" y="${ya0}" width="${xb-xa}" height="${yb-ya0}" fill="transparent" style="cursor:pointer"><title>Élément ${r.num} : toucher pour le sélectionner</title></rect>`; } });
   if(!opt.mini){ /* cotes : chaîne du bas (éléments posés en bas) et de droite (éléments à droite) + totaux */
     R.filter(r=>Math.abs(r.y+r.h-Ht)<1 && r.w*sc>=46).forEach(r=>{ g+=l(X(r.x),Y(Ht)+8,X(r.x),Y(Ht)+26,1,RED)+pill(X(r.x+r.w/2),Y(Ht)+20,String(Math.round(r.w))); });
     R.filter(r=>Math.abs(r.x+r.w-Wt)<1 && r.h*sc>=46).forEach(r=>{ g+=pill(X(Wt)+24,Y(r.y+r.h/2),String(Math.round(r.h)),-90); });
@@ -1999,6 +2006,8 @@ function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W),
   if(fL!=null && Wt!=null && Math.abs(fL-Wt)>2) E.push(`Ensemble composé : il fait ${Wt} de large, la fabrication du bloc 3 dit ${fL} (bouton « Prendre ces cotes » dans l'ensemble)`);
   if(fH!=null && Ht!=null && Math.abs(fH-Ht)>2) E.push(`Ensemble composé : il fait ${Ht} de haut, la fabrication du bloc 3 dit ${fH}`);
   R.forEach(r=>{ const p=r.n, n=`Ensemble composé, élément ${r.num} (${ens2Nom(p).toLowerCase()})`;
+    if(p.vr && ens2VRok(p) && !p.vr_cde) W.push(`${n} : volet roulant monobloc – commande à choisir (filaire, radio, solaire, manuel)`);
+    if(p.vr && ens2VRok(p) && r.h<(num(p.vr_coffre)||195)+300) E.push(`${n} : trop bas pour un volet monobloc (coffre ${p.vr_coffre||195} compris dans ${Math.round(r.h)})`);
     if(ens2Vide(p.type)) E.push(`Ensemble composé, élément ${r.num} : ${Math.round(r.w)} × ${Math.round(r.h)} encore « À définir » – touche-le sur le dessin et choisis ce qu'on y met`);
     if(!ens2Profil(p.type) && (r.w<200||r.h<200)) E.push(`${n} : ${Math.round(r.w)} × ${Math.round(r.h)} – trop petit`);
     if(p.type==="Coulissant"){ const nv=+p.vantaux||2; if(r.w/nv<400) W.push(`${n} : vantaux de ${Math.round(r.w/nv)} mm – coulissant très étroit, voir le fournisseur`); if(nv===3&&ensRails(p)==="2 rails") W.push(`${n} : 3 vantaux sur 2 rails – vérifier que le fournisseur le fait`); }
@@ -2030,7 +2039,7 @@ function carteEnsLibre(o){ const e=o.ens;
       ${p.type==="Coulissant"?F.sel(`${i}.rails`,"Rails",ENS_RAILS,ensRails(p)):""}
       ${/Fixe|Soufflet|Panneau plein/.test(p.type)?F.sel(`${i}.montants`,"Montants",["0","1","2","3"],p.montants||"0"):""}${!ens2Profil(p.type)&&!ens2Vide(p.type)?F.sel(`${i}.traverses`,"Traverses",["0","1","2","3"],p.traverses||"0"):""}
       ${ouv?(p.type==="Coulissant"?F.sel(`${i}.poignee`,"Vantail principal (vue int.)",ENS_PRINCIPAL,p.poignee):`<label class="f" style="max-width:290px">Sens d'ouverture (vue int.)<select data-ens2tir="${p.id}"><option value="Tirant droit"${tv==="Tirant droit"?" selected":""}>${tl[0]}</option><option value="Tirant gauche"${tv==="Tirant gauche"?" selected":""}>${tl[1]}</option></select></label>`):""}
-      ${ens2AVitrage(p.type)?`<div style="min-width:260px;flex:1">${F.sel(`${i}.vit`,"Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),p.vit)}</div>${F.sel(`${i}.verre`,"Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,p.verre)}`:""}${ens2GVok(p)?F.sel(`${i}.gv`,"Grille de ventilation",CAT.gv,p.gv):""}
+      ${ens2AVitrage(p.type)?`<div style="min-width:260px;flex:1">${F.sel(`${i}.vit`,"Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),p.vit)}</div>${F.sel(`${i}.verre`,"Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,p.verre)}`:""}${ens2GVok(p)?F.sel(`${i}.gv`,"Grille de ventilation",CAT.gv,p.gv):""}${ens2VRok(p)?F.chk(`${i}.vr`,"Volet roulant monobloc",p.vr)+(p.vr?F.sel(`${i}.vr_cde`,"Commande du volet",ENS2_VR_CDE,p.vr_cde):""):""}
       <div class="checks">${/Fenêtre|Porte/.test(p.type)?F.chk(`${i}.soub`,"Soubassement",p.soub):""}${/Fenêtre|Porte-fenêtre/.test(p.type)?F.chk(`${i}.ob`,"Oscillo-battant",p.ob):""}${/Coulissant|Porte-fenêtre/.test(p.type)?F.chk(`${i}.seuil_enc`,`Seuil encastré (+${SEUIL_ENC})`,p.seuil_enc):""}${!/Porte lourde|Panneau plein|Tube|Élargisseur|À définir/.test(p.type)?F.chk(`${i}.pb`,"Petits bois",p.pb!==false):""}</div>
       <button class="btn small danger" data-ens2del="${p.id}" aria-label="Supprimer l'élément">✕</button></div></div>`; };
   const ecart=(num(f.L)!=null&&Math.abs(num(f.L)-num(e.W))>2)||(num(f.H)!=null&&Math.abs(num(f.H)-num(e.H))>2);
@@ -2100,7 +2109,8 @@ function g3Svg(c,w=46,h=58){ const N="#1b2f5e",R="#d3232f",L=(a,b,x,y,d)=>`<line
     if(bas) g+=`<rect x="5" y="${y1-bas}" width="${w-10}" height="${bas-1}" fill="#d9dee8"/>`;
     if(!deux){ const hx=td?x1:x0, px=td?x0:x1; g+=L(hx,y0,px,ym)+L(hx,y1,px,ym)+`<rect x="${td?x0+1:x1-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; if(c.ob) g+=L(x0,y1,w/2,y0,1)+L(x1,y1,w/2,y0,1); }
     else { g+=L(w/2,y0,w/2,y1)+L(x0,y0,w/2,ym)+L(x0,y1,w/2,ym)+L(x1,y0,w/2,ym)+L(x1,y1,w/2,ym)+`<rect x="${td?w/2+1:w/2-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; } }
-  if(c.gv && ens2GVok(c)) g+=`<rect x="${w/2-8}" y="5" width="16" height="4" fill="#fff" stroke="${N}" stroke-width="1"/>`;
+  if(c.vr && ens2VRok(c)) g+=`<rect x="2" y="2" width="${w-4}" height="8" fill="#eef1f6" stroke="${N}" stroke-width="1.6"/>`;
+  if(c.gv && ens2GVok(c)) g+=`<rect x="${w/2-8}" y="${c.vr?4:5}" width="16" height="3" fill="${N}"/>`;
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;flex:none">${g}</svg>`; }
 /* 10/12/2026 (v332) – Nicolas : « je clique sur la fenêtre et je la positionne où je veux : flèche du haut elle passe en haut,
    flèche à droite elle part à droite, flèche du bas elle redescend, un bouton au milieu elle se place au milieu ».
@@ -2128,7 +2138,7 @@ function g3Calc(e){ const G=g3Norm(e.grille), W=num(e.W), H=num(e.H), err=[];
     if(W&&l2&&rl<200) err.push(`rangée ${ri+1} : il ne reste que ${Math.round(rl)} mm de large`); if(W&&!l2&&Math.abs(s2-W)>1) err.push(`rangée ${ri+1} : les largeurs font ${s2} au lieu de ${W} – laisse une largeur vide`);
     return tl.map(x=>x??Math.round(rl)); });
   return {W, H, hts, lars, err}; }
-function g3Arbre(o){ const e=o.ens; if(!e.grille) return; const G=g3Norm(e.grille), k=g3Calc(e); if(k.err.length) return;
+function g3Arbre(o){ const e=o.ens; if(!e.grille) return; const G=g3Norm(e.grille); G.rows.forEach(r=>r.cells.forEach(c=>{ if(c.vr && !num(c.vr_coffre)) c.vr_coffre=ens2VRCoffreDef(o); })); const k=g3Calc(e); if(k.err.length) return;
   const leaf=(c,s)=>{ const x=JSON.parse(JSON.stringify(c)); delete x.L; delete x.H; x.s=String(Math.round(s)); return x; };
   const rows=G.rows.map((r,ri)=>{ const n=r.cells.length===1?leaf(r.cells[0],k.W):{id:"g3r"+ri,dir:"h",c:r.cells.map((c,i)=>leaf(c,k.lars[ri][i]))}; n.s=String(k.hts[ri]); return n; });
   e.root=rows.length===1?Object.assign(rows[0],{s:String(k.H)}):{id:"g3root",dir:"v",c:rows}; }
@@ -2168,6 +2178,7 @@ function carteEns3(o){ const e=o.ens; g3Init(o); const G=e.grille, k=g3Calc(e); 
       <label class="f" style="max-width:220px">Hauteur de la rangée ${p.r+1} (mm) <span class="hint">vide = le reste</span><input data-g3n="r:H" inputmode="decimal" value="${esc(p.row.H||"")}" placeholder="${k.hts[p.r]||"le reste"}"></label>
       ${ens2AVitrage(cs.type)?`<div style="min-width:240px;flex:1">${F.sel(kp+".vit","Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),cs.vit)}</div>${F.sel(kp+".verre","Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,cs.verre)}`:""}
       ${ens2GVok(cs)?`<div style="min-width:230px">${F.sel(kp+".gv","Grille de ventilation (vide = pas de grille)",CAT.gv,cs.gv)}</div>`:""}
+      ${ens2VRok(cs)?`<div class="checks" style="align-self:end">${F.chk(kp+".vr","Volet roulant monobloc au-dessus",cs.vr)}</div>${cs.vr?`<label class="f" style="max-width:150px">Hauteur du coffre (mm)<input data-g3n="c:vr_coffre" inputmode="decimal" value="${esc(cs.vr_coffre||"")}"></label>${F.sel(kp+".vr_cde","Commande du volet",ENS2_VR_CDE,cs.vr_cde)}${F.sel(kp+".vr_coul","Couleur du volet (vide = comme la menuiserie)",CAT.couleurs_volet,cs.vr_coul)}`:""}`:""}
       <div class="checks">${/Coulissant|Porte-fenêtre/.test(cs.type)?F.chk(kp+".seuil_enc",`Seuil encastré (+${SEUIL_ENC})`,cs.seuil_enc):""}${/Fenêtre|Porte/.test(cs.type)?F.chk(kp+".soub","Soubassement",cs.soub):""}${!/Porte lourde|Panneau plein/.test(cs.type)?F.chk(kp+".pb","Petits bois",cs.pb!==false):""}</div>
       ${/Fixe|Soufflet|Panneau plein/.test(cs.type)?F.sel(kp+".montants","Montants",["0","1","2","3"],cs.montants||"0"):""}${F.sel(kp+".traverses","Traverses",["0","1","2","3"],cs.traverses||"0")}
       <button class="btn danger" data-g3del="1">🗑 Retirer cette case</button></div></div>`;
@@ -2196,7 +2207,7 @@ document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!o.
   if(b.id==="g3Libre"){ if(!await demander("Passer en mode libre ? Tu pourras découper les cases comme tu veux. (Revenir au mode simple effacera ce que tu auras changé en mode libre.)","Mode libre")) return; e.mode="libre"; e.libre_voulu=true; S.ens2Sel="root"; return g3Maj(o); }
   if(b.id==="g3Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.grille=null; e.root=null; S.g3Sel=null; g3Init(o); return g3Maj(o); } });
 document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.closest("[data-g3n]"); if(!x||!S.ouv||!S.ouv.ens||!S.ouv.ens.grille) return; const e=S.ouv.ens, G=g3Norm(e.grille), w=x.dataset.g3n, v=String(num(x.value)??"");
-  if(w==="W"||w==="H") e[w]=v; else { const p=g3Ou(G,S.g3Sel); if(!p) return; if(w==="c:L") p.c.L=v; else p.row.H=v; } g3Maj(S.ouv); });
+  if(w==="W"||w==="H") e[w]=v; else { const p=g3Ou(G,S.g3Sel); if(!p) return; if(w.startsWith("c:")) p.c[w.slice(2)]=v; else p.row.H=v; } g3Maj(S.ouv); });
 
 /* le total remplit les cotes de fabrication du bloc 3 si elles sont vides, et les suit tant qu'on ne les change pas à la main */
 function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(o), ff=o.fab_force||{}, cur=String(ff.L||"")+"x"+String(ff.H||"");
@@ -3640,7 +3651,7 @@ document.addEventListener("change", e=>{ if(e.target.matches("select[data-k],sel
 function refreshLive(k){
   { const m=String(k).match(/^vr\.lignes\.(\d+)\.coffre_peint$/); if(m){ const l=S.dossier.vr.lignes[+m[1]]; if(l){ const o=S.ouv||(S.dossier.ouvertures||[]).find(x=>x.id===l.ouv_id), v2=l.coffre_peint?(o?couleurVRDepuis(o):l.couleur_tablier):COFFRE_STD; l.couleur_coffre=v2; l._auto_couleur_coffre=v2; save(); try{ renderVRInline(); }catch(_){ renderDossier(); } } return; } }
   if(S.view==="ouverture" && /^ens\.grille\./.test(k)){ g3Maj(S.ouv); return; }
-  if(S.view==="ouverture" && /^ens\./.test(k)){ if(/^ens\.actif$|\.(type|vantaux|seuil_enc|ob|montants|traverses)$/.test(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
+  if(S.view==="ouverture" && /^ens\./.test(k)){ if(/^ens\.actif$|\.(type|vantaux|seuil_enc|ob|montants|traverses|vr)$/.test(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     const r=$("#ensRes"); if(r) r.innerHTML=dessinEnsemble(S.ouv,{edit:true}); const ds=$("#dessin"); if(ds) ds.innerHTML=dessinMenuiserie(S.ouv); try{ majControle(); }catch(_){} save(); return; }
   if(S.view==="ouverture"){
     if(k==="depose_totale" && S.ouv.depose_totale) S.ouv.pas_depose=false; if(k==="pas_depose" && S.ouv.pas_depose) S.ouv.depose_totale=false;   // 01/12 : l'une ou l'autre

@@ -784,7 +784,7 @@ html.resa-open{overflow:hidden}
 .ml2-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.ml2-m{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml2-det{min-width:0;display:grid;gap:10px}.ml2-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.ml2-card>*{border-bottom:0!important}.ml2-back{display:none;justify-self:start}.ml2-empty{padding:28px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:860px){.ml2{grid-template-columns:1fr}.ml2-list{position:static;max-height:none}.ml2-det{display:none}.ml2.ml2-open .ml2-list{display:none}.ml2.ml2-open .ml2-det{display:grid}.ml2-back{display:inline-flex}}
-.metnew{border:2px solid #0891b2}.metn-l{display:grid;gap:8px;padding:10px 12px}.metn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.metn-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}@media(max-width:700px){.metn{grid-template-columns:1fr}.metn-b{justify-content:flex-start}}
+.metnew{border:2px solid #0891b2}.metn-sav{border-left:4px solid #ea580c}.metn-l{display:grid;gap:8px;padding:10px 12px}.metn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.metn-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}@media(max-width:700px){.metn{grid-template-columns:1fr}.metn-b{justify-content:flex-start}}
 .ficst{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:.9rem}.ficst.warn{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 9%,var(--panel))}.ficst.bad{border-color:var(--s-lost);background:color-mix(in srgb,var(--s-lost) 8%,var(--panel))}
 .mf-box{grid-column:1/-1}.mf-c{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;text-align:left;max-width:100%;overflow-wrap:anywhere}.mf-in{min-width:0;max-width:220px}
 .tri-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.att-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -4392,8 +4392,11 @@ function metSum(d, f){ const ouv = d.ouvertures || [], qty = ouv.reduce((a, o) =
   else if (d.cree && d.modifie) { const a = new Date(d.cree), b = new Date(d.modifie), m = Math.round((b - a) / 60000); if (iso(a) === iso(b) && m >= 10 && m <= 180) { dur = m; approx = true; } }
   const C = d.client || {}, pr = String((d.logement || {}).precisions || ""), pm = pr.match(/Projet \((?:CRM|agenda)\) : (.+)/);
   const proj = pm ? pm[1].trim() : [qty ? qty + (qty > 1 ? " MENUISERIES" : " MENUISERIE") : "", vr ? vr + " VR" : "", clim ? "CLIM" : ""].filter(Boolean).join(" + ");
-  return { tel: String(C.telephone || "").trim(), mail: String(C.email || "").trim().toLowerCase(), adr: String(d.adresse_chantier || "").replace(/\s*\n\s*/g, " ").trim(), src: String(C.origine || "").trim(), proj,
-    fid: f.id, did: d.id, nom: String((d.client || {}).nom || "").trim(), rdv: (d.client || {}).date_rdv || "", cree: d.cree || "", modifie: d.modifie || f.modifiedTime || "", def: /D[ÉE]FINITIF/i.test(d.type_document || ""),
+  const S = d.sav && (/SAV/i.test(d.type_document || "") || (d.sav.desordres || []).length || d.sav.resume) ? d.sav : null, G = (S && S.garantie) || {}, D0 = ((S && S.desordres) || [])[0] || {};
+  const sav = S ? { titre: S.titre || "", pb: [S.resume, S.compte_rendu].filter(Boolean).join(" — ").slice(0, 400), le: S.demande_le || "", gar: /sous garantie/i.test(G.statut || "") ? "oui" : /hors garantie|non/i.test(G.statut || "") ? "non" : "",
+    garTxt: [G.statut, G.pose_le ? "posé le " + String(G.pose_le).split("-").reverse().join("/") : "", G.facture ? "fact. " + G.facture : ""].filter(Boolean).join(" · "), produit: [D0.produit, D0.menuiserie].filter(Boolean).join(" – "), ref: D0.repere_cde || "", urgent: /samedi|urgent|bloqu/i.test(S.resume || "") } : null;
+  return { sav, tel: String(C.telephone || "").trim(), mail: String(C.email || "").trim().toLowerCase(), adr: String(d.adresse_chantier || "").replace(/\s*\n\s*/g, " ").trim(), src: String(C.origine || "").trim(), proj,
+    fid: f.id, did: d.id, nom: String((d.client || {}).nom || "").replace(/^\s*(fiche\s+)?sav\s*[-–:]?\s*/i, "").trim(), rdv: (d.client || {}).date_rdv || "", cree: d.cree || "", modifie: d.modifie || f.modifiedTime || "", def: /D[ÉE]FINITIF/i.test(d.type_document || ""),
     doc: d.type_document || "", variante: d.variante || "", qty, vr, clim, dur, approx, fmod: f.modifiedTime, at: (f.title || f.name || "") }; }
 function metClient(m){ const T = upAscii(m.nom).split(/[^A-Z]+/).filter(x => x.length >= 3); if (!T.length) return null;
   let best = null, bs = 0; rows.forEach(r => { const C = upAscii(r.client).split(/[^A-Z]+/).filter(x => x.length >= 3); if (!C.length || !T.includes(C[0])) return; const n = C.filter(x => T.includes(x)).length;
@@ -4402,17 +4405,35 @@ function metClient(m){ const T = upAscii(m.nom).split(/[^A-Z]+/).filter(x => x.l
 let metIgn = {}; try { metIgn = JSON.parse(localStorage.getItem("crm-met-ign") || "{}"); } catch(_){}
 function metStrong(m, r){ const T = upAscii(m.nom).split(/[^A-Z]+/).filter(x => x.length >= 3), C = upAscii(r.client).split(/[^A-Z]+/).filter(x => x.length >= 3), n = C.filter(x => T.includes(x)).length;
   const tm = String(m.tel || "").replace(/\D/g, "").slice(-9), tr = String(r.tel || "").replace(/\D/g, "").slice(-9); return (tm.length === 9 && tm === tr) || n >= Math.min(2, T.length, C.length); }
-function metNew(){ const seen = new Set(); return appMetres.filter(m => { const k = upAscii(m.nom).replace(/\s+/g, " ").trim(); if (!k || metIgn[k] || seen.has(k)) return false; seen.add(k);
+function metSavDone(m){ return Object.values(csav || {}).some(x => x.met === m.did) || metIgn["sav:" + m.did]; }
+function metSavProd(t){ const U = upAscii(t || ""); return /GARAGE/.test(U) ? "Porte de garage" : /PORTAIL/.test(U) ? "Portail" : /VOLET ROUL|\bVR\b/.test(U) ? "Volet roulant" : /BATTANT/.test(U) ? "Volet battant" : /ENTREE/.test(U) ? "Porte d'entrée" : /MOUSTIQ/.test(U) ? "Moustiquaire" : /STORE/.test(U) ? "Store" : /MOTEUR|TELECOMMANDE|MOTORIS/.test(U) ? "Motorisation / télécommande" : /FENETRE|COULISS|BAIE/.test(U) ? "Fenêtre / porte-fenêtre" : "Autre"; }
+async function metSavCreate(m, r){ const now = new Date().toISOString(), d0 = iso(today()), id = "s" + Date.now().toString(36), prod = metSavProd(m.sav.produit + " " + m.sav.titre);
+  const v = { rid: r.id, client: r.client, d: m.sav.le || d0, st: "nouveau", produit: prod, garantie: m.sav.gar, urgent: !!m.sav.urgent, pb: (m.sav.titre ? m.sav.titre + " : " : "") + (m.sav.pb || ""), clem: false, met: m.did, updated: now, ud: d0, at: now,
+    hist: [{ d: d0, at: now, t: "SAV ouvert depuis la fiche SAV de l'appli de métré : " + (m.sav.produit || prod) + (m.sav.garTxt ? " · " + m.sav.garTxt : "") + (m.sav.ref ? " · réf. " + m.sav.ref : "") }] };
+  await db.collection("sav").doc(id).set(v); csav[id] = v; return id; }
+let ncAfter = null;
+function metNew(){ const seen = new Set(); return appMetres.filter(m => { if (m.sav) return !metSavDone(m) && String(m.sav.le || m.rdv || m.cree || "") >= addDays(iso(today()), -60); const k = upAscii(m.nom).replace(/\s+/g, " ").trim(); if (!k || metIgn[k] || seen.has(k)) return false; seen.add(k);
     const tm = String(m.tel || "").replace(/\D/g, "").slice(-9); if (tm.length === 9 && rows.some(r => String(r.tel || "").replace(/\D/g, "").slice(-9) === tm)) return false;
     return !metClient(m) && String(m.rdv || m.cree || "") >= addDays(iso(today()), -60); }); }
 function metNewRender(){ const box = $("#v-dash"); if (!box) return; let el = $("#metnew"); const L = metNew();
   if (!L.length) { if (el) el.remove(); return; } if (!el) { el = document.createElement("section"); el.id = "metnew"; el.className = "panel metnew"; box.prepend(el); }
-  el.innerHTML = `<div class="hd"><h2>📏 Nouveaux clients venus du métré <span class="cnt">${L.length}</span></h2><span class="sub">pas encore dans le CRM : vérifie et crée la fiche en un clic</span></div><div class="metn-l">${L.map(m => `<div class="metn"><div style="min-width:0"><b>${esc(m.nom)}</b><div class="sub">${esc([m.tel, m.adr].filter(Boolean).join(" · "))}</div><div class="sub">${esc([m.proj, m.src ? "origine : " + m.src : "", m.rdv ? "RDV du " + fd(m.rdv) : "", m.def ? "métré définitif" : "métré devis"].filter(Boolean).join(" · "))}</div></div><div class="metn-b"><button class="btn sm pri" type="button" data-metnew="${esc(m.fid)}">➕ Créer la fiche</button><button class="btn sm" type="button" data-metign="${esc(m.fid)}">Pas un client</button></div></div>`).join("")}</div>`;
+  el.innerHTML = `<div class="hd"><h2>📏 Venus de l'appli de métré <span class="cnt">${L.length}</span></h2><span class="sub">nouveaux clients et fiches SAV pas encore dans le CRM : vérifie et crée en un clic</span></div><div class="metn-l">${L.map(m => m.sav ? metSavRowHtml(m) : `<div class="metn"><div style="min-width:0"><b>${esc(m.nom)}</b><div class="sub">${esc([m.tel, m.adr].filter(Boolean).join(" · "))}</div><div class="sub">${esc([m.proj, m.src ? "origine : " + m.src : "", m.rdv ? "RDV du " + fd(m.rdv) : "", m.def ? "métré définitif" : "métré devis"].filter(Boolean).join(" · "))}</div></div><div class="metn-b"><button class="btn sm pri" type="button" data-metnew="${esc(m.fid)}">➕ Créer la fiche</button><button class="btn sm" type="button" data-metign="${esc(m.fid)}">Pas un client</button></div></div>`).join("")}</div>`;
+  el.querySelectorAll("[data-metsav]").forEach(b => b.onclick = async () => { const m = appMetres.find(x => x.fid === b.dataset.metsav); if (!m) return; const r = metClient(m);
+    if (r && metStrong(m, r)) { b.disabled = true; try { await metSavCreate(m, r); toast("SAV créé pour " + r.client); renderAll(); openDossier(r.id); } catch(_){ b.disabled = false; toast("Pas enregistré, réessaie"); } return; }
+    metFill(m); ncAfter = async doc => { try { const mm = Object.assign({}, m); await metSavCreate(mm, doc); toast("Fiche et SAV créés pour " + doc.client); renderAll(); } catch(_){ toast("Fiche créée, mais le SAV n'a pas pu être enregistré"); } }; });
+  el.querySelectorAll("[data-metsavign]").forEach(b => b.onclick = () => { metIgn["sav:" + b.dataset.metsavign] = 1; try { localStorage.setItem("crm-met-ign", JSON.stringify(metIgn)); } catch(_){} metNewRender(); });
   el.querySelectorAll("[data-metign]").forEach(b => b.onclick = () => { const m = appMetres.find(x => x.fid === b.dataset.metign); if (!m) return; metIgn[upAscii(m.nom).replace(/\s+/g, " ").trim()] = 1; try { localStorage.setItem("crm-met-ign", JSON.stringify(metIgn)); } catch(_){} metNewRender(); });
-  el.querySelectorAll("[data-metnew]").forEach(b => b.onclick = () => { const m = appMetres.find(x => x.fid === b.dataset.metnew); if (!m) return; openNewClient(); const W = m.nom.trim().split(/\s+/), set = (id, v) => { const i = $(id); if (i && v) { i.value = v; i.classList.add("nc-hit"); } };
+  el.querySelectorAll("[data-metnew]").forEach(b => b.onclick = () => { const m = appMetres.find(x => x.fid === b.dataset.metnew); if (!m) return; ncAfter = null; metFill(m); }); }
+function metSavRowHtml(m){ const r = metClient(m), known = r && metStrong(m, r);
+  return `<div class="metn metn-sav"><div style="min-width:0"><b>🛠 SAV · ${esc(m.nom)}</b>${known ? ` <span class="sub">· déjà dans le CRM : ${esc(r.client)}</span>` : ` <span class="sub">· client pas encore dans le CRM</span>`}<div class="sub">${esc([m.sav.titre, m.sav.produit, m.sav.garTxt].filter(Boolean).join(" · "))}</div>${m.sav.pb ? `<div class="sub">« ${esc(m.sav.pb.slice(0, 160))} »</div>` : ""}<div class="sub">${esc([m.tel, m.adr, m.sav.le ? "demande du " + fd(m.sav.le) : ""].filter(Boolean).join(" · "))}</div></div>
+    <div class="metn-b"><button class="btn sm pri" type="button" data-metsav="${esc(m.fid)}">${known ? "🛠 Créer le SAV" : "➕ Créer la fiche + le SAV"}</button><button class="btn sm" type="button" data-metsavign="${esc(m.did)}">Ignorer</button></div></div>`; }
+function metFill(m){ openNewClient(); const W = m.nom.trim().split(/\s+/), set = (id, v) => { const i = $(id); if (i && v) { i.value = v; i.classList.add("nc-hit"); } };
     set("#ncnom", W[0]); set("#ncpre", W.slice(1).join(" ")); set("#nctel", m.tel); set("#ncmail", m.mail); set("#ncadr", m.adr); set("#ncproj", m.proj); set("#ncfic", m.rdv || String(m.cree || "").slice(0, 10));
     const sc = $("#ncsrc"); if (sc && m.src) { if (![...sc.options].some(o => o.value === m.src)) sc.insertAdjacentHTML("beforeend", `<option>${esc(m.src)}</option>`); sc.value = m.src; sc.classList.add("nc-hit"); }
-    const n = $("#ncnote"); if (n) n.value = "Fiche créée depuis l'appli de métré (" + (m.def ? "métré définitif" : "métré devis") + (m.rdv ? " du " + fd(m.rdv) : "") + ")."; try { renderKnown(); } catch(_){} }); }
+    const n = $("#ncnote"); if (n) n.value = m.sav ? "Client SAV (" + [m.sav.garTxt, m.sav.produit].filter(Boolean).join(" · ") + ") – fiche créée depuis la fiche SAV de l'appli de métré." : "Fiche créée depuis l'appli de métré (" + (m.def ? "métré définitif" : "métré devis") + (m.rdv ? " du " + fd(m.rdv) : "") + ").";
+    if (m.sav) { const pj = $("#ncproj"); if (pj) pj.value = "SAV " + (m.sav.produit || m.sav.titre || ""); const sc2 = $("#ncsrc"); if (sc2) { if (![...sc2.options].some(o => o.value === "SAV")) sc2.insertAdjacentHTML("beforeend", "<option>SAV</option>"); sc2.value = "SAV"; }
+      const t = $("#nct"); if (t) t.textContent = "Nouveau client SAV"; const ok = $("#ncok"); if (ok) ok.textContent = "Enregistrer la fiche et le SAV"; }
+    try { renderKnown(); } catch(_){} }
 async function metComplete(){ if (!db || !canWrite) return; let n = 0;
   for (const m of appMetres) { const r = metClient(m); if (!r || !metStrong(m, r)) continue; const cur = suivi[r.id] || {}, add = {}, L = [];
     if (m.mail && /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(m.mail) && !mailOf(r)) { add.mail = m.mail; L.push("e-mail " + m.mail); }
@@ -4426,7 +4447,7 @@ function metQtyOf(r){ const L = metresOf(r).filter(m => !m.def); return L.length
 async function loadAppMetres(force){ if (appMetresBusy) return; if (!force && Date.now() - appMetresAt < 20 * 60 * 1000) return; appMetresBusy = true;
   try { const mcp = await claude.use("mcp"); if (!mcp) return; const since = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 19);
     const res = await mcp.callTool("Google Drive", "search_files", { query: "mimeType = 'application/json' and fullText contains 'appli-metre' and modifiedTime > '" + since + "'", pageSize: 200, orderBy: "modifiedTime desc", excludeContentSnippets: true });
-    const F = ((res.payload || res).files || []).filter(f => /\.json$/i.test(f.title || "") && !/tablette \d{4}/i.test(f.title || "")); const old = new Map(appMetres.filter(m => "tel" in m).map(m => [m.fid, m])), out = [];
+    const F = ((res.payload || res).files || []).filter(f => /\.json$/i.test(f.title || "") && !/tablette \d{4}/i.test(f.title || "")); const old = new Map(appMetres.filter(m => "sav" in m).map(m => [m.fid, m])), out = [];
     for (const f of F) { const o = old.get(f.id); if (o && o.fmod === f.modifiedTime) { out.push(o); continue; }
       try { const rr = await mcp.callTool("Google Drive", "read_file_content", { fileId: f.id }); const txt = (rr.payload || rr).fileContent || ""; const d = JSON.parse(txt); if (!d || d.app !== "appli-metre") continue; out.push(metSum(d, f)); } catch(_){} }
     const seen = new Set(); appMetres = out.filter(m => { const k = m.did + "|" + m.variante; if (seen.has(k)) return false; seen.add(k); return true; }); appMetresAt = Date.now();
@@ -4756,7 +4777,7 @@ function ficScan(){ if (!ficMeta || !ficMeta.since) return; const since = ficMet
     if (!ops.length) return;
     ficQ = ficQ.filter(q => q.rid !== id || q.err); const mark = { ficAt: new Date().toISOString() }; if (st === "perdu" || st === "rappeler") mark.ficSt = st; if (ops.some(o => o.k === "r1")) mark.ficR1 = s.rdv.d;
     ficQ.push({ rid: id, client: r.client, ops, mark }); add++; });
-  Object.values(manual || {}).forEach(m => { if (!m || m.deleted || (m.created || "") <= since || (suivi[m.id] || {}).ficNew || ficQ.some(q => q.rid === m.id && q.ops.some(o => o.k === "new"))) return;
+  Object.values(manual || {}).forEach(m => { if (!m || m.deleted || m.sav || (m.created || "") <= since || (suivi[m.id] || {}).ficNew || ficQ.some(q => q.rid === m.id && q.ops.some(o => o.k === "new"))) return;
     ficQ.push({ rid: m.id, client: m.client, ops: [{ k: "new" }], mark: { ficNew: new Date().toISOString(), ficAt: new Date().toISOString() } }); add++; });
   if (add) { ficSaveQ(); ficKick(); } ficPanel(); }
 const ficKick = () => { clearTimeout(ficTimer); ficTimer = setTimeout(ficRun, 1500); };
@@ -6592,6 +6613,7 @@ function smsFill(){
   renderKnown(); return got.length; }
 function openNewClient(m){
   if (!db || !canWrite) { toast("Enregistrement impossible dans cette vue"); return; }
+  ncAfter = null;
   const host = document.createElement("div"); host.innerHTML = ncForm(m); document.body.append(host.firstElementChild);
   const bd = $("#ncbd"), close = () => bd.remove();
   $("#ncx").onclick = close; $("#ncno").onclick = close; bd.addEventListener("click", e => { if (e.target === bd) close(); });
@@ -6611,16 +6633,17 @@ function openNewClient(m){
     const cm = adr.match(/\b\d{5}\s+(.+)$/);
     const doc = Object.assign({}, m || {}, { id, client, nom: upAscii(nom), prenom: pre, tel: $("#nctel").value.trim(), mail: $("#ncmail").value.trim(), adr, adr_chantier: $("#ncadc").value.trim(),
       lieu: cm ? upAscii(cm[1]) : (m && m.lieu) || "", proj: $("#ncproj").value.trim(), src: $("#ncsrc").value, fic, m: +fic.slice(5, 7), note: $("#ncnote").value.trim(),
-      st: (m && m.st) || "afaire", com: "NICO", created: (m && m.created) || new Date().toISOString(), updated: new Date().toISOString() });
+      st: (m && m.st) || (!m && ncAfter ? "nous" : "afaire"), com: "NICO", created: (m && m.created) || new Date().toISOString(), updated: new Date().toISOString() });
+    if (!m && ncAfter) doc.sav = true;
     if (!doc.adr_chantier) delete doc.adr_chantier;
     try {
       await db.collection("clients").doc(id).set(doc); manual[id] = doc; if (m) { try { ficFixQueue(m, doc); } catch(e){ console.warn(e); } }
       if (!m) { const now = new Date().toISOString(), cur = suivi[id] || {};
-        const s2 = Object.assign({}, cur, { client, updated: now, log: (cur.log || []).concat([{ d: iso(today()), at: now, t: "Nouveau client créé dans le CRM : " + [doc.proj, doc.src ? "connu par " + doc.src : "", doc.tel, doc.lieu].filter(Boolean).join(" · ") + " (à saisir dans le tableau des FIC)" }]) });
+        const s2 = Object.assign({}, cur, { client, updated: now, log: (cur.log || []).concat([{ d: iso(today()), at: now, t: "Nouveau client créé dans le CRM : " + [doc.proj, doc.src ? "connu par " + doc.src : "", doc.tel, doc.lieu].filter(Boolean).join(" · ") + (doc.sav ? " (client SAV : pas dans le tableau des FIC)" : " (à saisir dans le tableau des FIC)") }]) });
         if (doc.adr_chantier) s2.adr_chantier = doc.adr_chantier; if (doc.note) s2.log.push({ d: iso(today()), at: now, t: doc.note });
         await db.collection("suivi").doc(id).set(s2); suivi[id] = s2; }
       else if ((suivi[id] || {}).adr_chantier !== doc.adr_chantier) { const s3 = Object.assign({}, suivi[id] || {}, { client, updated: new Date().toISOString() }); if (doc.adr_chantier) s3.adr_chantier = doc.adr_chantier; else delete s3.adr_chantier; await db.collection("suivi").doc(id).set(s3); suivi[id] = s3; }
-      close(); rebuild(); toast(m ? "Fiche mise à jour" : client + " : fiche créée"); openDossier(id);
+      close(); rebuild(); toast(m ? "Fiche mise à jour" : client + " : fiche créée"); if (!m && ncAfter) { const fn = ncAfter; ncAfter = null; await fn(doc); } openDossier(id);
     } catch(e){ toast("Pas enregistré, réessaie dans un instant"); }
   };
 }

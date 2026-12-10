@@ -1785,7 +1785,7 @@ function dessinEnsemble(o, opt={}){ if(ensLibre(o)) return dessinEnsLibre(o,{...
 function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens;
   if(e.actif && ensVersArbre(o)) save();
   if(e.actif && (ensLibre(o) || !(e.parties||[]).length)) return `<details class="card" id="ensCarte" open><summary><h2 style="display:inline"><span class="num">3b</span>Ensemble composé</h2> <span class="hint">je le construis élément par élément – dessin automatique</span></summary>
-    <div class="checks" style="margin-top:8px">${F.chk("ens.actif","C'est un ensemble composé",e.actif)}</div>${(e.mode||(e.mode=e.root&&!e.grille?"libre":"grille"))==="libre"?(e.grille?`<div class="row" style="margin:6px 0"><button class="btn small" id="g3Simple">↩ Revenir au mode simple (comme ProDevis)</button></div>`:"")+carteEnsLibre(o):carteEns3(o)}</details>`;
+    <div class="checks" style="margin-top:8px">${F.chk("ens.actif","C'est un ensemble composé",e.actif)}</div>${(e.grille||e.libre_voulu||!e.root||!(e.grille=g3DepuisArbre(e))?0:(e.mode="grille",save()), e.mode||(e.mode=e.root&&!e.grille?"libre":"grille"))==="libre"?(e.grille?`<div class="row" style="margin:6px 0"><button class="btn small" id="g3Simple">↩ Revenir au mode simple (comme ProDevis)</button></div>`:"")+carteEnsLibre(o):carteEns3(o)}</details>`;
   const c=ensCalc(o);
   e.parties.forEach(p=>{ const g=/gauche/i.test(p.poignee||""); p.poignee = p.type==="Coulissant" ? (g?ENS_PRINCIPAL[1]:ENS_PRINCIPAL[0]) : (g?ENS_POIGNEE[1]:ENS_POIGNEE[0]); });
   const ligne=(p,i)=>{ const k=c.col[i], ouv=p.type!=="Fixe"&&p.type!=="Soufflet", plus=!!(num(p.imp_h)||num(p.all_h)||num(p.H)||p.seuil_enc||p.ob||S.ensPart===i);
@@ -2103,6 +2103,14 @@ function g3Svg(c,w=46,h=58){ const N="#1b2f5e",R="#d3232f",L=(a,b,x,y,d)=>`<line
    S.g3Sel = id de la case choisie. Ancien format {cols, imp, all} converti par g3Norm. */
 function g3Norm(G){ if(G.rows) return G; const rows=[]; if(G.imp) rows.push({H:G.imp.H||"",cells:[G.imp]}); rows.push({H:"",cells:G.cols||[]}); if(G.all) rows.push({H:G.all.H||"",cells:[G.all]});
   rows.forEach(r=>r.cells.forEach(c=>delete c.H)); delete G.cols; delete G.imp; delete G.all; G.rows=rows.filter(r=>r.cells.length); return G; }
+/* 10/12/2026 (v333) – Mairie du Vigan : les ensembles faits AVANT le mode simple (arbre o.ens.root, mode libre) n'avaient pas les flèches.
+   g3DepuisArbre convertit l'arbre en rangées quand c'est possible (une case seule, une rangée, ou des rangées l'une sur l'autre).
+   Seul un ensemble passé en libre par le bouton (e.libre_voulu) ou trop compliqué (cases dans les cases) reste en mode libre. */
+function g3DepuisArbre(e){ const r=e.root; if(!r) return null; const cel=n=>{ const x=JSON.parse(JSON.stringify(n)); const s2=x.s; delete x.s; x.L=""; return [x,s2]; };
+  const rangee=n=>{ if(!n.c) return {H:"",cells:[cel(n)[0]]}; if(n.dir!=="h"||n.c.some(x=>x.c)) return null; const cs=n.c.map(x=>{ const [c,s2]=cel(x); c.L=String(num(s2)??""); return c; }); cs[cs.length-1].L=""; return {H:"",cells:cs}; };
+  let rows; if(!r.c||r.dir==="h"){ const x=rangee(r); if(!x) return null; rows=[x]; }
+  else { rows=r.c.map(n=>{ const x=rangee(n); if(x) x.H=String(num(n.s)??""); return x; }); if(rows.some(x=>!x)) return null; rows[rows.length-1].H=""; }
+  return {rows}; }
 function g3Init(o){ const e=o.ens; if(e.grille){ g3Norm(e.grille); return; } const f=calcFab(o); e.grille={rows:[{H:"",cells:[g3Cellule("Fixe")]}]}; if(!num(e.W)) e.W=String(num(f.L)||""); if(!num(e.H)) e.H=String(num(f.H)||""); }
 function g3Ou(G,id){ for(let r=0;r<G.rows.length;r++){ const i=G.rows[r].cells.findIndex(c=>c.id===id); if(i>=0) return {r,i,row:G.rows[r],c:G.rows[r].cells[i]}; } return null; }
 function g3Calc(e){ const G=g3Norm(e.grille), W=num(e.W), H=num(e.H), err=[];
@@ -2178,7 +2186,7 @@ document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!o.
   if(b.dataset.g3mod){ const p=g3Ou(G,S.g3Sel); if(!p) return; g3Changer(p.c,b.dataset.g3mod); return g3Maj(o); }
   if(b.dataset.g3del){ const p=g3Ou(G,S.g3Sel); if(!p) return; if(G.rows.length===1&&p.row.cells.length===1){ toast("Il faut au moins une case"); return; }
     p.row.cells.splice(p.i,1); if(!p.row.cells.length) G.rows.splice(p.r,1); else if(p.row.cells.length===1) p.row.cells[0].L=""; S.g3Sel=null; return g3Maj(o); }
-  if(b.id==="g3Libre"){ if(!await demander("Passer en mode libre ? Tu pourras découper les cases comme tu veux. (Revenir au mode simple effacera ce que tu auras changé en mode libre.)","Mode libre")) return; e.mode="libre"; S.ens2Sel="root"; return g3Maj(o); }
+  if(b.id==="g3Libre"){ if(!await demander("Passer en mode libre ? Tu pourras découper les cases comme tu veux. (Revenir au mode simple effacera ce que tu auras changé en mode libre.)","Mode libre")) return; e.mode="libre"; e.libre_voulu=true; S.ens2Sel="root"; return g3Maj(o); }
   if(b.id==="g3Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.grille=null; e.root=null; S.g3Sel=null; g3Init(o); return g3Maj(o); } });
 document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.closest("[data-g3n]"); if(!x||!S.ouv||!S.ouv.ens||!S.ouv.ens.grille) return; const e=S.ouv.ens, G=g3Norm(e.grille), w=x.dataset.g3n, v=String(num(x.value)??"");
   if(w==="W"||w==="H") e[w]=v; else { const p=g3Ou(G,S.g3Sel); if(!p) return; if(w==="c:L") p.c.L=v; else p.row.H=v; } g3Maj(S.ouv); });
@@ -2190,7 +2198,7 @@ function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev.target.closest) return; const e=o.ens;
   const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],[data-ens2mt],[data-ens2cale],[data-ens2fill],#g3Simple,#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
   if(b.id==="ens2Undo"){ histPas(-1); return; }
-  if(b.id==="g3Simple"){ if(!await demander("Revenir au mode simple ? Ce que tu as changé en mode libre sera remplacé par les cases du mode simple.","Revenir")) return; e.mode="grille"; return g3Maj(o); }
+  if(b.id==="g3Simple"){ if(!await demander("Revenir au mode simple ? Ce que tu as changé en mode libre sera remplacé par les cases du mode simple.","Revenir")) return; e.mode="grille"; e.libre_voulu=false; return g3Maj(o); }
   if(b.dataset.ens2mt){ const [id,k]=b.dataset.ens2mt.split(":"), r=ens2Elements(e).find(x=>x.n.id===id); if(!r) return; const n=+r.n[k]||0; r.n[k]=String(Math.min(3,n+1));
     toast(`${k==="montants"?"Montant":"Traverse"} ajouté${k==="montants"?"":"e"} – ${ens2TexteMT(r.n,r)}`); const y=scrollY; save(); renderOuverture(); scrollTo(0,y); return; }
   const re=()=>{ const y=scrollY; ens2SyncFab(o); save(); renderOuverture(); scrollTo(0,y); };

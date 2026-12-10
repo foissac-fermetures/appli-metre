@@ -1839,6 +1839,7 @@ function ensTirant(p){ if(p.tirant) return p.tirant; const dr=/droite/i.test(p.p
 function ens2PoigneeDe(p){ const d=/droit/i.test(ensTirant(p)); return ens2Un(p)?(d?ENS_POIGNEE[1]:ENS_POIGNEE[0]):(d?ENS_POIGNEE[0]:ENS_POIGNEE[1]); }
 const ens2TirLab = p => ens2Un(p) ? ["Tirant droit (paumelles à droite)","Tirant gauche (paumelles à gauche)"] : ["Tirant droit (vantail principal à droite)","Tirant gauche (vantail principal à gauche)"];
 const ens2Vit = p => [p.vit, p.verre].filter(Boolean).join(" – ");
+const ens2GVok = p => !!p && !/Panneau plein|Tube|Élargisseur|À définir|Porte habitat|Porte lourde/.test(p.type);
 const ens2AVitrage = t => !/Panneau plein|Tube|Élargisseur|À définir/.test(t);
 function ens2Bloc(type,A,d,cross,crossExt,cale){ const X=Object.assign(ensPartie(type),{id:ens2Id(),s:String(d)}); if(type==="Panneau plein"||ens2Profil(type)||ens2Vide(type)){ X.soub=false; X.pb=false; }
   if(!cross || crossExt==null || cross>=crossExt-1) return {node:X, leaf:X, vides:[]};
@@ -1911,7 +1912,7 @@ const ens2MT = p => ({m:ens2Profil(p.type)||ens2Vide(p.type)||/Coulissant|Fenêt
 function ens2TexteMT(p,r){ const {m,t}=ens2MT(p); if(!m&&!t) return ""; const nv=(m+1)*(t+1);
   return [m&&(m===1?"1 montant central":m+" montants"), t&&(t===1?"1 traverse au milieu":t+" traverses")].filter(Boolean).join(" + ")+(r&&!/Fenêtre|Porte/.test(p.type)?` (${nv} vitrages${/Panneau/.test(p.type)?"/panneaux":""} d'env. ${Math.round(r.w/(m+1))} × ${Math.round(r.h/(t+1))})`:""); }
 function ens2Det(p,R0,e){ const Hs=num(e.soub_h)||0, enc=!!p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type);
-  return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau|Tube|Élargisseur|À définir/.test(p.type)?"":p.type==="Coulissant"?ensSens(p):ensTirant(p).toLowerCase()+" (vue int.)", p.ob&&"oscillo-battant", ens2AVitrage(p.type)&&p.vit&&"vitrage "+p.vit, ens2AVitrage(p.type)&&p.verre&&"verre "+String(p.verre).toLowerCase(),
+  return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau|Tube|Élargisseur|À définir/.test(p.type)?"":p.type==="Coulissant"?ensSens(p):ensTirant(p).toLowerCase()+" (vue int.)", p.ob&&"oscillo-battant", ens2AVitrage(p.type)&&p.vit&&"vitrage "+p.vit, ens2GVok(p)&&p.gv&&String(p.gv).replace(/ sur menuiserie$/,"").toLowerCase(), ens2AVitrage(p.type)&&p.verre&&"verre "+String(p.verre).toLowerCase(),
     p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?"soubassement "+Hs+" (à l'axe de la traverse)":"", ens2TexteMT(p,R0), enc&&`seuil encastré : +${SEUIL_ENC} mm compris dans la hauteur`].filter(Boolean).join(" · "); }
 const ens2Nom = (p,r) => ens2Profil(p.type) ? (r?ens2Barre(p,r):p.type) : ens2Vide(p.type) ? "À définir" : p.type==="Panneau plein" ? "Panneau plein" : ensNom(p);
 const ens2HFab = (p,h) => Math.round(h)+(p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type)?SEUIL_ENC:0);
@@ -1972,6 +1973,7 @@ function dessinEnsLibre(o, opt={}){
       if(/Porte /.test(p.type) && !opt.mini) g+=t(cx,ya+16,p.type==="Porte lourde"?"PORTE LOURDE":"PORTE",Math.min(11,fs));
       const yTir=ya+(/Porte /.test(p.type)?30:16); if(!opt.mini) g+=`<rect x="${cx-46}" y="${yTir-8}" width="92" height="16" rx="8" fill="#fff" stroke="#1f6fb2"/>`+t(cx,yTir+0.5,ensTirant(p).toUpperCase(),Math.max(7,Math.min(9.5,(xb-xa)/12)),"#1f6fb2");
       if(p.ob && !opt.mini) g+=t(cx,yTir+18,"OB",10,"#1f6fb2"); }
+    if(!opt.mini && p.gv && ens2GVok(p)){ const gw=Math.min(90,(xb-xa)*0.5), gy=/Fixe|Soufflet/.test(p.type)?ya+10:ya+(/Porte/.test(p.type)?30:16)+12+(p.ob?18:0); g+=`<rect x="${cx-gw/2}" y="${gy}" width="${gw}" height="9" fill="#fff" stroke="#1b2f5e"/><path d="${Array.from({length:Math.max(2,Math.floor(gw/7))},(_,j)=>`M${cx-gw/2+4+j*7} ${gy+2}v5`).join("")}" stroke="#1b2f5e" stroke-width="1"/>`+t(cx,gy+20,/hygro/i.test(p.gv)?"GRILLE HYGRO":/auto/i.test(p.gv)?"GRILLE AUTO":"GRILLE",8,"#1b2f5e"); }
     if(!opt.mini && p.verre && !/^clair$/i.test(p.verre) && ens2AVitrage(p.type)) g+=t(cx,(ya+yv)/2+(p.type==="Fixe"?18:22),"VERRE "+p.verre.toUpperCase(),Math.max(7,Math.min(10,(xb-xa)/16)),"#1f6fb2");
     if(p.seuil_enc && /Coulissant|Porte-fenêtre/.test(p.type) && !opt.mini) g+=t(cx,yb-8,"SEUIL ENCASTRÉ",9,"#1f6fb2");
     if(!opt.mini){ /* numéro + dimensions de chaque élément, dans l'élément */
@@ -2025,7 +2027,7 @@ function carteEnsLibre(o){ const e=o.ens;
       ${p.type==="Coulissant"?F.sel(`${i}.rails`,"Rails",ENS_RAILS,ensRails(p)):""}
       ${/Fixe|Soufflet|Panneau plein/.test(p.type)?F.sel(`${i}.montants`,"Montants",["0","1","2","3"],p.montants||"0"):""}${!ens2Profil(p.type)&&!ens2Vide(p.type)?F.sel(`${i}.traverses`,"Traverses",["0","1","2","3"],p.traverses||"0"):""}
       ${ouv?(p.type==="Coulissant"?F.sel(`${i}.poignee`,"Vantail principal (vue int.)",ENS_PRINCIPAL,p.poignee):`<label class="f" style="max-width:290px">Sens d'ouverture (vue int.)<select data-ens2tir="${p.id}"><option value="Tirant droit"${tv==="Tirant droit"?" selected":""}>${tl[0]}</option><option value="Tirant gauche"${tv==="Tirant gauche"?" selected":""}>${tl[1]}</option></select></label>`):""}
-      ${ens2AVitrage(p.type)?`<div style="min-width:260px;flex:1">${F.sel(`${i}.vit`,"Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),p.vit)}</div>${F.sel(`${i}.verre`,"Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,p.verre)}`:""}
+      ${ens2AVitrage(p.type)?`<div style="min-width:260px;flex:1">${F.sel(`${i}.vit`,"Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),p.vit)}</div>${F.sel(`${i}.verre`,"Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,p.verre)}`:""}${ens2GVok(p)?F.sel(`${i}.gv`,"Grille de ventilation",CAT.gv,p.gv):""}
       <div class="checks">${/Fenêtre|Porte/.test(p.type)?F.chk(`${i}.soub`,"Soubassement",p.soub):""}${/Fenêtre|Porte-fenêtre/.test(p.type)?F.chk(`${i}.ob`,"Oscillo-battant",p.ob):""}${/Coulissant|Porte-fenêtre/.test(p.type)?F.chk(`${i}.seuil_enc`,`Seuil encastré (+${SEUIL_ENC})`,p.seuil_enc):""}${!/Porte lourde|Panneau plein|Tube|Élargisseur|À définir/.test(p.type)?F.chk(`${i}.pb`,"Petits bois",p.pb!==false):""}</div>
       <button class="btn small danger" data-ens2del="${p.id}" aria-label="Supprimer l'élément">✕</button></div></div>`; };
   const ecart=(num(f.L)!=null&&Math.abs(num(f.L)-num(e.W))>2)||(num(f.H)!=null&&Math.abs(num(f.H)-num(e.H))>2);
@@ -2095,6 +2097,7 @@ function g3Svg(c,w=46,h=58){ const N="#1b2f5e",R="#d3232f",L=(a,b,x,y,d)=>`<line
     if(bas) g+=`<rect x="5" y="${y1-bas}" width="${w-10}" height="${bas-1}" fill="#d9dee8"/>`;
     if(!deux){ const hx=td?x1:x0, px=td?x0:x1; g+=L(hx,y0,px,ym)+L(hx,y1,px,ym)+`<rect x="${td?x0+1:x1-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; if(c.ob) g+=L(x0,y1,w/2,y0,1)+L(x1,y1,w/2,y0,1); }
     else { g+=L(w/2,y0,w/2,y1)+L(x0,y0,w/2,ym)+L(x0,y1,w/2,ym)+L(x1,y0,w/2,ym)+L(x1,y1,w/2,ym)+`<rect x="${td?w/2+1:w/2-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; } }
+  if(c.gv && ens2GVok(c)) g+=`<rect x="${w/2-8}" y="5" width="16" height="4" fill="#fff" stroke="${N}" stroke-width="1"/>`;
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;flex:none">${g}</svg>`; }
 /* 10/12/2026 (v332) – Nicolas : « je clique sur la fenêtre et je la positionne où je veux : flèche du haut elle passe en haut,
    flèche à droite elle part à droite, flèche du bas elle redescend, un bouton au milieu elle se place au milieu ».
@@ -2161,6 +2164,7 @@ function carteEns3(o){ const e=o.ens; g3Init(o); const G=e.grille, k=g3Calc(e); 
       ${seul?`<span class="hint" style="align-self:center">Largeur : toute la largeur (${k.W||"?"})</span>`:`<label class="f" style="max-width:200px">Largeur de la case (mm) <span class="hint">vide = le reste</span><input data-g3n="c:L" inputmode="decimal" value="${esc(cs.L||"")}" placeholder="${k.lars[p.r]?.[p.i]||"le reste"}"></label>`}
       <label class="f" style="max-width:220px">Hauteur de la rangée ${p.r+1} (mm) <span class="hint">vide = le reste</span><input data-g3n="r:H" inputmode="decimal" value="${esc(p.row.H||"")}" placeholder="${k.hts[p.r]||"le reste"}"></label>
       ${ens2AVitrage(cs.type)?`<div style="min-width:240px;flex:1">${F.sel(kp+".vit","Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),cs.vit)}</div>${F.sel(kp+".verre","Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,cs.verre)}`:""}
+      ${ens2GVok(cs)?`<div style="min-width:230px">${F.sel(kp+".gv","Grille de ventilation (vide = pas de grille)",CAT.gv,cs.gv)}</div>`:""}
       <div class="checks">${/Coulissant|Porte-fenêtre/.test(cs.type)?F.chk(kp+".seuil_enc",`Seuil encastré (+${SEUIL_ENC})`,cs.seuil_enc):""}${/Fenêtre|Porte/.test(cs.type)?F.chk(kp+".soub","Soubassement",cs.soub):""}${!/Porte lourde|Panneau plein/.test(cs.type)?F.chk(kp+".pb","Petits bois",cs.pb!==false):""}</div>
       ${/Fixe|Soufflet|Panneau plein/.test(cs.type)?F.sel(kp+".montants","Montants",["0","1","2","3"],cs.montants||"0"):""}${F.sel(kp+".traverses","Traverses",["0","1","2","3"],cs.traverses||"0")}
       <button class="btn danger" data-g3del="1">🗑 Retirer cette case</button></div></div>`;
@@ -2997,9 +3001,9 @@ function cartePlanResa(o){ o._crea_aff=creationOuv(o); if(!o._crea_aff) return "
 function controleOuverture(o, d=S.dossier){ const Wpb=[];
   try{ const aPBx=x=>(x.petits_bois||[]).length>0 || !!x.pb_motif || !!x.pb_entre, fen=x=>{ const m=modeleDe(x); return !m || m.famille!=="porte"; };
     if(d && fen(o) && !aPBx(o)){ const autres=(d.ouvertures||[]).filter(x=>x!==o && fen(x)); if(autres.length>=2 && autres.every(aPBx)) Wpb.push("Petits bois : toutes les autres fenêtres en ont, pas celle-ci – oubli ?"); } }catch(e){}
-  if(grilleReelle(o) && pieceHumide(o)) Wpb.push(`Grille de ventilation interdite en cuisine, salle de bain ou WC (${o.repere}) – à retirer`);
-  else if(grilleReelle(o) && vmcDoubleFlux(d)) Wpb.push("VMC double flux dans la maison : aucune grille de ventilation sur les fenêtres – à retirer");
-  if(gvAttendue(o,d) && !o.gv) Wpb.push("Grille de ventilation à choisir (obligatoire sauf cuisine, salle de bain, WC, porte d'entrée ou refus du client)");   // 26/11/2026
+  if((grilleReelle(o)||ensGVReel(o)) && pieceHumide(o)) Wpb.push(`Grille de ventilation interdite en cuisine, salle de bain ou WC (${o.repere}) – à retirer`);
+  else if((grilleReelle(o)||ensGVReel(o)) && vmcDoubleFlux(d)) Wpb.push("VMC double flux dans la maison : aucune grille de ventilation sur les fenêtres – à retirer");
+  if(gvAttendue(o,d) && !o.gv && !ensGVReel(o)) Wpb.push("Grille de ventilation à choisir (obligatoire sauf cuisine, salle de bain, WC, porte d'entrée ou refus du client)");   // 26/11/2026
   if(aOculus(o) && !num(o.oculus_h)) Wpb.push("Oculus : hauteur de la partie vitrée à choisir");
   if(cintreDe(o) && o.gv) Wpb.push("Menuiserie cintrée : pas de grille de ventilation possible – à retirer");
   if(cintreDe(o)){ const r=cintreCalc(o); if(r.Hm==null) Wpb.push("Cintre : départ du cintre (hauteur des montants) à prendre");
@@ -3216,7 +3220,7 @@ const gvAttendue = (o,d) => !estVariante(o) && !sansGV(o) && !pieceHumide(o) && 
 const nomPiece = o => String(o.repere||"").toLowerCase().replace(/n°\s*\d+/g,"").replace(/[\s–-]+/g," ").trim();
 function controleGVPieces(d, W){ if(vmcDoubleFlux(d)) return; const P={};
   (d.ouvertures||[]).filter(o=>!estVariante(o) && nomPiece(o) && !pieceHumide(o) && !sansGV(o)).forEach(o=>{ (P[nomPiece(o)]=P[nomPiece(o)]||[]).push(o); });
-  Object.values(P).forEach(L=>{ if(L.some(grilleReelle) || L.some(o=>o.gv===GV_SANS[0]) || L.some(o=>!o.gv)) return;
+  Object.values(P).forEach(L=>{ if(L.some(grilleReelle) || L.some(ensGVReel) || L.some(o=>o.gv===GV_SANS[0]) || L.some(o=>!o.gv)) return;
     W.push(`Pièce « ${L[0].repere} » : aucune grille de ventilation – il en faut au moins une par pièce (sauf demande du client)`); }); }
 function controleDossier(d){
   const E=[],W=[];
@@ -3458,6 +3462,8 @@ const GV_SANS=["Pas de grille de ventilation – à la demande du client","Pas d
 const PIECE_HUMIDE = /cuisine|salle\s*de\s*bains?|salle\s*d['’]\s*eau|\bs\.?d\.?b\b|\bs\.?d\.?e\b|\bw\.?c\b|toilettes?/i;
 const pieceHumide = o => PIECE_HUMIDE.test(o.repere||"");
 const vmcDoubleFlux = d => !!(d&&(d.ouvertures||[]).some(x=>x.gv===GV_SANS[1]));
+/* 10/12/2026 (v334) : grille de ventilation PAR ÉLÉMENT d'un ensemble composé (p.gv, liste CAT.gv, vide = pas de grille) */
+const ensGVReel = o => !!(o && o.ens && o.ens.actif && o.ens.root && typeof ens2Elements==="function" && ens2Elements(o.ens).some(r=>r.n.gv && !GV_SANS.includes(r.n.gv)));
 const grilleReelle = o => !!o.gv && !GV_SANS.includes(o.gv) && !sansGV(o);   // 27/11 : jamais sur une porte même si une ancienne fiche en a une
 function listeGV(g){ return [...CAT.gv, ...GV_SANS]; }   // 19/11 : la case reste jaune tant que rien n'est choisi   // même liste pour toutes les gammes (Nicolas)
 function listeVitrages(g){ if(g==="ALU - LALOI") return CAT.vitrages_laloi; const fr=FRN(g).vitrages; return fr || CAT.vitrage_composition; }

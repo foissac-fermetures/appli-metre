@@ -1818,7 +1818,7 @@ function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens;
 }
 /* 09/12/2026 : toucher une partie du dessin → ses réglages s'ouvrent (avant l'agrandissement du dessin) */
 document.addEventListener("click", ev=>{ const z=ev.target.closest&&ev.target.closest("[data-enspart]"); if(!z || !S.ouv) return; ev.stopPropagation(); ev.preventDefault();
-  if(S.ouv.ens && S.ouv.ens.grille && S.ouv.ens.mode!=="libre"){ const id=z.dataset.enspart, G=S.ouv.ens.grille, s2=G.imp&&G.imp.id===id?"imp":G.all&&G.all.id===id?"all":(i=>i>=0?"c"+i:null)(G.cols.findIndex(c=>c.id===id)); if(s2){ S.g3Sel=s2; const y=scrollY; renderOuverture(); scrollTo(0,y); } return; }
+  if(S.ouv.ens && S.ouv.ens.grille && S.ouv.ens.mode!=="libre"){ const id=z.dataset.enspart; if(g3Ou(g3Norm(S.ouv.ens.grille),id)){ S.g3Sel=id; const y=scrollY; renderOuverture(); scrollTo(0,y); } return; }
   if(ensLibre(S.ouv)){ const id=z.dataset.enspart; S.ens2Sel = S.ens2Sel===id ? "root" : id; const y=scrollY; renderOuverture(); scrollTo(0,y); $("#ensl"+id)?.scrollIntoView({behavior:"smooth",block:"nearest"}); return; }
   const i=+z.dataset.enspart; S.ensPart=i; const y=scrollY; renderOuverture(); scrollTo(0,y);
   const r=$("#ensl"+i); if(r){ r.scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>{ if(S.ensPart===i){ S.ensPart=null; r.style.background=""; } },2500); } }, true);
@@ -2096,66 +2096,92 @@ function g3Svg(c,w=46,h=58){ const N="#1b2f5e",R="#d3232f",L=(a,b,x,y,d)=>`<line
     if(!deux){ const hx=td?x1:x0, px=td?x0:x1; g+=L(hx,y0,px,ym)+L(hx,y1,px,ym)+`<rect x="${td?x0+1:x1-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; if(c.ob) g+=L(x0,y1,w/2,y0,1)+L(x1,y1,w/2,y0,1); }
     else { g+=L(w/2,y0,w/2,y1)+L(x0,y0,w/2,ym)+L(x0,y1,w/2,ym)+L(x1,y0,w/2,ym)+L(x1,y1,w/2,ym)+`<rect x="${td?w/2+1:w/2-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; } }
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;flex:none">${g}</svg>`; }
-function g3Init(o){ const e=o.ens; if(e.grille) return; const f=calcFab(o); e.grille={cols:[g3Cellule("Fixe")], imp:null, all:null}; if(!num(e.W)) e.W=String(num(f.L)||""); if(!num(e.H)) e.H=String(num(f.H)||""); }
-/* largeurs / hauteurs calculées */
-function g3Calc(e){ const G=e.grille, W=num(e.W), H=num(e.H), tl=G.cols.map(c=>num(c.L)), libres=tl.filter(x=>x==null).length, somme=tl.reduce((a,x)=>a+(x||0),0);
-  const Wt=libres?W:somme, reste=libres&&W!=null?(W-somme)/libres:0, lar=tl.map(x=>x??Math.round(reste));
-  const hi=G.imp?num(G.imp.H):0, ha=G.all?num(G.all.H):0, hm=H!=null?H-(hi||0)-(ha||0):null;
-  const err=[]; if(Wt==null||!Wt) err.push("tape la largeur totale"); if(H==null||!H) err.push("tape la hauteur totale"); if(libres && W!=null && reste<200) err.push(`il ne reste que ${Math.round(reste)} mm pour ${libres>1?"chaque case sans largeur":"la case sans largeur"}`);
-  if(G.imp && !hi) err.push("tape la hauteur de l'imposte"); if(G.all && !ha) err.push("tape la hauteur de l'allège"); if(hm!=null && hm<200) err.push(`il ne reste que ${hm} mm de haut pour la rangée du milieu`);
-  return {W:Wt, H, lar, hi:hi||0, ha:ha||0, hm, err}; }
-function g3Arbre(o){ const e=o.ens; if(!e.grille) return; const G=e.grille, k=g3Calc(e); if(k.err.length || k.W==null || k.H==null){ return; }
-  e.W=String(k.W); const leaf=(c,s)=>{ const x=JSON.parse(JSON.stringify(c)); delete x.L; delete x.H; x.s=String(Math.round(s)); return x; };
-  const cols=G.cols.map((c,i)=>leaf(c,k.lar[i])), mid=cols.length===1?cols[0]:{id:"g3mid",dir:"h",c:cols}; mid.s=String(k.hm);
-  const rows=[]; if(G.imp) rows.push(leaf(G.imp,k.hi)); rows.push(mid); if(G.all) rows.push(leaf(G.all,k.ha));
-  e.root=rows.length===1?mid:{id:"g3root",dir:"v",c:rows}; }
-const g3Get = (G,s) => s==="imp"?G.imp:s==="all"?G.all:G.cols[+String(s).slice(1)];
-function g3Lib(c){ const n=g3NomModele(c); return n; }
+/* 10/12/2026 (v332) – Nicolas : « je clique sur la fenêtre et je la positionne où je veux : flèche du haut elle passe en haut,
+   flèche à droite elle part à droite, flèche du bas elle redescend, un bouton au milieu elle se place au milieu ».
+   Grille en RANGÉES : G.rows = [{H, cells:[case…]}] de haut en bas ; dans une rangée, cases de gauche à droite (vue int.).
+   Hauteur de rangée vide = se partagent le reste ; largeur de case vide = se partagent le reste ; une case seule = toute la largeur.
+   S.g3Sel = id de la case choisie. Ancien format {cols, imp, all} converti par g3Norm. */
+function g3Norm(G){ if(G.rows) return G; const rows=[]; if(G.imp) rows.push({H:G.imp.H||"",cells:[G.imp]}); rows.push({H:"",cells:G.cols||[]}); if(G.all) rows.push({H:G.all.H||"",cells:[G.all]});
+  rows.forEach(r=>r.cells.forEach(c=>delete c.H)); delete G.cols; delete G.imp; delete G.all; G.rows=rows.filter(r=>r.cells.length); return G; }
+function g3Init(o){ const e=o.ens; if(e.grille){ g3Norm(e.grille); return; } const f=calcFab(o); e.grille={rows:[{H:"",cells:[g3Cellule("Fixe")]}]}; if(!num(e.W)) e.W=String(num(f.L)||""); if(!num(e.H)) e.H=String(num(f.H)||""); }
+function g3Ou(G,id){ for(let r=0;r<G.rows.length;r++){ const i=G.rows[r].cells.findIndex(c=>c.id===id); if(i>=0) return {r,i,row:G.rows[r],c:G.rows[r].cells[i]}; } return null; }
+function g3Calc(e){ const G=g3Norm(e.grille), W=num(e.W), H=num(e.H), err=[];
+  if(!W) err.push("tape la largeur totale"); if(!H) err.push("tape la hauteur totale");
+  const th=G.rows.map(r=>num(r.H)), lib=th.filter(x=>x==null).length, sh=th.reduce((a,x)=>a+(x||0),0), resteH=lib&&H?(H-sh)/lib:0;
+  const hts=th.map(x=>x??Math.round(resteH)); if(H&&lib&&resteH<200) err.push(`il ne reste que ${Math.round(resteH)} mm de haut pour ${lib>1?"chaque rangée sans hauteur":"la rangée sans hauteur"}`);
+  if(H&&!lib&&Math.abs(sh-H)>1) err.push(`les hauteurs des rangées font ${sh} au lieu de ${H} – laisse une hauteur vide`);
+  const lars=G.rows.map((r,ri)=>{ if(r.cells.length===1) return [W]; const tl=r.cells.map(c=>num(c.L)), l2=tl.filter(x=>x==null).length, s2=tl.reduce((a,x)=>a+(x||0),0), rl=l2&&W?(W-s2)/l2:0;
+    if(W&&l2&&rl<200) err.push(`rangée ${ri+1} : il ne reste que ${Math.round(rl)} mm de large`); if(W&&!l2&&Math.abs(s2-W)>1) err.push(`rangée ${ri+1} : les largeurs font ${s2} au lieu de ${W} – laisse une largeur vide`);
+    return tl.map(x=>x??Math.round(rl)); });
+  return {W, H, hts, lars, err}; }
+function g3Arbre(o){ const e=o.ens; if(!e.grille) return; const G=g3Norm(e.grille), k=g3Calc(e); if(k.err.length) return;
+  const leaf=(c,s)=>{ const x=JSON.parse(JSON.stringify(c)); delete x.L; delete x.H; x.s=String(Math.round(s)); return x; };
+  const rows=G.rows.map((r,ri)=>{ const n=r.cells.length===1?leaf(r.cells[0],k.W):{id:"g3r"+ri,dir:"h",c:r.cells.map((c,i)=>leaf(c,k.lars[ri][i]))}; n.s=String(k.hts[ri]); return n; });
+  e.root=rows.length===1?Object.assign(rows[0],{s:String(k.H)}):{id:"g3root",dir:"v",c:rows}; }
+/* déplacer la case choisie */
+function g3Bouger(G,id,dir){ const p=g3Ou(G,id); if(!p) return "case introuvable"; const {r,i,row,c}=p, n=row.cells.length;
+  if(dir==="left"||dir==="right"){ const j=dir==="left"?i-1:i+1; if(j<0||j>=n) return dir==="left"?"elle est déjà tout à gauche":"elle est déjà tout à droite"; row.cells.splice(i,1); row.cells.splice(j,0,c); return ""; }
+  if(dir==="mid"){ if(n<3&&n>1){ return "il faut au moins 3 cases dans la rangée pour la mettre au milieu"; } if(n===1) return "elle est seule dans sa rangée"; const j=Math.floor(n/2); if(j===i) return "elle est déjà au milieu"; row.cells.splice(i,1); row.cells.splice(j,0,c); return ""; }
+  /* haut / bas : elle quitte sa rangée et va dans celle du dessus / dessous (nouvelle rangée si besoin), du même côté */
+  const cote = n===1 ? "mid" : i===0 ? "g" : i===n-1 ? "d" : "mid";
+  if(n===1 && G.rows.length===1) return "elle est seule : ajoute d'abord une autre case";
+  const t=dir==="up"?r-1:r+1; let dest;
+  if(t<0||t>=G.rows.length){ dest={H:n===1?row.H:"",cells:[]}; if(n===1) return dir==="up"?"elle est déjà en haut":"elle est déjà en bas"; if(t<0) G.rows.unshift(dest); else G.rows.push(dest); }
+  else dest=G.rows[t];
+  row.cells.splice(row.cells.indexOf(c),1); c.L="";   /* dans sa nouvelle rangée, elle prend le reste */
+  if(cote==="g") dest.cells.unshift(c); else if(cote==="d") dest.cells.push(c); else dest.cells.splice(Math.ceil(dest.cells.length/2),0,c);
+  if(!row.cells.length) G.rows.splice(G.rows.indexOf(row),1);
+  if(row.cells.length===1) row.cells[0].L="";   /* une case seule prend toute la largeur */
+  return ""; }
 function carteEns3(o){ const e=o.ens; g3Init(o); const G=e.grille, k=g3Calc(e); g3Arbre(o);
-  let sel=S.g3Sel; if(!sel || !g3Get(G,sel)) sel=S.g3Sel=G.cols.length?"c0":"imp"; const cs=g3Get(G,sel), f=calcFab(o);
-  const lar=i=>k.lar[i]!=null&&!isNaN(k.lar[i])?k.lar[i]:"?";
-  const caseBtn=(s,c,taille)=>`<button class="btn" data-g3sel="${s}" style="flex:1;min-width:120px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;${sel===s?"background:#fff3d6;border:3px solid #f0a500":"border:2px solid var(--line)"}">${g3Svg(c,38,46)}<span style="font-size:12px;line-height:1.2;text-align:center">${esc(g3Lib(c))}</span><b style="font-size:12px;color:#d3232f">${taille}</b></button>`;
-  const plus=(s,lab,st="")=>`<button class="btn small" data-g3add="${s}" style="border:2px dashed #9aa4b8;background:#f7f9fc;${st}">${lab}</button>`;
-  const grille=`<div style="border:4px solid #1b2f5e;border-radius:4px;padding:6px;background:#fff;max-width:760px">
-    <div class="row" style="gap:6px;margin-bottom:6px">${G.imp?caseBtn("imp",G.imp,`imposte · H ${num(G.imp.H)??"?"}`):plus("imp","＋ Imposte en haut (toute la largeur)","flex:1")}</div>
-    <div class="row" style="gap:6px;align-items:stretch">${plus("g","＋<br>à gauche","min-width:60px")}${G.cols.map((c,i)=>caseBtn("c"+i,c,`${lar(i)} × ${k.hm??"?"}`)).join("")}${plus("d","＋<br>à droite","min-width:60px")}</div>
-    <div class="row" style="gap:6px;margin-top:6px">${G.all?caseBtn("all",G.all,`allège · H ${num(G.all.H)??"?"}`):plus("all","＋ Allège en bas (toute la largeur)","flex:1")}</div></div>`;
-  const bande=sel==="imp"||sel==="all", mods=bande?G3_MODELES.filter(m=>G3_MOD_BANDE.includes(m[0])):G3_MODELES, nomSel=g3NomModele(cs);
-  const kp=sel==="imp"?"ens.grille.imp":sel==="all"?"ens.grille.all":"ens.grille.cols."+sel.slice(1);
-  const reglage=`<div class="card" style="background:#fff3d6;border:2px solid #f0a500;margin-top:10px"><b style="font-size:16px">${sel==="imp"?"Imposte (en haut)":sel==="all"?"Allège (en bas)":`Case ${+sel.slice(1)+1} sur ${G.cols.length} (de gauche à droite, vue intérieure)`}</b> <span class="hint">– touche le dessin qui correspond</span>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${mods.map(([n])=>{ const c=g3Cellule(n); return `<button class="btn small${n===nomSel?" primary":""}" data-g3mod="${esc(n)}" style="display:flex;flex-direction:column;align-items:center;width:112px;padding:6px 4px;gap:3px">${g3Svg(c,34,42)}<span style="font-size:11px;line-height:1.15;text-align:center;white-space:normal">${esc(n)}</span></button>`; }).join("")}</div>
+  let p=g3Ou(G,S.g3Sel); if(!p){ S.g3Sel=G.rows[0].cells[0].id; p=g3Ou(G,S.g3Sel); } const cs=p.c, f=calcFab(o), nR=G.rows.length;
+  const caseBtn=(c,ri,i)=>{ const L=k.lars[ri]?.[i], Hh=k.hts[ri], on=c.id===S.g3Sel; return `<button class="btn" data-g3sel="${c.id}" style="flex:${Math.max(1,(L||1000)/400)};min-width:110px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;${on?"background:#fff3d6;border:3px solid #f0a500":"border:2px solid var(--line)"}">${g3Svg(c,38,46)}<span style="font-size:12px;line-height:1.2;text-align:center">${esc(g3NomModele(c))}</span><b style="font-size:12px;color:#d3232f">${L&&!isNaN(L)?L:"?"} × ${Hh&&!isNaN(Hh)?Hh:"?"}</b></button>`; };
+  const plus=(a,lab,st="")=>`<button class="btn small" data-g3add="${a}" style="border:2px dashed #9aa4b8;background:#f7f9fc;${st}">${lab}</button>`;
+  const grille=`<div style="border:4px solid #1b2f5e;border-radius:4px;padding:6px;background:#fff;max-width:780px;display:flex;flex-direction:column;gap:6px">
+    ${plus("top","＋ Rangée en haut","width:100%")}
+    ${G.rows.map((r,ri)=>`<div class="row" style="gap:6px;align-items:stretch">${plus("g:"+ri,"＋","min-width:34px;padding:0 6px")}${r.cells.map((c,i)=>caseBtn(c,ri,i)).join("")}${plus("d:"+ri,"＋","min-width:34px;padding:0 6px")}</div>`).join("")}
+    ${plus("bot","＋ Rangée en bas","width:100%")}</div>`;
+  const fl=(d,lab,tt)=>`<button class="btn" data-g3move="${d}" title="${tt}" style="width:56px;height:52px;font-size:24px;padding:0;font-weight:700">${lab}</button>`;
+  const pad=`<div style="display:grid;grid-template-columns:repeat(3,56px);gap:4px;justify-content:center">
+    <span></span>${fl("up","↑","Monter d'une rangée")}<span></span>${fl("left","←","Vers la gauche")}${fl("mid","●","Au milieu de sa rangée")}${fl("right","→","Vers la droite")}<span></span>${fl("down","↓","Descendre d'une rangée")}<span></span></div>`;
+  const kp=`ens.grille.rows.${p.r}.cells.${p.i}`, seul=p.row.cells.length===1;
+  const reglage=`<div class="card" style="background:#fff3d6;border:2px solid #f0a500;margin-top:10px">
+    <div class="row" style="gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b style="font-size:16px">${esc(g3NomModele(cs))}</b><br><span class="hint">rangée ${p.r+1} sur ${nR} (du haut) · case ${p.i+1} sur ${p.row.cells.length} (de gauche à droite, vue intérieure)</span>
+      <p class="hint" style="margin:6px 0 0">Déplace-la avec les flèches : ↑ elle monte, ↓ elle descend, ← → elle change de côté, ● elle se met au milieu.</p></div>${pad}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">${G3_MODELES.map(([n])=>{ const c=g3Cellule(n); return `<button class="btn small${n===g3NomModele(cs)?" primary":""}" data-g3mod="${esc(n)}" style="display:flex;flex-direction:column;align-items:center;width:108px;padding:6px 4px;gap:3px">${g3Svg(c,32,40)}<span style="font-size:11px;line-height:1.15;text-align:center;white-space:normal">${esc(n)}</span></button>`; }).join("")}</div>
     <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
-      ${bande?`<label class="f" style="max-width:170px">Hauteur de ${sel==="imp"?"l'imposte":"l'allège"} (mm)<input data-g3n="${sel}:H" inputmode="decimal" value="${esc(cs.H||"")}"></label>`
-             :`<label class="f" style="max-width:220px">Largeur de la case (mm) <span class="hint">vide = le reste${num(cs.L)==null&&k.lar[+sel.slice(1)]!=null?` → ${lar(+sel.slice(1))}`:""}</span><input data-g3n="${sel}:L" inputmode="decimal" value="${esc(cs.L||"")}" placeholder="le reste"></label>`}
+      ${seul?`<span class="hint" style="align-self:center">Largeur : toute la largeur (${k.W||"?"})</span>`:`<label class="f" style="max-width:200px">Largeur de la case (mm) <span class="hint">vide = le reste</span><input data-g3n="c:L" inputmode="decimal" value="${esc(cs.L||"")}" placeholder="${k.lars[p.r]?.[p.i]||"le reste"}"></label>`}
+      <label class="f" style="max-width:220px">Hauteur de la rangée ${p.r+1} (mm) <span class="hint">vide = le reste</span><input data-g3n="r:H" inputmode="decimal" value="${esc(p.row.H||"")}" placeholder="${k.hts[p.r]||"le reste"}"></label>
       ${ens2AVitrage(cs.type)?`<div style="min-width:240px;flex:1">${F.sel(kp+".vit","Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),cs.vit)}</div>${F.sel(kp+".verre","Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,cs.verre)}`:""}
-      <div class="checks">${/Coulissant|Porte-fenêtre/.test(cs.type)?F.chk(kp+".seuil_enc",`Seuil encastré (+${SEUIL_ENC})`,cs.seuil_enc):""}${/Fenêtre|Porte/.test(cs.type)&&!bande?F.chk(kp+".soub","Soubassement",cs.soub):""}${!/Porte lourde|Panneau plein/.test(cs.type)?F.chk(kp+".pb","Petits bois",cs.pb!==false):""}</div>
+      <div class="checks">${/Coulissant|Porte-fenêtre/.test(cs.type)?F.chk(kp+".seuil_enc",`Seuil encastré (+${SEUIL_ENC})`,cs.seuil_enc):""}${/Fenêtre|Porte/.test(cs.type)?F.chk(kp+".soub","Soubassement",cs.soub):""}${!/Porte lourde|Panneau plein/.test(cs.type)?F.chk(kp+".pb","Petits bois",cs.pb!==false):""}</div>
       ${/Fixe|Soufflet|Panneau plein/.test(cs.type)?F.sel(kp+".montants","Montants",["0","1","2","3"],cs.montants||"0"):""}${F.sel(kp+".traverses","Traverses",["0","1","2","3"],cs.traverses||"0")}
-      <button class="btn danger" data-g3del="${sel}">🗑 Retirer ${bande?(sel==="imp"?"l'imposte":"l'allège"):"cette case"}</button></div></div>`;
-  const ecart=(num(f.L)!=null&&k.W!=null&&Math.abs(num(f.L)-k.W)>2)||(num(f.H)!=null&&k.H!=null&&Math.abs(num(f.H)-k.H)>2);
+      <button class="btn danger" data-g3del="1">🗑 Retirer cette case</button></div></div>`;
+  const ecart=(num(f.L)!=null&&k.W&&Math.abs(num(f.L)-k.W)>2)||(num(f.H)!=null&&k.H&&Math.abs(num(f.H)-k.H)>2);
   return `<div class="row" style="gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0">
       <label class="f" style="max-width:170px">Largeur totale (mm)<input data-g3n="W" inputmode="decimal" value="${esc(e.W||"")}"></label>
       <label class="f" style="max-width:170px">Hauteur totale (mm)<input data-g3n="H" inputmode="decimal" value="${esc(e.H||"")}"></label>
       ${k.err.length?`<span class="badge b-err">${esc(k.err.join(" · "))}</span>`:ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${esc(e.H)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
-    <p class="hint" style="margin:0 0 6px">Comme dans ProDevis : des cases côte à côte (de gauche à droite, vue de l'intérieur), une imposte en haut et une allège en bas sur toute la largeur. Touche une case, puis le dessin qui correspond.</p>
+    <p class="hint" style="margin:0 0 6px">Ajoute des cases avec les ＋, touche une case pour choisir son dessin, puis place-la avec les flèches. Tout est vu de l'intérieur.</p>
     ${grille}${reglage}
-    <div id="ensRes" style="margin-top:10px">${k.err.length?`<p class="hint">Le dessin apparaît dès que les cotes sont complètes.</p>`:dessinEnsLibre(o,{edit:true,sel:null})}</div>
+    <div id="ensRes" style="margin-top:10px">${k.err.length?`<p class="hint">Le dessin apparaît dès que les cotes sont complètes.</p>`:dessinEnsLibre(o,{edit:true,sel:S.g3Sel})}</div>
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${F.numb("ens.soub_h","Soubassement : hauteur (mm, cases cochées)",e.soub_h)}<button class="btn small" id="g3Libre" title="Pour les montages compliqués (cases dans les cases)">Mode libre (avancé)…</button><button class="btn small danger" id="g3Raz">Tout effacer et recommencer</button></div>`; }
 function g3Maj(o){ g3Arbre(o); ens2SyncFab(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); }
-document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!o.ens.grille||o.ens.mode==="libre"||!ev.target.closest) return; const e=o.ens, G=e.grille;
-  const b=ev.target.closest("[data-g3sel],[data-g3add],[data-g3mod],[data-g3del],#g3Libre,#g3Raz"); if(!b) return; ev.preventDefault();
+document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!o.ens.grille||o.ens.mode==="libre"||!ev.target.closest) return; const e=o.ens, G=g3Norm(e.grille);
+  const b=ev.target.closest("[data-g3sel],[data-g3add],[data-g3mod],[data-g3del],[data-g3move],#g3Libre,#g3Raz"); if(!b) return; ev.preventDefault();
   if(b.dataset.g3sel){ S.g3Sel=b.dataset.g3sel; return g3Maj(o); }
-  if(b.dataset.g3add){ const s=b.dataset.g3add;
-    if(s==="imp"){ G.imp=Object.assign(g3Cellule("Fixe"),{H:""}); S.g3Sel="imp"; toast("Imposte ajoutée : tape sa hauteur"); }
-    else if(s==="all"){ G.all=Object.assign(g3Cellule("Fixe"),{H:""}); S.g3Sel="all"; toast("Allège ajoutée : tape sa hauteur"); }
-    else { const c=g3Cellule("Fixe"); if(s==="g"){ G.cols.unshift(c); S.g3Sel="c0"; } else { G.cols.push(c); S.g3Sel="c"+(G.cols.length-1); } toast(`Case ajoutée ${s==="g"?"à gauche":"à droite"} : choisis son dessin et sa largeur (vide = le reste)`); }
-    return g3Maj(o); }
-  if(b.dataset.g3mod){ const c=g3Get(G,S.g3Sel); if(!c) return; g3Changer(c,b.dataset.g3mod); return g3Maj(o); }
-  if(b.dataset.g3del){ const s=b.dataset.g3del; if(s==="imp") G.imp=null; else if(s==="all") G.all=null; else { if(G.cols.length<=1){ toast("Il faut au moins une case"); return; } G.cols.splice(+s.slice(1),1); } S.g3Sel="c0"; return g3Maj(o); }
+  if(b.dataset.g3add){ const a=b.dataset.g3add, c=g3Cellule("Fixe");
+    if(a==="top"){ G.rows.unshift({H:"",cells:[c]}); toast("Rangée ajoutée en haut : choisis le dessin, et sa hauteur"); }
+    else if(a==="bot"){ G.rows.push({H:"",cells:[c]}); toast("Rangée ajoutée en bas : choisis le dessin, et sa hauteur"); }
+    else { const [s,ri]=a.split(":"), row=G.rows[+ri]; if(s==="g") row.cells.unshift(c); else row.cells.push(c); toast(`Case ajoutée ${s==="g"?"à gauche":"à droite"} : choisis son dessin`); }
+    S.g3Sel=c.id; return g3Maj(o); }
+  if(b.dataset.g3move){ const m=g3Bouger(G,S.g3Sel,b.dataset.g3move); if(m){ toast(m.charAt(0).toUpperCase()+m.slice(1)); return; } return g3Maj(o); }
+  if(b.dataset.g3mod){ const p=g3Ou(G,S.g3Sel); if(!p) return; g3Changer(p.c,b.dataset.g3mod); return g3Maj(o); }
+  if(b.dataset.g3del){ const p=g3Ou(G,S.g3Sel); if(!p) return; if(G.rows.length===1&&p.row.cells.length===1){ toast("Il faut au moins une case"); return; }
+    p.row.cells.splice(p.i,1); if(!p.row.cells.length) G.rows.splice(p.r,1); else if(p.row.cells.length===1) p.row.cells[0].L=""; S.g3Sel=null; return g3Maj(o); }
   if(b.id==="g3Libre"){ if(!await demander("Passer en mode libre ? Tu pourras découper les cases comme tu veux. (Revenir au mode simple effacera ce que tu auras changé en mode libre.)","Mode libre")) return; e.mode="libre"; S.ens2Sel="root"; return g3Maj(o); }
-  if(b.id==="g3Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.grille=null; e.root=null; S.g3Sel="c0"; g3Init(o); return g3Maj(o); } });
-document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.closest("[data-g3n]"); if(!x||!S.ouv||!S.ouv.ens||!S.ouv.ens.grille) return; const e=S.ouv.ens, [s,k]=x.dataset.g3n.split(":"), v=String(num(x.value)??"");
-  if(s==="W"||s==="H"){ e[s]=v; const C=e.grille.cols; if(s==="W" && C.every(z=>num(z.L)!=null)) C[C.length-1].L="";   /* toutes les largeurs tapées : la dernière case prend le reste */ }
-  else { const c=g3Get(e.grille,s); if(c) c[k]=v; } g3Maj(S.ouv); });
+  if(b.id==="g3Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.grille=null; e.root=null; S.g3Sel=null; g3Init(o); return g3Maj(o); } });
+document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.closest("[data-g3n]"); if(!x||!S.ouv||!S.ouv.ens||!S.ouv.ens.grille) return; const e=S.ouv.ens, G=g3Norm(e.grille), w=x.dataset.g3n, v=String(num(x.value)??"");
+  if(w==="W"||w==="H") e[w]=v; else { const p=g3Ou(G,S.g3Sel); if(!p) return; if(w==="c:L") p.c.L=v; else p.row.H=v; } g3Maj(S.ouv); });
 
 /* le total remplit les cotes de fabrication du bloc 3 si elles sont vides, et les suit tant qu'on ne les change pas à la main */
 function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(o), ff=o.fab_force||{}, cur=String(ff.L||"")+"x"+String(ff.H||"");

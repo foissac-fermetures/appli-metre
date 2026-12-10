@@ -1784,7 +1784,7 @@ function dessinEnsemble(o, opt={}){ if(ensLibre(o)) return dessinEnsLibre(o,{...
 function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens;
   if(e.actif && ensVersArbre(o)) save();
   if(e.actif && (ensLibre(o) || !(e.parties||[]).length)) return `<details class="card" id="ensCarte" open><summary><h2 style="display:inline"><span class="num">3b</span>Ensemble composé</h2> <span class="hint">je le construis élément par élément – dessin automatique</span></summary>
-    <div class="checks" style="margin-top:8px">${F.chk("ens.actif","C'est un ensemble composé",e.actif)}</div>${carteEnsLibre(o)}</details>`;
+    <div class="checks" style="margin-top:8px">${F.chk("ens.actif","C'est un ensemble composé",e.actif)}</div>${(e.mode||(e.mode=e.root&&!e.grille?"libre":"grille"))==="libre"?(e.grille?`<div class="row" style="margin:6px 0"><button class="btn small" id="g3Simple">↩ Revenir au mode simple (comme ProDevis)</button></div>`:"")+carteEnsLibre(o):carteEns3(o)}</details>`;
   const c=ensCalc(o);
   e.parties.forEach(p=>{ const g=/gauche/i.test(p.poignee||""); p.poignee = p.type==="Coulissant" ? (g?ENS_PRINCIPAL[1]:ENS_PRINCIPAL[0]) : (g?ENS_POIGNEE[1]:ENS_POIGNEE[0]); });
   const ligne=(p,i)=>{ const k=c.col[i], ouv=p.type!=="Fixe"&&p.type!=="Soufflet", plus=!!(num(p.imp_h)||num(p.all_h)||num(p.H)||p.seuil_enc||p.ob||S.ensPart===i);
@@ -1817,6 +1817,7 @@ function carteEnsemble(o){ if(!o.ens) o.ens=ENS_VIDE(); const e=o.ens;
 }
 /* 09/12/2026 : toucher une partie du dessin → ses réglages s'ouvrent (avant l'agrandissement du dessin) */
 document.addEventListener("click", ev=>{ const z=ev.target.closest&&ev.target.closest("[data-enspart]"); if(!z || !S.ouv) return; ev.stopPropagation(); ev.preventDefault();
+  if(S.ouv.ens && S.ouv.ens.grille && S.ouv.ens.mode!=="libre"){ const id=z.dataset.enspart, G=S.ouv.ens.grille, s2=G.imp&&G.imp.id===id?"imp":G.all&&G.all.id===id?"all":(i=>i>=0?"c"+i:null)(G.cols.findIndex(c=>c.id===id)); if(s2){ S.g3Sel=s2; const y=scrollY; renderOuverture(); scrollTo(0,y); } return; }
   if(ensLibre(S.ouv)){ const id=z.dataset.enspart; S.ens2Sel = S.ens2Sel===id ? "root" : id; const y=scrollY; renderOuverture(); scrollTo(0,y); $("#ensl"+id)?.scrollIntoView({behavior:"smooth",block:"nearest"}); return; }
   const i=+z.dataset.enspart; S.ensPart=i; const y=scrollY; renderOuverture(); scrollTo(0,y);
   const r=$("#ensl"+i); if(r){ r.scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>{ if(S.ensPart===i){ S.ensPart=null; r.style.background=""; } },2500); } }, true);
@@ -2052,13 +2053,117 @@ function carteEnsLibre(o){ const e=o.ens;
     ${R.map(ligne).join("")}
     <div class="grid g4" style="margin-top:10px">${F.numb("ens.soub_h","Soubassement : hauteur (mm, éléments cochés)",e.soub_h)}</div>
     <div class="row" style="margin-top:8px"><button class="btn small danger" id="ens2Raz">Tout effacer et recommencer</button></div>`; }
+/* ===== 10/12/2026 (Nicolas, après avoir regardé ProDevis : « fais-moi quelque chose qui fonctionne facilement ») =====
+   MODE SIMPLE « comme ProDevis » : cases fixes – une rangée de châssis côte à côte (gauche → droite, vue intérieure),
+   une imposte en haut sur toute la largeur, une allège en bas sur toute la largeur. On choisit chaque case par son DESSIN
+   (comme les icônes ProDevis « Fenêtre 1 vantail gauche, gauche tirant »…). Largeur des cases vide = elles se partagent le reste.
+   L'arbre o.ens.root est recalculé à chaque changement (dessin, PDF, saisie ProDevis et contrôles inchangés). Mode libre = ancien constructeur. */
+const G3_MODELES = [
+  ["Fixe",{type:"Fixe"}],
+  ["Fenêtre 1 vantail – tirant gauche",{type:"Fenêtre",vantaux:"1",tirant:"Tirant gauche"}],
+  ["Fenêtre 1 vantail – tirant droit",{type:"Fenêtre",vantaux:"1",tirant:"Tirant droit"}],
+  ["Fenêtre 1 vantail OB – tirant gauche",{type:"Fenêtre",vantaux:"1",tirant:"Tirant gauche",ob:true}],
+  ["Fenêtre 1 vantail OB – tirant droit",{type:"Fenêtre",vantaux:"1",tirant:"Tirant droit",ob:true}],
+  ["Fenêtre 2 vantaux – tirant gauche",{type:"Fenêtre",vantaux:"2",tirant:"Tirant gauche"}],
+  ["Fenêtre 2 vantaux – tirant droit",{type:"Fenêtre",vantaux:"2",tirant:"Tirant droit"}],
+  ["Porte-fenêtre 1 vantail – tirant gauche",{type:"Porte-fenêtre",vantaux:"1",tirant:"Tirant gauche"}],
+  ["Porte-fenêtre 1 vantail – tirant droit",{type:"Porte-fenêtre",vantaux:"1",tirant:"Tirant droit"}],
+  ["Porte-fenêtre 2 vantaux – tirant gauche",{type:"Porte-fenêtre",vantaux:"2",tirant:"Tirant gauche"}],
+  ["Porte-fenêtre 2 vantaux – tirant droit",{type:"Porte-fenêtre",vantaux:"2",tirant:"Tirant droit"}],
+  ["Soufflet",{type:"Soufflet"}],
+  ["Coulissant 2 vantaux – principal à gauche",{type:"Coulissant",vantaux:"2",poignee:"Principal à gauche"}],
+  ["Coulissant 2 vantaux – principal à droite",{type:"Coulissant",vantaux:"2",poignee:"Principal à droite"}],
+  ["Porte 1 vantail – tirant gauche",{type:"Porte habitat",vantaux:"1",tirant:"Tirant gauche"}],
+  ["Porte 1 vantail – tirant droit",{type:"Porte habitat",vantaux:"1",tirant:"Tirant droit"}],
+  ["Panneau plein",{type:"Panneau plein"}]];
+const G3_MOD_BANDE = ["Fixe","Soufflet","Panneau plein"];   /* imposte / allège : sur toute la largeur */
+function g3Cellule(nom){ const m=(G3_MODELES.find(x=>x[0]===nom)||G3_MODELES[0])[1], p=Object.assign(ensPartie(m.type),{id:ens2Id()},m);
+  if(/Fixe|Soufflet|Panneau plein|Coulissant/.test(m.type)) delete p.tirant; if(p.tirant) p.poignee=ens2PoigneeDe(p);
+  if(m.type==="Panneau plein"){ p.soub=false; p.pb=false; } if(!m.ob) p.ob=false; return p; }
+function g3Changer(c,nom){ const n=g3Cellule(nom); ["type","vantaux","tirant","poignee","ob","soub"].forEach(k=>{ if(n[k]===undefined) delete c[k]; else c[k]=n[k]; }); if(c.type==="Panneau plein") c.pb=false; if(!/Coulissant|Porte-fenêtre/.test(c.type)) c.seuil_enc=false; }
+function g3NomModele(c){ const m=G3_MODELES.find(([,x])=>x.type===c.type && (!x.vantaux||x.vantaux===c.vantaux) && (!x.tirant||x.tirant===ensTirant(c)) && (!x.poignee||x.poignee===c.poignee) && (!!x.ob===!!c.ob)); return m?m[0]:ens2Nom(c); }
+/* petit dessin de la case (vue intérieure ; pointe du triangle = côté poignée, comme le dessin de l'appli) */
+function g3Svg(c,w=46,h=58){ const N="#1b2f5e",R="#d3232f",L=(a,b,x,y,d)=>`<line x1="${a}" y1="${b}" x2="${x}" y2="${y}" stroke="${N}" stroke-width="1.4"${d?' stroke-dasharray="3 2"':""}/>`;
+  let g=`<rect x="2" y="2" width="${w-4}" height="${h-4}" fill="#fff" stroke="${N}" stroke-width="2.2"/>`; const t=c.type, x0=4, x1=w-4, y0=4, y1=h-4, ym=h/2;
+  if(t==="Fixe") g+=`<text x="${w/2}" y="${ym+3}" text-anchor="middle" font-size="9" font-weight="700" font-family="Arial" fill="${N}">FIXE</text>`;
+  else if(t==="Panneau plein") g+=`<rect x="5" y="5" width="${w-10}" height="${h-10}" fill="#d9dee8"/>`;
+  else if(t==="À définir") g+=`<text x="${w/2}" y="${ym+3}" text-anchor="middle" font-size="16" font-weight="700" fill="#e0a100">?</text>`;
+  else if(t==="Soufflet") g+=L(x0,y1,w/2,y0)+L(x1,y1,w/2,y0);
+  else if(t==="Coulissant"){ const dr=/droite/i.test(c.poignee||""); g+=L(w/2,y0,w/2,y1)+`<path d="M${x0+4} ${ym}h${w/2-10}M${x1-4} ${ym}h${-(w/2-10)}" stroke="${R}" stroke-width="1.4"/>`+`<rect x="${dr?x1-4:x0+1}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; }
+  else { const deux=c.vantaux==="2"||c.vantaux==="Tiercés", td=/droit/i.test(ensTirant(c)), bas=/Porte/.test(t)?(t==="Porte-fenêtre"?h*0.22:h*0.35):0;
+    if(bas) g+=`<rect x="5" y="${y1-bas}" width="${w-10}" height="${bas-1}" fill="#d9dee8"/>`;
+    if(!deux){ const hx=td?x1:x0, px=td?x0:x1; g+=L(hx,y0,px,ym)+L(hx,y1,px,ym)+`<rect x="${td?x0+1:x1-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; if(c.ob) g+=L(x0,y1,w/2,y0,1)+L(x1,y1,w/2,y0,1); }
+    else { g+=L(w/2,y0,w/2,y1)+L(x0,y0,w/2,ym)+L(x0,y1,w/2,ym)+L(x1,y0,w/2,ym)+L(x1,y1,w/2,ym)+`<rect x="${td?w/2+1:w/2-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; } }
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;flex:none">${g}</svg>`; }
+function g3Init(o){ const e=o.ens; if(e.grille) return; const f=calcFab(o); e.grille={cols:[g3Cellule("Fixe")], imp:null, all:null}; if(!num(e.W)) e.W=String(num(f.L)||""); if(!num(e.H)) e.H=String(num(f.H)||""); }
+/* largeurs / hauteurs calculées */
+function g3Calc(e){ const G=e.grille, W=num(e.W), H=num(e.H), tl=G.cols.map(c=>num(c.L)), libres=tl.filter(x=>x==null).length, somme=tl.reduce((a,x)=>a+(x||0),0);
+  const Wt=libres?W:somme, reste=libres&&W!=null?(W-somme)/libres:0, lar=tl.map(x=>x??Math.round(reste));
+  const hi=G.imp?num(G.imp.H):0, ha=G.all?num(G.all.H):0, hm=H!=null?H-(hi||0)-(ha||0):null;
+  const err=[]; if(Wt==null||!Wt) err.push("tape la largeur totale"); if(H==null||!H) err.push("tape la hauteur totale"); if(libres && W!=null && reste<200) err.push(`il ne reste que ${Math.round(reste)} mm pour ${libres>1?"chaque case sans largeur":"la case sans largeur"}`);
+  if(G.imp && !hi) err.push("tape la hauteur de l'imposte"); if(G.all && !ha) err.push("tape la hauteur de l'allège"); if(hm!=null && hm<200) err.push(`il ne reste que ${hm} mm de haut pour la rangée du milieu`);
+  return {W:Wt, H, lar, hi:hi||0, ha:ha||0, hm, err}; }
+function g3Arbre(o){ const e=o.ens; if(!e.grille) return; const G=e.grille, k=g3Calc(e); if(k.err.length || k.W==null || k.H==null){ return; }
+  e.W=String(k.W); const leaf=(c,s)=>{ const x=JSON.parse(JSON.stringify(c)); delete x.L; delete x.H; x.s=String(Math.round(s)); return x; };
+  const cols=G.cols.map((c,i)=>leaf(c,k.lar[i])), mid=cols.length===1?cols[0]:{id:"g3mid",dir:"h",c:cols}; mid.s=String(k.hm);
+  const rows=[]; if(G.imp) rows.push(leaf(G.imp,k.hi)); rows.push(mid); if(G.all) rows.push(leaf(G.all,k.ha));
+  e.root=rows.length===1?mid:{id:"g3root",dir:"v",c:rows}; }
+const g3Get = (G,s) => s==="imp"?G.imp:s==="all"?G.all:G.cols[+String(s).slice(1)];
+function g3Lib(c){ const n=g3NomModele(c); return n; }
+function carteEns3(o){ const e=o.ens; g3Init(o); const G=e.grille, k=g3Calc(e); g3Arbre(o);
+  let sel=S.g3Sel; if(!sel || !g3Get(G,sel)) sel=S.g3Sel=G.cols.length?"c0":"imp"; const cs=g3Get(G,sel), f=calcFab(o);
+  const lar=i=>k.lar[i]!=null&&!isNaN(k.lar[i])?k.lar[i]:"?";
+  const caseBtn=(s,c,taille)=>`<button class="btn" data-g3sel="${s}" style="flex:1;min-width:120px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;${sel===s?"background:#fff3d6;border:3px solid #f0a500":"border:2px solid var(--line)"}">${g3Svg(c,38,46)}<span style="font-size:12px;line-height:1.2;text-align:center">${esc(g3Lib(c))}</span><b style="font-size:12px;color:#d3232f">${taille}</b></button>`;
+  const plus=(s,lab,st="")=>`<button class="btn small" data-g3add="${s}" style="border:2px dashed #9aa4b8;background:#f7f9fc;${st}">${lab}</button>`;
+  const grille=`<div style="border:4px solid #1b2f5e;border-radius:4px;padding:6px;background:#fff;max-width:760px">
+    <div class="row" style="gap:6px;margin-bottom:6px">${G.imp?caseBtn("imp",G.imp,`imposte · H ${num(G.imp.H)??"?"}`):plus("imp","＋ Imposte en haut (toute la largeur)","flex:1")}</div>
+    <div class="row" style="gap:6px;align-items:stretch">${plus("g","＋<br>à gauche","min-width:60px")}${G.cols.map((c,i)=>caseBtn("c"+i,c,`${lar(i)} × ${k.hm??"?"}`)).join("")}${plus("d","＋<br>à droite","min-width:60px")}</div>
+    <div class="row" style="gap:6px;margin-top:6px">${G.all?caseBtn("all",G.all,`allège · H ${num(G.all.H)??"?"}`):plus("all","＋ Allège en bas (toute la largeur)","flex:1")}</div></div>`;
+  const bande=sel==="imp"||sel==="all", mods=bande?G3_MODELES.filter(m=>G3_MOD_BANDE.includes(m[0])):G3_MODELES, nomSel=g3NomModele(cs);
+  const kp=sel==="imp"?"ens.grille.imp":sel==="all"?"ens.grille.all":"ens.grille.cols."+sel.slice(1);
+  const reglage=`<div class="card" style="background:#fff3d6;border:2px solid #f0a500;margin-top:10px"><b style="font-size:16px">${sel==="imp"?"Imposte (en haut)":sel==="all"?"Allège (en bas)":`Case ${+sel.slice(1)+1} sur ${G.cols.length} (de gauche à droite, vue intérieure)`}</b> <span class="hint">– touche le dessin qui correspond</span>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${mods.map(([n])=>{ const c=g3Cellule(n); return `<button class="btn small${n===nomSel?" primary":""}" data-g3mod="${esc(n)}" style="display:flex;flex-direction:column;align-items:center;width:112px;padding:6px 4px;gap:3px">${g3Svg(c,34,42)}<span style="font-size:11px;line-height:1.15;text-align:center;white-space:normal">${esc(n)}</span></button>`; }).join("")}</div>
+    <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
+      ${bande?`<label class="f" style="max-width:170px">Hauteur de ${sel==="imp"?"l'imposte":"l'allège"} (mm)<input data-g3n="${sel}:H" inputmode="decimal" value="${esc(cs.H||"")}"></label>`
+             :`<label class="f" style="max-width:220px">Largeur de la case (mm) <span class="hint">vide = le reste${num(cs.L)==null&&k.lar[+sel.slice(1)]!=null?` → ${lar(+sel.slice(1))}`:""}</span><input data-g3n="${sel}:L" inputmode="decimal" value="${esc(cs.L||"")}" placeholder="le reste"></label>`}
+      ${ens2AVitrage(cs.type)?`<div style="min-width:240px;flex:1">${F.sel(kp+".vit","Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),cs.vit)}</div>${F.sel(kp+".verre","Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,cs.verre)}`:""}
+      <div class="checks">${/Coulissant|Porte-fenêtre/.test(cs.type)?F.chk(kp+".seuil_enc",`Seuil encastré (+${SEUIL_ENC})`,cs.seuil_enc):""}${/Fenêtre|Porte/.test(cs.type)&&!bande?F.chk(kp+".soub","Soubassement",cs.soub):""}${!/Porte lourde|Panneau plein/.test(cs.type)?F.chk(kp+".pb","Petits bois",cs.pb!==false):""}</div>
+      ${/Fixe|Soufflet|Panneau plein/.test(cs.type)?F.sel(kp+".montants","Montants",["0","1","2","3"],cs.montants||"0"):""}${F.sel(kp+".traverses","Traverses",["0","1","2","3"],cs.traverses||"0")}
+      <button class="btn danger" data-g3del="${sel}">🗑 Retirer ${bande?(sel==="imp"?"l'imposte":"l'allège"):"cette case"}</button></div></div>`;
+  const ecart=(num(f.L)!=null&&k.W!=null&&Math.abs(num(f.L)-k.W)>2)||(num(f.H)!=null&&k.H!=null&&Math.abs(num(f.H)-k.H)>2);
+  return `<div class="row" style="gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0">
+      <label class="f" style="max-width:170px">Largeur totale (mm)<input data-g3n="W" inputmode="decimal" value="${esc(e.W||"")}"></label>
+      <label class="f" style="max-width:170px">Hauteur totale (mm)<input data-g3n="H" inputmode="decimal" value="${esc(e.H||"")}"></label>
+      ${k.err.length?`<span class="badge b-err">${esc(k.err.join(" · "))}</span>`:ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${esc(e.H)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
+    <p class="hint" style="margin:0 0 6px">Comme dans ProDevis : des cases côte à côte (de gauche à droite, vue de l'intérieur), une imposte en haut et une allège en bas sur toute la largeur. Touche une case, puis le dessin qui correspond.</p>
+    ${grille}${reglage}
+    <div id="ensRes" style="margin-top:10px">${k.err.length?`<p class="hint">Le dessin apparaît dès que les cotes sont complètes.</p>`:dessinEnsLibre(o,{edit:true,sel:null})}</div>
+    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${F.numb("ens.soub_h","Soubassement : hauteur (mm, cases cochées)",e.soub_h)}<button class="btn small" id="g3Libre" title="Pour les montages compliqués (cases dans les cases)">Mode libre (avancé)…</button><button class="btn small danger" id="g3Raz">Tout effacer et recommencer</button></div>`; }
+function g3Maj(o){ g3Arbre(o); ens2SyncFab(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); }
+document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!o.ens.grille||o.ens.mode==="libre"||!ev.target.closest) return; const e=o.ens, G=e.grille;
+  const b=ev.target.closest("[data-g3sel],[data-g3add],[data-g3mod],[data-g3del],#g3Libre,#g3Raz"); if(!b) return; ev.preventDefault();
+  if(b.dataset.g3sel){ S.g3Sel=b.dataset.g3sel; return g3Maj(o); }
+  if(b.dataset.g3add){ const s=b.dataset.g3add;
+    if(s==="imp"){ G.imp=Object.assign(g3Cellule("Fixe"),{H:""}); S.g3Sel="imp"; toast("Imposte ajoutée : tape sa hauteur"); }
+    else if(s==="all"){ G.all=Object.assign(g3Cellule("Fixe"),{H:""}); S.g3Sel="all"; toast("Allège ajoutée : tape sa hauteur"); }
+    else { const c=g3Cellule("Fixe"); if(s==="g"){ G.cols.unshift(c); S.g3Sel="c0"; } else { G.cols.push(c); S.g3Sel="c"+(G.cols.length-1); } toast(`Case ajoutée ${s==="g"?"à gauche":"à droite"} : choisis son dessin et sa largeur (vide = le reste)`); }
+    return g3Maj(o); }
+  if(b.dataset.g3mod){ const c=g3Get(G,S.g3Sel); if(!c) return; g3Changer(c,b.dataset.g3mod); return g3Maj(o); }
+  if(b.dataset.g3del){ const s=b.dataset.g3del; if(s==="imp") G.imp=null; else if(s==="all") G.all=null; else { if(G.cols.length<=1){ toast("Il faut au moins une case"); return; } G.cols.splice(+s.slice(1),1); } S.g3Sel="c0"; return g3Maj(o); }
+  if(b.id==="g3Libre"){ if(!await demander("Passer en mode libre ? Tu pourras découper les cases comme tu veux. (Revenir au mode simple effacera ce que tu auras changé en mode libre.)","Mode libre")) return; e.mode="libre"; S.ens2Sel="root"; return g3Maj(o); }
+  if(b.id==="g3Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.grille=null; e.root=null; S.g3Sel="c0"; g3Init(o); return g3Maj(o); } });
+document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.closest("[data-g3n]"); if(!x||!S.ouv||!S.ouv.ens||!S.ouv.ens.grille) return; const e=S.ouv.ens, [s,k]=x.dataset.g3n.split(":"), v=String(num(x.value)??"");
+  if(s==="W"||s==="H"){ e[s]=v; const C=e.grille.cols; if(s==="W" && C.every(z=>num(z.L)!=null)) C[C.length-1].L="";   /* toutes les largeurs tapées : la dernière case prend le reste */ }
+  else { const c=g3Get(e.grille,s); if(c) c[k]=v; } g3Maj(S.ouv); });
+
 /* le total remplit les cotes de fabrication du bloc 3 si elles sont vides, et les suit tant qu'on ne les change pas à la main */
 function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(o), ff=o.fab_force||{}, cur=String(ff.L||"")+"x"+String(ff.H||"");
   if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(e.W), H:String(e.H)}; e.fab_sync=String(e.W)+"x"+String(e.H); } }
 /* actions du constructeur */
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev.target.closest) return; const e=o.ens;
-  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],[data-ens2mt],[data-ens2cale],[data-ens2fill],#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
+  const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],[data-ens2mt],[data-ens2cale],[data-ens2fill],#g3Simple,#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
   if(b.id==="ens2Undo"){ histPas(-1); return; }
+  if(b.id==="g3Simple"){ if(!await demander("Revenir au mode simple ? Ce que tu as changé en mode libre sera remplacé par les cases du mode simple.","Revenir")) return; e.mode="grille"; return g3Maj(o); }
   if(b.dataset.ens2mt){ const [id,k]=b.dataset.ens2mt.split(":"), r=ens2Elements(e).find(x=>x.n.id===id); if(!r) return; const n=+r.n[k]||0; r.n[k]=String(Math.min(3,n+1));
     toast(`${k==="montants"?"Montant":"Traverse"} ajouté${k==="montants"?"":"e"} – ${ens2TexteMT(r.n,r)}`); const y=scrollY; save(); renderOuverture(); scrollTo(0,y); return; }
   const re=()=>{ const y=scrollY; ens2SyncFab(o); save(); renderOuverture(); scrollTo(0,y); };
@@ -3489,6 +3594,7 @@ document.addEventListener("change", e=>{ if(e.target.matches("select[data-k],sel
 
 function refreshLive(k){
   { const m=String(k).match(/^vr\.lignes\.(\d+)\.coffre_peint$/); if(m){ const l=S.dossier.vr.lignes[+m[1]]; if(l){ const o=S.ouv||(S.dossier.ouvertures||[]).find(x=>x.id===l.ouv_id), v2=l.coffre_peint?(o?couleurVRDepuis(o):l.couleur_tablier):COFFRE_STD; l.couleur_coffre=v2; l._auto_couleur_coffre=v2; save(); try{ renderVRInline(); }catch(_){ renderDossier(); } } return; } }
+  if(S.view==="ouverture" && /^ens\.grille\./.test(k)){ g3Maj(S.ouv); return; }
   if(S.view==="ouverture" && /^ens\./.test(k)){ if(/^ens\.actif$|\.(type|vantaux|seuil_enc|ob|montants|traverses)$/.test(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     const r=$("#ensRes"); if(r) r.innerHTML=dessinEnsemble(S.ouv,{edit:true}); const ds=$("#dessin"); if(ds) ds.innerHTML=dessinMenuiserie(S.ouv); try{ majControle(); }catch(_){} save(); return; }
   if(S.view==="ouverture"){

@@ -1314,13 +1314,14 @@ const POSES_APPLIQUE = ["neuf","neuf_depose"];
 /* 11/12/2026 (Nicolas) : POSE EN NEUF (construction neuve) – case dans l'onglet 2. o.pose = "neuf_tab" (seulement largeur et hauteur TABLEAU),
    o.pose_neuf_mode = tunnel / feuillure / embrasure / applique, o.pose_avant = la pose d'avant (remise si on décoche).
    Fabrication : tableau − 10 (tunnel, feuillure rebouchée, embrasure) ; applique : à saisir. Consignes : consignesNeuf(o). */
-CAT.poses.neuf_tab = {nom:"Pose en neuf (construction neuve)", cotes:["Tableau","—","—","—"], schemaL:"tableau_2_v3", schemaH:"tableau_1_v2", actifs:{L:[0],H:[0]}};
+CAT.poses.neuf_tab = {nom:"Pose en neuf (construction neuve)", cotes:["Tableau – enduit compris","—","—","—"], note:"Dimensions relevées ENDUIT COMPRIS", schemaL:"tableau_2_v3", schemaH:"tableau_1_v2", actifs:{L:[0],H:[0]}};
 const NEUF_MODES = [["tunnel","Tunnel"],["feuillure","Feuillure (rebouchée par le maçon)"],["embrasure","Embrasure"],["applique","Applique (sur doublage)"]];
 const poseNeuf = o => o && o.pose==="neuf_tab";
 const neufMode = o => o.pose_neuf_mode || "tunnel";
 const neufModeLib = o => (NEUF_MODES.find(x=>x[0]===neufMode(o))||[])[1]||"";
 function consignesNeuf(o){ if(!poseNeuf(o)) return [];
   return [neufMode(o)==="feuillure" && "Le maçon devra reboucher les feuillures avant notre intervention",
+    "Cotes TABLEAU enduit compris : fabrication calculée par l'usine",
     "Appui / seuil maçonné à réaliser par le maçon avant la pose",
     "Chantier neuf : cotes tableau à revérifier avant la commande"].filter(Boolean); }
 function basculerPoseNeuf(o, on){
@@ -1457,7 +1458,7 @@ function calcFab(o){
       else out.src[k]=RE.R==null?`tableau + ${o.pose} à saisir`:`${o.pose} trop petite`;
       out.recouvrement=RE.R; continue; }
     if (o.pose==="libre"){ ref=null; }
-    else if (poseNeuf(o)){ if(neufMode(o)==="applique"){ ref=null; src="pose en neuf en applique : fabrication à saisir"; } else { ref=num(c[k][0]); src="Tableau"; } }   // 11/12/2026 : tableau − 10
+    else if (poseNeuf(o)){ ref=num(c[k][0]); src="tableau enduit compris – fabrication calculée par l'usine"; ded=0; }   // 11/12/2026 (Nicolas) : on donne la cote tableau, l'usine calcule
     else if (o.pose==="neuf_depose" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // neuf + dépose, rénovation : hauteur = cote ② − 10
     else if (o.pose==="neuf_depose" && !o.renovation){ const i=k==="L"?0:1; ref=num(c[k][i]); src=libCote(o,k,i); if(k==="H") ded=5; }  // dépose totale : L = ① − 10, H = ① − 5
     else if (o.pose==="tunnel" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // tunnel + rénovation : hauteur = hors tout cadre − 10
@@ -2336,6 +2337,7 @@ function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.
 /* 09/12/2026 (Nicolas) : dans la saisie ProDevis, TOUJOURS la cote de fabrication (tous fournisseurs) ;
    la cote tableau seulement quand la fabrication n'est pas indiquée (le libellé le dit en majuscules). */
 function pdCotes(o){ const f=calcFab(o), tL=num(coteTab(o,"L")), tH=num(coteTab(o,"H"));
+  if(poseNeuf(o) && num(o.fab_force.L)==null && num(o.fab_force.H)==null) return {L:tL,H:tH,lib:"Largeur × hauteur (TABLEAU enduit compris – pose en neuf, l'usine calcule la fabrication)"};   // 11/12/2026
   if(f.L!=null&&f.H!=null) return {L:f.L,H:f.H,lib:"Largeur × hauteur (fabrication)"};
   if(f.L==null&&f.H==null) return {L:tL,H:tH,lib:tL!=null||tH!=null?"Largeur × hauteur (TABLEAU – pas de cote de fabrication)":"Largeur × hauteur (fabrication)"};
   return {L:f.L??tL,H:f.H??tH,lib:`Largeur × hauteur (fabrication – ${f.L==null?"largeur":"hauteur"} = TABLEAU, pas de cote de fabrication)`}; }
@@ -4442,7 +4444,7 @@ function renderOuverture(){
     ${poseNeuf(o)?`<label class="chip on"><input type="checkbox" checked disabled>Pas de dépose (construction neuve)</label>`:o.pose==="neuf_depose"&&!o.renovation?`<label class="chip on" title="Toujours vrai en neuf avec dépose"><input type="checkbox" checked disabled>Dépose totale (d'office)</label>`:(o.renovation?"":F.chk("depose_totale","Dépose totale",o.depose_totale)+F.chk("pas_depose","Pas de dépose (aucune menuiserie à déposer)",o.pas_depose))}
     ${poseNeuf(o)?"":F.chk("deligner","Déligner les cochonnets",o.deligner)+F.chk("depose_seuil","Dépose du seuil ou appui",o.depose_seuil)}
   </div>${poseNeuf(o)?`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2"><label class="f">Pose en neuf : type de pose<select data-k="pose_neuf_mode">${NEUF_MODES.map(x=>`<option value="${x[0]}"${x[0]===neufMode(o)?" selected":""}>${esc(x[1])}</option>`).join("")}</select></label></div>
-    <div class="hint" style="grid-column:span 2;align-self:end">Seulement la largeur et la hauteur tableau (onglet 3). ${neufMode(o)==="applique"?"En applique : tapez la fabrication.":"Fabrication = tableau − 10."}</div></div>
+    <div class="hint" style="grid-column:span 2;align-self:end">Seulement la largeur et la hauteur TABLEAU, enduit compris (onglet 3). La fabrication est calculée par l'usine.</div></div>
     <div class="neuf-consignes">${consignesNeuf(o).map(x=>`<div>⚠ ${esc(x)}</div>`).join("")}</div>`:""}<div class="grid g4" style="margin-top:12px">
     <div style="grid-column:span 2">${dImp?`<label class="f">Dormant / aile <span class="fabhint">(imposé : ${raisonDormant(o)})</span><select disabled><option>${esc(dImp)}</option></select></label>`
           :F.sel("dormant_aile",`Dormant / aile${poseRehauDediee(o)?` <span class="fabhint">(${nomPoseRehau(o)})</span>`:""}`,listeDormants(o),o.dormant_aile)}</div>
@@ -4454,7 +4456,7 @@ function renderOuverture(){
   <div class="card"><h2><span class="num">3</span>Dimensions (mm)</h2>
     <div class="checks" style="margin-bottom:8px">${F.chk("tab_impossible","Cotes tableau pas possibles (accès extérieur impossible, il faudrait une échelle…)",o.tab_impossible)}</div>
     <div class="row diag-row" style="gap:10px;align-items:end;margin-bottom:8px;flex-wrap:wrap"><span class="hint" style="align-self:center">Diagonales du tableau (facultatif, pour l'équerre) :</span>${F.numb("diag1","Diagonale 1 (mm)",o.diag1??"")}${F.numb("diag2","Diagonale 2 (mm)",o.diag2??"")}</div>
-    ${o.pose==="neuf"?`<div class="enduit-banner">Pose en neuf : toutes les dimensions sont relevées <b>ENDUIT COMPRIS</b>.</div>`:""}
+    ${o.pose==="neuf"||poseNeuf(o)?`<div class="enduit-banner">Pose en neuf : toutes les dimensions sont relevées <b>ENDUIT COMPRIS</b>.</div>`:""}
     ${blocForme(o)}${blocCintre(o)}${formeDe(o)?`<div class="hint">Fixe de forme : la fabrication est celle du dessin ci-dessus (pas de cotes tableau ni hors tout).</div>`:`<div class="cotes">${cotesBox("L","Largeur – vue en plan",P.schemaL)}${cotesBox("H","Hauteur – vue en coupe",P.schemaH)}</div>`}
     ${listeElarg(o.gamme)?`<div style="margin-top:14px"><div class="hint" style="font-weight:700;color:var(--navy);margin-bottom:6px">ÉLARGISSEURS (vue de l'intérieur)</div><div class="grid g3">
       ${F.sel("elarg.gauche","À gauche",listeElarg(o.gamme),(o.elarg||{}).gauche)}${F.sel("elarg.haut","En haut",listeElarg(o.gamme),(o.elarg||{}).haut)}${F.sel("elarg.droite","À droite",listeElarg(o.gamme),(o.elarg||{}).droite)}

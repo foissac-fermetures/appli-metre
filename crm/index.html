@@ -4144,8 +4144,8 @@ function smsAiHtml(){ return `<div class="sms-ai"><select id="smston" aria-label
 function smsAiWire(r){ const x = $("#smsx"); if (!x) return; let prev = null; const set = v => { prev = x.value; x.value = v; x.dispatchEvent(new Event("input", { bubbles: true })); const u = $("#smsundo"); if (u) u.hidden = false; };
   const tn = $("#smston"); if (tn) tn.onchange = () => { smsTon = tn.value; };
   const u = $("#smsundo"); if (u) u.onclick = () => { if (prev == null) return; const p = prev; prev = null; x.value = p; x.dispatchEvent(new Event("input", { bubbles: true })); u.hidden = true; };
-  const c = $("#smsclean"); if (c) c.onclick = () => { if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); set(smsClean(x.value, smsTon, r)); toast("Message mis au propre (↶ Annuler si besoin)"); };
-  const q = $("#smsclaude"); if (q) q.onclick = async () => { if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); const p = smsClaudePrompt(x.value, smsTon, r);
+  const c = $("#smsclean"); if (c) c.onclick = () => { micStop(); if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); set(smsClean(x.value, smsTon, r)); toast("Message mis au propre (↶ Annuler si besoin)"); };
+  const q = $("#smsclaude"); if (q) q.onclick = async () => { micStop(); if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); const p = smsClaudePrompt(x.value, smsTon, r);
     try { await navigator.clipboard.writeText(p); } catch(_){} window.open("https://claude.ai/new?q=" + encodeURIComponent(p), "_blank", "noopener"); const b = $("#smscl"); if (b) b.hidden = false; };
   const ps = $("#smspaste"); if (ps) ps.onclick = async () => { let t = ""; try { t = await navigator.clipboard.readText(); } catch(_){} if (!t) { const i = $("#smsclin"); t = i ? i.value : ""; } t = String(t || "").trim().replace(/^["«»\s]+|["«»\s]+$/g, "");
     if (!t) return toast("Copie d'abord la réponse de Claude (ou colle-la dans la case)"); if (t.length > 900) return toast("Ce texte est très long : vérifie que c'est bien le SMS"); set(t); const b = $("#smscl"); if (b) b.hidden = true; toast("Réponse de Claude mise dans le SMS"); };
@@ -5148,14 +5148,16 @@ function jrnItems(r){ const G = projGroup(r), out = [], add = o => { if (o.d) ou
   const seen = new Set(); return out.filter(o => { const k = o.d + "|" + o.k + "|" + o.t; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => String(b.at || b.d).localeCompare(String(a.at || a.d))); }
 function micBtn(id){ const on = typeof micRec !== "undefined" && micRec && micRec.id === id; return SR ? `<button class="btn sm mic ${on ? "on" : ""}" type="button" data-mic="${esc(id)}" title="Dicter : parle, le texte s'écrit">${on ? "⏹ Stop" : "🎤 Dicter"}</button>` : `<span class="sub" title="Sur iPhone / iPad, utilise le micro du clavier">🎤 micro du clavier</span>`; }
 let micRec = null;
+function micStop(){ if (micRec) { try { micRec.rec.stop(); } catch(_){} } }
 const MIC_ERR = { "not-allowed": "Le micro est bloqué : autorise-le (cadenas à gauche de l'adresse)", "service-not-allowed": "La dictée est bloquée par le navigateur : autorise le micro", "audio-capture": "Aucun micro trouvé", "network": "La dictée a besoin d'Internet (elle passe par Google) : vérifie la connexion", "no-speech": "Je n'ai rien entendu : parle un peu plus près du micro", "aborted": "" };
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-mic]"); if (!b) return; e.preventDefault(); const id = b.dataset.mic, el0 = document.getElementById(id); if (!el0 || !SR) return;
   const btns = () => document.querySelectorAll('[data-mic="' + id + '"]');
   if (micRec) { const was = micRec.id; try { micRec.rec.stop(); } catch(_){} if (was === id) return; }
   try { if (typeof callRec !== "undefined" && callRec && callRec.on && callRec.rec) callRec.rec.stop(); } catch(_){}
   const rec = new SR(); rec.lang = "fr-FR"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-  const base = el0.value ? el0.value.replace(/\s*$/, " ") : ""; let fin = "";
-  const write = live => { const el = document.getElementById(id); if (!el) return; el.value = (base + fin + live).replace(/\s+$/, live ? "" : ""); el.dispatchEvent(new Event("input", { bubbles: true })); };
+  let base = el0.value ? el0.value.replace(/\s*$/, " ") : "", fin = "", last = el0.value;
+  // si le texte a été changé pendant la dictée (mise au propre, Claude, clavier), on repart de ce texte au lieu de l'écraser
+  const write = live => { const el = document.getElementById(id); if (!el) return; if (el.value !== last) { base = el.value ? el.value.replace(/\s*$/, " ") : ""; fin = ""; if (!live) { last = el.value; return; } } const v = (base + fin + live).replace(/\s+$/, ""); if (v === el.value) { last = v; return; } el.value = v; last = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
   rec.onresult = ev => { let live = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t.trim() + " "; else live += t; } write(live); };
   rec.onend = () => { if (micRec && micRec.rec === rec) micRec = null; write(""); btns().forEach(x => { x.classList.remove("on"); x.textContent = "🎤 Dicter"; }); };
   rec.onerror = ev => { const m = MIC_ERR[ev.error]; if (m !== "") toast(m || ("Dictée arrêtée (" + ev.error + ")")); };

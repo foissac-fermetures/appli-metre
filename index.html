@@ -1423,7 +1423,7 @@ function reglesPose(o){ let ch=false;
   if(creationOuv(o) && !o.pas_depose && !o.depose_totale && !o.renovation && !o._pd_auto){ o.pas_depose=true; o._pd_auto=true; ch=true; }   // 01/12 : création d'ouverture
   return ch; }
 const sansAncienCadre = o => !!(o.depose_totale || o.pas_depose);
-function libellePose(o){ const P=CAT.poses[o.pose]; if(poseNeuf(o)) return `${P?.nom||"Pose"} · pose en neuf (construction neuve)`; return [P?.nom, o.renovation&&"rénovation (sur cadre existant)", o.applique_neuf&&"en applique"].filter(Boolean).join(" · "); }
+function libellePose(o){ const P=CAT.poses[o.pose]; if(poseNeuf(o)) return `${P?.nom||"Pose"} · pose en neuf`; return [P?.nom, o.renovation&&"rénovation (sur cadre existant)", o.applique_neuf&&"en applique"].filter(Boolean).join(" · "); }
 
 /* Cotes affichées selon la pose et le sens (L = largeur, H = hauteur) */
 function coteUtile(o,i,k){ const P=CAT.poses[o.pose]||{};
@@ -10615,7 +10615,7 @@ function construireImpression0(d){
         ["Appui bas",o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
-        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?["Construction neuve",...consignesNeuf(o).filter(x=>x!==NEUF_COTES)].join(" · "):""],["Support",o.support],["Note devis",o.obs_libre]])}</table>${consignesPosePDF(o)}
+        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support],["Note devis",o.obs_libre]])}</table>${consignesPosePDF(o)}
       <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'intérieur</small></div>${dessinMenuiserie(o,{cls:"pdessin"+(o.croquis?" pdpetit":"")})}
       ${o.croquis?`<div class="pst" style="margin-top:6px">CROQUIS</div><img class="pimg pcroq" src="${o.croquis}">`:""}
       </div><div class="pbas">

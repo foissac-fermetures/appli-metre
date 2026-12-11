@@ -793,6 +793,7 @@ html.resa-open{overflow:hidden}
 .jr-sms .jr-t{background:color-mix(in srgb,#22c55e 10%,var(--panel))}.jr-mail .jr-t{background:color-mix(in srgb,#3b82f6 9%,var(--panel))}.jr-call .jr-t{background:color-mix(in srgb,#f59e0b 10%,var(--panel))}
 .mic.on{background:#dc2626;color:#fff;border-color:#dc2626}
 .callask{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:9000;width:min(420px,calc(100vw - 32px));display:grid;gap:8px;padding:14px;border-radius:14px;background:var(--panel);border:2px solid #f59e0b;box-shadow:0 10px 30px rgba(0,0,0,.25)}.callask textarea{width:100%;min-width:0}.ca-r,.ca-b{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sms-ai{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.sms-ai select{font-size:.85rem}.sms-cl{display:grid;gap:6px;padding:8px 10px;border-radius:10px;border:1px dashed #7c3aed;background:color-mix(in srgb,#7c3aed 6%,var(--panel));margin-bottom:6px}.sms-cl textarea{width:100%;min-width:0}
 .ficst{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:.9rem}.ficst.warn{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 9%,var(--panel))}.ficst.bad{border-color:var(--s-lost);background:color-mix(in srgb,var(--s-lost) 8%,var(--panel))}
 .mf-box{grid-column:1/-1}.mf-c{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;text-align:left;max-width:100%;overflow-wrap:anywhere}.mf-in{min-width:0;max-width:220px}
 .tri-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.att-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -4110,13 +4111,52 @@ function smsDests(r){ const L = [], seen = new Set(), add = (l, t) => { const k 
   ctOf(r).forEach(c => add([c.lien, c.nom].filter(Boolean).join(" · ") || "Contact", c.tel)); return L; }
 function smsPick(r){ const D = smsDests(r); if (smsTo && smsTo.rid === r.id && D.some(d => d.t === smsTo.t)) return smsTo.t;
   const c = ["confirm", "rdv", "rappel", "veille", "savconf"].includes(smsTpl) ? ctRdv(r) : null; const hit = c && D.find(d => String(d.t).replace(/\D/g, "").slice(-9) === String(c.tel || "").replace(/\D/g, "").slice(-9)); return hit ? hit.t : D[0] ? D[0].t : r.tel; }
+/* ===== ✨ Mettre au propre / 🤖 Faire travailler par Claude + ton du message (11/12/2026) ===== */
+const SMS_TONS = { client: "Client (vouvoiement)", equipe: "Équipe (tutoiement, court)", relance: "Relance douce", rdv: "Confirmation de RDV" };
+let smsTon = "client";
+function smsClean(t, ton, r){ let x = " " + String(t || "").replace(/\r/g, "") + " ";
+  const R = [[/\s+point d'interrogation\b/gi, " ?"], [/\s+point d'exclamation\b/gi, " !"], [/\s+(point )?à la ligne\b/gi, ".\n"], [/\s+deux points\b/gi, " :"], [/\s+virgule\b/gi, ","], [/\s+point\b(?!\s+de\b)/gi, "."],
+    [/(\d{1,2})\s*(?:heures?|h)\s*(\d{2})\b/gi, "$1h$2"], [/(\d{1,2})\s*heures?\b/gi, "$1h"], [/(\d{1,2})\s+h\b/g, "$1h"],
+    [/\ba demain\b/gi, "à demain"], [/\ba partir\b/gi, "à partir"], [/\ba bientôt\b/gi, "à bientôt"], [/\ba (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/gi, "à $1"], [/\bca\b/g, "ça"], [/\bCa\b/g, "Ça"],
+    [/\bdéja\b/gi, "déjà"], [/\bvoila\b/gi, "voilà"], [/\bla bas\b/gi, "là-bas"], [/\brdv\b/gi, "RDV"], [/\bmr\.?\s/gi, "M. "], [/\bmme\.?\s/gi, "Mme "], [/\bsvp\b/gi, ton === "equipe" ? "stp" : "s'il vous plaît"], [/\bstp\b/gi, ton === "equipe" ? "stp" : "s'il vous plaît"],
+    [/\ba (\d{1,2}h)/gi, "à $1"], [/\best ce que\b/gi, "est-ce que"], [/\b(avez|pouvez|voulez|seriez|êtes|etes|souhaitez|pourriez|auriez|savez|préférez|preferez) vous\b/gi, "$1-vous"], [/\betes-vous\b/gi, "êtes-vous"], [/\b(peux|veux|as|es|sais) tu\b/gi, "$1-tu"],
+    [/\bpvc\b/gi, "PVC"], [/\balu\b/gi, "alu"], [/\s+([,.])/g, "$1"], [/\s*([?!:;])/g, " $1"], [/([,.;:!?])(?=[^\s\d\n])/g, "$1 "], [/[ \t]{2,}/g, " "], [/\.{2,}/g, "."], [/ +\n/g, "\n"]];
+  R.forEach(([a, b]) => { x = x.replace(a, b); }); x = x.trim();
+  x = x.replace(/(^|[.!?]\s+|\n)([a-zàâäéèêëîïôöùûüç])/g, (m, a, c) => a + c.toUpperCase());
+  if (x && !/[.!?…]$/.test(x)) x += ".";
+  x = x.replace(/(^|[.!?]\s+|\n)((?:est-ce que|avez-vous|pouvez-vous|voulez-vous|seriez-vous|êtes-vous|souhaitez-vous|pourriez-vous|auriez-vous|savez-vous|préférez-vous|peux-tu|veux-tu|as-tu|sais-tu|quand|quel|quelle|quels|quelles|comment|pourquoi|combien|où)\b[^.!?\n]*)\./gi, "$1$2 ?");
+  x = x.replace(/(,\s*(?:est-ce que|avez-vous|pouvez-vous|voulez-vous|seriez-vous|êtes-vous|souhaitez-vous|pourriez-vous|peux-tu|veux-tu|as-tu)\b[^.!?\n]*)\./gi, "$1 ?");
+  const sal = /^(bonjour|bonsoir|salut|coucou|hello)\b/i.test(x), sig = /(nicolas|foissac)[^\n]{0,40}\.?$/i.test(x);
+  if (ton !== "equipe") { if (!sal) x = "Bonjour, " + x.charAt(0).toLowerCase() + x.slice(1);
+    if (ton === "relance" && !/réfléchi|des nouvelles|revenir vers vous|reviens vers vous/i.test(x)) x = x.replace(/^Bonjour, /, "Bonjour, je me permets de revenir vers vous. ");
+    if (ton === "rdv" && !/confirm/i.test(x)) x += " Merci de me confirmer.";
+    if (!/bonne (journée|soirée|fin de journée|semaine)|cordialement|à bientôt|merci\b/i.test(x)) x += " Bonne journée.";
+    if (!sig) x += "\nNicolas – Foissac Fermetures"; }
+  else { if (!sig) x += "\nNicolas"; }
+  return x.replace(/^Bonjour, ([A-ZÀ-Ý])(?=[a-zà-ÿ])/, (m, c) => "Bonjour, " + c.toLowerCase()).replace(/^Bonjour, je me permets de revenir vers vous\. ([a-zà-ÿ])/, (m, c) => "Bonjour, je me permets de revenir vers vous. " + c.toUpperCase()); }
+function smsClaudePrompt(t, ton, r){ const P = (r.proj || "").trim(), rv = myRdv(r);
+  return "Tu es mon assistant. Je suis Nicolas, conseiller commercial chez Foissac Fermetures à Gourdon (menuiseries, volets, portails). Réécris proprement ce SMS que j'ai dicté, en français, " +
+    ({ client: "en vouvoyant le client, poli et chaleureux, simple", equipe: "en tutoyant (c'est pour un collègue), très court, sans formule", relance: "en vouvoyant, pour relancer gentiment le client sur son devis, sans être insistant", rdv: "en vouvoyant, pour confirmer un rendez-vous (jour, heure, adresse si elle est donnée)" }[ton] || "") +
+    ". Garde toutes les informations (dates, heures, montants, produits), n'invente rien, 320 caractères au plus" + (ton === "equipe" ? ", signe « Nicolas »" : ", termine par « Nicolas – Foissac Fermetures »") + ". Donne-moi seulement le SMS, sans commentaire.\n\n" +
+    "Client : " + r.client + (P ? "\nProjet : " + P : "") + (rv && rv.d ? "\nRDV prévu : " + fd(rv.d) + (rv.h ? " à " + rv.h.replace(":", "h") : "") : "") + "\n\nMon message dicté :\n" + String(t || "").trim(); }
+function smsAiHtml(){ return `<div class="sms-ai"><select id="smston" aria-label="Ton du message">${Object.entries(SMS_TONS).map(([k, l]) => `<option value="${k}" ${smsTon === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${micBtn("smsx")}<button class="btn sm" type="button" id="smsclean" title="Ponctuation, majuscules, fautes de dictée, politesse et signature">✨ Mettre au propre</button><button class="btn sm" type="button" id="smsclaude" title="Ouvre Claude avec la demande déjà écrite">🤖 Faire travailler par Claude</button><button class="btn sm" type="button" id="smsundo" hidden>↶ Annuler</button></div>
+  <div class="sms-cl" id="smscl" hidden><span class="sub">Claude s'est ouvert dans un nouvel onglet (la demande est aussi copiée : colle-la si besoin). Copie sa réponse puis :</span><button class="btn sm pri" type="button" id="smspaste">📋 Coller la réponse de Claude</button><textarea id="smsclin" rows="3" placeholder="…ou colle sa réponse ici"></textarea></div>`; }
+function smsAiWire(r){ const x = $("#smsx"); if (!x) return; let prev = null; const set = v => { prev = x.value; x.value = v; x.dispatchEvent(new Event("input", { bubbles: true })); const u = $("#smsundo"); if (u) u.hidden = false; };
+  const tn = $("#smston"); if (tn) tn.onchange = () => { smsTon = tn.value; };
+  const u = $("#smsundo"); if (u) u.onclick = () => { if (prev == null) return; const p = prev; prev = null; x.value = p; x.dispatchEvent(new Event("input", { bubbles: true })); u.hidden = true; };
+  const c = $("#smsclean"); if (c) c.onclick = () => { if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); set(smsClean(x.value, smsTon, r)); toast("Message mis au propre (↶ Annuler si besoin)"); };
+  const q = $("#smsclaude"); if (q) q.onclick = async () => { if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); const p = smsClaudePrompt(x.value, smsTon, r);
+    try { await navigator.clipboard.writeText(p); } catch(_){} window.open("https://claude.ai/new?q=" + encodeURIComponent(p), "_blank", "noopener"); const b = $("#smscl"); if (b) b.hidden = false; };
+  const ps = $("#smspaste"); if (ps) ps.onclick = async () => { let t = ""; try { t = await navigator.clipboard.readText(); } catch(_){} if (!t) { const i = $("#smsclin"); t = i ? i.value : ""; } t = String(t || "").trim().replace(/^["«»\s]+|["«»\s]+$/g, "");
+    if (!t) return toast("Copie d'abord la réponse de Claude (ou colle-la dans la case)"); if (t.length > 900) return toast("Ce texte est très long : vérifie que c'est bien le SMS"); set(t); const b = $("#smscl"); if (b) b.hidden = true; toast("Réponse de Claude mise dans le SMS"); };
+  const ci = $("#smsclin"); if (ci) ci.oninput = () => { const t = ci.value.trim(); if (t.length > 10 && t.length < 900) { set(t.replace(/^["«»\s]+|["«»\s]+$/g, "")); ci.value = ""; const b = $("#smscl"); if (b) b.hidden = true; toast("Réponse de Claude mise dans le SMS"); } }; }
 function smsBox(r){
   const T = smsTemplates(r); if (!T[smsTpl]) smsTpl = "relance";
   const txt = T[smsTpl].t, D = smsDests(r), to = smsPick(r);
   return `<div class="smsbox" id="smsbox"><span class="eyebrow" style="color:var(--accent)">SMS · ${esc(r.client)}</span>
     ${D.length > 1 ? `<div class="sms-to"><span class="sub">Envoyer à :</span>${D.map(d => `<label class="sms-tok"><input type="radio" name="smsto" value="${esc(d.t)}" ${d.t === to ? "checked" : ""}><span><b>${esc(d.l)}</b> · ${esc(d.t)}</span></label>`).join("")}</div>` : `<span class="sub">À : ${esc(to || "")}</span>`}
     <label>Modèle<select id="smst">${Object.entries(T).map(([k,v]) => `<option value="${k}" ${k===smsTpl?"selected":""}>${esc(v.l)}</option>`).join("")}</select></label>
-    <label>Message (modifiable)<textarea id="smsx">${esc(txt)}</textarea><div style="display:flex;justify-content:flex-end">${micBtn("smsx")}</div></label><span class="cnt" id="smsc">${txt.length} caractères</span>
+    <label>Message (modifiable)<textarea id="smsx">${esc(txt)}</textarea>${smsAiHtml()}</label><span class="cnt" id="smsc">${txt.length} caractères</span>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" id="smso" href="${esc(smsHref(r, txt, to))}" target="_blank" rel="noopener">Envoyer le SMS</a><button class="btn" id="smscp" type="button">Copier le message</button><button class="btn" id="smslog" type="button" ${canWrite&&db?"":"disabled"}>Noter la relance par SMS</button></div>
     <span class="sub">« Envoyer le SMS » ouvre l'appli Messages du téléphone (ou Lien avec Windows / Messages sur Mac) avec le texte prêt. Si rien ne s'ouvre sur ton ordinateur, copie le message et envoie-le depuis ton portable.</span></div>`;
 }
@@ -4127,6 +4167,7 @@ function wireSms(r){
   const upd = () => { o.href = smsHref(r, x.value, curTo()); $("#smsc").textContent = x.value.length + " caractères"; };
   x.oninput = upd; box.querySelectorAll('input[name="smsto"]').forEach(i => i.onchange = () => { smsTo = { rid: r.id, t: i.value }; upd(); });
   $("#smst").onchange = e => { smsTpl = e.target.value; x.value = smsTemplates(r)[smsTpl].t; upd(); };
+  smsAiWire(r);
   $("#smscp").onclick = async () => { try { await navigator.clipboard.writeText(x.value); toast("Message copié"); } catch(e){ x.select(); toast("Message sélectionné, fais Ctrl+C"); } };
   $("#smslog").onclick = () => {
     const sel = $("#smst"); const lbl = sel.options[sel.selectedIndex].text;

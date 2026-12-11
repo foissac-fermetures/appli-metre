@@ -9118,15 +9118,18 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
     champs.forEach(ch=>mtCibles(d,ch).filter(c=>!gammesPh.length||(c.o&&gammesPh.some(g=>String(c.o.gamme||"").includes(g)))).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av0=c.obj[c.cle], av=Array.isArray(av0)?av0.join(" + "):(av0||""), exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s)) || (!ch.vr&&c.o&&(saufTypePh.some(f=>mtTypeOk(c.o,f)) || (typePh&&!mtTypeOk(c.o,typePh))));
       plan.push({ch,c,nv,av,coche:!!nv&&nv!==av&&!exclu,exclu}); }));
     const types=[...new Set(plan.filter(p=>p.c.o&&!p.ch.vr).map(p=>mtType(p.c.o)))];
-    const barreT = types.length>1 ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="hint">Cocher seulement :</span>${types.map(ty=>`<button class="btn small" data-mtty="${esc(ty)}">${esc(ty)}</button>`).join("")}<button class="btn small" data-mtty="*">Tout</button></div>` : "";
+    const barreT = types.length>1 ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="hint">Cocher seulement (un ou plusieurs) :</span>${types.map(ty=>`<button class="btn small" data-mtty="${esc(ty)}">${esc(ty)}</button>`).join("")}<button class="btn small" data-mtty="*">Tout</button></div>` : "";
     z.innerHTML=plan.length?barreT+`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Type</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
         <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td><td>${p.c.o?esc(p.ch.vr?"Volet roulant":mtType(p.c.o)):"Volet roulant"}</td>
         <td>${esc(p.av||"—")}</td><td>${!p.nv?`<span style="color:var(--err)">pas dans la liste de cette gamme</span>`:p.nv===p.av?"déjà bon":`<b>${esc(p.nv)}</b>${p.exclu?` <small>(${typePh&&p.c.o&&!mtTypeOk(p.c.o,typePh)?"pas ce type":"exclu par « sauf »"})</small>`:""}`}</td></tr>`).join("")}</table>`
       :`<p class="hint">Rien à modifier pour ce champ dans ce métré.</p>`;
     const maj=()=>{ const n=plan.filter(p=>p.coche).length, b=m.querySelector("#mtOui"); b.disabled=!n; b.textContent=`Appliquer (${n})`; };
     $$("[data-mti]",z).forEach(cb=>cb.onchange=()=>{ plan[+cb.dataset.mti].coche=cb.checked; maj(); });
-    $$("[data-mtty]",z).forEach(b=>b.onclick=()=>{ const ty=b.dataset.mtty; plan.forEach((p,i)=>{ const ok=!!p.nv&&p.nv!==p.av; p.coche = ok && (ty==="*" ? !p.exclu : !!(p.c.o&&mtType(p.c.o)===ty)); const cb=z.querySelector(`[data-mti="${i}"]`); if(cb) cb.checked=p.coche; });
-      $$("[data-mtty]",z).forEach(x=>x.classList.toggle("primary",x===b&&ty!=="*")); maj(); });
+    /* 11/12/2026 : plusieurs types à la fois (ex. Fenêtre 1 vantail + Fenêtre 2 vantaux) – 2e appui = retire le type */
+    const typesSel=new Set();
+    $$("[data-mtty]",z).forEach(b=>b.onclick=()=>{ const ty=b.dataset.mtty; if(ty==="*") typesSel.clear(); else if(typesSel.has(ty)) typesSel.delete(ty); else typesSel.add(ty);
+      plan.forEach((p,i)=>{ const ok=!!p.nv&&p.nv!==p.av; p.coche = ok && (!typesSel.size ? !p.exclu : !!(p.c.o&&!p.ch.vr&&typesSel.has(mtType(p.c.o)))); const cb=z.querySelector(`[data-mti="${i}"]`); if(cb) cb.checked=p.coche; });
+      $$("[data-mtty]",z).forEach(x=>x.classList.toggle("primary",typesSel.has(x.dataset.mtty))); maj(); });
     maj(); };
   const parChamp=()=>{ const ch=MT_CHAMPS.find(c=>c.id===m.querySelector("#mtCh").value); const dl=m.querySelector("#mtDL");
     dl.innerHTML=ch?[...new Set(mtCibles(d,ch).flatMap(c=>mtPlat(c.liste)))].map(x=>`<option value="${esc(x)}">`).join(""):"";

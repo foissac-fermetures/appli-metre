@@ -3337,7 +3337,11 @@ const VR_COFFRE_TAB = {
   "GK Fermetures": { std:[[150,1800],[165,2100],[180,2500],[205,2700]], therm:[[150,1550],[165,1900],[180,2450],[205,3000]], grande:[[150,900],[165,1100],[180,1400],[205,2300]] },
   "Futurol": { nom:{137:"Ht 137 (C1)",150:"Ht 150 (C2)",165:"Ht 165 (C3)",190:"Ht 190 (C4)"},
     std:[[137,1400],[150,1800],[165,2200],[190,3000]], grande:[[165,1300],[190,2700]], pvc:[[137,1100],[150,1500],[165,1700],[190,2300]], mous:[[165,1100],[190,2400]] } };
-function vrCoulMM(v){ const t=VR_COUL_MM[fournVR(v)]; return t ? (t[v.coulisses_type]||t["Standard"]) : null; }
+/* 11/12/2026 (Nicolas) : volet AVEC MOUSTIQUAIRE → coulisses plus larges (Sofermi : 48 au lieu de 42). GK / Futurol : cote non connue → contrôle « à vérifier ». */
+const VR_COUL_MOUST = { "Sofermi":[48,"moustiquaire 48"] };
+function vrCoulMM(v, l){ const f=fournVR(v), t=VR_COUL_MM[f]; if(!t) return null;
+  if(l && l.moust){ const m=VR_COUL_MOUST[f]; if(m) return m; }
+  return t[v.coulisses_type]||t["Standard"]; }
 function vrCoffreAuto(v, l, hTab){ const f=fournVR(v), T=VR_COFFRE_TAB[f]; if(!T||hTab==null) return null;
   const forc=(String(l.coffre||v.coffre||"").match(/(\d{3})\s*mm/)||[])[1];
   const lame=v.lame||"Alu standard", L=(l.moust&&T.mous)||(lame==="Grande lame alu"&&T.grande)||(lame==="PVC"&&T.pvc)||(lame==="Alu thermique"&&T.therm)||T.std;
@@ -3347,7 +3351,7 @@ function vrCoffreAuto(v, l, hTab){ const f=fournVR(v), T=VR_COFFRE_TAB[f]; if(!T
 /* recalcule les cotes calculées d'une ligne ; si la case a été changée à la main, le calcul s'arrête */
 function recalcPlusVR(l, v){ let ch=false;
   if(l.calc_l!=null){ if(String(l.fab_l??"")!==String(l.calc_l)) { delete l.calc_l; delete l.calc_lt; }
-    else { const c=vrCoulMM(v), t=num(l.tab_l); if(c && t!=null){ const x=String(t+2*c[0]); l.calc_lt=`${t} + 2 × ${c[0]} (coulisses ${c[1]}${v.coulisses_type?"":", type standard"})`; if(x!==l.fab_l){ l.fab_l=x; l.calc_l=x; ch=true; } } } }
+    else { const c=vrCoulMM(v,l), t=num(l.tab_l); if(c && t!=null){ const x=String(t+2*c[0]); l.calc_lt=`${t} + 2 × ${c[0]} (coulisses ${c[1]}${v.coulisses_type||(l.moust&&VR_COUL_MOUST[fournVR(v)])?"":", type standard"})`; if(x!==l.fab_l){ l.fab_l=x; l.calc_l=x; ch=true; } } } }
   if(l.calc_h!=null){ if(String(l.fab_h??"")!==String(l.calc_h)) { delete l.calc_h; delete l.calc_ht; delete l.calc_cof; }
     else { const t=num(l.tab_h), c=vrCoffreAuto(v,l,t); if(c){ const x=String(t+c.mm); l.calc_cof=c.mm; l.calc_cof_prov=c.prov; l.calc_cof_trop=c.trop;
       l.calc_ht=`${t} + coffre ${c.mm}${c.auto?" (choisi automatiquement"+(c.prov?", tableau Sofermi provisoire":"")+")":""}`; if(x!==l.fab_h){ l.fab_h=x; l.calc_h=x; ch=true; } } } }
@@ -3423,7 +3427,8 @@ function controleLigneVR(l, v){
       if(f==="Sofermi"){ if(lame!=="Alu standard") E.push("Sofermi : moustiquaire intégrée (Quiétis) seulement en lame DP39"); if(/_int$/.test(vrPose(l,v))) E.push("Sofermi : moustiquaire intégrée seulement en enroulement extérieur"); }
       if(f==="GK Fermetures"){ if(lame==="Grande lame alu") E.push("GK : pas de moustiquaire avec la lame 56 × 14"); if(v.coulisses_type==="Coulisses avec ailes") E.push("GK : moustiquaire impossible avec les coulisses à ailes"); }
       if(f==="Futurol"){ if(lame==="Grande lame alu"||lame==="PVC") E.push("Futurol : moustiquaire seulement avec les lames ROL'43ST / ROL'43EE"); if(/motoris/i.test(l.moust)&&!sol) W.push("Futurol : moustiquaire motorisée = gamme SUN'ROL (solaire)"); } } }
-  if(l.calc_l!=null && !v.coulisses_type) W.push("Type de coulisses non choisi en haut de l'onglet : largeur calculée avec les coulisses standard");
+  if(l.calc_l!=null && !v.coulisses_type && !(l.moust&&VR_COUL_MOUST[fournVR(v)])) W.push("Type de coulisses non choisi en haut de l'onglet : largeur calculée avec les coulisses standard");
+  if(l.calc_l!=null && l.moust && !VR_COUL_MOUST[fournVR(v)]) W.push(`Volet avec moustiquaire chez ${fournVR(v)} : largeur des coulisses moustiquaire pas connue dans l'appli – largeur calculée avec les coulisses normales, À VÉRIFIER`);
   if(l.calc_h!=null && l.calc_cof_trop) E.push(`Hauteur ${l.fab_h} trop grande pour les coffres ${fournVR(v)} – voir le fournisseur`);
   else if(l.calc_h!=null && l.calc_cof_prov) W.push(`Coffre ${l.calc_cof} choisi avec le tableau Sofermi PROVISOIRE – à vérifier`);
   if(!vrUsine(l)){

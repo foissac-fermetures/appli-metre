@@ -1316,18 +1316,22 @@ const POSES_APPLIQUE = ["neuf","neuf_depose"];
    Fabrication : tableau − 10 (tunnel, feuillure rebouchée, embrasure) ; applique : à saisir. Consignes : consignesNeuf(o). */
 CAT.poses.neuf_tab = {nom:"Pose en neuf (construction neuve)", cotes:["Tableau – enduit compris","—","—","—"], note:"Dimensions relevées ENDUIT COMPRIS", schemaL:"tableau_2_v3", schemaH:"tableau_1_v2", actifs:{L:[0],H:[0]}};
 const NEUF_MODES = [["tunnel","Tunnel"],["feuillure","Feuillure (rebouchée par le maçon)"],["embrasure","Embrasure"],["applique","Applique (sur doublage)"]];
-const poseNeuf = o => o && o.pose==="neuf_tab";
-const neufMode = o => o.pose_neuf_mode || "tunnel";
+/* 11/12/2026 (v345, Nicolas) : la pose choisie (embrasure, feuillure, tunnel…) GARDE son schéma et ses cotes ; « Pose en neuf » = simple case o.pose_neuf.
+   Les fiches faites avec l'ancien "neuf_tab" sont remises sur leur pose (migrerPoseNeuf). */
+const poseNeuf = o => !!o && ((!!o.pose_neuf && !["libre","neuf_depose"].includes(o.pose) && !o.renovation) || o.pose==="neuf_tab");
+const neufMode = o => o.pose==="neuf_tab" ? (o.pose_neuf_mode||"tunnel") : ({feuillure:"feuillure",embrasure:"embrasure",neuf:"applique",neuf_depose:"applique"}[o.pose]||"tunnel");
+function migrerPoseNeuf(o){ if(!o || o.pose!=="neuf_tab") return false; const m=o.pose_neuf_mode||"tunnel";
+  o.pose = (o.pose_avant && o.pose_avant!=="neuf_tab" && CAT.poses[o.pose_avant]) ? o.pose_avant : ({feuillure:"feuillure",embrasure:"embrasure",applique:"neuf"}[m]||"tunnel");
+  o.pose_neuf=true; return true; }
 const neufModeLib = o => (NEUF_MODES.find(x=>x[0]===neufMode(o))||[])[1]||"";
 function consignesNeuf(o){ if(!poseNeuf(o)) return [];
   return [neufMode(o)==="feuillure" && "Le maçon devra reboucher les feuillures avant notre intervention",
     "Cotes TABLEAU enduit compris : fabrication calculée par l'usine",
     "Appui / seuil maçonné à réaliser par le maçon avant la pose",
     "Chantier neuf : cotes tableau à revérifier avant la commande"].filter(Boolean); }
-function basculerPoseNeuf(o, on){
-  if(on){ if(!poseNeuf(o)){ o.pose_avant=o.pose; o.pose_neuf_mode=o.pose_neuf_mode||({feuillure:"feuillure",embrasure:"embrasure",neuf:"applique"}[o.pose]||"tunnel"); o.pose="neuf_tab"; }
-    o.renovation=false; o.depose_totale=false; o.depose_seuil=false; o.pas_depose=true; o.applique_neuf=false; }
-  else if(poseNeuf(o)){ o.pose = (o.pose_avant && o.pose_avant!=="neuf_tab" && CAT.poses[o.pose_avant]) ? o.pose_avant : "tunnel"; o.pas_depose=false; } }
+function basculerPoseNeuf(o, on){ migrerPoseNeuf(o);
+  if(on){ o.pose_neuf=true; o.renovation=false; o.depose_totale=false; o.depose_seuil=false; o.pas_depose=true; }
+  else { o.pose_neuf=false; o.pas_depose=false; } }
 /* Portes d'entrée (25/11/2026, demandes de Nicolas) : jamais de grille de ventilation ; sens vue extérieure déduit des vantaux
    (OP en D = tirant droit → poussant gauche vue ext. ; OP en G = tirant gauche → poussant droit). */
 /* Oculus des portes de service (25/11/2026) : dimension de la partie vitrée choisie par le client */
@@ -1416,7 +1420,7 @@ function reglesPose(o){ let ch=false;
   if(creationOuv(o) && !o.pas_depose && !o.depose_totale && !o.renovation && !o._pd_auto){ o.pas_depose=true; o._pd_auto=true; ch=true; }   // 01/12 : création d'ouverture
   return ch; }
 const sansAncienCadre = o => !!(o.depose_totale || o.pas_depose);
-function libellePose(o){ const P=CAT.poses[o.pose]; if(poseNeuf(o)) return `Pose en neuf (construction neuve) · ${neufModeLib(o).toLowerCase()}`; return [P?.nom, o.renovation&&"rénovation (sur cadre existant)", o.applique_neuf&&"en applique"].filter(Boolean).join(" · "); }
+function libellePose(o){ const P=CAT.poses[o.pose]; if(poseNeuf(o)) return `${P?.nom||"Pose"} · pose en neuf (construction neuve)`; return [P?.nom, o.renovation&&"rénovation (sur cadre existant)", o.applique_neuf&&"en applique"].filter(Boolean).join(" · "); }
 
 /* Cotes affichées selon la pose et le sens (L = largeur, H = hauteur) */
 function coteUtile(o,i,k){ const P=CAT.poses[o.pose]||{};
@@ -1441,7 +1445,7 @@ function libCote(o,k,i){ const P=CAT.poses[o.pose]||{}; return ((k==="H"&&P.cote
 const RECOUV_MIN=20, RECOUV_MAX=40, JEU_EMB=10, RECOUV_ABS=5, JEU_MINI=5;   // 21/11/2026 : si R < 5, on force R = 5 avec un jeu réduit (5 mm mini)   // 5 mm : minimum absolu (fabrication ≈ tableau), règle du 21/11/2026
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function recouvrementEmbrasure(o){
-  if(!["embrasure","feuillure"].includes(o.pose) || !sansAncienCadre(o) || o.renovation) return null;   // même règle en feuillure (21/11/2026)
+  if(!["embrasure","feuillure"].includes(o.pose) || !sansAncienCadre(o) || o.renovation || poseNeuf(o)) return null;   // pose en neuf : l'usine calcule   // même règle en feuillure (21/11/2026)
   const c=o.cotes, Lt=num(c.L[0]), Le=num(c.L[2]), Ht=num(c.H[0]), He=num(c.H[2]);
   if(Lt==null||Le==null||Ht==null||He==null) return {R:null, Lt, Le, Ht, He};
   const rL=Math.floor((Le-Lt-JEU_EMB)/2), rH=He-Ht-JEU_EMB; let R=Math.min(RECOUV_MAX, rL, rH), reduit=false;
@@ -1458,7 +1462,7 @@ function calcFab(o){
       else out.src[k]=RE.R==null?`tableau + ${o.pose} à saisir`:`${o.pose} trop petite`;
       out.recouvrement=RE.R; continue; }
     if (o.pose==="libre"){ ref=null; }
-    else if (poseNeuf(o)){ ref=num(c[k][0]); src="tableau enduit compris – fabrication calculée par l'usine"; ded=0; }   // 11/12/2026 (Nicolas) : on donne la cote tableau, l'usine calcule
+    else if (poseNeuf(o)){ ref=num(coteTab(o,k)); src="tableau enduit compris – fabrication calculée par l'usine"; ded=0; }   // 11/12/2026 (Nicolas) : on donne la cote tableau, l'usine calcule
     else if (o.pose==="neuf_depose" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // neuf + dépose, rénovation : hauteur = cote ② − 10
     else if (o.pose==="neuf_depose" && !o.renovation){ const i=k==="L"?0:1; ref=num(c[k][i]); src=libCote(o,k,i); if(k==="H") ded=5; }  // dépose totale : L = ① − 10, H = ① − 5
     else if (o.pose==="tunnel" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // tunnel + rénovation : hauteur = hors tout cadre − 10
@@ -3194,7 +3198,7 @@ function questionsOuverture(o, d=S.dossier){
       {lib:"Non, je la saisis à la main",champ:"fab_force."},
       ()=>{ o.fab_force.L=String(ej.fL); o.fab_force.H=String(ej.fH); o.emb_juste=ej.sig; return `Fabrication ${ej.fL} × ${ej.fH} (${ej.m} − 10, recouvrement ${Math.floor((ej.fL-ej.Lt)/2)} mm de chaque côté, ${ej.fH-ej.Ht} mm en haut)`; }); }
   /* ---- 11/12/2026 (Nicolas) : pose en neuf → maçon prévenu + cotes à revérifier ---- */
-  if(poseNeuf(o)) add("neuf_macon",neufMode(o),`Pose en neuf : le maçon est prévenu ${neufMode(o)==="feuillure"?"qu'il doit reboucher les feuillures et faire":"qu'il doit faire"} l'appui / le seuil avant notre intervention, et les cotes tableau seront revérifiées avant la commande ?`,{lib:"Non, je le note",champ:"pose_neuf_mode"});
+  if(poseNeuf(o)) add("neuf_macon",neufMode(o),`Pose en neuf : le maçon est prévenu ${neufMode(o)==="feuillure"?"qu'il doit reboucher les feuillures et faire":"qu'il doit faire"} l'appui / le seuil avant notre intervention, et les cotes tableau seront revérifiées avant la commande ?`,{lib:"Non, je le note",sel:"[data-poseneuf]"});
   /* ---- 11/12/2026 (Nicolas) : porte-fenêtre avec serrure / barillet → grille de ventilation ou pas ? ---- */
   if(gvPfQuestion(o) && !o.gv_pf && !vmcDoubleFlux(d) && (!o.gv || (o._auto&&o._auto.gv===o.gv)))
     add("gv_pf","1",`Porte-fenêtre avec serrure${o.cylindre?" et barillet":""} : on met une grille de ventilation ?`,
@@ -3579,7 +3583,7 @@ function autoDiffDOM(o){ return ["appui_bas","ferrage","fermeture","poignee_mode
 /* 11/12/2026 : serrure (barillet, relevage…) → cylindre standard du fournisseur */
 function cylindreAuto(o){ const L=plat(listeCylindres(o.gamme)||[]); if(!L.length||!avecSerrure(o)) return "";
   return L.find(x=>/standard/i.test(x)) || L.find(x=>/europ[ée]en/i.test(x)&&!/entrouvr|bouton|s[ée]curit|A2P/i.test(x)) || L.find(x=>!/bouton|s[ée]curit|A2P/i.test(x)) || ""; }
-function autoRegles(o,d){ if(!o||estVariante(o)) return false; let ch=false;
+function autoRegles(o,d){ if(!o||estVariante(o)) return false; let ch=migrerPoseNeuf(o);
   try{ if(autoSet(o,"appui_bas",appuiAuto(o))) ch=true; }catch(e){}
   try{ if(FRN(o.gamme).ferrage && autoSet(o,"ferrage",ferrageAuto(o))) ch=true; }catch(e){}
   try{ if(FRN(o.gamme).fermeture && autoSet(o,"fermeture",fermetureAuto(o))) ch=true; }catch(e){}
@@ -4443,8 +4447,7 @@ function renderOuverture(){
     ${POSES_APPLIQUE.includes(o.pose)&&!o.renovation?F.chk("applique_neuf","Pose en applique",o.applique_neuf):""}
     ${poseNeuf(o)?`<label class="chip on"><input type="checkbox" checked disabled>Pas de dépose (construction neuve)</label>`:o.pose==="neuf_depose"&&!o.renovation?`<label class="chip on" title="Toujours vrai en neuf avec dépose"><input type="checkbox" checked disabled>Dépose totale (d'office)</label>`:(o.renovation?"":F.chk("depose_totale","Dépose totale",o.depose_totale)+F.chk("pas_depose","Pas de dépose (aucune menuiserie à déposer)",o.pas_depose))}
     ${poseNeuf(o)?"":F.chk("deligner","Déligner les cochonnets",o.deligner)+F.chk("depose_seuil","Dépose du seuil ou appui",o.depose_seuil)}
-  </div>${poseNeuf(o)?`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2"><label class="f">Pose en neuf : type de pose<select data-k="pose_neuf_mode">${NEUF_MODES.map(x=>`<option value="${x[0]}"${x[0]===neufMode(o)?" selected":""}>${esc(x[1])}</option>`).join("")}</select></label></div>
-    <div class="hint" style="grid-column:span 2;align-self:end">Seulement la largeur et la hauteur TABLEAU, enduit compris (onglet 3). La fabrication est calculée par l'usine.</div></div>
+  </div>${poseNeuf(o)?`<div class="hint" style="margin-top:8px">Pose en neuf : le schéma et les cotes de la pose restent ; ce qui compte, c'est la largeur et la hauteur TABLEAU, enduit compris. La fabrication est calculée par l'usine.</div>
     <div class="neuf-consignes">${consignesNeuf(o).map(x=>`<div>⚠ ${esc(x)}</div>`).join("")}</div>`:""}<div class="grid g4" style="margin-top:12px">
     <div style="grid-column:span 2">${dImp?`<label class="f">Dormant / aile <span class="fabhint">(imposé : ${raisonDormant(o)})</span><select disabled><option>${esc(dImp)}</option></select></label>`
           :F.sel("dormant_aile",`Dormant / aile${poseRehauDediee(o)?` <span class="fabhint">(${nomPoseRehau(o)})</span>`:""}`,listeDormants(o),o.dormant_aile)}</div>

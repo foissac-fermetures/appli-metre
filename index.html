@@ -2523,7 +2523,7 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
     ["tai","Taille du coffre",`Taille du coffre : ${mm||l.calc_cof||125} mm`+(!mm&&l.calc_cof&&l.calc_cof_prov?" (calculée, tableau provisoire)":""),2,!mm&&!l.calc_cof||(mm||String(l.calc_cof))==="125"?"def":""],
     ["enr","Sens d'enroulement",SOFERMI_ENR[pose]||"⚠ Type de pose du volet non choisi",2,pose==="linteau_ext"?"def":SOFERMI_ENR[pose]?"":"alerte"],
-    ["cou","Coulisses",(x=>arretsBasVR(l,v)?x.replace(/\)$/,") avec arrêts bas").replace("ailes) avec arrêts bas","ailes) et arrêts bas"):x)(SOFERMI_COUL[v.coulisses_type]||SOFERMI_COUL[VR_COULISSES[0]]),2,(!v.coulisses_type||v.coulisses_type===VR_COULISSES[0])&&!arretsBasVR(l,v)?"def":""],
+    ["cou","Coulisses",(x=>arretsBasVR(l,v)?x.replace(/\)$/,") avec arrêts bas").replace("ailes) avec arrêts bas","ailes) et arrêts bas"):x)(/^(solaire|manuel)$/.test(vrCoulCas(v,l))?SOFERMI_COUL["Grandes coulisses"]+(vrCoulCas(v,l)==="solaire"?" – obligatoire en solaire":" – manœuvre manuelle (à vérifier)"):SOFERMI_COUL[v.coulisses_type]||SOFERMI_COUL[VR_COULISSES[0]]),2,(!v.coulisses_type||v.coulisses_type===VR_COULISSES[0])&&!vrCoulCas(v,l)&&!arretsBasVR(l,v)?"def":""],
     ["ct","Couleur tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
     ["mot","Manoeuvre",sol?"Produit « solaire » : la manœuvre est comprise":m,2,/Z300/.test(m)&&!sol?"def":""],
@@ -3350,14 +3350,21 @@ const VR_COUL_MM = {
   "Futurol":      {"Standard":[45,"45×25"],"Grandes coulisses":[58,"58×25"],"Coulisses avec ailes":[45,"à aile 45×55"]} };
 /* [taille du coffre, hauteur maxi coffre compris] par type de lame (alu standard / thermique / grande lame / PVC) */
 const VR_COFFRE_TAB = {
-  "Sofermi": { provisoire:true, std:[[137,1500],[150,1900],[165,2300],[180,2850]], mous:[[165,99999]], mous_ok:true },   // 11/12/2026 (Nicolas) : avec moustiquaire, coffre 165 (confirmé)
+  "Sofermi": { provisoire:true, std:[[137,1350],[150,2050],[165,2550],[180,3000]], mous:[[165,99999]], mous_ok:true },   // 11/12/2026 : recalé sur les commandes Sofermi (H coffre compris : 1305→137, 1375→150, 2030→150, 2275→165, Mme Renaud 2395→165) – toujours à confirmer   // 11/12/2026 (Nicolas) : avec moustiquaire, coffre 165 (confirmé)
   "GK Fermetures": { std:[[150,1800],[165,2100],[180,2500],[205,2700]], therm:[[150,1550],[165,1900],[180,2450],[205,3000]], grande:[[150,900],[165,1100],[180,1400],[205,2300]] },
   "Futurol": { nom:{137:"Ht 137 (C1)",150:"Ht 150 (C2)",165:"Ht 165 (C3)",190:"Ht 190 (C4)"},
     std:[[137,1400],[150,1800],[165,2200],[190,3000]], grande:[[165,1300],[190,2700]], pvc:[[137,1100],[150,1500],[165,1700],[190,2300]], mous:[[165,1100],[190,2400]] } };
 /* 11/12/2026 (Nicolas) : volet AVEC MOUSTIQUAIRE → coulisses plus larges (Sofermi : 48 au lieu de 42). GK / Futurol : cote non connue → contrôle « à vérifier ». */
 const VR_COUL_MOUST = { "Sofermi":[48,"moustiquaire 48"] };
+/* 11/12/2026 (Nicolas, Mme Renaud Roland + commandes Sofermi d'oct. / nov. 2026) : chez Sofermi, volet rénovation SOLAIRE = coulisses C56 (toujours, même petit) ;
+   manœuvre manuelle à tringle = C56 aussi (à vérifier). Le choix « avec ailes » (C56L) reste. */
+function vrCoulCas(v, l){ const f=fournVR(v); if(f!=="Sofermi"||!l) return "";
+  if(l.moust && VR_COUL_MOUST[f]) return "moust";
+  if(v.coulisses_type==="Coulisses avec ailes") return "";
+  const m=String(motVR(l,v)||""); if(/solaire/i.test(m)) return "solaire"; if(/tringle|manivelle|treuil/i.test(m)) return "manuel"; return ""; }
 function vrCoulMM(v, l){ const f=fournVR(v), t=VR_COUL_MM[f]; if(!t) return null;
   if(l && l.moust){ const m=VR_COUL_MOUST[f]; if(m) return m; }
+  const cas=vrCoulCas(v,l); if(cas==="solaire") return [56,"C56 – obligatoire en solaire"]; if(cas==="manuel") return [56,"C56 – manœuvre manuelle"];
   return t[v.coulisses_type]||t["Standard"]; }
 function vrCoffreAuto(v, l, hTab){ const f=fournVR(v), T=VR_COFFRE_TAB[f]; if(!T||hTab==null) return null;
   const forc=(String(l.coffre||v.coffre||"").match(/(\d{3})\s*mm/)||[])[1];
@@ -3369,7 +3376,7 @@ function vrCoffreAuto(v, l, hTab){ const f=fournVR(v), T=VR_COFFRE_TAB[f]; if(!T
 /* recalcule les cotes calculées d'une ligne ; si la case a été changée à la main, le calcul s'arrête */
 function recalcPlusVR(l, v){ let ch=false;
   if(l.calc_l!=null){ if(String(l.fab_l??"")!==String(l.calc_l)) { delete l.calc_l; delete l.calc_lt; }
-    else { const c=vrCoulMM(v,l), t=num(l.tab_l); if(c && t!=null){ const x=String(t+2*c[0]); l.calc_lt=`${t} + 2 × ${c[0]} (coulisses ${c[1]}${v.coulisses_type||(l.moust&&VR_COUL_MOUST[fournVR(v)])?"":", type standard"})`; if(x!==l.fab_l){ l.fab_l=x; l.calc_l=x; ch=true; } } } }
+    else { const c=vrCoulMM(v,l), t=num(l.tab_l); if(c && t!=null){ const x=String(t+2*c[0]); l.calc_lt=`${t} + 2 × ${c[0]} (coulisses ${c[1]}${v.coulisses_type||vrCoulCas(v,l)?"":", type standard"})`; if(x!==l.fab_l){ l.fab_l=x; l.calc_l=x; ch=true; } } } }
   if(l.calc_h!=null){ if(String(l.fab_h??"")!==String(l.calc_h)) { delete l.calc_h; delete l.calc_ht; delete l.calc_cof; }
     else { const t=num(l.tab_h), c=vrCoffreAuto(v,l,t); if(c){ const x=String(t+c.mm); l.calc_cof=c.mm; l.calc_cof_prov=c.prov; l.calc_cof_trop=c.trop;
       l.calc_ht=`${t} + coffre ${c.mm}${c.auto?" (choisi automatiquement"+(c.prov?", tableau Sofermi provisoire":"")+")":""}`; if(x!==l.fab_h){ l.fab_h=x; l.calc_h=x; ch=true; } } } }
@@ -3378,9 +3385,9 @@ const numFab = v => { const m=String(v??"").match(/^\s*(\d+(?:[.,]\d+)?)/); retu
 const plusVR = (l,K) => VR_PLUS[K][3].test(String(l[VR_PLUS[K][0]]||""));
 /* 11/12/2026 (Nicolas) : les cotes de coulisses / coffres pas encore CONFIRMÉES par Nicolas sont signalées EN ROUGE sous la case.
    Ajouter ici la clé quand il donne la bonne dimension : "Fournisseur|coul|<type>" (type = Standard / Grandes coulisses / Coulisses avec ailes / moust) ou "Fournisseur|coffre". */
-const VR_CONFIRME = new Set(["Sofermi|coul|moust","Sofermi|coffre|moust","Sofermi|coul|Standard"]);   // 11/12/2026 (Nicolas) : Sofermi avec moustiquaire = coulisses 48, coffre 165 ; Sofermi coulisse standard C42 = 42 confirmé
+const VR_CONFIRME = new Set(["Sofermi|coul|moust","Sofermi|coffre|moust","Sofermi|coul|Standard","Sofermi|coul|solaire"]);   // 11/12/2026 (Nicolas) : Sofermi avec moustiquaire = coulisses 48, coffre 165 ; Sofermi coulisse standard C42 = 42 confirmé
 function vrCalcHTML(l, v, K){ const ck=K==="L"?"calc_l":"calc_h", t=K==="L"?l.calc_lt:l.calc_ht; if(l[ck]==null || !t) return "";
-  const f=fournVR(v), cle = K==="L" ? `${f}|coul|${l.moust&&VR_COUL_MOUST[f]?"moust":(v.coulisses_type||"Standard")}` : `${f}|coffre${l.moust?"|moust":""}`;
+  const f=fournVR(v), cle = K==="L" ? `${f}|coul|${vrCoulCas(v,l)||(v.coulisses_type||"Standard")}` : `${f}|coffre${l.moust?"|moust":""}`;
   const ok=VR_CONFIRME.has(cle) && !(K==="L" && l.moust && !VR_COUL_MOUST[f]);
   return esc("= "+t) + (ok ? "" : `<div class="vr-averif">⚠ ${K==="L"?"Largeur de coulisse":"Taille de coffre"} pas encore confirmée : à vérifier</div>`); }
 const btnPlusVR = (l,v,i,K) => vrApplique(l,v) ? `<button type="button" class="btn small${plusVR(l,K)||(K==="L"?l.calc_l:l.calc_h)!=null?" primary":""}" data-vrplus="${i}:${K}" style="margin-top:6px">${VR_PLUS[K][2]}</button><div class="hint" id="vrcalc${i}${K}" style="margin-top:3px">${vrCalcHTML(l,v,K)}</div>` : "";

@@ -9058,7 +9058,17 @@ const MT_CHAMPS = [
   {id:"vr_coffre", lib:"Couleur du coffre (volets)", vr:1, mots:/coffre/i, cle:()=>"couleur_coffre", liste:()=>CAT.vr.couleurs},
   {id:"vr_coulisses", lib:"Couleur des coulisses (volets)", vr:1, mots:/coulisse/i, cle:()=>"couleur_coulisses", liste:()=>CAT.vr.couleurs}];
 /* 11/12/2026 (Nicolas) : type de la menuiserie dans « Modifier tout d'un coup » (fenêtre 1 vantail, 2 vantaux, coulissant, porte-fenêtre…) + boutons « Cocher seulement : … » */
-function mtType(o){ try{ if(ensActif(o)) return "Ensemble composé"; const md=modeleDe(o); if(md&&md.nom) return md.nom; }catch(e){} return o.modele||"Type non choisi"; }
+function mtType(o){ try{ if(ensActif(o)) return "Ensemble composé"; const md=modeleDe(o); if(md&&md.nom) return md.nom+(avecSerrure(o)?" avec serrure":""); }catch(e){} return o.modele||"Type non choisi"; }
+/* « sur les coulissants », « sur les fenêtres 2 vantaux », « sauf les portes-fenêtres avec serrure » → filtre {fam, nv, serr} */
+function mtFiltreType(txt){ const n=" "+mtNorm(txt).replace(/-/g," ")+" "; const f={};
+  if(/ portes? fenetres? /.test(n)) f.fam="pf"; else if(/ fenetres? /.test(n)) f.fam="of"; else if(/ coulissants? /.test(n)) f.fam="coulissant"; else if(/ galandages? /.test(n)) f.fam="galandage";
+  else if(/ soufflets? /.test(n)) f.fam="soufflet"; else if(/ fixes? /.test(n)) f.fam="fixe"; else if(/ portes? /.test(n)) f.fam="porte"; else if(/ ensembles? /.test(n)) f.fam="ens";
+  const nv=n.match(/ (\d) vant(ail|aux) /)||(/ un vantail /.test(n)?[0,"1"]:/ deux vantaux /.test(n)?[0,"2"]:null); if(nv) f.nv=+nv[1];
+  if(/ serrures? /.test(n)) f.serr=true;
+  return Object.keys(f).length?f:null; }
+function mtTypeOk(o,f){ if(!f||!o) return true; try{ const md=modeleDe(o), ens=ensActif(o);
+  if(f.fam==="ens") return ens; if(f.fam && (ens||!md||md.famille!==f.fam)) return false;
+  if(f.nv && nbVantaux(o)!==f.nv) return false; if(f.serr && !avecSerrure(o)) return false; return true; }catch(e){ return true; } }
 const mtPlat = L => (L||[]).flatMap(x=>typeof x==="string"?[x]:Array.isArray(x)?[x[0]]:(x&&x.items)||[]);
 const mtNorm = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[²]/g,"2").replace(/[^a-z0-9/.,+]+/g," ").trim();
 function mtMeilleure(liste, voulu){ const L=mtPlat(liste); if(!voulu) return null; const ex=L.find(x=>x===voulu); if(ex) return ex;
@@ -9072,6 +9082,9 @@ function mtCibles(d, ch){ if(!ch.vr) return d.ouvertures.filter(o=>!estVariante(
   return (d.vr&&d.vr.lignes||[]).map(l=>{ const o=d.ouvertures.find(x=>vrLie(d,x)===l)||null; return {o, obj:l, nom:"Volet "+(l.repere||"sans repère"), cle:ch.cle(o), liste:ch.liste(o,l)}; }).filter(c=>mtPlat(c.liste).length); }
 /* lecture d'une phrase : champ(s), valeur, exceptions (« sauf … ») */
 function mtLirePhrase(txt){ let t=String(txt||"").trim(), sauf=[]; const ms=t.match(/\b(sauf|sans|except[ée]?|à part)\b(.*)$/i); if(ms){ sauf=ms[2].split(/,| et /).map(x=>x.replace(/\b(l[ae]s?|l'|la|le|les|du|de|des)\b/gi," ").trim()).filter(Boolean); t=t.slice(0,ms.index); }
+  let type=null; const mty=t.match(/\b(sur|pour|aux?|dans)\s+(toutes?\s+|tous\s+)?(les?|la|l'|des)?\s*((portes?[- ]?)?fen[eê]tres?|coulissants?|galandages?|soufflets?|fixes?|portes?|ensembles?)\b.*$/i);
+  if(mty){ type=mtFiltreType(mty[0]); t=t.slice(0,mty.index); }   /* 11/12/2026 : « … sur les fenêtres 2 vantaux » */
+  const saufType=sauf.map(x=>mtFiltreType(x)).filter(Boolean);
   let champs=MT_CHAMPS.filter(c=>c.mots.test(t));
   if(champs.some(c=>c.id==="couleur_int"||c.id==="couleur_ext")) champs=champs.filter(c=>!/^vr_/.test(c.id)||c.mots.test(t.replace(/couleur/gi,"")));
   if(!champs.length && /couleur/i.test(t)) champs=MT_CHAMPS.filter(c=>c.id==="couleur_int"||c.id==="couleur_ext");
@@ -9085,7 +9098,7 @@ function mtLirePhrase(txt){ let t=String(txt||"").trim(), sauf=[]; const ms=t.ma
   const MT_FRN=[["millet","BOIS - MILLET-SYBAIE"],["sybaie","BOIS - MILLET-SYBAIE"],["mi sib","BOIS - MILLET-SYBAIE"],["porteo","PVC - REHAU PORTEO"],["rehau","PVC - REHAU PORTEO"],["laloi","ALU - LALOI"],["laloy","ALU - LALOI"],["wibaie","ALU - WIBAIE"],["meo","MIXTE - MEO"],["fenstar","PVC - FENSTAR"],["premium","PVC - PREMIUM OUVERTURES"],["zilten","PORTES - ZILTEN"],["gardengate","GARDENGATE"],["garden gate","GARDENGATE"]];
   const tn=" "+mtNorm(txt)+" ", gammes=[...new Set(MT_FRN.filter(([k])=>tn.includes(" "+k+" ")).map(x=>x[1]))];   /* 08/12/2026 : « pour Millet-Sybaie » = seulement cette gamme */
   if(gammes.length){ const kill=new RegExp("\\b("+MT_FRN.map(x=>x[0].replace(" ","\\s+")).join("|")+"|pour|chez)\\b","gi"); v=mtNorm(v).replace(kill," ").replace(/\s+/g," ").trim(); }
-  return {champs, valeur:v, sauf, gammes}; }
+  return {champs, valeur:v, sauf, gammes, type, saufType}; }
 function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
   const m=document.createElement("div"); m.className="modal open"; m.id="mMT";
   m.innerHTML=`<div class="box" style="max-width:760px"><h2 style="text-transform:none;letter-spacing:0;font-size:20px">🪄 Modifier tout d'un coup</h2>
@@ -9097,18 +9110,18 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
     <div class="row" style="margin-top:16px;gap:8px"><span class="hint">↶ annule après coup</span><span class="spacer"></span><button class="btn" id="mtNon">Fermer</button><button class="btn primary" id="mtOui" disabled>Appliquer</button></div></div>`;
   document.body.appendChild(m); const fin=()=>m.remove(); m.querySelector("#mtNon").onclick=fin;
   let plan=[];
-  let gammesPh=[];
+  let gammesPh=[], typePh=null, saufTypePh=[];
   const apercu=(champs,valeur,sauf=[])=>{ plan=[]; const z=m.querySelector("#mtPrev");
     if(!champs.length){ z.innerHTML=`<p class="hint" style="color:var(--err)">Je n'ai pas compris quel champ changer. Choisissez-le dans la liste.</p>`; m.querySelector("#mtOui").disabled=true; return; }
     if(!valeur){ z.innerHTML=`<p class="hint" style="color:var(--err)">Il manque la nouvelle valeur.</p>`; m.querySelector("#mtOui").disabled=true; return; }
     const sn=sauf.map(mtNorm);
-    champs.forEach(ch=>mtCibles(d,ch).filter(c=>!gammesPh.length||(c.o&&gammesPh.some(g=>String(c.o.gamme||"").includes(g)))).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av0=c.obj[c.cle], av=Array.isArray(av0)?av0.join(" + "):(av0||""), exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s));
+    champs.forEach(ch=>mtCibles(d,ch).filter(c=>!gammesPh.length||(c.o&&gammesPh.some(g=>String(c.o.gamme||"").includes(g)))).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av0=c.obj[c.cle], av=Array.isArray(av0)?av0.join(" + "):(av0||""), exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s)) || (!ch.vr&&c.o&&(saufTypePh.some(f=>mtTypeOk(c.o,f)) || (typePh&&!mtTypeOk(c.o,typePh))));
       plan.push({ch,c,nv,av,coche:!!nv&&nv!==av&&!exclu,exclu}); }));
     const types=[...new Set(plan.filter(p=>p.c.o&&!p.ch.vr).map(p=>mtType(p.c.o)))];
     const barreT = types.length>1 ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="hint">Cocher seulement :</span>${types.map(ty=>`<button class="btn small" data-mtty="${esc(ty)}">${esc(ty)}</button>`).join("")}<button class="btn small" data-mtty="*">Tout</button></div>` : "";
-    z.innerHTML=plan.length?barreT+`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
-        <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o&&!p.ch.vr?` <span class="mt-type">${esc(mtType(p.c.o))}</span>`:""}${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td>
-        <td>${esc(p.av||"—")}</td><td>${!p.nv?`<span style="color:var(--err)">pas dans la liste de cette gamme</span>`:p.nv===p.av?"déjà bon":`<b>${esc(p.nv)}</b>${p.exclu?" <small>(exclu par « sauf »)</small>":""}`}</td></tr>`).join("")}</table>`
+    z.innerHTML=plan.length?barreT+`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Type</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
+        <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td><td>${p.c.o?esc(p.ch.vr?"Volet roulant":mtType(p.c.o)):"Volet roulant"}</td>
+        <td>${esc(p.av||"—")}</td><td>${!p.nv?`<span style="color:var(--err)">pas dans la liste de cette gamme</span>`:p.nv===p.av?"déjà bon":`<b>${esc(p.nv)}</b>${p.exclu?` <small>(${typePh&&p.c.o&&!mtTypeOk(p.c.o,typePh)?"pas ce type":"exclu par « sauf »"})</small>`:""}`}</td></tr>`).join("")}</table>`
       :`<p class="hint">Rien à modifier pour ce champ dans ce métré.</p>`;
     const maj=()=>{ const n=plan.filter(p=>p.coche).length, b=m.querySelector("#mtOui"); b.disabled=!n; b.textContent=`Appliquer (${n})`; };
     $$("[data-mti]",z).forEach(cb=>cb.onchange=()=>{ plan[+cb.dataset.mti].coche=cb.checked; maj(); });
@@ -9119,7 +9132,7 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
     dl.innerHTML=ch?[...new Set(mtCibles(d,ch).flatMap(c=>mtPlat(c.liste)))].map(x=>`<option value="${esc(x)}">`).join(""):"";
     if(ch && m.querySelector("#mtVal").value.trim()) apercu([ch], m.querySelector("#mtVal").value.trim()); };
   m.querySelector("#mtCh").onchange=parChamp; m.querySelector("#mtVal").onchange=parChamp; m.querySelector("#mtVal").onkeyup=e=>{ if(e.key==="Enter") parChamp(); };
-  const lire=()=>{ const r=mtLirePhrase(m.querySelector("#mtPh").value); gammesPh=r.gammes||[]; if(r.champs.length===1){ m.querySelector("#mtCh").value=r.champs[0].id; m.querySelector("#mtVal").value=r.valeur; parChamp(); } apercu(r.champs,r.valeur,r.sauf); };
+  const lire=()=>{ const r=mtLirePhrase(m.querySelector("#mtPh").value); gammesPh=r.gammes||[]; typePh=r.type; saufTypePh=r.saufType||[]; if(r.champs.length===1){ m.querySelector("#mtCh").value=r.champs[0].id; m.querySelector("#mtVal").value=r.valeur; parChamp(); } apercu(r.champs,r.valeur,r.sauf); };
   m.querySelector("#mtLire").onclick=lire; m.querySelector("#mtPh").onkeyup=e=>{ if(e.key==="Enter") lire(); };
   m.querySelector("#mtOui").onclick=()=>{ const P=plan.filter(p=>p.coche); P.forEach(p=>{ p.c.obj[p.c.cle]=p.ch.multi?[p.nv]:p.nv; }); if(!P.length) return;
     try{ d.ouvertures.forEach(o=>{ const l=vrLie(d,o); if(l&&P.some(p=>p.c.obj===o&&/^couleur_/.test(p.c.cle))){ const cm=couleurVRDepuis(o); VR_COUL.forEach(([c])=>{ const v2=couleurVRAuto(l,c,cm); if(!l[c]||l[c]===l["_auto_"+c]){ l[c]=v2; l["_auto_"+c]=v2; } }); } }); }catch(e){}

@@ -2791,14 +2791,29 @@ async function doubleControleProDevis(d){ const z=$("#pdCtlZone"); if(!z) return
       if(trouves.length){ S.dcChoisir=()=>choisir(trouves,`${trouves.length} devis ProDevis pour « ${esc(d.client.nom)} » (le plus récent en premier) : lequel ?`); return dcLire(d,trouves[0]); } }
     choisir(T.tous,`Aucun PDF au nom de « ${esc(d.client.nom||"?")} » dans le dossier.${T.tous.length?" Choisissez-le dans la liste :":""}`); }
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Double contrôle impossible : ${esc(e.message)}</p>`; } }
+/* 11/12/2026 (Nicolas, M. Durgueil) : le double contrôle ne RELIAIT PAS les volets roulants posés à part (et stores zip, portail, store banne, garage, pergola)
+   aux lignes du PDF ProDevis → le même volet sortait deux fois (« du ProDevis absent du métré » + « du métré absent du ProDevis »).
+   Relie chaque ligne de fiche à une ligne du PDF : même repère d'abord, sinon les cotes les plus proches, sinon l'ordre. */
+function relierFichesDevis(c,dv){ if(typeof ficheLigneDevis!=="function") return;
+  const F={vr:[x=>x.vr&&x.vr.lignes.filter(l=>!l.ouv_id),"fab_l","fab_h","tab_l","tab_h"], zip:[x=>x.zip&&x.zip.lignes,"L","H"], pt:[x=>x.pt&&x.pt.elements,"L","H"], sb:[x=>x.sb&&x.sb.lignes,"L",null], gar:[x=>x.gar&&x.gar.lignes,"LT","HT"], per:[x=>x.per&&x.per.lignes,"L1","H"]};
+  const n=t=>nrm(String(t||"")).replace(/\b(vr|volet|roulant|n°?\s*\d+)\b/g," ").replace(/\s+/g," ").trim();
+  Object.entries(F).forEach(([f,[get,kL,kH,kL2,kH2]])=>{ const L=(get(c)||[]).filter(l=>!l.devis); if(!L.length) return;
+    const D=dv.lignes.map((li,i)=>[li,i]).filter(([li])=>ficheLigneDevis(li)===f), libres=new Set(D.map(x=>x[1]));
+    const lier=(l,m)=>{ l.devis={i:m[1],num:dv.num,L:m[0].L,H:m[0].H,qte:m[0].qte,repere:m[0].repere,opts:m[0].opts}; libres.delete(m[1]); };
+    const dims=l=>[num(l[kL])??(kL2?num(l[kL2]):null), kH?(num(l[kH])??(kH2?num(l[kH2]):null)):null];
+    L.forEach(l=>{ const r=n(l.repere); if(!r) return; const m=D.find(([li,i])=>libres.has(i)&&n(li.repere)&&(n(li.repere)===r||n(li.repere).includes(r)||r.includes(n(li.repere)))); if(m) lier(l,m); });
+    L.filter(l=>!l.devis).forEach(l=>{ const [a,b]=dims(l); let best=null, bd=1e9;
+      D.forEach(m=>{ if(!libres.has(m[1])) return; const e=(a!=null&&m[0].L!=null?Math.abs(a-m[0].L):500)+(b!=null&&m[0].H!=null?Math.abs(b-m[0].H):500); if(e<bd){ bd=e; best=m; } });
+      if(best) lier(l,best); }); }); }
 async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(fic.name)} »…</p>`;
   try{ const dv=await lireDevisDrive(fic.id);
-    const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))})); c.devis_signe=dv; c.ctl_devis={}; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
+    const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))})); c.devis_signe=dv; c.ctl_devis={}; c._dcExact=true; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
     ["vb","vr","zip","sb","gar","per"].forEach(k=>c[k]&&(c[k].lignes||[]).forEach(l=>delete l.devis)); if(c.pt) (c.pt.elements||[]).forEach(e=>delete e.devis);
+    relierFichesDevis(c,dv); if(c.vb&&typeof relierDevisVB==="function") relierDevisVB(c,dv);
     const X=ecartsDevis(c)||[]; const P=[];   // P : différences avec une réponse à cocher
     c.ouvertures.forEach(co=>{ const o=d.ouvertures.find(x=>x.id===co.id); if(!o||!co.devis) return; dcValeursOuv(co,co.devis).forEach(v=>P.push({...v,o,ou:pdOu(o)})); });
     const faits=new Set(P.map(p=>`o${p.o.id}`+({L:"L",H:"H",quantite:"q",couleur_int:"ci",couleur_ext:"ce",vitrage:"vi",modele:"m"}[p.cle])));
-    X.filter(x=>!faits.has(x.cle)).forEach(x=>P.push({cle:x.cle,lib:x.qui,ou:x.qui,txt:x.txt.replace(/devis/g,"ProDevis"),info:1}));
+    X.filter(x=>!faits.has(x.cle)).forEach(x=>P.push({cle:x.cle,lib:x.qui,ou:x.qui,txt:x.txt.replace(/du devis absent du métré/g,"est dans ProDevis mais PAS dans le métré").replace(/du métré absent du devis/g,"est dans le métré mais PAS dans ProDevis").replace(/devis/g,"ProDevis"),info:1}));
     S.dcPlan={d,P,fichier:fic.name,num:dv.num};
     z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} »${fic.modifiedTime?`, du ${new Date(fic.modifiedTime).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:""}) comparé au métré.${S.dcChoisir?` <button class="btn small" id="dcAutre">Choisir un autre PDF</button>`:""}</p>
       ${!P.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence : le métré et ProDevis disent la même chose.</p>`:`
@@ -2806,7 +2821,7 @@ async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hi
       <table class="pt" style="width:100%"><tr><th>Menuiserie</th><th>Quoi</th><th>ProDevis</th><th>Métré</th></tr>
       ${P.map((p,i)=>p.info?`<tr><td><b>${esc(p.ou)}</b></td><td colspan="1">${esc(p.txt)}</td><td><label><input type="radio" name="dc${i}" value="dev"> ProDevis juste</label></td><td><label><input type="radio" name="dc${i}" value="met"> Métré juste</label></td></tr>`
         :`<tr><td><b>${esc(p.ou)}</b></td><td>${esc(p.lib)}</td><td><label><input type="radio" name="dc${i}" value="dev" ${p.def==="dev"?"checked":""}> ${esc(p.dev)}</label></td><td><label><input type="radio" name="dc${i}" value="met"> ${esc(p.met||"—")}</label></td></tr>`).join("")}</table>
-      <p class="hint">Cotes : pas de réponse cochée d'office (ProDevis peut être en cotes tableau). Les lignes « à vérifier » ne changent rien au métré : votre réponse est seulement notée.</p>
+      <p class="hint">Cotes : pas de réponse cochée d'office. Les lignes « à vérifier » ne changent rien au métré : votre réponse est seulement notée.</p>
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="dcOk">✔ Valider mes réponses</button><span class="hint">↶ annule après coup</span></div>`}</div>`;
     d.pd_dc={fichier:fic.name, le:new Date().toISOString(), n:0, corr:0, num:dv.num||""}; save();
     if($("#dcOk")) $("#dcOk").onclick=()=>dcValider(); if($("#dcAutre")) $("#dcAutre").onclick=()=>S.dcChoisir&&S.dcChoisir(); }
@@ -2826,12 +2841,13 @@ async function controlerPDFProDevis(d,f){ const z=$("#pdCtlZone"); z.innerHTML=`
   try{ const Lg=await lignesPDF(await f.arrayBuffer()); if(Lg.map(l=>l.t).join("").length<300) throw new Error("ce PDF n'a pas de texte lisible (scanné ?)");
     const dv=lireDevis(Lg); if(!dv.lignes.length) throw new Error("aucune ligne de devis trouvée dans ce PDF");
     const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))}));
-    c.devis_signe=dv; c.ctl_devis={}; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
+    c.devis_signe=dv; c.ctl_devis={}; c._dcExact=true; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
     ["vb","vr","zip","sb","gar","per"].forEach(k=>c[k]&&(c[k].lignes||[]).forEach(l=>delete l.devis)); if(c.pt) (c.pt.elements||[]).forEach(e=>delete e.devis);
+    relierFichesDevis(c,dv); if(c.vb&&typeof relierDevisVB==="function") relierDevisVB(c,dv);
     const X=ecartsDevis(c)||[], grp={}; X.forEach(x=>(grp[x.qui]=grp[x.qui]||[]).push(x));
     d.pd_ctl={fichier:f.name, le:new Date().toISOString(), n:X.length}; save();
     z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> · ${dv.lignes.filter(li=>li.genre==="menuiserie").length} ligne(s) de produit lue(s)</p>
-      ${!X.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence avec le métré (cotes à ${CTLDV_ECART} mm près).</p>`
+      ${!X.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence avec le métré (cotes à l'identique).</p>`
       :`<p style="color:var(--err);font-weight:700">⚠ ${X.length} différence(s) à regarder avant d'envoyer le devis :</p>${Object.entries(grp).map(([q,L])=>`<p style="margin:6px 0 2px"><b>${esc(q)}</b></p><ul style="margin:0 0 0 18px;padding:0">${L.map(x=>`<li>${esc(x.txt.replace(/devis/g,"ProDevis"))}</li>`).join("")}</ul>`).join("")}`}
       <p class="hint">Cotes : ProDevis peut être en cotes tableau et le métré en fabrication – un petit écart est normal.</p></div>`; }
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Lecture impossible : ${esc(e.message)}</p>`; } }
@@ -2932,7 +2948,7 @@ const CTLDV_ECART = 50;
 function ecartsDevis(d){
   const dv=d.devis_signe; if(!dv) return null; const X=[];
   const add=(cle,qui,txt,aller)=>X.push({cle,qui,txt,aller});
-  const ecDim=(cle,qui,nom,dev,met,aller)=>{ if(dev==null||met==null) return; const dl=Math.round(met-dev); if(Math.abs(dl)>CTLDV_ECART) add(cle,qui,`${nom} : devis ${dev} → métré ${met} (${dl>0?"+":""}${dl} mm)`,aller); };
+  const ecDim=(cle,qui,nom,dev,met,aller)=>{ if(dev==null||met==null) return; const dl=Math.round(met-dev); if(Math.abs(dl)>(d._dcExact?0:CTLDV_ECART)) add(cle,qui,`${nom} : devis ${dev} → métré ${met} (${dl>0?"+":""}${dl} mm)`,aller); };
   const motR=t=>/motor|moteur|radio|filaire|\bio\b|rts|solaire|électrique|electrique/i.test(t||""), manR=t=>/manivelle|sangle|tringle|manuel/i.test(t||"");
   /* menuiseries */
   if(d.ouvertures.length && !d.ouvertures.some(o=>o.devis) && typeof relierDevis==="function") relierDevis(d,dv);

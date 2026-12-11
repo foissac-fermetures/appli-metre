@@ -3334,7 +3334,7 @@ const VR_COUL_MM = {
   "Futurol":      {"Standard":[45,"45×25"],"Grandes coulisses":[58,"58×25"],"Coulisses avec ailes":[45,"à aile 45×55"]} };
 /* [taille du coffre, hauteur maxi coffre compris] par type de lame (alu standard / thermique / grande lame / PVC) */
 const VR_COFFRE_TAB = {
-  "Sofermi": { provisoire:true, std:[[137,1500],[150,1900],[165,2300],[180,2850]], mous:[[150,1900],[165,2300],[180,2850]] },
+  "Sofermi": { provisoire:true, std:[[137,1500],[150,1900],[165,2300],[180,2850]], mous:[[165,99999]], mous_ok:true },   // 11/12/2026 (Nicolas) : avec moustiquaire, coffre 165 (confirmé)
   "GK Fermetures": { std:[[150,1800],[165,2100],[180,2500],[205,2700]], therm:[[150,1550],[165,1900],[180,2450],[205,3000]], grande:[[150,900],[165,1100],[180,1400],[205,2300]] },
   "Futurol": { nom:{137:"Ht 137 (C1)",150:"Ht 150 (C2)",165:"Ht 165 (C3)",190:"Ht 190 (C4)"},
     std:[[137,1400],[150,1800],[165,2200],[190,3000]], grande:[[165,1300],[190,2700]], pvc:[[137,1100],[150,1500],[165,1700],[190,2300]], mous:[[165,1100],[190,2400]] } };
@@ -3347,8 +3347,9 @@ function vrCoffreAuto(v, l, hTab){ const f=fournVR(v), T=VR_COFFRE_TAB[f]; if(!T
   const forc=(String(l.coffre||v.coffre||"").match(/(\d{3})\s*mm/)||[])[1];
   const lame=v.lame||"Alu standard", L=(l.moust&&T.mous)||(lame==="Grande lame alu"&&T.grande)||(lame==="PVC"&&T.pvc)||(lame==="Alu thermique"&&T.therm)||T.std;
   if(forc) return {mm:+forc, auto:false, prov:false, trop:false};
-  const ok=L.find(([c,mx])=>hTab+c<=mx); if(ok) return {mm:ok[0], auto:true, prov:!!T.provisoire, trop:false};
-  const g=L[L.length-1]; return {mm:g[0], auto:true, prov:!!T.provisoire, trop:true, max:g[1]}; }
+  const prov=!!T.provisoire && !(l.moust&&T.mous_ok);
+  const ok=L.find(([c,mx])=>hTab+c<=mx); if(ok) return {mm:ok[0], auto:true, prov, trop:false};
+  const g=L[L.length-1]; return {mm:g[0], auto:true, prov, trop:true, max:g[1]}; }
 /* recalcule les cotes calculées d'une ligne ; si la case a été changée à la main, le calcul s'arrête */
 function recalcPlusVR(l, v){ let ch=false;
   if(l.calc_l!=null){ if(String(l.fab_l??"")!==String(l.calc_l)) { delete l.calc_l; delete l.calc_lt; }
@@ -3361,9 +3362,9 @@ const numFab = v => { const m=String(v??"").match(/^\s*(\d+(?:[.,]\d+)?)/); retu
 const plusVR = (l,K) => VR_PLUS[K][3].test(String(l[VR_PLUS[K][0]]||""));
 /* 11/12/2026 (Nicolas) : les cotes de coulisses / coffres pas encore CONFIRMÉES par Nicolas sont signalées EN ROUGE sous la case.
    Ajouter ici la clé quand il donne la bonne dimension : "Fournisseur|coul|<type>" (type = Standard / Grandes coulisses / Coulisses avec ailes / moust) ou "Fournisseur|coffre". */
-const VR_CONFIRME = new Set(["Sofermi|coul|moust"]);
+const VR_CONFIRME = new Set(["Sofermi|coul|moust","Sofermi|coffre|moust"]);   // 11/12/2026 : Sofermi avec moustiquaire = coulisses 48, coffre 165
 function vrCalcHTML(l, v, K){ const ck=K==="L"?"calc_l":"calc_h", t=K==="L"?l.calc_lt:l.calc_ht; if(l[ck]==null || !t) return "";
-  const f=fournVR(v), cle = K==="L" ? `${f}|coul|${l.moust&&VR_COUL_MOUST[f]?"moust":(v.coulisses_type||"Standard")}` : `${f}|coffre`;
+  const f=fournVR(v), cle = K==="L" ? `${f}|coul|${l.moust&&VR_COUL_MOUST[f]?"moust":(v.coulisses_type||"Standard")}` : `${f}|coffre${l.moust?"|moust":""}`;
   const ok=VR_CONFIRME.has(cle) && !(K==="L" && l.moust && !VR_COUL_MOUST[f]);
   return esc("= "+t) + (ok ? "" : `<div class="vr-averif">⚠ ${K==="L"?"Largeur de coulisse":"Taille de coffre"} pas encore confirmée : à vérifier</div>`); }
 const btnPlusVR = (l,v,i,K) => vrApplique(l,v) ? `<button type="button" class="btn small${plusVR(l,K)||(K==="L"?l.calc_l:l.calc_h)!=null?" primary":""}" data-vrplus="${i}:${K}" style="margin-top:6px">${VR_PLUS[K][2]}</button><div class="hint" id="vrcalc${i}${K}" style="margin-top:3px">${vrCalcHTML(l,v,K)}</div>` : "";

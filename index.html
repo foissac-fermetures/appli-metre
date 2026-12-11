@@ -1381,6 +1381,7 @@ function syncCintreCotes(o){ if(!cintreDe(o)||!o.cintre) return false; const c=o
 function coteSecours(o,k){ if(cintreDe(o)){ const r=cintreCalc(o), v=k==="L"?r.L:r.H, i=cintreRef(o); if(v!=null) return {v, lib:(CAT.poses[o.pose]?.cotes||[])[i]||"Tableau"}; }
   for(const i of [1,2]){ const v=num(o.cotes[k][i]); if(v!=null) return {v, lib:(CAT.poses[o.pose]?.cotes||[])[i]||""}; } return null; }
 function reglesPose(o){ let ch=false;
+  try{ if(typeof autoRegles==="function" && autoRegles(o,S.dossier)) ch=true; }catch(e){}
   if(sansGV(o) && o.gv){ o.gv=""; ch=true; }
   if(o.gv===GV_SANS[2] && !pieceHumide(o)){ o.gv=""; ch=true; }
   if(!sansGV(o) && !o.gv){ if(pieceHumide(o)){ o.gv=GV_SANS[2]; ch=true; } else if(vmcDoubleFlux(S.dossier)){ o.gv=GV_SANS[1]; ch=true; } }
@@ -2369,7 +2370,7 @@ function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return 
     ["all","Hauteur d'allège",o.allege,2], ["fi","Habillages intérieurs",texteFinitions(o,"int").join(" + "),2], ["fe","Habillages extérieurs",texteFinitions(o,"ext").join(" + "),2],
     ["seu","Seuil",T([o.seuil_std&&"Seuil standard",o.seuil_plat&&"Seuil plat",seuilEncastre(o)&&"Seuil encastré",o.seuil_type]),2], ["ela","Élargisseurs",texteElarg(o),2],
     ["vit","Vitrage",T([o.vitrage,o.teinte,o.intercalaire&&"intercalaire "+o.intercalaire]),2], ["pb","Petits bois",textePB(o),2], ["mt","Meneaux / traverses",texteMT(o),2], ["sb","Soubassement",texteSB(o),2], ["af","Allège fixe (bas)",texteAF(o),2],
-    ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
+    ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.poignee_note,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
     ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",o.obs_libre,2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]
   ].filter(x=>String(x[2]||"").trim()); }
 /* ---------- 08/12/2026 (Nicolas) : ESSAI « saisie Laloi » – interrupteur 🧪 dans l'onglet Saisie ProDevis (localStorage pd_essai_laloi = "non" pour revenir à l'ancien affichage).
@@ -2437,7 +2438,7 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
   const dor=String(o.dormant_aile||"").trim()||(cs?"Dormant 80 mm sans aile":"Dormant 60 mm sans aile");
   const s0=sensInterieur(o), sens=cs?(()=>{ const v=o.vantaux||{}, D=/OP|serv/i.test(v.D||""), G=/OP|serv/i.test(v.G||""); return D&&!G?"Ouvrant principal à droite (vue intérieure)":G&&!D?"Ouvrant principal à gauche (vue intérieure)":""; })()
     : s0?`Ouverture intérieure - ${/droit/i.test(s0)?"Droite":"Gauche"} tirant (vue intérieure)`:"";
-  const sansSens=md&&["fixe"].includes(md.famille), poi=T([o.poignee_modele,o.poignee]);
+  const sansSens=md&&["fixe"].includes(md.famille), poi=T([o.poignee_modele,o.poignee,o.poignee_note]);
   const L=[ ["bib","Bibliothèque",cfg.bib,1], ["gam","Gamme",porteoGamme(md),1], ["pro","Produit",md?md.nom.replace(/ SLINOVA$/,"").replace(/VEKA HI5$/,"VEKA"):"",1],
     ["dim",seuilEncastre(o)?`${cc.lib} – seuil encastré +${SEUIL_ENC} compris`:cc.lib,cc.L!=null&&cc.H!=null?`${cc.L} × ${cc.H}`:"",2], ["qte","Quantité",o.quantite||"1",2], ["rep","Repère",T([o.repere,numP(o)]),2],
     ["gpv","Gamme PVC",cs?"Menuiserie PVC - Gamme SLINOVA":"Menuiserie PVC - Gamme ARALYA Droite REHAU",2,"def"],
@@ -3471,7 +3472,8 @@ const GAMME_SEMI = { "PVC - REHAU PORTEO":"semi_fixe_porteo" };
 function listeSemiFixe(g){ return GAMME_SEMI[g] ? CAT[GAMME_SEMI[g]] : null; }
 function nbVantaux(o){ const md=modeleDe(o); if(md) return md.vantaux; return [o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean).length; }
 function aSemiFixe(o){ const md=modeleDe(o); return !!listeSemiFixe(o.gamme) && nbVantaux(o)>=2 && !["coulissant","galandage"].includes(md?.famille); }
-const GV_SANS=["Pas de grille de ventilation – à la demande du client","Pas de grille de ventilation – VMC double flux","Pas de grille de ventilation – cuisine, salle de bain ou WC"];
+const GV_SANS=["Pas de grille de ventilation – à la demande du client","Pas de grille de ventilation – VMC double flux","Pas de grille de ventilation – cuisine, salle de bain ou WC","Pas de grille de ventilation – déjà une grille dans la pièce"];
+const GV_DEJA = GV_SANS[3];   // 11/12/2026 : une seule grille par pièce (Nicolas)
 /* 25/11/2026 : jamais de grille en cuisine / salle de bain / WC (interdit) ; VMC double flux dans la maison → aucune grille sur les fenêtres */
 const PIECE_HUMIDE = /cuisine|salle\s*de\s*bains?|salle\s*d['’]\s*eau|\bs\.?d\.?b\b|\bs\.?d\.?e\b|\bw\.?c\b|toilettes?/i;
 const pieceHumide = o => PIECE_HUMIDE.test(o.repere||"");
@@ -3479,7 +3481,70 @@ const vmcDoubleFlux = d => !!(d&&(d.ouvertures||[]).some(x=>x.gv===GV_SANS[1]));
 /* 10/12/2026 (v334) : grille de ventilation PAR ÉLÉMENT d'un ensemble composé (p.gv, liste CAT.gv, vide = pas de grille) */
 const ensGVReel = o => !!(o && o.ens && o.ens.actif && o.ens.root && typeof ens2Elements==="function" && ens2Elements(o.ens).some(r=>r.n.gv && !GV_SANS.includes(r.n.gv)));
 const grilleReelle = o => !!o.gv && !GV_SANS.includes(o.gv) && !sansGV(o);   // 27/11 : jamais sur une porte même si une ancienne fiche en a une
-function listeGV(g){ return [...CAT.gv, ...GV_SANS]; }   // 19/11 : la case reste jaune tant que rien n'est choisi   // même liste pour toutes les gammes (Nicolas)
+function listeGV(g){ return [...CAT.gv, ...GV_SANS]; }
+/* ---------- 11/12/2026 (Nicolas) : REMPLISSAGE AUTOMATIQUE du métré ----------
+   - pièce d'appui : fenêtre / coulissant en dépose totale, ou rénovation avec « Dépose du seuil ou appui » → le plus petit appui du fournisseur ;
+   - oscillo-battant sur une fenêtre / porte-fenêtre 2 vantaux → « Fiches symétriques » (si le fournisseur les a) ;
+   - grille de ventilation autoréglable 30 m³/h dans chaque pièce (sauf cuisine, salle de bain, WC, VMC double flux) ; plusieurs menuiseries
+     dans la même pièce → une seule grille, sur la fenêtre plutôt que la porte-fenêtre (sinon la plus large), les autres « déjà une grille dans la pièce » ;
+   - poignées selon la couleur intérieure : blanc → standard blanche, gris anthracite / noir → standard noire, autre couleur → F9 (inox) ;
+     porte / porte-fenêtre avec serrure → double béquille + serrure standard ; bicolore avec serrure → F9 extérieur, côté intérieur blanc ou noir.
+   Règle commune : une case n'est remplie que si elle est VIDE, ou si elle contient encore la valeur mise automatiquement (o._auto) ;
+   un choix fait à la main n'est jamais écrasé. */
+const GV_30 = "Mortaise + grille autoréglable 30 m³/h sur menuiserie";
+if(!CAT.gv.includes(GV_30)) CAT.gv.unshift(GV_30);
+function autoSet(o,k,v){ o._auto=o._auto||{}; const cur=o[k]??"", was=o._auto[k]; v=v||"";
+  if(cur && cur!==was) return false;                         // choisi à la main : on n'y touche pas
+  if(v===cur){ if(v) o._auto[k]=v; return false; }
+  if(!v){ o[k]=""; delete o._auto[k]; return true; }          // la règle ne s'applique plus : on retire ce qu'on avait mis
+  o[k]=v; o._auto[k]=v; return true; }
+const coulClasse = c => { const t=String(c||"").toLowerCase(); if(!t) return ""; if(/alu\s*blanc|9006/.test(t)) return "autre";
+  if(/blanc|9016|9010|9003|white/.test(t)) return "blanc"; if(/anthracite|7016|noir|9005|2100|9011|7021|black/.test(t)) return "noir"; return "autre"; };
+/* plus petit appui de la liste du fournisseur (les références à 5 chiffres et plus sont ignorées ; « a × b » = b) */
+function appuiMini(g){ const L=listeAppuis(g).filter(x=>typeof x!=="string" && x.groupe).flatMap(x=>x.items||[]).filter(x=>x!==DORMANT_PERI);
+  const val=t=>{ const s=String(t).replace(/\b[A-Z]?\d{5,}(_\d+)?\b/g," ").replace(/,(\d)/g,".$1"); const ax=s.match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/); if(ax) return +ax[2]; const m=s.match(/(\d+(?:\.\d+)?)/); return m?+m[1]:null; };
+  let best=null, bv=1e9; L.forEach(t=>{ const v=val(t); if(v!=null && v>=20 && v<=400 && v<bv){ bv=v; best=t; } }); return best; }
+function appuiAuto(o){ const md=modeleDe(o); if(!md||!["of","coulissant","galandage","soufflet","fixe"].includes(md.famille)) return "";
+  const dep = o.depose_totale || o.pose==="neuf_depose" || (o.renovation && o.depose_seuil); if(!dep || aSeuil(o)) return ""; return appuiMini(o.gamme)||""; }
+function ferrageAuto(o){ const md=modeleDe(o), L=plat(FRN(o.gamme).ferrage||[]), sym=L.find(x=>/fiches? sym[ée]triques?/i.test(x));
+  if(!md||!sym||!["of","pf"].includes(md.famille)||sansOB(o)||!o.ob_type||nbVantaux(o)!==2) return ""; return sym; }
+const avecSerrure = o => { const md=modeleDe(o); return !!md && (md.famille==="porte" || /serrure/i.test(o.fermeture||"")); };
+function fermetureAuto(o){ const md=modeleDe(o); if(!md||md.famille!=="porte"||porteEntree(o)) return ""; const L=FRN(o.gamme).fermeture||[]; return L.find(x=>/relevage/i.test(x)&&/porte/i.test(x))||""; }
+/* poignée : {m: valeur de la liste du fournisseur, n: précision écrite} */
+function poigneeAuto(o){ const md=modeleDe(o); if(!md||!["of","pf","porte"].includes(md.famille)||(md.famille==="porte"&&porteEntree(o))) return {m:"",n:""};
+  const ci=coulClasse(o.couleur_int); if(!ci) return {m:"",n:""}; const ce=coulClasse(o.couleur_ext)||ci, serr=avecSerrure(o), bi=serr && ce!==ci;
+  const mot={blanc:"blanc",noir:"noir",autre:"F9 (inox)"}, coteInt = bi ? `F9 (inox) côté extérieur, côté intérieur ${ci==="autre"?"F9 (inox)":mot[ci]}` : "";
+  const L=plat(FRN(o.gamme).poignees||[]), ok=x=>L.includes(x)?x:"", g=o.gamme||"";
+  if(/PORTEO/.test(g)){
+    if(!serr) return {m:ok({blanc:"Poignée tournante standard blanche",noir:"Poignée tournante standard - fiches noires",autre:"Poignée tournante F9 (inox)"}[ci]),n:""};
+    if(ci==="blanc" && !bi) return {m:ok("Béquille double standard blanche"),n:""};
+    return {m:ok("Béquille double plaque étroite Atlanta F9 (inox)"), n: bi?coteInt:ci==="noir"?"double béquille noire voulue (pas dans la liste Porteo) – à voir avec Porteo":""}; }
+  if(/MEO/.test(g)){ const c={blanc:"blanc",noir:"noir",autre:"inox"};
+    if(!serr) return {m:ok(`Toulon Secustik rosace rectangulaire ${c[ci]}`),n:""};
+    const code={blanc:"blanc (PTOB)",noir:"noir (PTON)",autre:"inox (PTOI)"}; return {m:ok(`Toulon rosace carrée ${code[bi?"autre":ci]}`), n:coteInt}; }
+  if(/WIBAIE/.test(g)){ const m=ok({blanc:"ALFA Blanc",noir:"ALFA Noir texturé",autre:"ALFA Aspect inox"}[bi?"autre":ci]); return {m, n: serr?("double béquille avec serrure standard"+(bi?" – "+coteInt:"")):""}; }
+  /* Laloi, Premium et autres : pas de poignée « fenêtre » de couleur dans la liste → précision écrite */
+  const coul={blanc:"blanche",noir:"noire",autre:"F9 (inox)"};
+  return {m:"", n: serr ? `Double béquille avec serrure standard ${bi?coteInt:coul[ci]}` : `Poignée standard ${coul[ci]}`}; }
+/* grille 30 m³/h : une par pièce, sur la fenêtre plutôt que la porte-fenêtre, sinon la plus large */
+function gvAutoDossier(d){ if(!d) return false; let ch=false; if(vmcDoubleFlux(d)) return false; const P={};
+  (d.ouvertures||[]).forEach(o=>{ if(estVariante(o)||sansGV(o)||pieceHumide(o)||(ensActif(o)&&ensLibre(o))) return; const k=nomPiece(o)||("#"+o.id); (P[k]=P[k]||[]).push(o); });
+  const libre=o=>!o.gv || (o._auto && o._auto.gv===o.gv);
+  const score=o=>{ const f=modeleDe(o)?.famille; return ({of:4,soufflet:3,fixe:2,coulissant:1.5,galandage:1.5,pf:1}[f]||0.5)*1e5 + (num(calcFab(o).L)||num(coteTab(o,"L"))||0); };
+  Object.values(P).forEach(L=>{ const main=L.find(o=>grilleReelle(o) && !libre(o));
+    const elu = main || [...L].filter(libre).sort((a,b)=>score(b)-score(a))[0];
+    L.forEach(o=>{ if(!libre(o)) return; if(autoSet(o,"gv", o===elu ? GV_30 : GV_DEJA)) ch=true; }); });
+  return ch; }
+/* la case affichée ne correspond plus à la valeur mise d'office (règle déjà appliquée ailleurs) → il faut réafficher */
+function autoDiffDOM(o){ return ["appui_bas","ferrage","fermeture","poignee_modele","poignee_note","gv"].some(k=>{ const e=document.querySelector(`[data-k="${k}"]`); return e && (e.value||"")!==(o[k]||""); }); }
+function autoRegles(o,d){ if(!o||estVariante(o)) return false; let ch=false;
+  try{ if(autoSet(o,"appui_bas",appuiAuto(o))) ch=true; }catch(e){}
+  try{ if(FRN(o.gamme).ferrage && autoSet(o,"ferrage",ferrageAuto(o))) ch=true; }catch(e){}
+  try{ if(FRN(o.gamme).fermeture && autoSet(o,"fermeture",fermetureAuto(o))) ch=true; }catch(e){}
+  try{ const p=poigneeAuto(o); if(FRN(o.gamme).poignees && autoSet(o,"poignee_modele",p.m)) ch=true; if(autoSet(o,"poignee_note",p.n)) ch=true; }catch(e){}
+  try{ if(gvAutoDossier(d)) ch=true; }catch(e){}
+  return ch; }
+   // 19/11 : la case reste jaune tant que rien n'est choisi   // même liste pour toutes les gammes (Nicolas)
 function listeVitrages(g){ if(g==="ALU - LALOI") return CAT.vitrages_laloi; const fr=FRN(g).vitrages; return fr || CAT.vitrage_composition; }
 /* 18/11/2026 : avec un seuil (alu standard, alu plat, 40 mm, PMR… ou seuil du fournisseur) → ni allège ni appui bas à remplir */
 /* 18/11/2026 : restes cachés (copie « Comme celle-ci », ancien modèle) retirés tout seuls */
@@ -3526,7 +3591,7 @@ const listePoignees = (o,lst) => { const md=modeleDe(o); if(!md) return lst; con
   if(!std) return lst; lst=lst||[];
   return typeof lst[0]==="string" ? [...std,...lst.filter(x=>!std.includes(x))] : [{groupe:"Standard",items:std},...lst]; };
 /* 04/12/2026 (Nicolas) : PDF – rien de choisi → poignée standard (fenêtre) ou béquille double standard (porte, porte-fenêtre) */
-function poigneePDF(o){ const t=[o.poignee,o.poignee_modele].filter(Boolean).join(" – "); if(t) return t; const md=modeleDe(o); if(!md||/^ *(ch[aâ]ssis )?fixe|fixe en dormant/i.test(md.nom||"")) return "";
+function poigneePDF(o){ const t=[o.poignee,o.poignee_modele,o.poignee_note].filter(Boolean).join(" – "); if(t) return t; const md=modeleDe(o); if(!md||/^ *(ch[aâ]ssis )?fixe|fixe en dormant/i.test(md.nom||"")) return "";
   const f=md.famille, porte=f==="porte"||(f!=="pf"&&f!=="of"&&/^porte(?!-fen)/i.test(md.nom||""));
   return porte||f==="pf" ? "Béquille double standard" : f==="of" ? "Poignée standard" : ""; }
 const poigneeACle = o => /à cl[ée]|serrure/i.test([o.poignee_modele,o.poignee].filter(Boolean).join(" "));
@@ -3656,6 +3721,7 @@ function refreshLive(k){
   if(S.view==="ouverture"){
     if(k==="depose_totale" && S.ouv.depose_totale) S.ouv.pas_depose=false; if(k==="pas_depose" && S.ouv.pas_depose) S.ouv.depose_totale=false;   // 01/12 : l'une ou l'autre
     if(k==="gamme" && S.ouv.seuil_auto && S.ouv.seuil_type===S.ouv.seuil_auto){ S.ouv.seuil_type=""; S.ouv.seuil_auto=""; }   // 09/12 : seuil PMR du nouveau fournisseur
+    if(["couleur_int","couleur_ext","fermeture","ob_type","depose_seuil","seuil_std","seuil_plat","seuil_type","seuil_encastre","modele","pose"].includes(k) && (autoRegles(S.ouv,S.dossier)|autoDiffDOM(S.ouv))){ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }   // 11/12 : remplissage automatique
     if(k==="gamme"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(String(k).startsWith("erp.")){ if(["erp.actif","erp.ap","erp.ap_type","erp.groom"].includes(k)) syncAccessoiresERP(S.ouv); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="gc.etage") etageRepere(S.ouv);
@@ -4369,7 +4435,8 @@ function renderOuverture(){
     ${porteEntreeMT(o)?`<div class="hint" style="margin:12px 0 6px;font-weight:700">Meneaux / traverses dans le vitrage (porte d'entrée) – répartis à égalité, dessinés sur le schéma</div><div class="grid g4">${F.sel("mt_trav","Traverses (horizontales)",["","1","2","3"],o.mt_trav)}${F.sel("mt_men","Meneaux (verticaux)",["","1","2","3"],o.mt_men)}</div>`:""}</details>
 
   <div class="card${estFixe(o)?" q-fixe":""}"><h2><span class="num">7</span>Quincaillerie, seuil et appui <small style="font-weight:400;text-transform:none">– poignées, serrures, seuil ou appui bas</small></h2><div class="grid g4">
-    ${FRN(o.gamme).poignees?F.sel("poignee_modele",`Poignée ${esc(FRN(o.gamme).fournisseur||"")}`,listePoignees(o,FRN(o.gamme).poignees),o.poignee_modele):F.sel("poignee","Poignée (position / type)",listePoignees(o,CAT.poignee),o.poignee)}${FRN(o.gamme).fermeture?F.sel("fermeture","Fermeture / serrure",FRN(o.gamme).fermeture,o.fermeture):""}
+    ${FRN(o.gamme).poignees?F.sel("poignee_modele",`Poignée ${esc(FRN(o.gamme).fournisseur||"")}${o._auto&&o._auto.poignee_modele&&o._auto.poignee_modele===o.poignee_modele?" – mise d'office":""}`,listePoignees(o,FRN(o.gamme).poignees),o.poignee_modele):F.sel("poignee","Poignée (position / type)",listePoignees(o,CAT.poignee),o.poignee)}
+    <label class="f">Précision poignée${o._auto&&o._auto.poignee_note&&o._auto.poignee_note===o.poignee_note?" (mise d'office)":""}<input data-k="poignee_note" value="${esc(o.poignee_note||"")}" placeholder="ex. côté intérieur blanc"></label>${FRN(o.gamme).fermeture?F.sel("fermeture","Fermeture / serrure",FRN(o.gamme).fermeture,o.fermeture):""}
     ${listeSeuilsFrn(o.gamme)?F.sel("seuil_type",o.seuil_auto&&o.seuil_type===o.seuil_auto?"Seuil (fournisseur) – PMR mis d'office":"Seuil (fournisseur)",listeSeuilsFrn(o.gamme),o.seuil_type):""}${(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux)&&porteEntree(o)?F.sel("modele_porte","Modèle / panneau de porte",(L=>typeof L[0]==="string"?[PORTE_ATTENTE,...L]:[{groupe:"Pas encore choisi",items:[PORTE_ATTENTE]},...L])(FRN(o.gamme).modeles_porte||FRN(o.gamme).panneaux),o.modele_porte):""}${FRN(o.gamme).sens_porte&&(modeleDe(o)?.famille==="porte")?F.sel("sens_porte","Sens d'ouverture (vue extérieure)",FRN(o.gamme).sens_porte,o.sens_porte):""}
   </div><div class="checks" style="margin-top:12px">${F.chk("seuil_std","Seuil alu standard",o.seuil_std)}${F.chk("seuil_plat","Seuil alu PLAT",o.seuil_plat)}${["coulissant","galandage"].includes(modeleDe(o)?.famille)?F.chk("seuil_encastre",`Seuil encastré ${SEUIL_ENC/10} cm (hauteur de fabrication + ${SEUIL_ENC} mm)`,o.seuil_encastre):""}</div>${resaCSPossible(o)?`<p class="hint" style="margin:6px 0 0">📐 Plan de réservation : voir le bloc « Plan de réservation » plus haut.</p>`:""}
   ${seuilSansAppui(o)&&!o.appui_bas?`<div class="hint" style="margin-top:8px">Seuil choisi : pas d'appui bas ni d'allège à remplir.</div>`:`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2">${F.sel("appui_bas","Profil : appui bas"+(peutDormantPeri(o)?" (ou dormant en périphérique)":""),(()=>{ const la=listeAppuis(o.gamme); return o.appui_bas&&!dansListe(la,o.appui_bas)?[...la,{groupe:"Ancienne valeur",items:[o.appui_bas]}]:la; })(),o.appui_bas)}</div></div>`}

@@ -3170,6 +3170,11 @@ function questionsOuverture(o, d=S.dossier){
     add("emb_juste",ej.sig,`${cap(ej.m)} ${ej.Le} × ${ej.He} pour un tableau ${ej.Lt} × ${ej.Ht} : pas la place pour 5 mm de recouvrement et 5 mm de jeu. Je mets la fabrication à ${ej.fL} × ${ej.fH} (${ej.m} − 10) ?`,
       {lib:"Non, je la saisis à la main",champ:"fab_force."},
       ()=>{ o.fab_force.L=String(ej.fL); o.fab_force.H=String(ej.fH); o.emb_juste=ej.sig; return `Fabrication ${ej.fL} × ${ej.fH} (${ej.m} − 10, recouvrement ${Math.floor((ej.fL-ej.Lt)/2)} mm de chaque côté, ${ej.fH-ej.Ht} mm en haut)`; }); }
+  /* ---- 11/12/2026 (Nicolas) : porte-fenêtre avec serrure / barillet → grille de ventilation ou pas ? ---- */
+  if(gvPfQuestion(o) && !o.gv_pf && !vmcDoubleFlux(d) && (!o.gv || (o._auto&&o._auto.gv===o.gv)))
+    add("gv_pf","1",`Porte-fenêtre avec serrure${o.cylindre?" et barillet":""} : on met une grille de ventilation ?`,
+      {lib:"Non, pas de grille",fix:()=>{ o.gv_pf="non"; autoRegles(o,d); return "Noté : pas de grille sur cette porte-fenêtre"; }},
+      ()=>{ o.gv_pf="oui"; autoRegles(o,d); return "Grille autoréglable 30 m³/h mise sur cette porte-fenêtre"; });
   return Q; }
 /* Embrasure / feuillure « juste » (bilan du 07/12/2026) : pas la place pour 5 mm de recouvrement + 5 mm de jeu, mais pas plus petite que le tableau.
    Fabrication proposée = embrasure − 10 (jeu de 10 mm), sans dépasser le recouvrement maximum de 40 mm. */
@@ -3236,7 +3241,7 @@ const gvAttendue = (o,d) => !estVariante(o) && !sansGV(o) && !pieceHumide(o) && 
 const nomPiece = o => String(o.repere||"").toLowerCase().replace(/n°\s*\d+/g,"").replace(/[\s–-]+/g," ").trim();
 function controleGVPieces(d, W){ if(vmcDoubleFlux(d)) return; const P={};
   (d.ouvertures||[]).filter(o=>!estVariante(o) && nomPiece(o) && !pieceHumide(o) && !sansGV(o)).forEach(o=>{ (P[nomPiece(o)]=P[nomPiece(o)]||[]).push(o); });
-  Object.values(P).forEach(L=>{ if(L.some(grilleReelle) || L.some(ensGVReel) || L.some(o=>o.gv===GV_SANS[0]) || L.some(o=>!o.gv)) return;
+  Object.values(P).forEach(L=>{ if(L.some(grilleReelle) || L.some(ensGVReel) || L.some(o=>o.gv===GV_SANS[0]||o.gv===GV_PF_NON) || L.some(o=>!o.gv)) return;
     W.push(`Pièce « ${L[0].repere} » : aucune grille de ventilation – il en faut au moins une par pièce (sauf demande du client)`); }); }
 function controleDossier(d){
   const E=[],W=[];
@@ -3473,8 +3478,11 @@ const GAMME_SEMI = { "PVC - REHAU PORTEO":"semi_fixe_porteo" };
 function listeSemiFixe(g){ return GAMME_SEMI[g] ? CAT[GAMME_SEMI[g]] : null; }
 function nbVantaux(o){ const md=modeleDe(o); if(md) return md.vantaux; return [o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean).length; }
 function aSemiFixe(o){ const md=modeleDe(o); return !!listeSemiFixe(o.gamme) && nbVantaux(o)>=2 && !["coulissant","galandage"].includes(md?.famille); }
-const GV_SANS=["Pas de grille de ventilation – à la demande du client","Pas de grille de ventilation – VMC double flux","Pas de grille de ventilation – cuisine, salle de bain ou WC","Pas de grille de ventilation – déjà une grille dans la pièce"];
-const GV_DEJA = GV_SANS[3];   // 11/12/2026 : une seule grille par pièce (Nicolas)
+const GV_SANS=["Pas de grille de ventilation – à la demande du client","Pas de grille de ventilation – VMC double flux","Pas de grille de ventilation – cuisine, salle de bain ou WC","Pas de grille de ventilation – déjà une grille dans la pièce","Pas de grille de ventilation – porte-fenêtre avec serrure"];
+const GV_DEJA = GV_SANS[3];
+/* 11/12/2026 (Nicolas) : porte-fenêtre avec serrure / barillet → c'est lui qui décide (question « grille de ventilation ? »), o.gv_pf = "oui" / "non" */
+const GV_PF_NON = GV_SANS[4];
+const gvPfQuestion = o => { try{ return modeleDe(o)?.famille==="pf" && avecSerrure(o) && !estVariante(o) && !pieceHumide(o) && !sansGV(o); }catch(e){ return false; } };   // 11/12/2026 : une seule grille par pièce (Nicolas)
 /* 25/11/2026 : jamais de grille en cuisine / salle de bain / WC (interdit) ; VMC double flux dans la maison → aucune grille sur les fenêtres */
 const PIECE_HUMIDE = /cuisine|salle\s*de\s*bains?|salle\s*d['’]\s*eau|\bs\.?d\.?b\b|\bs\.?d\.?e\b|\bw\.?c\b|toilettes?/i;
 const pieceHumide = o => PIECE_HUMIDE.test(o.repere||"");
@@ -3529,12 +3537,17 @@ function poigneeAuto(o){ const md=modeleDe(o); if(!md||!["of","pf","porte"].incl
   return {m:"", n: serr ? `Double béquille avec serrure standard ${bi?coteInt:coul[ci]}` : `Poignée standard ${coul[ci]}`}; }
 /* grille 30 m³/h : une par pièce, sur la fenêtre plutôt que la porte-fenêtre, sinon la plus large */
 function gvAutoDossier(d){ if(!d) return false; let ch=false; if(vmcDoubleFlux(d)) return false; const P={};
-  (d.ouvertures||[]).forEach(o=>{ if(estVariante(o)||sansGV(o)||pieceHumide(o)||(ensActif(o)&&ensLibre(o))) return; const k=nomPiece(o)||("#"+o.id); (P[k]=P[k]||[]).push(o); });
   const libre=o=>!o.gv || (o._auto && o._auto.gv===o.gv);
+  (d.ouvertures||[]).forEach(o=>{ if(estVariante(o)||sansGV(o)||pieceHumide(o)||(ensActif(o)&&ensLibre(o))) return;
+    if(gvPfQuestion(o) && libre(o)){   // la question décide
+      if(o.gv_pf==="non"){ if(autoSet(o,"gv",GV_PF_NON)) ch=true; return; }
+      if(o.gv_pf!=="oui"){ if(o.gv && autoSet(o,"gv","")) ch=true; return; }   // pas encore répondu : rien d'office
+      if(autoSet(o,"gv",GV_30)) ch=true; o._gvForce=1; }
+    const k=nomPiece(o)||("#"+o.id); (P[k]=P[k]||[]).push(o); });
   const score=o=>{ const f=modeleDe(o)?.famille; return ({of:4,soufflet:3,fixe:2,coulissant:1.5,galandage:1.5,pf:1}[f]||0.5)*1e5 + (num(calcFab(o).L)||num(coteTab(o,"L"))||0); };
-  Object.values(P).forEach(L=>{ const main=L.find(o=>grilleReelle(o) && !libre(o));
+  Object.values(P).forEach(L=>{ const main=L.find(o=>grilleReelle(o) && !libre(o)) || L.find(o=>o._gvForce);
     const elu = main || [...L].filter(libre).sort((a,b)=>score(b)-score(a))[0];
-    L.forEach(o=>{ if(!libre(o)) return; if(autoSet(o,"gv", o===elu ? GV_30 : GV_DEJA)) ch=true; }); });
+    L.forEach(o=>{ const f=o._gvForce; delete o._gvForce; if(!libre(o)||f) return; if(autoSet(o,"gv", o===elu ? GV_30 : GV_DEJA)) ch=true; }); });
   return ch; }
 /* la case affichée ne correspond plus à la valeur mise d'office (règle déjà appliquée ailleurs) → il faut réafficher */
 function autoDiffDOM(o){ return ["appui_bas","ferrage","fermeture","poignee_modele","poignee_note","gv","cylindre"].some(k=>{ const e=document.querySelector(`[data-k="${k}"]`); return e && (e.value||"")!==(o[k]||""); }); }

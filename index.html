@@ -473,6 +473,7 @@ input:disabled{background:#eef1f7;color:#4a5368}
 .mt-type{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:#eef3fb;color:#1d3d6b;font-size:12px;font-weight:600}
 .neuf-consignes{margin-top:10px;padding:8px 12px;border-radius:10px;background:#fff4e0;border:1px solid #f0b34a;color:#7a4a00;font-weight:600;font-size:14px}
 .neuf-consignes div+div{margin-top:4px}
+.vr-averif{color:#c0161f;font-weight:700;margin-top:2px}
 </style>
 </head>
 <body>
@@ -3358,7 +3359,14 @@ function recalcPlusVR(l, v){ let ch=false;
   return ch; }
 const numFab = v => { const m=String(v??"").match(/^\s*(\d+(?:[.,]\d+)?)/); return m?num(m[1]):null; };
 const plusVR = (l,K) => VR_PLUS[K][3].test(String(l[VR_PLUS[K][0]]||""));
-const btnPlusVR = (l,v,i,K) => vrApplique(l,v) ? `<button type="button" class="btn small${plusVR(l,K)||(K==="L"?l.calc_l:l.calc_h)!=null?" primary":""}" data-vrplus="${i}:${K}" style="margin-top:6px">${VR_PLUS[K][2]}</button><div class="hint" id="vrcalc${i}${K}" style="margin-top:3px">${esc((K==="L"?l.calc_lt:l.calc_ht)&&(K==="L"?l.calc_l:l.calc_h)!=null?"= "+(K==="L"?l.calc_lt:l.calc_ht):"")}</div>` : "";
+/* 11/12/2026 (Nicolas) : les cotes de coulisses / coffres pas encore CONFIRMÉES par Nicolas sont signalées EN ROUGE sous la case.
+   Ajouter ici la clé quand il donne la bonne dimension : "Fournisseur|coul|<type>" (type = Standard / Grandes coulisses / Coulisses avec ailes / moust) ou "Fournisseur|coffre". */
+const VR_CONFIRME = new Set(["Sofermi|coul|moust"]);
+function vrCalcHTML(l, v, K){ const ck=K==="L"?"calc_l":"calc_h", t=K==="L"?l.calc_lt:l.calc_ht; if(l[ck]==null || !t) return "";
+  const f=fournVR(v), cle = K==="L" ? `${f}|coul|${l.moust&&VR_COUL_MOUST[f]?"moust":(v.coulisses_type||"Standard")}` : `${f}|coffre`;
+  const ok=VR_CONFIRME.has(cle) && !(K==="L" && l.moust && !VR_COUL_MOUST[f]);
+  return esc("= "+t) + (ok ? "" : `<div class="vr-averif">⚠ ${K==="L"?"Largeur de coulisse":"Taille de coffre"} pas encore confirmée : à vérifier</div>`); }
+const btnPlusVR = (l,v,i,K) => vrApplique(l,v) ? `<button type="button" class="btn small${plusVR(l,K)||(K==="L"?l.calc_l:l.calc_h)!=null?" primary":""}" data-vrplus="${i}:${K}" style="margin-top:6px">${VR_PLUS[K][2]}</button><div class="hint" id="vrcalc${i}${K}" style="margin-top:3px">${vrCalcHTML(l,v,K)}</div>` : "";
 document.addEventListener("click", e=>{ const b=e.target.closest&&e.target.closest("[data-vrplus]"); if(!b||!S.dossier||!S.dossier.vr) return; e.preventDefault();
   const [i,K]=b.dataset.vrplus.split(":"), v=S.dossier.vr, l=v.lignes[+i]; if(!l) return; const [f,t,suf,re]=VR_PLUS[K], cur=String(l[f]||""), ck=K==="L"?"calc_l":"calc_h";
   /* 09/12/2026 : fournisseur connu + cote tableau → la vraie cote est calculée ; 2e appui = on enlève */
@@ -3367,7 +3375,7 @@ document.addEventListener("click", e=>{ const b=e.target.closest&&e.target.close
   else if(re.test(cur)) l[f]=cur.replace(re,"").trim();
   else { const base=numFab(cur)??num(l[t]); l[f]=(base!=null?base+" ":"")+suf;
     if(!VR_COUL_MM[fournVR(v)]) toast("Choisis le fournisseur des volets (Sofermi, GK, Futurol) en haut : la cote sera calculée"); else toast("Tape d'abord la cote tableau : la cote sera calculée"); }
-  const hc=$(`#vrcalc${i}${K}`); if(hc) hc.textContent=l[ck]!=null&&l[ck+"t"]?"= "+l[ck+"t"]:"";
+  const hc=$(`#vrcalc${i}${K}`); if(hc) hc.innerHTML=vrCalcHTML(l,v,K);
   const inp=document.querySelector(`[data-k="vr.lignes.${i}.${f}"],[data-dk="vr.lignes.${i}.${f}"]`); if(inp){ inp.value=l[f]; }
   b.classList.toggle("primary", re.test(l[f])||l[ck]!=null); save(); try{ if(S.tab==="vr") majVR(); else if(typeof majVRInline==="function") majVRInline(); }catch(_){} });
 function fabVR(l, v){
@@ -4376,7 +4384,7 @@ function majVR(){
   const v=S.dossier.vr, badge=c=>c.E.length?`<span class="badge b-err" title="${esc([...c.E,...c.W].join(" · "))}">${c.E.length} à corriger</span>`:c.W.length?`<span class="badge b-warn" title="${esc(c.W.join(" · "))}">${c.W.length} conseillé(s)</span>`:`<span class="badge b-ok">OK</span>`;
   const h=$("#vrCtlH"); if(h){ const c=controleVREntete(v); h.innerHTML=c.E.length||c.W.length?`<ul style="margin:0;padding-left:20px">${c.E.map(x=>`<li style="color:var(--err)">${esc(x)}</li>`).join("")}${c.W.map(x=>`<li style="color:var(--warn)">${esc(x)}</li>`).join("")}</ul>`:""; }
   v.lignes.forEach((l,i)=>{ recalcPlusVR(l,v); [["fab_l","calc_l"],["fab_h","calc_h"]].forEach(([f,c])=>{ const e=$(`[data-k="vr.lignes.${i}.${f}"]`); if(l[c]!=null && e && e!==document.activeElement && e.value!==String(l[f])) e.value=l[f]; });
-    ["L","H"].forEach(K=>{ const hc=$(`#vrcalc${i}${K}`), ck=K==="L"?"calc_l":"calc_h"; if(hc) hc.textContent=l[ck]!=null&&l[ck+"t"]?"= "+l[ck+"t"]:""; }); });
+    ["L","H"].forEach(K=>{ const hc=$(`#vrcalc${i}${K}`); if(hc) hc.innerHTML=vrCalcHTML(l,v,K); }); });
   v.lignes.forEach((l,i)=>{ const fb=fabVR(l,v);
     [["L","vrfl","fab_l"],["H","vrfh","fab_h"]].forEach(([K,id,f])=>{ const a=K==="L"?fb.autoL:fb.autoH, inp=$(`[data-k="vr.lignes.${i}.${f}"]`), lab=$("#"+id+i);
       if(inp) inp.placeholder = a!=null ? String(a) : (fb.auto?"":"à saisir");

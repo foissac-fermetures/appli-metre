@@ -785,6 +785,7 @@ html.resa-open{overflow:hidden}
 .ml2-det{min-width:0;display:grid;gap:10px}.ml2-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.ml2-card>*{border-bottom:0!important}.ml2-back{display:none;justify-self:start}.ml2-empty{padding:28px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:860px){.ml2{grid-template-columns:1fr}.ml2-list{position:static;max-height:none}.ml2-det{display:none}.ml2.ml2-open .ml2-list{display:none}.ml2.ml2-open .ml2-det{display:grid}.ml2-back{display:inline-flex}}
 .metnew{border:2px solid #0891b2}.metn-sav{border-left:4px solid #ea580c}.metn-l{display:grid;gap:8px;padding:10px 12px}.metn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.metn-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}@media(max-width:700px){.metn{grid-template-columns:1fr}.metn-b{justify-content:flex-start}}
+.amt-row .btn{margin-left:8px}.amt-on{background:color-mix(in srgb,#f59e0b 14%,var(--panel));border-radius:8px}
 .ficst{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:.9rem}.ficst.warn{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 9%,var(--panel))}.ficst.bad{border-color:var(--s-lost);background:color-mix(in srgb,var(--s-lost) 8%,var(--panel))}
 .mf-box{grid-column:1/-1}.mf-c{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;text-align:left;max-width:100%;overflow-wrap:anywhere}.mf-in{min-width:0;max-width:220px}
 .tri-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.att-b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2680,7 +2681,25 @@ const modeTxt = m => m === "mail" ? "mail" : m === "sms" ? "SMS" : m === "mess" 
 function lastRel(r){ const l = (suivi[r.id] || {}).relances || []; return l.length ? l.reduce((a, x) => x.d > a.d ? x : a) : null; }
 function relLabel(x){ return "Relancé le " + fd(x.d) + " par " + modeTxt(x.mode); }
 function signed(r){ const v=(r.vente||[]).filter(x=>!x.ann); return v.length ? v.reduce((t,x)=>t+x.ht,0) : null; }
-function amount(r){ const g=signed(r); if (g!=null) return g; return r.mt && r.mt.length ? r.mt[0].t : null; }
+/* montants des devis (11/12/2026) : tous les devis du tableau des FIC, le devis choisi « à relancer » (suivi.mtSel), et la ligne la plus récente du même client */
+let _mtSrc = { rows: null, n: 0, m: new Map() };
+function mtSrcRow(r){ if (_mtSrc.rows !== rows || _mtSrc.n !== rows.length) _mtSrc = { rows, n: rows.length, m: new Map() }; if (_mtSrc.m.has(r.id)) return _mtSrc.m.get(r.id);
+  let out = r; const K = upAscii(r.client).replace(/[^A-Z]/g, "");
+  if (K.length >= 4 && signed(r) == null) { const N = rows.filter(x => x.id !== r.id && (x.mt || []).length && signed(x) == null && (x.fic || "") > (r.fic || "") && upAscii(x.client).replace(/[^A-Z]/g, "") === K).sort((a, b) => String(b.fic || "").localeCompare(String(a.fic || ""))); if (N.length) out = N[0]; }
+  _mtSrc.m.set(r.id, out); return out; }
+function mtList(r){ const src = mtSrcRow(r); return (src.mt || []).map((a, i) => ({ t: typeof a === "object" ? a.t : a, d: (a && a.d) || "", i })).filter(a => a.t > 0); }
+function mtChosen(r){ const c = (suivi[r.id] || {}).mtSel; if (!c) return null; const L = mtList(r), hit = L.find(a => Math.abs(a.t - c.t) < 0.01); return hit || (c.t > 0 ? { t: c.t, d: "", i: -1 } : null); }
+function amount(r){ const g=signed(r); if (g!=null) return g; const c = mtChosen(r); if (c) return c.t; const L = mtList(r); return L.length ? L[0].t : null; }
+function amountTxt(r){ const g = signed(r); if (g != null) return eur(g) + " HT signé"; const c = mtChosen(r); if (c) return eur(c.t) + " TTC ★"; const L = mtList(r); if (!L.length) return "";
+  const src = mtSrcRow(r); return L.map(a => eur(a.t)).join(" · ") + " TTC" + (src !== r ? " (devis de " + String(MOIS[src.m] || "la ligne récente").toLowerCase() + ")" : ""); }
+async function mtSelSet(r, a){ if (!db || !canWrite) return toast("Enregistrement impossible dans cette vue"); const cur = suivi[r.id] || {}, now = new Date().toISOString(), next = Object.assign({}, cur, { client: r.client, updated: now });
+  if (a) { next.mtSel = { t: a.t, at: now }; next.log = (cur.log || []).concat([{ d: iso(today()), at: now, t: "Devis à relancer : " + eur2(a.t) + " TTC" }]); } else delete next.mtSel;
+  try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast(a ? "Montant à relancer : " + eur2(a.t) + " TTC" : "Choix du devis retiré"); renderAll(); } catch(_){ toast("Pas enregistré"); } }
+function mtPickHtml(r){ const L = mtList(r); if (!L.length) return ""; const c = mtChosen(r), src = mtSrcRow(r);
+  return `<div class="amts">${src !== r ? `<div class="sub">Montants repris de la ligne la plus récente du même client (FIC du ${esc(fd(src.fic || ""))}).</div>` : ""}${L.map(a => { const on = c && Math.abs(c.t - a.t) < 0.01;
+    return `<div class="amt-row ${on ? "amt-on" : ""}"><span>${a.i === 0 ? "Devis 1" : "Devis " + (a.i + 1)}${a.d ? `<span class="sub"> · ${esc(a.d)}</span>` : ""}</span><span class="v">${eur2(a.t)}</span>${L.length > 1 || on ? `<button class="btn sm ${on ? "pri" : ""}" type="button" data-mtsel="${esc(r.id)}" data-t="${a.t}" title="Montant utilisé dans les relances">${on ? "★ À relancer (retirer)" : "C'est celui-là"}</button>` : ""}</div>`; }).join("")}</div>`; }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-mtsel]"); if (!b) return; e.stopPropagation(); const r = rows.find(x => x.id === b.dataset.mtsel); if (!r) return;
+  const c = mtChosen(r), t = +b.dataset.t; mtSelSet(r, c && Math.abs(c.t - t) < 0.01 ? null : { t }); });
 function startDate(r){ return r.fic || ((r.vente||[])[0]||{}).d || ""; }
 function diffDays(s){ return Math.round((pd(s) - today())/86400000); }
 function whenLabel(s){
@@ -2757,7 +2776,7 @@ function renderPubWait(){ const el = $("#pubwait"); if (!el) return;
   if (!L.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<section class="panel" style="margin-bottom:14px"><details class="rgd" open><summary><h2>Mairies et administrations <span class="cnt">${L.length}</span></h2><span class="sub">pas de relance : ils nous recontactent après délibération · pour savoir où on en est</span></summary>
     <div class="gpsl">${L.map(({ r, d }) => { const s = suivi[r.id] || {}, lc = [...(s.log || []), ...(s.relances || [])].map(e => e.d).filter(Boolean).sort().pop();
-      return `<div class="gpsi"><button class="nmb" type="button" data-id="${esc(r.id)}">${esc(r.client)}</button><span class="sub">${r.remise ? "devis envoyé le " + fd(r.remise) + " · <b>" + (-diffDays(r.remise)) + " j</b> d'attente" : d ? "FIC du " + fd(d) : ""}${amount(r) ? " · " + eur(amount(r)) + " HT" : ""}${lc ? " · dernière note le " + fd(lc) : ""}</span></div>`; }).join("")}</div></details></section>`;
+      return `<div class="gpsi"><button class="nmb" type="button" data-id="${esc(r.id)}">${esc(r.client)}</button><span class="sub">${r.remise ? "devis envoyé le " + fd(r.remise) + " · <b>" + (-diffDays(r.remise)) + " j</b> d'attente" : d ? "FIC du " + fd(d) : ""}${amountTxt(r) ? " · " + esc(amountTxt(r)) : ""}${lc ? " · dernière note le " + fd(lc) : ""}</span></div>`; }).join("")}</div></details></section>`;
   el.querySelectorAll(".nmb").forEach(b => b.onclick = () => openDossier(b.dataset.id)); }
 function renderList(){
   try { renderPubWait(); } catch(_){}
@@ -2819,7 +2838,7 @@ function renderQueue(){
     <div class="qi" role="button" tabindex="0" data-id="${esc(r.id)}">
       <span class="when ${w.late?"late":""}">${esc(w.t)}</span>
       <span style="min-width:0"><span class="nm" style="display:block">${esc(r.client)}</span>${status(r)==="rappeler"?`<span class="pill st-rappeler" style="padding:1px 7px;margin:2px 0">Positif · à rappeler</span>`:""}${canLose(r)?`<span style="display:block;margin:3px 0">${loseBtn(r, true)}</span>`:""}<span class="sub">${lastRel(r)?esc(relLabel(lastRel(r))):(esc(r.proj||"")+(r.lieu?" · "+esc(r.lieu):""))}</span>${pdfBadge(r)?`<span class="qdv">${pdfBadge(r)}</span>`:""}${nousSel(r)}</span>
-      <span class="amt">${amount(r)!=null?eur(amount(r)):""}</span>
+      <span class="amt">${esc(amountTxt(r))}</span>
     </div>`; }).join("");
   $("#queue").querySelectorAll(".qnous").forEach(q => { ["click", "keydown", "mousedown"].forEach(ev => q.addEventListener(ev, e => e.stopPropagation())); wireLists(q);
     q.querySelector("select").addEventListener("change", e => { const v = e.target.value; if (!v || v === "__new") return; const r = rows.find(x => x.id === q.dataset.qn); if (r) saveNous(r, listLabel("nous", v)); }); });
@@ -3731,7 +3750,7 @@ function recapBox(r){
   return `<section class="fcard" style="--fc:var(--c-recap)"><span class="fct">Récapitulatif</span>${stepsHtml(r)}<dl class="recap">
     ${li("Où on en est", `<span class="pill ${ST[st].c}">${ST[st].l}</span>${et ? ` <span class="pill ${ET[et].c}">${ET[et].l}</span>` : ""}`)}
     ${li("Prochaine étape", "<b>" + esc(act) + "</b>")}
-    ${li("Montant", V.length ? eur2(ht) + " HT signé" : r.mt && r.mt.length ? eur2(r.mt[0].t) + " TTC proposé" : "—")}
+    ${li("Montant", V.length ? eur2(ht) + " HT signé" : amountTxt(r) || "—")}
     ${li("Tâches ouvertes", tk.length ? tk.length + " · " + esc(tLabel(tk[0])) + " pour le " + fd(tk[0].due) : "aucune")}
     ${li("Relances", rels.length ? rels.length + (rels.length > 1 ? " relances" : " relance") : "aucune")}
     ${li("Dernier contact noté", lastC ? fd(lastC) + " (il y a " + (-diffDays(lastC)) + " j)" : "—")}
@@ -3969,10 +3988,10 @@ function defaultCm(r){
 }
 function cmTemplates(r){
   const proj = projTxt(r.proj), rv = myRdv(r), up = unpaidSale(r), sale = up && up.v;
-  const mt = r.mt && r.mt.length ? r.mt[0].t : null;
+  const mtC = mtChosen(r), mtL = mtList(r), mt = mtC ? mtC.t : mtL.length === 1 ? mtL[0].t : null, mtMany = !mtC && mtL.length > 1 ? mtL.map(a => eur2(a.t)).join(" ou ") : "";
   const T = {
     devis: { l: "Relance du devis", s: "Votre devis Foissac Fermetures" + (proj ? " – " + proj : ""),
-      b: `Bonjour,\n\nJe me permets de revenir vers vous au sujet du devis${proj ? " (" + proj + ")" : ""} que je vous ai remis${r.remise ? " le " + fd(r.remise) : ""}${mt ? ", d'un montant de " + eur2(mt) + " TTC" : ""}.\n\nAvez-vous eu le temps d'en prendre connaissance ? Je reste à votre disposition pour répondre à vos questions, ajuster certains points ou repasser vous voir si besoin.\n\nDans l'attente de votre retour, je vous souhaite une bonne journée.\n\n${SIGN}` },
+      b: `Bonjour,\n\nJe me permets de revenir vers vous au sujet du devis${proj ? " (" + proj + ")" : ""} que je vous ai remis${r.remise ? " le " + fd(r.remise) : ""}${mt ? ", d'un montant de " + eur2(mt) + " TTC" : mtMany ? ", d'un montant de " + mtMany + " TTC selon la solution choisie" : ""}.\n\nAvez-vous eu le temps d'en prendre connaissance ? Je reste à votre disposition pour répondre à vos questions, ajuster certains points ou repasser vous voir si besoin.\n\nDans l'attente de votre retour, je vous souhaite une bonne journée.\n\n${SIGN}` },
     rdv: { l: "Prise du premier rendez-vous", s: "Votre projet" + (proj ? " " + proj : "") + " – prise de rendez-vous",
       b: `Bonjour,\n\nSuite à votre demande${proj ? " concernant votre projet (" + proj + ")" : ""}, je souhaiterais convenir d'un rendez-vous à votre domicile afin d'étudier ensemble vos besoins et de prendre les mesures nécessaires à l'établissement de votre devis.\n\nPourriez-vous m'indiquer les jours et les créneaux qui vous conviennent le mieux ? Vous pouvez également me joindre directement au 06 82 19 99 10.\n\nDans l'attente de votre retour, je vous souhaite une bonne journée.\n\n${SIGN}` },
     metre: { l: "Rendez-vous de métré", s: "Votre commande Foissac Fermetures – rendez-vous de métré",
@@ -5070,7 +5089,7 @@ function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel &
     coord: `<section class="cv-card" style="--cc:#2563eb"><h3>Coordonnées</h3><dl class="cv-kv"><dt>Téléphone</dt><dd>${esc(r.tel || "—")}</dd><dt>Mail</dt><dd>${esc(mailOf(r) || "—")}</dd><dt>Domicile</dt><dd>${esc(adrOf(r) || "—")}</dd><dt>Chantier</dt><dd>${esc(adrChantier(r) || "même adresse")}</dd>${trajet(r) ? `<dt>Trajet</dt><dd>≈ ${esc(trajet(r).t)} · ${trajet(r).km} km</dd>` : ""}</dl>
         ${C.length ? `<div><span class="eyebrow">Autres contacts</span>${C.map(c => `<div class="cv-li"><b>${esc(c.lien || "Contact")}${c.nom ? " · " + esc(c.nom) : ""}${c.rdv ? " · 📐 pour le RDV" : ""}</b><span class="sub">${esc(c.tel || "")}${c.note ? " · " + esc(c.note.slice(0, 90)) : ""}</span>${c.tel ? `<div>${tl2(c.tel)}</div>` : ""}</div>`).join("")}</div>` : ""}<div id="cvct">${ctFoundHtml(r)}</div></section>`,
     projet: `<section class="cv-card" style="--cc:#7c3aed"><h3>Le projet</h3>${projHtml(r.proj)}${rv ? `<div class="cv-li"><b>📅 RDV ${rv.d >= iso(today()) ? "prévu" : "du"} ${esc(fd(rv.d))}${rv.h ? " à " + esc(rv.h.replace(":", "h")) : ""}</b>${rv.t ? `<span class="sub">${esc(rv.t)}</span>` : ""}</div>` : ""}${r.conc ? `<div class="cv-li"><b>Concurrence</b><span class="sub">${esc(r.conc)}</span></div>` : ""}</section>`,
-    devis: `<section class="cv-card" style="--cc:#16a34a"><h3>Devis et ventes</h3>${(r.mt || []).length ? `<div class="cv-li"><b>Devis proposé${r.mt.length > 1 ? "s" : ""}</b><span class="sub">${r.mt.map(a => eur(typeof a === "object" ? a.t : a)).join(" · ")} TTC${r.remise ? " · remis le " + fd(r.remise) : ""}</span></div>` : ""}
+    devis: `<section class="cv-card" style="--cc:#16a34a"><h3>Devis et ventes</h3>${mtList(r).length ? `<div class="cv-li"><b>Devis proposé${mtList(r).length > 1 ? "s" : ""}</b><span class="sub">${r.remise ? "remis le " + fd(r.remise) : ""}</span>${mtPickHtml(r)}</div>` : ""}
         ${V.map(v => `<div class="cv-li"><b>✍️ Signé le ${esc(fd(v.d))}${v.ht != null ? " · " + esc(eur(v.ht)) + " HT" : ""}</b><span class="sub">${esc((v.it || []).join(" + ").slice(0, 200))}</span></div>`).join("") || (!(r.mt || []).length ? `<span class="sub">Pas encore de devis.</span>` : "")}
         ${docs.length ? `<div><span class="eyebrow">Documents du Drive</span>${docs.map(([k, p]) => `<div class="cv-li"><a href="https://drive.google.com/file/d/${esc(p[1])}/view" target="_blank" rel="noopener"><b>📄 ${esc(p[0])}</b></a><span class="sub">${esc(k)}${p[2] ? " · " + esc(fd(p[2])) : ""}</span></div>`).join("")}</div>` : ""}</section>`,
     taches: `<section class="cv-card" style="--cc:#84cc16"><h3>Tâches${T.filter(x => !x.done).length ? " · " + T.filter(x => !x.done).length + " à faire" : ""}</h3>${T.length ? T.slice(0, 10).map(x => `<div class="cv-li"><b>${x.done ? "✅ " : "⬜ "}${esc(tLabel(x))}</b><span class="sub">${x.done ? "faite le " + esc(fd(x.done.d)) : "pour le " + esc(fd(x.due))}${x.note && x.note !== tLabel(x) ? " · " + esc(x.note.slice(0, 120)) : ""}</span></div>`).join("") : `<span class="sub">Aucune tâche.</span>`}</section>`,
@@ -5800,7 +5819,7 @@ function dbExtra(k){ const t = iso(today()), go = (v, h) => `<button class="btn 
   if (k === "xmail") { let R = null; try { R = triSort(mailsList.filter(m => !MAIL_ME.test(mailAddr(m.from).a)).map(m => mailAna(m))); } catch(_){}
     return [R ? R.tt.length : 0, R ? `<div class="dbx-n"><b>${R.tt.length}</b> à traiter · <b>${R.cr.length}</b> compte${R.cr.length > 1 ? "s" : ""} rendu${R.cr.length > 1 ? "s" : ""} · <b>${R.eq.length}</b> pris en charge</div>${li(R.tt, o => `<li><b>${esc(triWho(o))}</b> · ${esc(o.m.subject || "")}</li>`)}` : `<span class="sub">Ouvre l'onglet Mails et clique Actualiser.</span>`, go("mail", "#mails")]; }
   if (k === "xrel") { const L = rows.filter(r => { const d = due(r); return d && d <= t; }).sort((a, b) => (relRef(a) || "9").localeCompare(relRef(b) || "9"));
-    return [L.length, li(L, r => `<li>${nm(r)} <span class="sub">${amount(r) != null ? eur(amount(r)) : ""}${relRef(r) ? " · devis du " + fd(relRef(r)) : ""}</span></li>`), go("pros", "#prospection")]; }
+    return [L.length, li(L, r => `<li>${nm(r)} <span class="sub">${esc(amountTxt(r))}${relRef(r) ? " · devis du " + fd(relRef(r)) : ""}</span></li>`), go("pros", "#prospection")]; }
   if (k === "xrdv") { let L = []; try { L = rdvTodo().filter(x => !attenteOf(x.r) && !(x.kind === "premier" && x.since && -diffDays(x.since) > RDV_RECENT_J)); } catch(_){}
     const p = L.filter(x => x.kind === "premier").length; return [L.length, `<div class="dbx-n"><b>${p}</b> 1er${p > 1 ? "s" : ""} RDV · <b>${L.length - p}</b> métré${L.length - p > 1 ? "s" : ""} définitif${L.length - p > 1 ? "s" : ""}</div>` + li(L, x => `<li>${nm(x.r)} <span class="sub">${x.kind === "premier" ? "1er RDV" : "métré définitif"} · ${esc(x.r.lieu || "")}</span></li>`), go("rdv", "#rendez-vous")]; }
   if (k === "xpay") { let L = []; try { L = payItems().filter(x => !x.wait).sort((a, b) => (b.late - a.late) || b.days - a.days); } catch(_){}
@@ -6146,7 +6165,7 @@ function cardStage(r){
 function cardKeyOf(sec){ const m = /--c-([a-z]+)/.exec(sec.getAttribute("style") || ""); return m ? m[1] : null; }
 function cardSummary(r, k){
   const s = suivi[r.id] || {}, t = iso(today());
-  if (k === "devis") { const V = (r.vente || []).filter(v => !v.ann); return V.length ? eur2(V.reduce((a, v) => a + (v.ht || 0), 0)) + " HT signé" : r.mt && r.mt.length ? eur2(r.mt[0].t) + " TTC proposé" : (r.pdf_devis || []).length ? r.pdf_devis.length + " devis PDF" : "pas de devis"; }
+  if (k === "devis") { const V = (r.vente || []).filter(v => !v.ann); return V.length ? eur2(V.reduce((a, v) => a + (v.ht || 0), 0)) + " HT signé" : mtList(r).length ? amountTxt(r) + " proposé" : (r.pdf_devis || []).length ? r.pdf_devis.length + " devis PDF" : "pas de devis"; }
   if (k === "rdv") { const rv = myRdv(r); return rv ? "RDV le " + fd(rv.d) : r.r1 ? "1er RDV le " + fd(r.r1) : sansOf(r) ? "devis sans RDV" : "pas de date"; }
   if (k === "tache") { const L = tOf(r).filter(x => !x.done), late = L.filter(x => x.due && x.due <= t).length; return L.length ? L.length + (L.length > 1 ? " ouvertes" : " ouverte") + (late ? " · " + late + " à faire aujourd'hui ou en retard" : "") : "aucune"; }
   if (k === "rel") { const n = (s.relances || []).length, d = due(r); return ST[status(r)].l + (n ? " · " + n + " sur 3" : "") + (s.norel ? (s.norel.m === "client" ? " · le client rappellera" : " · pas de relance") : d ? " · relance " + whenLabel(d).t : ""); }
@@ -6695,7 +6714,7 @@ function renderDrawer(){
         <div class="sec"><span class="eyebrow">Avancement</span>
         <div class="track">${steps.map(([l,v]) => `<div class="step ${v?"on":""}"><span>${l}</span><b>${v?fd(v):"—"}</b></div>`).join("")}</div>
       </div>
-        ${r.mt&&r.mt.length?`<div class="sec"><span class="eyebrow">Devis TTC proposés</span><div class="amts">${r.mt.map((a,i)=>`<div class="amt-row"><span>${i===0?"Devis principal":"Variante "+(i+1)}${a.d?`<span class="sub"> · ${esc(a.d)}</span>`:""}</span><span class="v">${eur2(a.t)}</span></div>`).join("")}</div></div>`:""}
+        ${mtList(r).length?`<div class="sec"><span class="eyebrow">Devis TTC proposés${mtList(r).length > 1 ? " · choisis celui à relancer" : ""}</span>${mtPickHtml(r)}</div>`:""}
         ${(r.pdf_devis||[]).length || (r.pdf_metres||[]).length ? `<div class="docgrp"><span class="docgt">Devis et métrés</span>
         ${r.pdf_devis&&r.pdf_devis.length?`<div class="sec"><span class="eyebrow">Devis PDF · Drive « DEVIS NICOLAS » (${r.pdf_devis.length})</span>${pdfList(r.pdf_devis,"devis")}</div>`:""}
         ${r.pdf_metres&&r.pdf_metres.length?`<div class="sec"><span class="eyebrow">Métrés · Drive « DEVIS FAIT » (${r.pdf_metres.length})</span>${pdfList(r.pdf_metres,"metres")}</div>`:""}</div>` : ""}

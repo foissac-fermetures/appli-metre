@@ -905,7 +905,14 @@ function lignesVRPDF(d,o){ const l=vrLie(d,o); if(!l) return []; if(!l.avec_menu
     ["Motorisation",[l.manoeuvre_menuis,fil].filter(Boolean).join(" – ")],["Option volet",optVR(l)||l.option||""]]; }
 /* hauteur du coffre : choix « coffre compris… » puis le texte du volet intégré (ex. Laloi « hauteur 205 mm »), sinon 195 */
 const hauteurCoffreVR = l => { const m=String((l&&l.coffre_hauteur)||"").match(/(\d{2,4})\s*mm/) || String((l&&l.avec_menuiserie)||"").match(/(\d{2,4})\s*mm/); return m?+m[1]:null; };
-function migrerPlusVR(d){ (d.vr&&d.vr.lignes||[]).forEach(l=>{ [["plus_coulisses","L"],["plus_coffre","H"]].forEach(([k,K])=>{ if(l[k]){ const [f,t,suf]=VR_PLUS[K]; if(!plusVR(l,K)){ const b=numFab(l[f])??num(l[t]); l[f]=(b!=null?b+" ":"")+suf; } } delete l[k]; }); }); }
+function migrerPlusVR(d){ (d.vr&&d.vr.lignes||[]).forEach(l=>{ [["plus_coulisses","L"],["plus_coffre","H"]].forEach(([k,K])=>{ if(l[k]){ const [f,t,suf]=VR_PLUS[K]; if(!plusVR(l,K)){ const b=numFab(l[f])??num(l[t]); l[f]=(b!=null?b+" ":"")+suf; } } delete l[k]; }); });
+  /* 11/12/2026 (Nicolas, LE RETEUX) : ancien texte « 1110 + coulisses » / « 950 + coffre » (volets saisis avant le calcul du 09/12) → vraie cote calculée
+     quand le fournisseur est connu (Sofermi / GK / Futurol) et que le nombre écrit est la cote tableau (ou absent) */
+  const v=d.vr; if(!v || !VR_COUL_MM[fournVR(v)]) return;
+  (v.lignes||[]).forEach(l=>{ let app=true; try{ app=vrApplique(l,v); }catch(e){} if(!app) return;
+    [["L","calc_l"],["H","calc_h"]].forEach(([K,ck])=>{ const [f,t,,re]=VR_PLUS[K], cur=String(l[f]||""); if(l[ck]!=null || !re.test(cur)) return;
+      const n=numFab(cur), tab=num(l[t]); if(tab==null || (n!=null && n!==tab) || cur.replace(re,"").replace(/^\s*\d+(?:[.,]\d+)?\s*/,"").trim()) return;
+      l[f]=""; l[ck]=""; }); }); }
 /* 09/12/2026 (Nicolas) : portes-fenêtres et portes → le seuil PMR du fournisseur déjà écrit dans la feuille (case vide seulement) */
 const SEUILS_EN_PLUS = { "ALU - LALOI":["Seuil PMR à rupture thermique"] };
 const listeSeuilsFrn = g => FRN(g).seuils || SEUILS_EN_PLUS[g] || null;
@@ -3352,8 +3359,8 @@ document.addEventListener("click", e=>{ const b=e.target.closest&&e.target.close
   const [i,K]=b.dataset.vrplus.split(":"), v=S.dossier.vr, l=v.lignes[+i]; if(!l) return; const [f,t,suf,re]=VR_PLUS[K], cur=String(l[f]||""), ck=K==="L"?"calc_l":"calc_h";
   /* 09/12/2026 : fournisseur connu + cote tableau → la vraie cote est calculée ; 2e appui = on enlève */
   if(l[ck]!=null){ l[f]=""; delete l[ck]; delete l[ck+"t"]; if(K==="H") delete l.calc_cof; }
+  else if(VR_COUL_MM[fournVR(v)] && num(l[t])!=null){ l[f]=l[ck]=""; recalcPlusVR(l,v); }   // 11/12 : même si l'ancien texte « + coulisses » était là
   else if(re.test(cur)) l[f]=cur.replace(re,"").trim();
-  else if(VR_COUL_MM[fournVR(v)] && num(l[t])!=null){ l[f]=l[ck]=""; recalcPlusVR(l,v); }
   else { const base=numFab(cur)??num(l[t]); l[f]=(base!=null?base+" ":"")+suf;
     if(!VR_COUL_MM[fournVR(v)]) toast("Choisis le fournisseur des volets (Sofermi, GK, Futurol) en haut : la cote sera calculée"); else toast("Tape d'abord la cote tableau : la cote sera calculée"); }
   const hc=$(`#vrcalc${i}${K}`); if(hc) hc.textContent=l[ck]!=null&&l[ck+"t"]?"= "+l[ck+"t"]:"";

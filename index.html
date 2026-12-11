@@ -3494,8 +3494,8 @@ function listeGV(g){ return [...CAT.gv, ...GV_SANS]; }
    un choix fait à la main n'est jamais écrasé. */
 const GV_30 = "Mortaise + grille autoréglable 30 m³/h sur menuiserie";
 if(!CAT.gv.includes(GV_30)) CAT.gv.unshift(GV_30);
-function autoSet(o,k,v){ o._auto=o._auto||{}; const cur=o[k]??"", was=o._auto[k]; v=v||"";
-  if(cur && cur!==was) return false;                         // choisi à la main : on n'y touche pas
+function autoSet(o,k,v,force){ o._auto=o._auto||{}; const cur=o[k]??"", was=o._auto[k]; v=v||"";
+  if(cur && cur!==was && !(force && v)) return false;   // force : la valeur actuelle est fausse (ex. poignée simple avec une serrure)                         // choisi à la main : on n'y touche pas
   if(v===cur){ if(v) o._auto[k]=v; return false; }
   if(!v){ o[k]=""; delete o._auto[k]; return true; }          // la règle ne s'applique plus : on retire ce qu'on avait mis
   o[k]=v; o._auto[k]=v; return true; }
@@ -3537,12 +3537,17 @@ function gvAutoDossier(d){ if(!d) return false; let ch=false; if(vmcDoubleFlux(d
     L.forEach(o=>{ if(!libre(o)) return; if(autoSet(o,"gv", o===elu ? GV_30 : GV_DEJA)) ch=true; }); });
   return ch; }
 /* la case affichée ne correspond plus à la valeur mise d'office (règle déjà appliquée ailleurs) → il faut réafficher */
-function autoDiffDOM(o){ return ["appui_bas","ferrage","fermeture","poignee_modele","poignee_note","gv"].some(k=>{ const e=document.querySelector(`[data-k="${k}"]`); return e && (e.value||"")!==(o[k]||""); }); }
+function autoDiffDOM(o){ return ["appui_bas","ferrage","fermeture","poignee_modele","poignee_note","gv","cylindre"].some(k=>{ const e=document.querySelector(`[data-k="${k}"]`); return e && (e.value||"")!==(o[k]||""); }); }
+/* 11/12/2026 : serrure (barillet, relevage…) → cylindre standard du fournisseur */
+function cylindreAuto(o){ const L=plat(listeCylindres(o.gamme)||[]); if(!L.length||!avecSerrure(o)) return "";
+  return L.find(x=>/standard/i.test(x)) || L.find(x=>/europ[ée]en/i.test(x)&&!/entrouvr|bouton|s[ée]curit|A2P/i.test(x)) || L.find(x=>!/bouton|s[ée]curit|A2P/i.test(x)) || ""; }
 function autoRegles(o,d){ if(!o||estVariante(o)) return false; let ch=false;
   try{ if(autoSet(o,"appui_bas",appuiAuto(o))) ch=true; }catch(e){}
   try{ if(FRN(o.gamme).ferrage && autoSet(o,"ferrage",ferrageAuto(o))) ch=true; }catch(e){}
   try{ if(FRN(o.gamme).fermeture && autoSet(o,"fermeture",fermetureAuto(o))) ch=true; }catch(e){}
-  try{ const p=poigneeAuto(o); if(FRN(o.gamme).poignees && autoSet(o,"poignee_modele",p.m)) ch=true; if(autoSet(o,"poignee_note",p.n)) ch=true; }catch(e){}
+  try{ const p=poigneeAuto(o), cur=o.poignee_modele||"", faux = avecSerrure(o) && cur && !/b[ée]quille|serrure|plaque/i.test(cur) && cur!==(o._auto&&o._auto.poignee_modele);
+    if(FRN(o.gamme).poignees && autoSet(o,"poignee_modele",p.m,faux)) ch=true; if(autoSet(o,"poignee_note",p.n)) ch=true; }catch(e){}
+  try{ if(listeCylindres(o.gamme) && autoSet(o,"cylindre",cylindreAuto(o))) ch=true; }catch(e){}
   try{ if(gvAutoDossier(d)) ch=true; }catch(e){}
   return ch; }
    // 19/11 : la case reste jaune tant que rien n'est choisi   // même liste pour toutes les gammes (Nicolas)
@@ -3974,6 +3979,7 @@ document.addEventListener("click", async ev=>{ const b=ev.target.closest&&ev.tar
 function renderDossier(){ document.body.classList.remove("ctl-rouge"); try{ mailDepuisLienCRM(); }catch(e){} try{ mailAuto(S.dossier); mailAutoGmail(S.dossier); }catch(e){} renderDossier0.apply(this, arguments); try{ ajouterCartePlans(); }catch(e){ console.warn("plans", e); } try{ barreVariantes(); }catch(e){ console.warn("variantes", e); } try{ boutonsVarLignes(); }catch(e){ console.warn("variantes lignes", e); } }
 function renderDossier0(){
   S.view="dossier"; S.ouv=null; const d=normaliser(S.dossier); syncVR(d); S.derSuppr=null;
+  try{ let ch=false; (d.ouvertures||[]).forEach(o=>{ if(autoRegles(o,d)) ch=true; }); if(ch) save(); }catch(e){ console.warn("auto",e); }   // 11/12/2026 : règles automatiques sur tout le métré
   if(HIST.id!==d.id) histInit(d); else histNoter();   // changements faits sans save() : comptent aussi comme une action
   majTitre();
   if(S.chronoVu!==d.id){ S.chronoVu=d.id; if(chronoOuverture(d)) DB.put(d,true); }

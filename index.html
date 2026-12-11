@@ -3378,7 +3378,7 @@ const numFab = v => { const m=String(v??"").match(/^\s*(\d+(?:[.,]\d+)?)/); retu
 const plusVR = (l,K) => VR_PLUS[K][3].test(String(l[VR_PLUS[K][0]]||""));
 /* 11/12/2026 (Nicolas) : les cotes de coulisses / coffres pas encore CONFIRMÉES par Nicolas sont signalées EN ROUGE sous la case.
    Ajouter ici la clé quand il donne la bonne dimension : "Fournisseur|coul|<type>" (type = Standard / Grandes coulisses / Coulisses avec ailes / moust) ou "Fournisseur|coffre". */
-const VR_CONFIRME = new Set(["Sofermi|coul|moust","Sofermi|coffre|moust"]);   // 11/12/2026 : Sofermi avec moustiquaire = coulisses 48, coffre 165
+const VR_CONFIRME = new Set(["Sofermi|coul|moust","Sofermi|coffre|moust","Sofermi|coul|Standard"]);   // 11/12/2026 (Nicolas) : Sofermi avec moustiquaire = coulisses 48, coffre 165 ; Sofermi coulisse standard C42 = 42 confirmé
 function vrCalcHTML(l, v, K){ const ck=K==="L"?"calc_l":"calc_h", t=K==="L"?l.calc_lt:l.calc_ht; if(l[ck]==null || !t) return "";
   const f=fournVR(v), cle = K==="L" ? `${f}|coul|${l.moust&&VR_COUL_MOUST[f]?"moust":(v.coulisses_type||"Standard")}` : `${f}|coffre${l.moust?"|moust":""}`;
   const ok=VR_CONFIRME.has(cle) && !(K==="L" && l.moust && !VR_COUL_MOUST[f]);

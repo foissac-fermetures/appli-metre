@@ -4114,6 +4114,33 @@ function smsPick(r){ const D = smsDests(r); if (smsTo && smsTo.rid === r.id && D
 /* ===== ✨ Mettre au propre / 🤖 Faire travailler par Claude + ton du message (11/12/2026) ===== */
 const SMS_TONS = { client: "Client (vouvoiement)", equipe: "Équipe (tutoiement, court)", relance: "Relance douce", rdv: "Confirmation de RDV" };
 let smsTon = "client";
+function smsNomClient(r){ const w = String((r && r.client) || "").replace(/\(.*?\)/g, " ").split(/\s+/).filter(Boolean);
+  let up = w.filter(x => x.length > 1 && x === x.toUpperCase() && /[A-ZÀ-Ý]/.test(x) && !/^(M|MR|MME|MM|ET|SCI|SARL|SAS|EURL|STE|MAIRIE)\.?$/.test(x));
+  if (!up.length) up = w.slice(0, 1); return up.map(x => x.toLowerCase().replace(/(^|[-'])([a-zà-ÿ])/g, (m, a, c) => a + c.toUpperCase())).join(" "); }
+function smsSansAcc(t){ return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""); }
+function smsLev(a, b){ const m = a.length, n = b.length; if (!m || !n) return m + n; let p = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+function smsProche(mot, nom){ const a = smsSansAcc(mot), b = smsSansAcc(nom); if (a.length < 3 || !b) return false; if (a === b) return true;
+  return a[0] === b[0] && smsLev(a, b) <= Math.max(2, Math.ceil(b.length / 3)); }
+/* civilité + nom du client mal entendu par la dictée (« madame à julia » → « Madame Julliard ») */
+const SMS_PAS_NOM = /^(je|j['’].*|nous|vous|merci|pour|suite|est|c['’].*|votre|vos|ce|cette|comme|et|mais|on|il|elle|bonne|bonjour|bonsoir|concernant|au|aux|le|la|les|l['’].*|un|une)$/i;
+function smsCivNom(x, r){ const nom = smsNomClient(r), nb = nom ? nom.split(" ").length : 0, cap = w => w.toLowerCase().replace(/(^|[-'’])([a-zà-ÿ])/g, (m, a, c) => a + c.toUpperCase());
+  return x.replace(/\b(madame|monsieur|mme|m\.)(?:\s+(?:à|a)(?=\s))?((?:\s+[A-Za-zÀ-ÿ'’-]+){1,3})/gi, (m, civ, reste) => {
+    const C = /^mme$/i.test(civ) ? "Mme" : /^m\.$/i.test(civ) ? "M." : civ.charAt(0).toUpperCase() + civ.slice(1).toLowerCase(), mots = reste.trim().split(/\s+/);
+    if (nom) { let best = null; for (let k = 1; k <= Math.min(3, nb + 1, mots.length); k++) { const a = smsSansAcc(mots.slice(0, k).join("")), b = smsSansAcc(nom); if (!smsProche(mots.slice(0, k).join(""), nom)) continue; const d = smsLev(a, b); if (!best || d < best.d) best = { k, d }; }
+      if (best) return C + " " + nom + (mots.length > best.k ? " " + mots.slice(best.k).join(" ") : ""); }
+    // nom pas reconnu : les 1 à 2 mots qui suivent sont le nom (« le reteux » → « Le Reteux »), sauf s'ils commencent la phrase
+    let k = 0; if (/^(le|la|de|du|des|van|von)$/i.test(mots[0] || "") && mots[1] && !SMS_PAS_NOM.test(mots[1])) k = 2; else if (mots[0] && !SMS_PAS_NOM.test(mots[0]) && /^[A-ZÀ-Ý]/.test(mots[0]) === false && mots.length > 1 && SMS_PAS_NOM.test(mots[1])) k = 1; else if (mots[0] && /^[A-ZÀ-Ý]/.test(mots[0]) && !SMS_PAS_NOM.test(mots[0])) k = 1;
+    return C + " " + mots.map((w, i) => i < k ? cap(w) : w).join(" "); }); }
+/* dictée sans ponctuation : un point avant « je… », « merci », « bonne journée »… quand la phrase d'avant est assez longue */
+const SMS_LIENS = new Set("que qu si s quand et mais ou où comme dont lorsque lorsqu puis car donc alors parce ce cela qui pour afin bien je j nous vous il elle on ne n y en le la les lui leur me m te se moi aussi dès depuis après avant vers sinon puisque tandis quoi ainsi à de d chez avec sans par sur sous entre envers selon dire grand un mille encore très plus moins tout".split(" "));
+const SMS_VERBES_VOUS = /^(serez|êtes|etes|pourrez|pouvez|avez|aurez|voulez|seriez|pourriez|souhaitez|préférez|preferez|savez)$/i;
+function smsPhrases(x){ return x.split("\n").map(L => { const t = L.split(" "); let n = 0;
+  for (let i = 0; i < t.length; i++) { const w = t[i], lw = w.toLowerCase(), nx = (t[i + 1] || "").toLowerCase(), prev = i ? t[i - 1] : "", pl = prev.toLowerCase().replace(/^.*['’]/, "").replace(/[^a-zà-ÿ]/g, "");
+    const deb = /^(je|nous)$/.test(lw) || /^j['’]/.test(lw) || (lw === "merci" && !/^(beaucoup|bien)$/.test(nx) ? true : false) || (lw === "bonne" && /^(journée|soirée|semaine|fin|continuation)/.test(nx)) || lw === "cordialement" || /^n['’]hésitez/.test(lw) || (lw === "à" && nx === "bientôt") || (lw === "vous" && SMS_VERBES_VOUS.test(nx)) || /^(pouvez|avez|seriez|voulez|pourriez|souhaitez|serez|êtes|aurez)-vous$/.test(lw) || (lw === "est-ce" && nx === "que");
+    if (deb && i && n >= 3 && !/[.,;:!?…]$/.test(prev) && !SMS_LIENS.has(pl)) { t[i - 1] = prev + "."; n = 0; }
+    n = /[.;:!?…]$/.test(w) ? 0 : n + 1; }
+  return t.join(" "); }).join("\n"); }
 function smsClean(t, ton, r){ let x = " " + String(t || "").replace(/\r/g, "") + " ";
   const R = [[/\s+point d'interrogation\b/gi, " ?"], [/\s+point d'exclamation\b/gi, " !"], [/\s+(point )?à la ligne\b/gi, ".\n"], [/\s+deux points\b/gi, " :"], [/\s+virgule\b/gi, ","], [/\s+point\b(?!\s+de\b)/gi, "."],
     [/(\d{1,2})\s*(?:heures?|h)\s*(\d{2})\b/gi, "$1h$2"], [/(\d{1,2})\s*heures?\b/gi, "$1h"], [/(\d{1,2})\s+h\b/g, "$1h"],
@@ -4122,6 +4149,14 @@ function smsClean(t, ton, r){ let x = " " + String(t || "").replace(/\r/g, "") +
     [/\ba (\d{1,2}h)/gi, "à $1"], [/\best ce que\b/gi, "est-ce que"], [/\b(avez|pouvez|voulez|seriez|êtes|etes|souhaitez|pourriez|auriez|savez|préférez|preferez) vous\b/gi, "$1-vous"], [/\betes-vous\b/gi, "êtes-vous"], [/\b(peux|veux|as|es|sais) tu\b/gi, "$1-tu"],
     [/\bpvc\b/gi, "PVC"], [/\balu\b/gi, "alu"], [/\s+([,.])/g, "$1"], [/\s*([?!:;])/g, " $1"], [/([,.;:!?])(?=[^\s\d\n])/g, "$1 "], [/[ \t]{2,}/g, " "], [/\.{2,}/g, "."], [/ +\n/g, "\n"]];
   R.forEach(([a, b]) => { x = x.replace(a, b); }); x = x.trim();
+  x = smsCivNom(x, r);
+  if (/^(Madame|Monsieur|Mme|M\.)\s/.test(x)) x = "Bonjour " + x;
+  x = x.replace(/\s*\bBonne (journée|soirée)[,.]?\s*Nicolas\.?\s+(?=\S)/gi, " ");   // formule de fin du modèle suivie de texte dicté : on la remet à la fin
+  { const g = x.match(/^([Bb]onjour|[Bb]onsoir)((?:\s+(?:Madame|Monsieur|Mme|M\.))?)/); if (g) { let fin = g[0].length; const civ = !!g[2]; let rest = x.slice(fin);
+      if (civ) for (let k = 0; k < 2; k++) { const w = rest.match(/^\s+((?:(?:Le|La|De|Du|Des|Van|Von)\s+)?[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]*)/); if (!w || (SMS_PAS_NOM.test(w[1]) && !/\s/.test(w[1]))) break; fin += w[0].length; rest = x.slice(fin); }
+      if (rest.trim() && !/^\s*[,.!?;:]/.test(rest)) x = x.slice(0, fin) + ", " + rest.replace(/^\s+/, ""); } }
+  x = smsPhrases(x);
+  x = x.replace(/(^|[.!?]\s+|\n)((?:vous|Vous) (?:serez|êtes|pourrez|pouvez|avez|aurez|seriez|pourriez|voulez|souhaitez)\b[^.!?\n]{0,60})(\.|$)/g, "$1$2 ?");
   x = x.replace(/(^|[.!?]\s+|\n)([a-zàâäéèêëîïôöùûüç])/g, (m, a, c) => a + c.toUpperCase());
   if (x && !/[.!?…]$/.test(x)) x += ".";
   x = x.replace(/(^|[.!?]\s+|\n)((?:est-ce que|avez-vous|pouvez-vous|voulez-vous|seriez-vous|êtes-vous|souhaitez-vous|pourriez-vous|auriez-vous|savez-vous|préférez-vous|peux-tu|veux-tu|as-tu|sais-tu|quand|quel|quelle|quels|quelles|comment|pourquoi|combien|où)\b[^.!?\n]*)\./gi, "$1$2 ?");
@@ -4133,7 +4168,7 @@ function smsClean(t, ton, r){ let x = " " + String(t || "").replace(/\r/g, "") +
     if (!/bonne (journée|soirée|fin de journée|semaine)|cordialement|à bientôt|merci\b/i.test(x)) x += " Bonne journée.";
     if (!sig) x += "\nNicolas – Foissac Fermetures"; }
   else { if (!sig) x += "\nNicolas"; }
-  return x.replace(/^Bonjour, ([A-ZÀ-Ý])(?=[a-zà-ÿ])/, (m, c) => "Bonjour, " + c.toLowerCase()).replace(/^Bonjour, je me permets de revenir vers vous\. ([a-zà-ÿ])/, (m, c) => "Bonjour, je me permets de revenir vers vous. " + c.toUpperCase()); }
+  return x.replace(/^Bonjour, (?!Madame|Monsieur|Mme|M\.)([A-ZÀ-Ý])(?=[a-zà-ÿ])/, (m, c) => "Bonjour, " + c.toLowerCase()).replace(/^Bonjour, je me permets de revenir vers vous\. ([a-zà-ÿ])/, (m, c) => "Bonjour, je me permets de revenir vers vous. " + c.toUpperCase()); }
 function smsClaudePrompt(t, ton, r){ const P = (r.proj || "").trim(), rv = myRdv(r);
   return "Tu es mon assistant. Je suis Nicolas, conseiller commercial chez Foissac Fermetures à Gourdon (menuiseries, volets, portails). Réécris proprement ce SMS que j'ai dicté, en français, " +
     ({ client: "en vouvoyant le client, poli et chaleureux, simple", equipe: "en tutoyant (c'est pour un collègue), très court, sans formule", relance: "en vouvoyant, pour relancer gentiment le client sur son devis, sans être insistant", rdv: "en vouvoyant, pour confirmer un rendez-vous (jour, heure, adresse si elle est donnée)" }[ton] || "") +
@@ -4144,7 +4179,7 @@ function smsAiHtml(){ return `<div class="sms-ai"><select id="smston" aria-label
 function smsAiWire(r){ const x = $("#smsx"); if (!x) return; let prev = null; const set = v => { prev = x.value; x.value = v; x.dispatchEvent(new Event("input", { bubbles: true })); const u = $("#smsundo"); if (u) u.hidden = false; };
   const tn = $("#smston"); if (tn) tn.onchange = () => { smsTon = tn.value; };
   const u = $("#smsundo"); if (u) u.onclick = () => { if (prev == null) return; const p = prev; prev = null; x.value = p; x.dispatchEvent(new Event("input", { bubbles: true })); u.hidden = true; };
-  const c = $("#smsclean"); if (c) c.onclick = () => { micStop(); if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); set(smsClean(x.value, smsTon, r)); toast("Message mis au propre (↶ Annuler si besoin)"); };
+  const c = $("#smsclean"); if (c) c.onclick = () => { micStop(); if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); const v = smsClean(x.value, smsTon, r); if (v.trim() === x.value.trim()) return toast("Rien à corriger dans ce message. Pour le reformuler, utilise 🤖 Claude"); set(v); toast("Message mis au propre (↶ Annuler si besoin)"); };
   const q = $("#smsclaude"); if (q) q.onclick = async () => { micStop(); if (!x.value.trim()) return toast("Écris ou dicte d'abord ton message"); const p = smsClaudePrompt(x.value, smsTon, r);
     try { await navigator.clipboard.writeText(p); } catch(_){} window.open("https://claude.ai/new?q=" + encodeURIComponent(p), "_blank", "noopener"); const b = $("#smscl"); if (b) b.hidden = false; };
   const ps = $("#smspaste"); if (ps) ps.onclick = async () => { let t = ""; try { t = await navigator.clipboard.readText(); } catch(_){} if (!t) { const i = $("#smsclin"); t = i ? i.value : ""; } t = String(t || "").trim().replace(/^["«»\s]+|["«»\s]+$/g, "");

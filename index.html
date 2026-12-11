@@ -1324,13 +1324,16 @@ function migrerPoseNeuf(o){ if(!o || o.pose!=="neuf_tab") return false; const m=
   o.pose = (o.pose_avant && o.pose_avant!=="neuf_tab" && CAT.poses[o.pose_avant]) ? o.pose_avant : ({feuillure:"feuillure",embrasure:"embrasure",applique:"neuf"}[m]||"tunnel");
   o.pose_neuf=true; return true; }
 const neufModeLib = o => (NEUF_MODES.find(x=>x[0]===neufMode(o))||[])[1]||"";
-function consignesNeuf(o){ if(!poseNeuf(o)) return [];
-  return [neufMode(o)==="feuillure" && "Le maçon devra reboucher les feuillures avant notre intervention",
-    "Cotes TABLEAU enduit compris : fabrication calculée par l'usine",
-    "Appui / seuil maçonné à réaliser par le maçon avant la pose",
-    "Chantier neuf : cotes tableau à revérifier avant la commande"].filter(Boolean); }
+/* 11/12/2026 (v346, Nicolas) : les consignes de pose en neuf sont CHOISIES (o.neuf_cons = phrases cochées) ; ses propres phrases sont retenues
+   pour les prochains chantiers (qlPerso("neuf_phrases"), partagé par « Mes ajouts » sur le Drive). Seule la règle des cotes reste d'office. */
+const NEUF_PHRASES = ["Le maçon devra reboucher les feuillures avant notre intervention","Appui / seuil maçonné à réaliser par le maçon avant la pose","Chantier neuf : cotes tableau à revérifier avant la commande"];
+const NEUF_COTES = "Cotes TABLEAU enduit compris : fabrication calculée par l'usine";
+const neufPhrasesListe = () => { const L=[...NEUF_PHRASES]; (typeof qlPerso==="function"?qlPerso("neuf_phrases"):[]).forEach(p=>{ if(p&&!L.some(x=>x.toLowerCase()===p.toLowerCase())) L.push(p); }); return L; };
+function neufConsInit(o){ if(Array.isArray(o.neuf_cons)) return;   // fiches cochées avant v346 : on garde les phrases qui étaient mises d'office
+  o.neuf_cons = o.pose_neuf||o.pose==="neuf_tab" ? NEUF_PHRASES.filter(p=>!/feuillures/.test(p) || neufMode(o)==="feuillure") : []; }
+function consignesNeuf(o){ if(!poseNeuf(o)) return []; neufConsInit(o); return [NEUF_COTES, ...o.neuf_cons]; }
 function basculerPoseNeuf(o, on){ migrerPoseNeuf(o);
-  if(on){ o.pose_neuf=true; o.renovation=false; o.depose_totale=false; o.depose_seuil=false; o.pas_depose=true; }
+  if(on){ if(!Array.isArray(o.neuf_cons)) o.neuf_cons=[]; o.pose_neuf=true; o.renovation=false; o.depose_totale=false; o.depose_seuil=false; o.pas_depose=true; }
   else { o.pose_neuf=false; o.pas_depose=false; } }
 /* Portes d'entrée (25/11/2026, demandes de Nicolas) : jamais de grille de ventilation ; sens vue extérieure déduit des vantaux
    (OP en D = tirant droit → poussant gauche vue ext. ; OP en G = tirant gauche → poussant droit). */
@@ -3198,7 +3201,7 @@ function questionsOuverture(o, d=S.dossier){
       {lib:"Non, je la saisis à la main",champ:"fab_force."},
       ()=>{ o.fab_force.L=String(ej.fL); o.fab_force.H=String(ej.fH); o.emb_juste=ej.sig; return `Fabrication ${ej.fL} × ${ej.fH} (${ej.m} − 10, recouvrement ${Math.floor((ej.fL-ej.Lt)/2)} mm de chaque côté, ${ej.fH-ej.Ht} mm en haut)`; }); }
   /* ---- 11/12/2026 (Nicolas) : pose en neuf → maçon prévenu + cotes à revérifier ---- */
-  if(poseNeuf(o)) add("neuf_macon",neufMode(o),`Pose en neuf : le maçon est prévenu ${neufMode(o)==="feuillure"?"qu'il doit reboucher les feuillures et faire":"qu'il doit faire"} l'appui / le seuil avant notre intervention, et les cotes tableau seront revérifiées avant la commande ?`,{lib:"Non, je le note",sel:"[data-poseneuf]"});
+  if(poseNeuf(o) && (neufConsInit(o),o.neuf_cons.length)) add("neuf_macon",o.neuf_cons.join("|"),`Pose en neuf : les consignes sont bien transmises (${o.neuf_cons.join(" ; ")}) ?`,{lib:"Non, je le note",sel:"[data-neufp]"});
   /* ---- 11/12/2026 (Nicolas) : porte-fenêtre avec serrure / barillet → grille de ventilation ou pas ? ---- */
   if(gvPfQuestion(o) && !o.gv_pf && !vmcDoubleFlux(d) && (!o.gv || (o._auto&&o._auto.gv===o.gv)))
     add("gv_pf","1",`Porte-fenêtre avec serrure${o.cylindre?" et barillet":""} : on met une grille de ventilation ?`,
@@ -4448,7 +4451,10 @@ function renderOuverture(){
     ${poseNeuf(o)?`<label class="chip on"><input type="checkbox" checked disabled>Pas de dépose (construction neuve)</label>`:o.pose==="neuf_depose"&&!o.renovation?`<label class="chip on" title="Toujours vrai en neuf avec dépose"><input type="checkbox" checked disabled>Dépose totale (d'office)</label>`:(o.renovation?"":F.chk("depose_totale","Dépose totale",o.depose_totale)+F.chk("pas_depose","Pas de dépose (aucune menuiserie à déposer)",o.pas_depose))}
     ${poseNeuf(o)?"":F.chk("deligner","Déligner les cochonnets",o.deligner)+F.chk("depose_seuil","Dépose du seuil ou appui",o.depose_seuil)}
   </div>${poseNeuf(o)?`<div class="hint" style="margin-top:8px">Pose en neuf : le schéma et les cotes de la pose restent ; ce qui compte, c'est la largeur et la hauteur TABLEAU, enduit compris. La fabrication est calculée par l'usine.</div>
-    <div class="neuf-consignes">${consignesNeuf(o).map(x=>`<div>⚠ ${esc(x)}</div>`).join("")}</div>`:""}<div class="grid g4" style="margin-top:12px">
+    <div class="neuf-consignes"><div>⚠ ${esc(NEUF_COTES)}</div>
+      <div class="hint" style="margin:8px 0 4px;color:#7a4a00">Consignes à noter (touchez pour cocher / décocher) – recopiées sur le PDF et dans ProDevis :</div>
+      <div class="checks">${(neufConsInit(o),[...new Set([...neufPhrasesListe(),...o.neuf_cons])]).map(p=>`<span class="chip${o.neuf_cons.includes(p)?" on":""}" data-neufp="${esc(p)}" style="cursor:pointer">${o.neuf_cons.includes(p)?"✓ ":""}${esc(p)}${NEUF_PHRASES.includes(p)?"":` <button type="button" class="btn small" data-neufoubli="${esc(p)}" title="Ne plus proposer cette phrase">✕</button>`}</span>`).join("")}</div>
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="neufAutre" placeholder="Autre consigne (ex. dalle finie avant la pose)…" style="flex:1;min-width:220px"><button type="button" class="btn small" id="neufAjout">＋ Ajouter (retenue pour les prochains chantiers)</button></div></div>`:""}<div class="grid g4" style="margin-top:12px">
     <div style="grid-column:span 2">${dImp?`<label class="f">Dormant / aile <span class="fabhint">(imposé : ${raisonDormant(o)})</span><select disabled><option>${esc(dImp)}</option></select></label>`
           :F.sel("dormant_aile",`Dormant / aile${poseRehauDediee(o)?` <span class="fabhint">(${nomPoseRehau(o)})</span>`:""}`,listeDormants(o),o.dormant_aile)}</div>
     ${aileRecouvrement(o)?`<div style="grid-column:span 2">${F.sel("delignage","Délignage de l'aile de recouvrement",DELIGNAGES,o.delignage)}</div>
@@ -4593,6 +4599,13 @@ function renderOuverture(){
   $$("[data-mod]").forEach(b=>b.onclick=()=>{ o.modele = o.modele===b.dataset.mod ? "" : b.dataset.mod; S.modOuvert=false; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
   $("#chgPose").onchange=e=>{ o.pose=e.target.value; save(); renderOuverture(); };
   $$("[data-poseneuf]").forEach(cb=>cb.onchange=()=>{ basculerPoseNeuf(o, cb.checked); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
+  { const re=()=>{ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); };
+    $$("[data-neufp]").forEach(c=>c.onclick=e=>{ if(e.target.closest("[data-neufoubli]")) return; const p=c.dataset.neufp; neufConsInit(o); o.neuf_cons=o.neuf_cons.includes(p)?o.neuf_cons.filter(x=>x!==p):[...o.neuf_cons,p]; re(); });
+    $$("[data-neufoubli]").forEach(bt=>bt.onclick=e=>{ e.stopPropagation(); const p=bt.dataset.neufoubli; qlPersoSet("neuf_phrases", qlPerso("neuf_phrases").filter(x=>x!==p)); re(); toast("Phrase retirée des propositions (elle reste sur cette fiche si elle était cochée)"); });
+    const aj=$("#neufAjout"); if(aj) aj.onclick=()=>{ const p=($("#neufAutre").value||"").trim().replace(/\s+/g," "); if(!p) return; neufConsInit(o);
+      if(!o.neuf_cons.includes(p)) o.neuf_cons.push(p);
+      if(!NEUF_PHRASES.includes(p) && !qlPerso("neuf_phrases").some(x=>x.toLowerCase()===p.toLowerCase())) qlPersoSet("neuf_phrases",[...qlPerso("neuf_phrases"),p]);
+      re(); toast("Consigne ajoutée et retenue pour les prochains chantiers"); }; }
   const idx=d.ouvertures.indexOf(o);
   if($("#oVariante")) $("#oVariante").onclick=()=>{ const n=creerVariante(d,o); save(); S.ouv=n; renderOuverture(); scrollTo(0,0); toast(`Variante ${n.variante} créée : change le modèle (cintrée, coulissant…)`); };
   if(estVariante(o)) $("#app").insertAdjacentHTML("afterbegin",`<div class="card" style="border-left:5px solid #e8a33d;padding:8px 12px;margin-bottom:10px;background:#fff4e5"><b style="color:#a35b00">⇄ ${esc(libVariante(o,d))}</b> <span class="hint">– change ici le modèle ou ce qui diffère ; elle n'est pas comptée dans la dépose ni dans le récap.</span></div>`);

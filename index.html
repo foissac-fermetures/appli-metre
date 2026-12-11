@@ -470,6 +470,7 @@ input:disabled{background:#eef1f7;color:#4a5368}
 .plus-pt{color:#e08a00}
 .plus-pan .tab-add{border:none!important;background:#eef2f8!important;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;color:#1f2d45;margin:0}
 @media print{.plus-menu,.ctl-pastille{display:none}}
+.mt-type{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:#eef3fb;color:#1d3d6b;font-size:12px;font-weight:600}
 </style>
 </head>
 <body>
@@ -9056,6 +9057,8 @@ const MT_CHAMPS = [
   {id:"vr_tablier", lib:"Couleur du tablier (volets)", vr:1, mots:/tablier/i, cle:()=>"couleur_tablier", liste:()=>CAT.vr.couleurs},
   {id:"vr_coffre", lib:"Couleur du coffre (volets)", vr:1, mots:/coffre/i, cle:()=>"couleur_coffre", liste:()=>CAT.vr.couleurs},
   {id:"vr_coulisses", lib:"Couleur des coulisses (volets)", vr:1, mots:/coulisse/i, cle:()=>"couleur_coulisses", liste:()=>CAT.vr.couleurs}];
+/* 11/12/2026 (Nicolas) : type de la menuiserie dans « Modifier tout d'un coup » (fenêtre 1 vantail, 2 vantaux, coulissant, porte-fenêtre…) + boutons « Cocher seulement : … » */
+function mtType(o){ try{ if(ensActif(o)) return "Ensemble composé"; const md=modeleDe(o); if(md&&md.nom) return md.nom; }catch(e){} return o.modele||"Type non choisi"; }
 const mtPlat = L => (L||[]).flatMap(x=>typeof x==="string"?[x]:Array.isArray(x)?[x[0]]:(x&&x.items)||[]);
 const mtNorm = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[²]/g,"2").replace(/[^a-z0-9/.,+]+/g," ").trim();
 function mtMeilleure(liste, voulu){ const L=mtPlat(liste); if(!voulu) return null; const ex=L.find(x=>x===voulu); if(ex) return ex;
@@ -9101,12 +9104,17 @@ function ouvrirModifierTout(){ const d=S.dossier; if(!d) return;
     const sn=sauf.map(mtNorm);
     champs.forEach(ch=>mtCibles(d,ch).filter(c=>!gammesPh.length||(c.o&&gammesPh.some(g=>String(c.o.gamme||"").includes(g)))).forEach(c=>{ const nv=mtMeilleure(c.liste,valeur), av0=c.obj[c.cle], av=Array.isArray(av0)?av0.join(" + "):(av0||""), exclu=sn.some(s=>s&&mtNorm(c.nom).includes(s));
       plan.push({ch,c,nv,av,coche:!!nv&&nv!==av&&!exclu,exclu}); }));
-    z.innerHTML=plan.length?`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
-        <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td>
+    const types=[...new Set(plan.filter(p=>p.c.o&&!p.ch.vr).map(p=>mtType(p.c.o)))];
+    const barreT = types.length>1 ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="hint">Cocher seulement :</span>${types.map(ty=>`<button class="btn small" data-mtty="${esc(ty)}">${esc(ty)}</button>`).join("")}<button class="btn small" data-mtty="*">Tout</button></div>` : "";
+    z.innerHTML=plan.length?barreT+`<table class="pt" style="width:100%"><tr><th></th><th>${champs.length>1?"Champ / ":""}Menuiserie</th><th>Avant</th><th>Après</th></tr>${plan.map((p,i)=>`<tr${!p.nv?' style="opacity:.6"':""}>
+        <td><input type="checkbox" data-mti="${i}" ${p.coche?"checked":""} ${!p.nv||p.nv===p.av?"disabled":""}></td><td>${champs.length>1?`<small>${esc(p.ch.lib)}</small><br>`:""}<b>${esc(p.c.nom)}</b>${p.c.o&&!p.ch.vr?` <span class="mt-type">${esc(mtType(p.c.o))}</span>`:""}${p.c.o?`<br><small>${esc(p.c.o.gamme||"")}</small>`:""}</td>
         <td>${esc(p.av||"—")}</td><td>${!p.nv?`<span style="color:var(--err)">pas dans la liste de cette gamme</span>`:p.nv===p.av?"déjà bon":`<b>${esc(p.nv)}</b>${p.exclu?" <small>(exclu par « sauf »)</small>":""}`}</td></tr>`).join("")}</table>`
       :`<p class="hint">Rien à modifier pour ce champ dans ce métré.</p>`;
     const maj=()=>{ const n=plan.filter(p=>p.coche).length, b=m.querySelector("#mtOui"); b.disabled=!n; b.textContent=`Appliquer (${n})`; };
-    $$("[data-mti]",z).forEach(cb=>cb.onchange=()=>{ plan[+cb.dataset.mti].coche=cb.checked; maj(); }); maj(); };
+    $$("[data-mti]",z).forEach(cb=>cb.onchange=()=>{ plan[+cb.dataset.mti].coche=cb.checked; maj(); });
+    $$("[data-mtty]",z).forEach(b=>b.onclick=()=>{ const ty=b.dataset.mtty; plan.forEach((p,i)=>{ const ok=!!p.nv&&p.nv!==p.av; p.coche = ok && (ty==="*" ? !p.exclu : !!(p.c.o&&mtType(p.c.o)===ty)); const cb=z.querySelector(`[data-mti="${i}"]`); if(cb) cb.checked=p.coche; });
+      $$("[data-mtty]",z).forEach(x=>x.classList.toggle("primary",x===b&&ty!=="*")); maj(); });
+    maj(); };
   const parChamp=()=>{ const ch=MT_CHAMPS.find(c=>c.id===m.querySelector("#mtCh").value); const dl=m.querySelector("#mtDL");
     dl.innerHTML=ch?[...new Set(mtCibles(d,ch).flatMap(c=>mtPlat(c.liste)))].map(x=>`<option value="${esc(x)}">`).join(""):"";
     if(ch && m.querySelector("#mtVal").value.trim()) apercu([ch], m.querySelector("#mtVal").value.trim()); };

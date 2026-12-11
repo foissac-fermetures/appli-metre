@@ -4061,7 +4061,7 @@ function wireCm(r){
 }
 
 /* ---------- SMS ---------- */
-let smsFor = null, smsTpl = "relance";
+let smsFor = null, smsTpl = "relance", smsDraft = null;   // smsDraft : le texte tapé / dicté survit quand l'écran se redessine
 /* numéros étrangers : le tableau les garde souvent sans « + » (447931940800) ; on remet l'indicatif pour appeler depuis un portable français */
 const TEL_PAYS = { "1": "États-Unis / Canada", "27": "Afrique du Sud", "30": "Grèce", "31": "Pays-Bas", "32": "Belgique", "33": "France", "34": "Espagne", "36": "Hongrie", "39": "Italie",
   "40": "Roumanie", "41": "Suisse", "43": "Autriche", "44": "Royaume-Uni", "45": "Danemark", "46": "Suède", "47": "Norvège", "48": "Pologne", "49": "Allemagne", "61": "Australie", "64": "Nouvelle-Zélande",
@@ -4152,7 +4152,7 @@ function smsAiWire(r){ const x = $("#smsx"); if (!x) return; let prev = null; co
   const ci = $("#smsclin"); if (ci) ci.oninput = () => { const t = ci.value.trim(); if (t.length > 10 && t.length < 900) { set(t.replace(/^["«»\s]+|["«»\s]+$/g, "")); ci.value = ""; const b = $("#smscl"); if (b) b.hidden = true; toast("Réponse de Claude mise dans le SMS"); } }; }
 function smsBox(r){
   const T = smsTemplates(r); if (!T[smsTpl]) smsTpl = "relance";
-  const txt = T[smsTpl].t, D = smsDests(r), to = smsPick(r);
+  const txt = smsDraft && smsDraft.rid === r.id && smsDraft.tpl === smsTpl ? smsDraft.txt : T[smsTpl].t, D = smsDests(r), to = smsPick(r);
   return `<div class="smsbox" id="smsbox"><span class="eyebrow" style="color:var(--accent)">SMS · ${esc(r.client)}</span>
     ${D.length > 1 ? `<div class="sms-to"><span class="sub">Envoyer à :</span>${D.map(d => `<label class="sms-tok"><input type="radio" name="smsto" value="${esc(d.t)}" ${d.t === to ? "checked" : ""}><span><b>${esc(d.l)}</b> · ${esc(d.t)}</span></label>`).join("")}</div>` : `<span class="sub">À : ${esc(to || "")}</span>`}
     <label>Modèle<select id="smst">${Object.entries(T).map(([k,v]) => `<option value="${k}" ${k===smsTpl?"selected":""}>${esc(v.l)}</option>`).join("")}</select></label>
@@ -4165,8 +4165,8 @@ function wireSms(r){
   const x = $("#smsx"), o = $("#smso");
   const curTo = () => { const c = box.querySelector('input[name="smsto"]:checked'); return c ? c.value : smsPick(r); };
   const upd = () => { o.href = smsHref(r, x.value, curTo()); $("#smsc").textContent = x.value.length + " caractères"; };
-  x.oninput = upd; box.querySelectorAll('input[name="smsto"]').forEach(i => i.onchange = () => { smsTo = { rid: r.id, t: i.value }; upd(); });
-  $("#smst").onchange = e => { smsTpl = e.target.value; x.value = smsTemplates(r)[smsTpl].t; upd(); };
+  x.oninput = () => { upd(); smsDraft = { rid: r.id, tpl: smsTpl, txt: x.value }; }; box.querySelectorAll('input[name="smsto"]').forEach(i => i.onchange = () => { smsTo = { rid: r.id, t: i.value }; upd(); });
+  $("#smst").onchange = e => { smsTpl = e.target.value; smsDraft = null; x.value = smsTemplates(r)[smsTpl].t; upd(); };
   smsAiWire(r);
   $("#smscp").onclick = async () => { try { await navigator.clipboard.writeText(x.value); toast("Message copié"); } catch(e){ x.select(); toast("Message sélectionné, fais Ctrl+C"); } };
   $("#smslog").onclick = () => {
@@ -5124,7 +5124,7 @@ function wireCvq(r){ const el = $("#cvres") || document; document.querySelectorA
 const JK = { sms: ["💬", "SMS"], call: ["📞", "Appels"], mail: ["✉️", "Mails"], rdv: ["📅", "RDV"], devis: ["📝", "Devis"], sav: ["🔧", "SAV"], pay: ["💶", "Paiement"], task: ["✅", "Tâches"], note: ["🗒", "Notes"] };
 function jrnKind(t){ const u = sansAcc(String(t || "")).toLowerCase(); if (/^💬|\bsms\b/.test(u)) return "sms"; if (/^📞|appel|repondeur|\bnrp\b|telephone/.test(u)) return "call"; if (/^📨|^✉|\bmails?\b|brouillon/.test(u)) return "mail";
   if (/\brdv\b|rendez-vous/.test(u)) return "rdv"; if (/\bsav\b/.test(u)) return "sav"; if (/paiement|acompte|solde|reglement|cheque/.test(u)) return "pay"; if (/devis|signe|metre/.test(u)) return "devis"; return "note"; }
-let jrnF = { k: "", p: "" }, jrnOpen = {};
+let jrnF = { k: "", p: "" }, jrnOpen = {}, jrnDraft = {}, jrnAddOpen = false;
 function jrnProjOf(G, text){ if (G.length < 2) return G[0].id; const T = new Set(projToks(text || "")); let best = null, bs = 0;
   G.forEach(x => { const W = projToks((x.proj || "") + " " + (projLbl(x, true) || "")); let sc = W.filter(w => T.has(w)).length; const U = upAscii(text || "");
     if (/PORTAIL/.test(U) && /PORTAIL/.test(upAscii(x.proj || ""))) sc += 3; if (/\bVR\b|VOLET/.test(U) && /\bVR\b|VOLET/.test(upAscii(x.proj || ""))) sc += 2; if (/\bME\b|MENUISERIE|FENETRE|\bPF\b/.test(U) && /\bME\b|MENUISERIE|FENETRE|\bPF\b/.test(upAscii(x.proj || ""))) sc += 2;
@@ -5146,14 +5146,20 @@ function jrnItems(r){ const G = projGroup(r), out = [], add = o => { if (o.d) ou
   const st = cvMails[r.id]; if (st && st.L) st.L.forEach(m => { const me = MAIL_ME.test(mailAddr(m.from).a), dt = new Date(m.date);
     add({ at: dt.toISOString(), d: iso(dt), k: "mail", t: (me ? "Mail envoyé" : "Mail reçu de " + (mailAddr(m.from).n || mailAddr(m.from).a)) + " : « " + (m.subject || "(sans objet)") + " »", txt: mailClean(m.body || "").replace(/\s+/g, " ").slice(0, 500), p: jrnProjOf(G, (m.subject || "") + " " + (m.body || "").slice(0, 2000)), link: gmLink(m) }); });
   const seen = new Set(); return out.filter(o => { const k = o.d + "|" + o.k + "|" + o.t; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => String(b.at || b.d).localeCompare(String(a.at || a.d))); }
-function micBtn(id){ return SR ? `<button class="btn sm mic" type="button" data-mic="${esc(id)}" title="Dicter : parle, le texte s'écrit">🎤 Dicter</button>` : `<span class="sub" title="Sur iPhone / iPad, utilise le micro du clavier">🎤 micro du clavier</span>`; }
+function micBtn(id){ const on = typeof micRec !== "undefined" && micRec && micRec.id === id; return SR ? `<button class="btn sm mic ${on ? "on" : ""}" type="button" data-mic="${esc(id)}" title="Dicter : parle, le texte s'écrit">${on ? "⏹ Stop" : "🎤 Dicter"}</button>` : `<span class="sub" title="Sur iPhone / iPad, utilise le micro du clavier">🎤 micro du clavier</span>`; }
 let micRec = null;
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-mic]"); if (!b) return; e.preventDefault(); const el = document.getElementById(b.dataset.mic); if (!el || !SR) return;
-  if (micRec) { try { micRec.stop(); } catch(_){} micRec = null; document.querySelectorAll("[data-mic].on").forEach(x => { x.classList.remove("on"); x.textContent = "🎤 Dicter"; }); return; }
-  const rec = new SR(); rec.lang = "fr-FR"; rec.continuous = true; rec.interimResults = false; const base = el.value ? el.value.replace(/\s*$/, " ") : "";
-  let said = ""; rec.onresult = ev => { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) said += ev.results[i][0].transcript + " "; el.value = (base + said).trim(); el.dispatchEvent(new Event("input", { bubbles: true })); };
-  rec.onend = () => { micRec = null; b.classList.remove("on"); b.textContent = "🎤 Dicter"; }; rec.onerror = ev => { if (ev.error === "not-allowed") toast("Autorise le micro pour dicter"); };
-  try { rec.start(); micRec = rec; b.classList.add("on"); b.textContent = "⏹ Stop"; } catch(_){ toast("Dictée impossible ici"); } });
+const MIC_ERR = { "not-allowed": "Le micro est bloqué : autorise-le (cadenas à gauche de l'adresse)", "service-not-allowed": "La dictée est bloquée par le navigateur : autorise le micro", "audio-capture": "Aucun micro trouvé", "network": "La dictée a besoin d'Internet (elle passe par Google) : vérifie la connexion", "no-speech": "Je n'ai rien entendu : parle un peu plus près du micro", "aborted": "" };
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-mic]"); if (!b) return; e.preventDefault(); const id = b.dataset.mic, el0 = document.getElementById(id); if (!el0 || !SR) return;
+  const btns = () => document.querySelectorAll('[data-mic="' + id + '"]');
+  if (micRec) { const was = micRec.id; try { micRec.rec.stop(); } catch(_){} if (was === id) return; }
+  try { if (typeof callRec !== "undefined" && callRec && callRec.on && callRec.rec) callRec.rec.stop(); } catch(_){}
+  const rec = new SR(); rec.lang = "fr-FR"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  const base = el0.value ? el0.value.replace(/\s*$/, " ") : ""; let fin = "";
+  const write = live => { const el = document.getElementById(id); if (!el) return; el.value = (base + fin + live).replace(/\s+$/, live ? "" : ""); el.dispatchEvent(new Event("input", { bubbles: true })); };
+  rec.onresult = ev => { let live = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t.trim() + " "; else live += t; } write(live); };
+  rec.onend = () => { if (micRec && micRec.rec === rec) micRec = null; write(""); btns().forEach(x => { x.classList.remove("on"); x.textContent = "🎤 Dicter"; }); };
+  rec.onerror = ev => { const m = MIC_ERR[ev.error]; if (m !== "") toast(m || ("Dictée arrêtée (" + ev.error + ")")); };
+  try { rec.start(); micRec = { rec, id }; btns().forEach(x => { x.classList.add("on"); x.textContent = "⏹ Stop"; }); } catch(err){ toast("Dictée impossible ici : réessaie dans 2 secondes"); } });
 async function jrnAdd(rid, e){ const r = rows.find(x => x.id === rid) || (manual || {})[rid]; if (!r || !db || !canWrite) return null; const cur = suivi[rid] || {}, now = new Date().toISOString();
   const it = Object.assign({ d: iso(today()), at: now }, e); const next = Object.assign({}, cur, { client: r.client, updated: now, log: (cur.log || []).concat([it]) });
   try { await db.collection("suivi").doc(rid).set(next); suivi[rid] = next; return it; } catch(_){ return null; } }
@@ -5199,14 +5205,14 @@ function jrnHtml(r){ const G = projGroup(r), all = jrnItems(r), L = all.filter(x
   return `<section class="cv-card jrn" style="--cc:#0ea5e9"><div class="jrn-hd"><h3>📒 Journal du client <span class="sub">· ${all.length} élément${all.length > 1 ? "s" : ""}</span></h3><span style="flex:1"></span>${st && st.L ? "" : `<button class="btn sm" type="button" data-jrmails>✉️ Ajouter ses mails</button>`}<button class="btn sm" type="button" data-jrcopy>📋 Copier le récap</button><button class="btn sm" type="button" data-jrprint>🖨 Imprimer / PDF</button></div>
     <div class="jrn-f"><button type="button" class="jrc ${!jrnF.k ? "on" : ""}" data-jrk="">Tout · ${all.length}</button>${Object.keys(JK).filter(k => cnt[k]).map(k => `<button type="button" class="jrc ${jrnF.k === k ? "on" : ""}" data-jrk="${k}">${JK[k][0]} ${JK[k][1]} · ${cnt[k]}</button>`).join("")}
       ${G.length > 1 ? `<select data-jrp aria-label="Projet"><option value="">Tous les projets</option>${G.map(g => `<option value="${esc(g.id)}" ${jrnF.p === g.id ? "selected" : ""}>${esc(projLbl(g, true) || g.client)}</option>`).join("")}</select>` : ""}</div>
-    <details class="jrn-add"><summary>➕ Ajouter au journal (note, appel fait depuis mon téléphone, SMS reçu…)</summary><div class="jrn-in"><div class="jrn-row"><select id="jrk">${[["note", "🗒 Note"], ["call", "📞 Appel (fait depuis mon téléphone)"], ["sms", "💬 SMS envoyé (hors CRM)"], ["smsin", "💬 SMS reçu"], ["mail", "✉️ Mail"], ["rdv", "📅 RDV / passage"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select><input type="date" id="jrd" value="${iso(today())}">${G.length > 1 ? `<select id="jrp">${G.map(g => `<option value="${esc(g.id)}" ${g.id === (jrnF.p || r.id) ? "selected" : ""}>${esc(projLbl(g, true) || g.client)}</option>`).join("")}</select>` : ""}</div>
-      <textarea id="jrtx" rows="3" placeholder="Ce qui s'est dit, ce qui est prévu… (écris, colle ou dicte)"></textarea><div class="jrn-row">${micBtn("jrtx")}<span style="flex:1"></span><button class="btn sm pri" type="button" data-jrsave="${esc(r.id)}">Enregistrer</button></div></div></details>
+    <details class="jrn-add" ${jrnDraft[r.id] || jrnAddOpen ? "open" : ""}><summary>➕ Ajouter au journal (note, appel fait depuis mon téléphone, SMS reçu…)</summary><div class="jrn-in"><div class="jrn-row"><select id="jrk">${[["note", "🗒 Note"], ["call", "📞 Appel (fait depuis mon téléphone)"], ["sms", "💬 SMS envoyé (hors CRM)"], ["smsin", "💬 SMS reçu"], ["mail", "✉️ Mail"], ["rdv", "📅 RDV / passage"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select><input type="date" id="jrd" value="${iso(today())}">${G.length > 1 ? `<select id="jrp">${G.map(g => `<option value="${esc(g.id)}" ${g.id === (jrnF.p || r.id) ? "selected" : ""}>${esc(projLbl(g, true) || g.client)}</option>`).join("")}</select>` : ""}</div>
+      <textarea id="jrtx" rows="3" placeholder="Ce qui s'est dit, ce qui est prévu… (écris, colle ou dicte)">${esc(jrnDraft[r.id] || "")}</textarea><div class="jrn-row">${micBtn("jrtx")}<span style="flex:1"></span><button class="btn sm pri" type="button" data-jrsave="${esc(r.id)}">Enregistrer</button></div></div></details>
     <div class="jrn-l">${L.length ? L.slice(0, jrnF.all ? 999 : 60).map(x => jrnLine(x, G)).join("") : `<span class="sub">Rien pour l'instant.</span>`}${L.length > 60 && !jrnF.all ? `<button class="btn sm" type="button" data-jrall>Voir les ${L.length - 60} plus anciens</button>` : ""}</div></section>`; }
 function jrnText(r, html){ const G = projGroup(r), L = jrnItems(r).filter(x => (!jrnF.k || x.k === jrnF.k) && (!jrnF.p || x.p === jrnF.p));
   const head = r.client + (r.tel ? " · " + r.tel : "") + (mailOf(r) ? " · " + mailOf(r) : "") + (r.adr ? " · " + r.adr : "");
   if (!html) return "JOURNAL DU CLIENT – " + head + "\n" + (jrnF.p ? "Projet : " + (projLbl(G.find(g => g.id === jrnF.p), true) || "") + "\n" : "") + "\n" + L.map(x => fd(x.d) + " – " + (JK[x.k] || JK.note)[1].replace(/s$/, "") + " – " + String(x.t || "").replace(/^(💬|📞|📨|✉️)\s*/, "") + (x.res ? " → " + x.res : "") + (G.length > 1 ? " [" + (projLbl(G.find(g => g.id === x.p) || r, true) || "") + "]" : "") + (x.txt ? "\n    " + x.txt : "")).join("\n");
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Journal – ${esc(r.client)}</title><style>body{font:13px/1.45 system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}.s{color:#555;margin-bottom:14px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #ddd;padding:6px 8px;vertical-align:top}td:first-child{white-space:nowrap;color:#444}.t{color:#333;white-space:pre-wrap}.p{font-size:11px;color:#0369a1}</style></head><body><h1>Journal du client – ${esc(r.client)}</h1><div class="s">${esc(head)} · imprimé le ${esc(fd(iso(today())))}${jrnF.p ? " · projet : " + esc(projLbl(G.find(g => g.id === jrnF.p), true) || "") : ""}</div><table>${L.map(x => `<tr><td>${esc(fd(x.d))}</td><td>${(JK[x.k] || JK.note)[0]}</td><td><b>${esc(String(x.t || "").replace(/^(💬|📞|📨|✉️)\s*/, ""))}</b>${x.res ? " → " + esc(x.res) : ""}${G.length > 1 ? ` <span class="p">${esc(projLbl(G.find(g => g.id === x.p) || r, true) || "")}</span>` : ""}${x.txt ? `<div class="t">${esc(x.txt)}</div>` : ""}</td></tr>`).join("")}</table><script>setTimeout(()=>print(),300)<\/script></body></html>`; }
-function wireJrn(r, el){ if (!el) return;
+function wireJrn(r, el){ if (!el) return; { const t = el.querySelector("#jrtx"); if (t) t.addEventListener("input", () => { jrnDraft[r.id] = t.value; }); const d = el.querySelector(".jrn-add"); if (d) d.addEventListener("toggle", () => { jrnAddOpen = d.open; }); }
   el.querySelectorAll("[data-jrk]").forEach(b => b.onclick = () => { jrnF.k = b.dataset.jrk; renderCv(); });
   el.querySelectorAll("[data-jrp]").forEach(s => s.onchange = () => { jrnF.p = s.value; renderCv(); });
   el.querySelectorAll("[data-jrop]").forEach(b => b.onclick = () => { jrnOpen[b.dataset.jrop] = !jrnOpen[b.dataset.jrop]; renderCv(); });
@@ -5218,7 +5224,7 @@ function wireJrn(r, el){ if (!el) return;
   el.querySelectorAll("[data-jrsave]").forEach(b => b.onclick = async () => { const tx = ($("#jrtx").value || "").trim(); if (!tx) return toast("Écris ou dicte quelque chose"); const k0 = $("#jrk").value, rid = ($("#jrp") || {}).value || r.id, d = $("#jrd").value || iso(today());
     const lbl = { note: "🗒 Note", call: "📞 Appel (depuis mon téléphone)", sms: "💬 SMS envoyé (hors CRM)", smsin: "💬 SMS reçu", mail: "✉️ Mail", rdv: "📅 RDV / passage" }[k0];
     const at = d === iso(today()) ? new Date().toISOString() : d + "T12:00:00.000Z";
-    if (await jrnAdd(rid, { d, at, k: k0 === "smsin" ? "sms" : k0, t: lbl, txt: tx })) { toast("Ajouté au journal"); renderAll(); } else toast("Pas enregistré"); }); }
+    if (await jrnAdd(rid, { d, at, k: k0 === "smsin" ? "sms" : k0, t: lbl, txt: tx })) { delete jrnDraft[r.id]; jrnAddOpen = false; toast("Ajouté au journal"); renderAll(); } else toast("Pas enregistré"); }); }
 function renderCv(){ const el = $("#cvbody"); if (!el) return; const r = cvSel && rows.find(x => x.id === cvSel); if (!r) { el.innerHTML = ""; return; }
   const s = suivi[r.id] || {}, st = status(r), V = (r.vente || []).filter(v => !v.ann), rv = rdvCur(r) || myRdv(r), T = tOf(r).sort((a, b) => String(a.done ? "z" : a.due).localeCompare(String(b.done ? "z" : b.due)));
   const SV = Object.entries(csav).filter(([, v]) => v && v.rid === r.id).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => String(b.d).localeCompare(String(a.d)));

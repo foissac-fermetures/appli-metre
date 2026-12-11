@@ -2402,7 +2402,7 @@ function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return 
     ["seu","Seuil",T([o.seuil_std&&"Seuil standard",o.seuil_plat&&"Seuil plat",seuilEncastre(o)&&"Seuil encastré",o.seuil_type]),2], ["ela","Élargisseurs",texteElarg(o),2],
     ["vit","Vitrage",T([o.vitrage,o.teinte,o.intercalaire&&"intercalaire "+o.intercalaire]),2], ["pb","Petits bois",textePB(o),2], ["mt","Meneaux / traverses",texteMT(o),2], ["sb","Soubassement",texteSB(o),2], ["af","Allège fixe (bas)",texteAF(o),2],
     ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.poignee_note,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
-    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",T([o.obs_libre,...consignesNeuf(o)]),2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]
+    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",T([ouvTravaux(o),o.obs_libre,...consignesNeuf(o)]),2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]
   ].filter(x=>String(x[2]||"").trim()); }
 /* ---------- 08/12/2026 (Nicolas) : ESSAI « saisie Laloi » – interrupteur 🧪 dans l'onglet Saisie ProDevis (localStorage pd_essai_laloi = "non" pour revenir à l'ancien affichage).
    Lignes dans l'ordre exact de l'écran ProDevis « LALOI MENUISERIES 2026-03 » (relevé du 08/12/2026, voir le projet : guide-saisie-prodevis-laloi.md).
@@ -2456,7 +2456,7 @@ function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiF
   L.push(["gv","Ventilation",sansGV(o)?"":o.gv,2], ["all","Hauteur d'allège maçonnerie",o.allege,2],
     ["ela","Élargisseurs (hors liste Laloi)",texteElarg(o),2], ["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["acc","Accessoires / options",T([...(o.accessoires||[]).filter(a=>!erp||!/g[âa]che|ventouse|moleté|maréchal|aileron/i.test(a)),...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
-    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur de fabrication + ${SEUIL_ENC} mm comprise`,o.obs_libre,...consignesNeuf(o)]),2,seuilEncastre(o)||consignesNeuf(o).length?"alerte":""],
+    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur de fabrication + ${SEUIL_ENC} mm comprise`,o.obs_libre,ouvTravaux(o),...consignesNeuf(o)]),2,seuilEncastre(o)||ouvTravaux(o)||consignesNeuf(o).length?"alerte":""],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
 /* ---------- 08/12/2026 (Nicolas) : ESSAI saisie exacte PORTEO (PVC) et SOFERMI (volets roulants à part) – même interrupteur 🧪 que Laloi.
@@ -2492,7 +2492,7 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
   L.push(["gv","Ventilation",sansGV(o)?"":porteoGV(o.gv),2], ["all","Hauteur d'allège maçonnerie",o.allege,2],
     ["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
-    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,o.obs_libre,...consignesNeuf(o)]),2,seuilEncastre(o)||consignesNeuf(o).length?"alerte":""],
+    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,o.obs_libre,ouvTravaux(o),...consignesNeuf(o)]),2,seuilEncastre(o)||ouvTravaux(o)||consignesNeuf(o).length?"alerte":""],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
 /* Sofermi : volets roulants « à part » (pas les monoblocs de la menuiserie). Sens d'enroulement confirmé par Nicolas le 08/12/2026 : sous linteau int. n°1, sous linteau ext. n°2, applique ext. n°3, applique int. n°1bis */
@@ -3018,6 +3018,8 @@ const planPar = (d=S.dossier) => (d&&d.metreur)||"Nicolas";              // celu
 const planNature = o => (o.plan_resa&&o.plan_resa.nature)||"";
 /* 07/12/2026 (Nicolas) : création / modification d'ouverture → la cote TABLEAU seule suffit (pas de fabrication obligatoire) */
 const tabSeul = o => !!planNature(o) && num(coteTab(o,"L"))!=null && num(coteTab(o,"H"))!=null;
+/* 11/12/2026 (Nicolas) : création / modification d'ouverture indiquée pour TOUTE menuiserie (onglet 2, o.ouv_travaux), reprise du plan de réservation sinon */
+const ouvTravaux = o => planNature(o) || (o&&o.ouv_travaux) || "";
 const planTitre = (o,d) => `${(planNature(o)||"Création / modification d'ouverture").toUpperCase()} (plan préparé par ${planPar(d)})`;
 const creationOuv = o => !!o && num((o.fab_force||{}).L)!=null && num((o.fab_force||{}).H)!=null && !["L","H"].some(k=>((o.cotes||{})[k]||[]).some(x=>String(x??"").trim()!==""));
 const planAFournir = o => creationOuv(o) && !(o.plan_resa && o.plan_resa.sans);
@@ -3772,6 +3774,7 @@ function refreshLive(k){
   if(S.view==="ouverture"){
     if(k==="depose_totale" && S.ouv.depose_totale) S.ouv.pas_depose=false; if(k==="pas_depose" && S.ouv.pas_depose) S.ouv.depose_totale=false;   // 01/12 : l'une ou l'autre
     if(k==="gamme" && S.ouv.seuil_auto && S.ouv.seuil_type===S.ouv.seuil_auto){ S.ouv.seuil_type=""; S.ouv.seuil_auto=""; }   // 09/12 : seuil PMR du nouveau fournisseur
+    if(k==="ouv_travaux" && S.ouv.plan_resa) S.ouv.plan_resa.nature=S.ouv.ouv_travaux||"";   // 11/12 : même choix que le plan de réservation
     if(["couleur_int","couleur_ext","fermeture","ob_type","depose_seuil","seuil_std","seuil_plat","seuil_type","seuil_encastre","modele","pose"].includes(k) && (autoRegles(S.ouv,S.dossier)|autoDiffDOM(S.ouv))){ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }   // 11/12 : remplissage automatique
     if(k==="gamme"||k==="pose_neuf_mode"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(String(k).startsWith("erp.")){ if(["erp.actif","erp.ap","erp.ap_type","erp.groom"].includes(k)) syncAccessoiresERP(S.ouv); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
@@ -4446,6 +4449,7 @@ function renderOuverture(){
   <div class="card"><h2><span class="num">2</span>Pose, dépose et dormant</h2><div class="checks">
     ${!["libre","neuf_depose"].includes(o.pose)&&!o.renovation?`<label class="chip${poseNeuf(o)?" on":""}"><input type="checkbox" data-poseneuf="1"${poseNeuf(o)?" checked":""}>Pose en neuf (construction neuve)</label>`:""}
     ${POSES_RENO.includes(o.pose)&&!o.applique_neuf?F.chk("renovation","Pose en rénovation (sur cadre existant)",o.renovation):""}
+    <label class="f" style="min-width:250px;margin-left:4px">Travaux d'ouverture<select data-k="ouv_travaux">${opts(PLAN_NATURES,ouvTravaux(o),"Aucun (ouverture existante)")}</select></label>
     ${o.pose!=="libre"?F.chk("tapee_persienne","Tapées de persienne",o.tapee_persienne):""}
     ${POSES_APPLIQUE.includes(o.pose)&&!o.renovation?F.chk("applique_neuf","Pose en applique",o.applique_neuf):""}
     ${poseNeuf(o)?`<label class="chip on"><input type="checkbox" checked disabled>Pas de dépose (construction neuve)</label>`:o.pose==="neuf_depose"&&!o.renovation?`<label class="chip on" title="Toujours vrai en neuf avec dépose"><input type="checkbox" checked disabled>Dépose totale (d'office)</label>`:(o.renovation?"":F.chk("depose_totale","Dépose totale",o.depose_totale)+F.chk("pas_depose","Pas de dépose (aucune menuiserie à déposer)",o.pas_depose))}
@@ -4475,7 +4479,7 @@ function renderOuverture(){
   ${carteEnsemble(o)}
   <div class="card"><h2><span class="num">4</span>Ouvrants</h2><div class="grid g4">
     <label class="f">Répartition vantaux (G · M · D)<div class="vantaux">${["G","M","D"].map(k=>`<select data-k="vantaux.${k}">${opts(sansOB(o)?CAT.vantail.filter(x=>!/OB/.test(x)):CAT.vantail,o.vantaux[k],k)}</select>`).join("")}</div></label>
-    ${sansGV(o)?`<div class="hint" style="align-self:end">${porteEntree(o)?"Porte d'entrée":cintreDe(o)?"Menuiserie cintrée":"Porte de service"} : pas de grille de ventilation${sensExterieur(o)?`<br><b>Sens vue extérieure : ${sensExterieur(o).toUpperCase()}</b>`:""}</div>`:F.sel("gv","GV (grille de ventilation)",listeGV(o.gamme),o.gv)}
+    ${sansGV(o)?`<div class="hint" style="align-self:end">${porteEntree(o)?"Porte d'entrée":cintreDe(o)?"Menuiserie cintrée":"Porte de service"} : pas de grille de ventilation</div>`:F.sel("gv","GV (grille de ventilation)",listeGV(o.gamme),o.gv)}
     ${sansAllege(o)&&!o.allege?"":F.numb("allege","Allège (mm)",o.allege)}<div class="checks" style="align-self:end">${F.chk("gc.etage","À l'étage",o.gc.etage)}<span class="rep-num">${[1,2,3,4].map(n=>`<button class="btn small${new RegExp(`\\s${n}$`).test(o.repere||"")?" on":""}" data-repnum="${n}" title="Ajouter ${n} au repère (ex. Chambre ${n})">${n}</button>`).join("")}</span></div>${gcBoutons(o)}${FRN(o.gamme).ob&&!sansOB(o)?F.sel("ob_type","Oscillo-battant (type)",FRN(o.gamme).ob,o.ob_type):""}${FRN(o.gamme).ferrage?F.sel("ferrage","Ferrage / fiches",FRN(o.gamme).ferrage,o.ferrage):""}
   </div></div>
 
@@ -10574,7 +10578,7 @@ function construireImpression0(d){
       <table class="pt">${row(d.concurrents.map((c,i)=>[`Concurrent ${i+1}`,c]))}</table>
       ${tablePosePDF(d)}<table class="pt">${row([["Observations",d.observations]])}</table>${boitePrev}</div></div>
 `) + `    ${!d.ouvertures.length?"":`<table class="pt"><tr><th>N°</th><th>Repère</th><th>Qté</th><th>Pose</th><th>Gamme</th><th>Tableau L×H</th><th>Fabrication L×H</th><th>Vantaux</th></tr>
-    ${d.ouvertures.map((o,i)=>{const f=calcFab(o);return `<tr${estVariante(o)?' style="background:#fff4e5"':""}><td><b>${esc(o.num_poseur||"")}</b>${estVariante(o)?` <small>var. ${esc(o.variante||"B")}</small>`:""}</td><td>${esc(o.repere)}${estVariante(o)?" <i>(variante – option)</i>":""}</td><td>${esc(o.quantite)}</td><td>${esc(libellePose(o))}</td><td>${esc(o.gamme)}</td><td>${esc(coteTab(o,"L"))} × ${esc(coteTab(o,"H"))}</td><td><b>${f.L??""} × ${f.H??""}</b></td><td>${esc([o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean).join(" · "))}</td></tr>`;}).join("")}</table>`}</div>`;
+    ${d.ouvertures.map((o,i)=>{const f=calcFab(o);return `<tr${estVariante(o)?' style="background:#fff4e5"':""}><td><b>${esc(o.num_poseur||"")}</b>${estVariante(o)?` <small>var. ${esc(o.variante||"B")}</small>`:""}</td><td>${esc(o.repere)}${estVariante(o)?" <i>(variante – option)</i>":""}</td><td>${esc(o.quantite)}</td><td>${esc(libellePose(o))}</td><td>${esc(o.gamme)}</td><td>${esc(coteTab(o,"L"))} × ${esc(coteTab(o,"H"))}</td><td><b>${f.L??""} × ${f.H??""}</b>${poseNeuf(o)?"<br><small>tableau enduit compris</small>":""}</td><td>${esc([o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean).join(" · "))}</td></tr>`;}).join("")}</table>`}</div>`;
   /* 27/11/2026 (Nicolas) : la fiche d'identité client ne sort que s'il y a de vraies infos commerciales (ou, en définitif, des choses « À prévoir »).
      Origine et lignes « (CRM) / (agenda) » remplies toutes seules ne comptent pas : tout le reste est déjà sur les pages suivantes.
      Sans elle : le récapitulatif des ouvertures garde une page seulement à partir de 3 menuiseries. */
@@ -10591,12 +10595,12 @@ function construireImpression0(d){
   const h0=h.length;
   d.ouvertures.forEach((o,i)=>{ const f=calcFab(o), P=CAT.poses[o.pose], c=controleOuverture(o,d);
     h+=`<div class="pg">${head(`${numP(o)||(i+1)+"."} ${o.repere||"Ouverture"}${estVariante(o)?` – VARIANTE ${o.variante||"B"} (option)`:""} – ${d.client.nom||""}`)}${estVariante(o)?`<div class="pelarg" style="margin:0 0 4px">⇄ ${esc(libVariante(o,d))}</div>`:""}<div class="p3"><div class="pdim">
-      <div class="pposetitre">${esc(libellePose(o).toUpperCase())}</div>
+      <div class="pposetitre">${esc(libellePose(o).toUpperCase())}${ouvTravaux(o)?` · ${esc(ouvTravaux(o).toUpperCase())}`:""}</div>
       ${formeDe(o)?tableForme(o):`<div class="pst">LARGEUR <small>– vue en plan</small></div>${schemaHTML(o,"L","psch",true)||`<div class="hint">Pas de schéma</div>`}
       <div class="pst">HAUTEUR <small>– vue en coupe</small></div>${schemaHTML(o,"H","psch",true)||`<div class="hint">Pas de schéma</div>`}
       <div class="pdt2">${["L","H"].map(k=>`<table class="pt pdt"><tr class="pdir"><th colspan="2">${k==="L"?"LARGEUR":"HAUTEUR"}</th></tr>`+
         P.cotes.map((_,j)=>!coteUtile(o,j,k)?"":`<tr><th><span class="pn">${numCote(o,k,j)}</span>${esc(libCote(o,k,j))}</th><td>${esc(o.cotes[k][j]??"")||(o.tab_impossible&&/tableau/i.test(libCote(o,k,j))?"<small>pas possible</small>":"")}</td></tr>`).join("")
-        +`<tr class="pfabr"><th>FABRICATION</th><td>${f[k]??""}</td></tr>`
+        +`<tr class="pfabr"><th>${poseNeuf(o)?"COTE TABLEAU ENDUIT COMPRIS":"FABRICATION"}</th><td>${f[k]??""}</td></tr>`
         +(k==="H"&&cintreDe(o)?(()=>{ const r=cintreCalc(o), R=x=>x==null?"":Math.round(x); if(r.t==="faux") return "";
           return `<tr><th>Départ du cintre</th><td>${R(r.Hm)}</td></tr><tr><th>Flèche</th><td>${R(r.f)}</td></tr>${r.fab&&r.fab.Hm!=null?`<tr class="pfabr"><th>DÉPART CINTRE FAB.</th><td>${R(r.fab.Hm)}</td></tr><tr class="pfabr"><th>FLÈCHE FAB.</th><td>${R(r.fab.f)}</td></tr>`:""}`; })():"")
         +`</table>`).join("")}</div>`}
@@ -10605,12 +10609,13 @@ function construireImpression0(d){
       </div><div>
       ${modeleDe(o)?`<div class="pmod">${imgModele(modeleDe(o),o.gamme)}<b>${esc(modeleDe(o).nom)}</b></div>`:""}
       <table class="pt">${row([["Type de pose",libellePose(o)],["Quantité",o.quantite],["Produit et gamme",o.gamme],["Profil / essence",[o.profil,o.essence].filter(Boolean).join(" – ")],["Couleur int.",texteCouleur(o,"int")],["Couleur ext.",texteCouleur(o,"ext")],["Dormant / aile",[o.dormant_aile, aileRecouvrement(o)&&o.delignage?"délignage : "+o.delignage.toLowerCase():""].filter(Boolean).join(" – ")],
+        ["Travaux d'ouverture",!creationOuv(o)&&ouvTravaux(o)?ouvTravaux(o).toUpperCase():""],
         ["Ouverture",creationOuv(o)?`${planTitre(o,d)} – cotes de fabrication seules${planAFournir(o)?` · plan de réservation ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`:""}`:""],["Dépose",[o.pas_depose&&"PAS DE DÉPOSE (aucune menuiserie à déposer)",o.deligner&&"Déligner les cochonnets",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil/appui"].filter(Boolean)],
-        ["Vantaux G·M·D",[o.vantaux.G,o.vantaux.M,o.vantaux.D].some(Boolean)?[o.vantaux.G,o.vantaux.M,o.vantaux.D].map(x=>x||"–").join(" · "):""],["Sens vue intérieure",sensInterieur(o)],["Sens vue extérieure",sensExterieurPDF(o)],["Oculus vitré",texteOculus(o)],["Cintre",texteCintre(o)],["Vitrage",[o.vitrage,o.teinte,o.clair_voulu&&"clair à la demande du client",o.intercalaire&&"intercalaire "+o.intercalaire].filter(Boolean).join(" – ")],["Petits bois",textePB(o)],["Meneaux / traverses",texteMT(o)],
+        ["Vantaux G·M·D",[o.vantaux.G,o.vantaux.M,o.vantaux.D].some(Boolean)?[o.vantaux.G,o.vantaux.M,o.vantaux.D].map(x=>x||"–").join(" · "):""],["Sens vue intérieure",sensInterieur(o)],["Oculus vitré",texteOculus(o)],["Cintre",texteCintre(o)],["Vitrage",[o.vitrage,o.teinte,o.clair_voulu&&"clair à la demande du client",o.intercalaire&&"intercalaire "+o.intercalaire].filter(Boolean).join(" – ")],["Petits bois",textePB(o)],["Meneaux / traverses",texteMT(o)],
         ["Appui bas",o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
-        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",consignesNeuf(o).join(" · ")],["Support",o.support],["Note devis",o.obs_libre]])}</table>${consignesPosePDF(o)}
+        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?["Construction neuve",...consignesNeuf(o).filter(x=>x!==NEUF_COTES)].join(" · "):""],["Support",o.support],["Note devis",o.obs_libre]])}</table>${consignesPosePDF(o)}
       <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'intérieur</small></div>${dessinMenuiserie(o,{cls:"pdessin"+(o.croquis?" pdpetit":"")})}
       ${o.croquis?`<div class="pst" style="margin-top:6px">CROQUIS</div><img class="pimg pcroq" src="${o.croquis}">`:""}
       </div><div class="pbas">

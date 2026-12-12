@@ -122,6 +122,8 @@ function refOuverture(d,o){
   const couleur = !blanc(manuel(o,"couleur_int")||choixDe(o,"Couleur intérieure de la menuiserie")) || !blanc(manuel(o,"couleur_ext")||choixDe(o,"Couleur extérieure de la menuiserie"));
   /* 1. lignes d'office */
   (Pd.auto||[]).forEach(t=>addL(r,t,"auto"));
+  /* 12/12/2026 (Nicolas, choix A) : porte-fenêtre PVC ARALYA → même ligne de performance que la fenêtre (ProDevis la met aussi : devis LERETEUX du 10/12) */
+  if(cle==="PORTE_FENETRE_PVC_ARALYA"){ const perf=((PR.FENETRE_PVC_ARALYA||{}).auto||[]).find(t=>/^Performance thermique/.test(t)); if(perf && !r.lignes.some(l=>/^Performance thermique/.test(l.t))){ const i=r.lignes.findIndex(l=>/^Ouverture intérieure$/.test(l.t)); const L={t:perf,src:"auto"}; if(i<0) r.lignes.push(L); else r.lignes.splice(i,0,L); } }
   /* 2. pose : dormant, appui (+ lignes d'office de la pose) */
   if(poseC){ const pre=mat.toLowerCase()+"_";
     const dorm = manuel(o,"dormant_aile") || choixDe(o,"Dormant") || TP[pre+"dormant"];
@@ -143,7 +145,7 @@ function refOuverture(d,o){
   /* 4. options cochées dans le métré */
   const OP = Pd.options || {};
   if(ob){ const L = OP.oscillo_battant || (VA["Oscillo-battant"]&&VA["Oscillo-battant"][mat] ? String(VA["Oscillo-battant"][mat]).split(" + ") : []);
-    if(L.length){ delL(r,/^Fermeture par crémone simple$/); delL(r,/^Type de ferrage : Fiches standards$/); L.forEach(t=>addL(r,t,"regle")); } }
+    if(L.length){ delL(r,/^Fermeture par crémone simple$/); delL(r,/^Type de ferrage : Fiches standards$/); L.forEach(t=>addL(r,(!couleur && /^Couleur caches OB/.test(t)) ? "Couleur caches OB : Blanc" : t,"regle")); } }   /* 12/12/2026 (Nicolas, choix B) : caches OB blancs sur une menuiserie blanche, F9 sinon */
   if(Array.isArray(o.petits_bois)?o.petits_bois.length:!!o.petits_bois) addL(r,OP.petits_bois,"regle");
   if(!pf && !porte && nb(o.allege)!=null && OP.allege) addL(r,OP.allege.replace("[valeur]",nb(o.allege)),"regle");
   /* grille : seulement en pièce sèche, jamais en cuisine / SdB / salle d'eau / WC ; « Pas de grille » choisi dans le métré = respecté */

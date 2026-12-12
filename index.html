@@ -11557,6 +11557,7 @@ function lireDevis(L){
     if(l.x<75 && / : /.test(s) && dv.lignes.length && !/^[•-]/.test(s)){ const [rep,typ]=s.split(/ : (.+)/); cur={genre:"autre", repere:rep.trim(), type:typ.trim(), opts:[], texte:[], sous:[]}; dv.lignes.push(cur); bul=null; return; }
     if(!cur) return;
     if((m=t.match(/Quantité\s*:\s*(\d+)/))) cur.qte=+m[1];
+    if((m=t.match(/Prix unitaire HT\s*:\s*([\d\s\u00a0\u202f.]+,\d\d)/))) cur.pu=+m[1].replace(/[\s\u00a0\u202f.]/g,"").replace(",",".");   // 12/12/2026 : prix pour le contrôle « à plus de 25 % de l'estimation » (référentiel)
     if((m=s.match(DV_DIM)) && cur.L==null){ cur.L=+m[1]; cur.H=+m[2]; return; }
     if((m=s.match(/^- (?:(.+?) : )?(.+?) : Larg\s+(\d+)\s*mm\s*x\s*Haut\s+(\d+)/))){ cur.sous.push({repere:m[1]||"", type:m[2], L:+m[3], H:+m[4]}); bul=null; return; }
     const txt=s.replace(/\s{3,}(Quantité|Prix|Taux|Dont main).*$/,"").trim();
@@ -12290,5 +12291,8 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   });
 }
 </script>
+<!-- 12/12/2026 (v356) : pré-remplissage du référentiel de Claude Perso (données datées + moteur) -->
+<script src="ref-metre-2026-12-11.js"></script>
+<script src="ref-metre.js"></script>
 </body>
 </html>

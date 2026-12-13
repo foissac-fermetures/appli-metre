@@ -979,7 +979,7 @@ const motVR = (l,v) => l.avec_menuiserie ? (l.manoeuvre_menuis||"") : (l.motoris
 const motEstMotorise = t => !!t && !/manuel|sangle|treuil|tringle|tirage|choisir/i.test(t);
 function vrMotorise(l,v){ return motEstMotorise(motVR(l,v)); }
 function vrSolaire(l,v){ return /solaire/i.test(motVR(l,v)); }
-const selMotLigneVR = (l,v,k) => l.avec_menuiserie ? "" : `<div style="min-width:240px">${F.sel(`${k}.motorisation`,`Motorisation de ce volet${v.motorisation?` <small>(vide = comme l'en-tête : ${esc(v.motorisation)})</small>`:""}`,CAT.vr.motorisation,l.motorisation||"")}</div>`;
+const selMotLigneVR = (l,v,k) => l.avec_menuiserie ? "" : `<div style="min-width:240px">${F.sel(`${k}.motorisation`,`Motorisation de ce volet${v.motorisation?` <small>(vide = comme l'en-tête : ${esc(v.motorisation)})</small>`:""}`,vrL("motorisation",typeof fournVR==="function"?fournVR(v):""),l.motorisation||"")}</div>`;
 function fournisseurGamme(g){ return (g||"").replace(/^(PVC|ALU|BOIS|MIXTE) - /,""); }
 function vrLie(d,o){ return d.vr.lignes.find(l=>l.ouv_id===o.id); }
 function syncVR(d){
@@ -1259,15 +1259,17 @@ function recevoirMesure(m){
 setTimeout(()=>{ const b=$("#btnMesure"); if(b) b.onclick=()=>changerModeMesure(TLM.mode==="telemetre"?"manuel":"telemetre"); majPastilleTLM(); },0);
 
 /* ---------- « Comme la précédente » : mêmes caractéristiques, il ne reste que le repère et les cotes ---------- */
-function commePrecedente(d, src){
+/* 13/12/2026 (Nicolas) : identique = « Ouverture suivante identique » : on garde les cotes et toutes les options, seul le repère change (comme dupliquer) */
+function commePrecedente(d, src, identique){
   const c=JSON.parse(JSON.stringify(src)); c.id=uid(); c.num_poseur=numSuivant(d);
-  c.cotes={ L:["","","",""], H:["","","",""] }; c.fab_force={ L:"", H:"" }; c.vantaux={ G:"", M:"", D:"" }; c.elarg={ haut:"", gauche:"", droite:"" };
-  c.photos=[]; c.croquis=""; c.obs_libre=""; c.obs_pose=""; c.pose_lignes=[]; c.quantite=1; delete c.devis_ligne; delete c.devis_ref;
+  if(!identique){ c.cotes={ L:["","","",""], H:["","","",""] }; c.fab_force={ L:"", H:"" }; c.vantaux={ G:"", M:"", D:"" }; c.elarg={ haut:"", gauche:"", droite:"" }; c.quantite=1; c.obs_libre=""; c.obs_pose=""; c.pose_lignes=[]; }
+  c.photos=[]; c.croquis=""; delete c.devis_ligne; delete c.devis_ref;
   const r=repDecoupe(src.repere), logSrc=r.log; if(d.logement_courant) r.log=d.logement_courant;
   if(r.piece && r.num){ r.num=String((parseInt(r.num)||0)+1); c.repere=repCompose(r); } else if(r.piece && d.logement_courant && logSrc!==d.logement_courant) c.repere=repCompose(r); else c.repere="";
   if(c.repere && reperesDossier(d).includes(c.repere)) c.repere="";
-  d.ouvertures.splice(d.ouvertures.indexOf(src)+1,0,c); save(); S.ouv=c; renderOuverture(); scrollTo(0,0);
-  toast(`Copie de « ${src.repere||"la précédente"} » : ${c.repere?"repère "+c.repere+", ":"choisis le repère, "}il reste les cotes`);
+  try{ const lv=vrLie(d,src); if(identique && lv && d.vr){ const l2=JSON.parse(JSON.stringify(lv)); l2.id=uid(); l2.ouv_id=c.id; l2.repere=c.repere; d.vr.lignes.push(l2); } }catch(_){}
+  d.ouvertures.splice(d.ouvertures.indexOf(src)+1,0,c); try{ autoRegles(c,d); }catch(_){} save(); S.ouv=c; renderOuverture(); scrollTo(0,0);
+  toast(`Copie de « ${src.repere||"la précédente"} » : ${c.repere?"repère "+c.repere+", ":"choisis le repère, "}${identique?"mêmes cotes et mêmes options":"il reste les cotes"}`);
 }
 
 /* ---------- Schémas de pose : position des flèches (en % de l'image) ----------
@@ -1498,7 +1500,7 @@ function calcFab(o){
    - Zone de stationnement précaire (radiateur, marche, coffre…) sous la fenêtre : la protection se mesure aussi depuis le dessus (≥ 0,90 m).
    - Vides ≤ 11 cm ; pas d'éléments grimpables dans le bas (zone basse portée à 60 cm par la norme révisée). */
 function calcGC(o){
-  const g=o.gc||{}, ap=num(g.appui_h)??num(o.allege), ep=!!g.epais, x=g.zsp?num(g.zsp_h):null;
+  const g=o.gc||{}, ap=allegeGC(o), ep=!!g.epais, x=g.zsp?num(g.zsp_h):null;
   const r={requis:null, haut:null, hProp:null, raison:"", type:g.type};
   if(ap==null) return r;
   const hautMin = Math.max(ep?800:1000, x!=null ? x+900 : 0);
@@ -1536,7 +1538,9 @@ function controleGC(o, E, W){
 /* 07/12/2026 (Nicolas) : allège < 900 → 3 boutons bien visibles : à chiffrer / déjà installé / posé par le client */
 const GC_CHOIX=[["chiffrer","🛡 Garde-corps à chiffrer"],["deja","✓ Déjà installé"],["client","👤 Posé par le client"]];
 const gcChoix = o => { const g=o.gc||{}; return g.deja_pose?"deja":g.client_pose?"client":(g.type||g.a_chiffrer)?"chiffrer":""; };
-function gcBoutons(o){ const a=num((o.gc||{}).appui_h)??num(o.allege); if(a==null||a>=900) return "";
+/* 13/12/2026 : une porte-fenêtre n'a pas d'allège → 0 pour le garde-corps */
+function allegeGC(o){ const g=o.gc||{}; const a=num(g.appui_h)??num(o.allege); if(a!=null) return a; return modeleDe(o)?.famille==="pf" ? 0 : null; }
+function gcBoutons(o){ const a=allegeGC(o); if(a==null||a>=900) return ""; if(num((o.gc||{}).appui_h)==null && num(o.allege)==null && !(o.gc&&o.gc.etage)) return "";
   const c=gcChoix(o); return `<div class="gc-choix" style="grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="hint" style="align-self:center">Allège &lt; 900 – garde-corps :</span>${GC_CHOIX.map(([k,t])=>`<button class="btn small${c===k?" on":""}" data-gcchoix="${k}" style="${c===k?"background:#1f3a5f;color:#fff;border-color:#1f3a5f":""}">${c===k?"● ":""}${t}</button>`).join("")}</div>`; }
 document.addEventListener("click", ev=>{ const b=ev.target.closest&&ev.target.closest("[data-gcchoix]"); if(!b||!S.ouv) return; ev.preventDefault();
   const o=S.ouv, g=o.gc=o.gc||GC_VIDE(), k=b.dataset.gcchoix, deja=gcChoix(o)===k;
@@ -2538,6 +2542,16 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
 /* 08/12/2026 (Nicolas) : volets roulants posés à part (applique, rénovation…) = autre fournisseur que la menuiserie (souvent Sofermi, GK Fermetures, Futurol) ;
    le monobloc reste chez le fabricant de la menuiserie. v.fournisseur (en-tête de l'onglet Volets roulants) ; coffre Sofermi → Sofermi par défaut. */
 const VR_FOURN = ["Sofermi","GK Fermetures","Futurol","Autre"];
+/* 13/12/2026 (Nicolas) : fournisseur choisi → ses coffres, motorisations et couleurs EN PREMIER dans les listes (relevé ProDevis GK / Futurol du 09/12/2026) */
+(()=>{ const V=CAT.vr, add=(k,g,items)=>{ if(!V[k].some(x=>x.groupe===g)) V[k].push({groupe:g,items}); };
+  add("coffre","GK FERMETURES – Type de coffre",["Pan Coupé","Quart de rond","Carré"]);
+  add("coffre","FUTUROL – Coffre",["Pan coupé 45°","Elipse","Droit 90°","Quart de rond"]);
+  add("motorisation","GK FERMETURES – Manoeuvre",["Manuelle par treuil","Filaire SOMFY","Solution GK Fermetures filaire","Radio SOMFY RTS","Radio SOMFY RS100 IO","Solution GK Fermetures radio","Solaire SOMFY RTS","Solaire SOMFY RS100 IO","Solution solaire GK FERMETURES : Motorisation NICE"]);
+  add("motorisation","FUTUROL – Manoeuvre",["Électrique multicom RS 100 IO","Multicom CSI RTS","Easy","LT","Somfy CSI (commande secours intégrée)","Radio Futur'com","Filaire Futur'auto","Delta Dore (Moteur Tymoov)","Solaire Somfy RS100 io (SUN'ROL)","Manuelle par sangle","Manuelle tirage direct","Manuelle tringle oscillante","Manuelle tringle oscillante – treuil déporté"]);
+  add("couleurs","GK FERMETURES – Nuancier",["Blanc","Beige","Alu Métal 9006","Gris Anthracite 7016","Gris Clair 7035","Gris Agate 7038","Brun Sépia 8014","Testa di Moro 8019","Sabbia 0201","Ivoire Clair 1015","Rouge Vin 3005","Gris Fer 7011","Gris Basalte 7012","Gris Terre d'ombre 7022","Blanc Perlé 1013","Golden","Rouge Pourpre 3004","Bleu Pastel 5024","Blanc Crème 9001","Aluminium Gris 9007","Noir Profond 9005","Noir 100 Sablé","Noir 2100 Sablé","Laquage spécial RAL (à définir)"]);
+  add("couleurs","FUTUROL – Nuancier",["Blanc 99 FS","Ton pierre 1013","Ivoire 1015","Mars 2525","Rouge 3004","Bleu 5023","Bleu 5024","Bleu 5003","Bleu Canon","Gris 7035","Gris 7038","Gris 7016 FS","Gris 7039","Gris 7040","Gris Alu","Gris 7004","Gris 9007","Gris 7012","Gris 7021","Gris 7022","Gris DB 703","Noir 9005","Vert 6005","Vert 6021","Marron 8011","Marron 8019","Marron 8014","Faux bois foncé","Faux bois clair","Golden Oak","Irish Oak","Winchester","Noir 2100 sablé","Gris 2800 sablé","Gris 2400 sablé","Gris 2900 sablé","Noir 100 sablé","Gris 900 sablé"]); })();
+function vrL(k,f){ const L=CAT.vr[k]||[]; const m=String(f||"").split(/\s+/)[0].toUpperCase(); if(!m||m==="AUTRE") return L;
+  const a=L.filter(x=>x.groupe&&x.groupe.toUpperCase().startsWith(m)); return a.length ? [...a, ...L.filter(x=>!a.includes(x))] : L; }
 /* 09/12/2026 (Nicolas) : options des volets plus complètes, PAR FOURNISSEUR – par volet : moustiquaire intégrée, émetteur, arrêts bas, options cochées ;
    pour le chantier : commande générale, box TaHoma, chargeur solaire, émetteurs en plus, télécommande de garage, digicode, contacteur à clé.
    Mots repris des relevés ProDevis (GK, Futurol) et de la feuille de mesure Sofermi 2026 (CalypsOne / CalypsALL / CalypsHOME, ROX, NEOSOL, Somfy Situo / Amy / TaHoma, Booster +). */
@@ -2933,7 +2947,7 @@ function caseDuMessage(msg){
 function flasher(e){ if(!e) return; const det=e.closest("details"); if(det) det.open=true; e.scrollIntoView({behavior:"smooth",block:"center"});
   e.classList.remove("ctl-flash"); void e.offsetWidth; e.classList.add("ctl-flash"); setTimeout(()=>e.classList.remove("ctl-flash"),2600);
   if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type!=="checkbox") setTimeout(()=>{ try{ e.focus({preventScroll:true}); }catch(x){} },500); }
-const CTL_DOS_CASES=[[/Nom du client/,'[data-k="client.nom"]'],[/Date du RDV/,'[data-k="client.date_rdv"]'],[/Adresse du chantier/,'[data-k="adresse_chantier"]'],[/^Pose /,'.pose-tab']];
+const CTL_DOS_CASES=[[/Nom du client/,'[data-k="client.nom"]'],[/Date du RDV/,'[data-k="client.date_rdv"]'],[/Adresse du chantier/,'#adrRue'],[/^Pose /,'.pose-tab']];
 function allerAuMessage(go, msg){ const d=S.dossier;
   if(go.o){ const o=d.ouvertures.find(x=>x.id===go.o); if(!o) return; S.ouv=o; renderOuverture();
     setTimeout(()=>{ const e=caseDuMessage(msg); if(e) return flasher(e); S.ctlOpen=true; majControle(); flasher($("#ctl")); },200); return; }
@@ -3077,7 +3091,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
     if(d && fen(o) && !aPBx(o)){ const autres=(d.ouvertures||[]).filter(x=>x!==o && fen(x)); if(autres.length>=2 && autres.every(aPBx)) Wpb.push("Petits bois : toutes les autres fenêtres en ont, pas celle-ci – oubli ?"); } }catch(e){}
   if((grilleReelle(o)||ensGVReel(o)) && pieceHumide(o)) Wpb.push(`Grille de ventilation interdite en cuisine, salle de bain ou WC (${o.repere}) – à retirer`);
   else if((grilleReelle(o)||ensGVReel(o)) && vmcDoubleFlux(d)) Wpb.push("VMC double flux dans la maison : aucune grille de ventilation sur les fenêtres – à retirer");
-  if(gvAttendue(o,d) && !o.gv && !ensGVReel(o)) Wpb.push("Grille de ventilation à choisir (obligatoire sauf cuisine, salle de bain, WC, porte d'entrée ou refus du client)");   // 26/11/2026
+  /* 13/12/2026 (Nicolas) : la grille n'est plus obligatoire à choisir (mise d'office sur les fenêtres, jamais sur les portes-fenêtres) */
   if(aOculus(o) && !num(o.oculus_h)) Wpb.push("Oculus : hauteur de la partie vitrée à choisir");
   if(cintreDe(o) && o.gv) Wpb.push("Menuiserie cintrée : pas de grille de ventilation possible – à retirer");
   if(cintreDe(o)){ const r=cintreCalc(o); if(r.Hm==null) Wpb.push("Cintre : départ du cintre (hauteur des montants) à prendre");
@@ -3562,7 +3576,7 @@ const GV_SANS=["Pas de grille de ventilation – à la demande du client","Pas d
 const GV_DEJA = GV_SANS[3];
 /* 11/12/2026 (Nicolas) : porte-fenêtre avec serrure / barillet → c'est lui qui décide (question « grille de ventilation ? »), o.gv_pf = "oui" / "non" */
 const GV_PF_NON = GV_SANS[4];
-const gvPfQuestion = o => { try{ return modeleDe(o)?.famille==="pf" && avecSerrure(o) && !estVariante(o) && !pieceHumide(o) && !sansGV(o); }catch(e){ return false; } };   // 11/12/2026 : une seule grille par pièce (Nicolas)
+const gvPfQuestion = o => false;   // 13/12/2026 (Nicolas) : plus de question, il choisit lui-même la grille d'une porte-fenêtre   // 11/12/2026 : une seule grille par pièce (Nicolas)
 /* 25/11/2026 : jamais de grille en cuisine / salle de bain / WC (interdit) ; VMC double flux dans la maison → aucune grille sur les fenêtres */
 const PIECE_HUMIDE = /cuisine|salle\s*de\s*bains?|salle\s*d['’]\s*eau|\bs\.?d\.?b\b|\bs\.?d\.?e\b|\bw\.?c\b|toilettes?/i;
 const pieceHumide = o => PIECE_HUMIDE.test(o.repere||"");
@@ -3596,8 +3610,8 @@ function appuiMini(g){ const L=listeAppuis(g).filter(x=>typeof x!=="string" && x
 function appuiAuto(o){ const md=modeleDe(o); if(!md||!["of","coulissant","galandage","soufflet","fixe"].includes(md.famille)) return "";
   const dep = o.depose_totale || o.pose==="neuf_depose" || (o.renovation && o.depose_seuil); if(!dep || aSeuil(o)) return ""; return appuiMini(o.gamme)||""; }
 function ferrageAuto(o){ const md=modeleDe(o), L=plat(FRN(o.gamme).ferrage||[]), sym=L.find(x=>/fiches? sym[ée]triques?/i.test(x));
-  if(!md||!sym||!["of","pf"].includes(md.famille)||sansOB(o)||!o.ob_type||nbVantaux(o)!==2) return ""; return sym; }
-const avecSerrure = o => { const md=modeleDe(o); return !!md && (md.famille==="porte" || /serrure/i.test(o.fermeture||"")); };
+  if(!md||!sym||!["of","pf"].includes(md.famille)||sansOB(o)||!o.ob_type||/^sans/i.test(o.ob_type)) return ""; return sym; }   // 13/12/2026 : tout OB (1 ou 2 vantaux)
+const avecSerrure = o => { const md=modeleDe(o); return !!md && (md.famille==="porte" || /serrure/i.test(o.fermeture||"") || (!!o.cylindre && !/^(sans|pas)/i.test(o.cylindre) && !(o._auto && o._auto.cylindre===o.cylindre))); };   // 13/12/2026 : barillet choisi → béquille double
 function fermetureAuto(o){ const md=modeleDe(o); if(!md||md.famille!=="porte"||porteEntree(o)) return ""; const L=FRN(o.gamme).fermeture||[]; return L.find(x=>/relevage/i.test(x)&&/porte/i.test(x))||""; }
 /* poignée : {m: valeur de la liste du fournisseur, n: précision écrite} */
 function poigneeAuto(o){ const md=modeleDe(o); if(!md||!["of","pf","porte"].includes(md.famille)||(md.famille==="porte"&&porteEntree(o))) return {m:"",n:""};
@@ -3619,6 +3633,7 @@ function poigneeAuto(o){ const md=modeleDe(o); if(!md||!["of","pf","porte"].incl
 function gvAutoDossier(d){ if(!d) return false; let ch=false; if(vmcDoubleFlux(d)) return false; const P={};
   const libre=o=>!o.gv || (o._auto && o._auto.gv===o.gv);
   (d.ouvertures||[]).forEach(o=>{ if(estVariante(o)||sansGV(o)||pieceHumide(o)||(ensActif(o)&&ensLibre(o))) return;
+    if(modeleDe(o)?.famille==="pf"){ if(o.gv && libre(o) && autoSet(o,"gv","")) ch=true; return; }   // 13/12/2026 (Nicolas) : jamais de grille d'office sur une porte-fenêtre
     if(gvPfQuestion(o) && libre(o)){   // la question décide
       if(o.gv_pf==="non"){ if(autoSet(o,"gv",GV_PF_NON)) ch=true; return; }
       if(o.gv_pf!=="oui"){ if(o.gv && autoSet(o,"gv","")) ch=true; return; }   // pas encore répondu : rien d'office
@@ -3630,7 +3645,7 @@ function gvAutoDossier(d){ if(!d) return false; let ch=false; if(vmcDoubleFlux(d
     L.forEach(o=>{ const f=o._gvForce; delete o._gvForce; if(!libre(o)||f) return; if(autoSet(o,"gv", o===elu ? GV_30 : GV_DEJA)) ch=true; }); });
   return ch; }
 /* la case affichée ne correspond plus à la valeur mise d'office (règle déjà appliquée ailleurs) → il faut réafficher */
-function autoDiffDOM(o){ return ["appui_bas","ferrage","fermeture","poignee_modele","poignee_note","gv","cylindre"].some(k=>{ const e=document.querySelector(`[data-k="${k}"]`); return e && (e.value||"")!==(o[k]||""); }); }
+function autoDiffDOM(o){ return ["appui_bas","ferrage","fermeture","poignee_modele","poignee_note","gv","cylindre","ob_type","semi_fixe","allege"].some(k=>{ const e=document.querySelector(`[data-k="${k}"]`); return e && (e.value||"")!==(o[k]||""); }); }
 /* 11/12/2026 : serrure (barillet, relevage…) → cylindre standard du fournisseur */
 function cylindreAuto(o){ const L=plat(listeCylindres(o.gamme)||[]); if(!L.length||!avecSerrure(o)) return "";
   return L.find(x=>/standard/i.test(x)) || L.find(x=>/europ[ée]en/i.test(x)&&!/entrouvr|bouton|s[ée]curit|A2P/i.test(x)) || L.find(x=>!/bouton|s[ée]curit|A2P/i.test(x)) || ""; }
@@ -3642,7 +3657,31 @@ function autoRegles(o,d){ if(!o||estVariante(o)) return false; let ch=migrerPose
     if(FRN(o.gamme).poignees && autoSet(o,"poignee_modele",p.m,faux)) ch=true; if(autoSet(o,"poignee_note",p.n)) ch=true; }catch(e){}
   try{ if(listeCylindres(o.gamme) && autoSet(o,"cylindre",cylindreAuto(o))) ch=true; }catch(e){}
   try{ if(gvAutoDossier(d)) ch=true; }catch(e){}
+  /* 13/12/2026 (Nicolas) : OB → type OB standard, fiches symétriques, semi-fixe crémone ZH ; étage = mot écrit dans le repère ; pas d'allège sur une porte-fenêtre */
+  try{ if(syncEtage(o)) ch=true; }catch(e){}
+  try{ if(FRN(o.gamme).ob && autoSet(o,"ob_type",obAuto(o))) ch=true; }catch(e){}
+  try{ if(FRN(o.gamme).ferrage && autoSet(o,"ferrage",ferrageAuto(o))) ch=true; }catch(e){}
+  try{ if(listeSemiFixe(o.gamme) && autoSet(o,"semi_fixe",semiFixeAuto(o))) ch=true; }catch(e){}
+  try{ const f=modeleDe(o)?.famille; if(["pf","porte"].includes(f) && o.allege!=null && o.allege!==""){ o.allege=""; ch=true; } }catch(e){}
   return ch; }
+const motEtage = r => /(^|[^a-z])etage([^a-z]|$)/.test(String(r||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase());
+function syncEtage(o){ o.gc=o.gc||GC_VIDE(); const e=motEtage(o.repere); if(!!o.gc.etage!==e){ o.gc.etage=e; return true; } return false; }
+const aOBVantail = o => ["G","M","D"].some(k=>/OB/.test(((o.vantaux||{})[k])||""));
+function obAuto(o){ const L=plat(FRN(o.gamme).ob||[]).filter(x=>!/^sans/i.test(x)); if(!L.length||sansOB(o)||!aOBVantail(o)) return "";
+  return (nbVantaux(o)>=2 && L.find(x=>/vantail principal/i.test(x))) || L.find(x=>/standard/i.test(x)) || L.find(x=>/^1 vantail oscillo/i.test(x)) || L[0]; }
+function semiFixeAuto(o){ if(!aSemiFixe(o) || !o.ob_type || /^sans/i.test(o.ob_type) || sansOB(o)) return ""; return plat(listeSemiFixe(o.gamme)||[]).find(x=>/ZH/.test(x))||""; }
+/* 13/12/2026 (Nicolas) : changement de modèle (copie d'une porte-fenêtre changée en fenêtre…) → on retire ce qui n'a plus de sens et on refait les règles */
+function apresChangementModele(o,d,ancienFam){ const f=modeleDe(o)?.famille||""; if(f===ancienFam) return;
+  const porteLike=["pf","porte"].includes(f);
+  if(!porteLike){ if(o.seuil_type){ o.seuil_type=""; } o.seuil_auto=""; o.seuil_pmr_non=false; o.seuil_std=false; o.seuil_plat=false;
+    if(/serrure|relevage|b[ée]quille/i.test(o.fermeture||"")) o.fermeture=""; o.serrure=""; if(o.cylindre){ o.cylindre=""; } if(o.cle){ o.cle.entrouvrant=false; o.cle.molette=false; }
+    if(/b[ée]quille|serrure|plaque/i.test(o.poignee_modele||"")) o.poignee_modele=""; if(/b[ée]quille|serrure/i.test(o.poignee||"")) o.poignee=""; o.poignee_note="";
+    o.modele_porte=""; o.accessoires=[]; o.gv_pf=""; }
+  if(porteLike){ o.allege=""; if(o.appui_bas && o._auto && o._auto.appui_bas===o.appui_bas) o.appui_bas=""; }
+  if(sansOB(o)){ o.ob_type=""; }
+  if(o.semi_fixe && !aSemiFixe(o)) o.semi_fixe="";
+  if(o._auto) Object.keys(o._auto).forEach(k=>{ if(!o[k]) delete o._auto[k]; });
+  try{ seuilPMRAuto(o); }catch(e){} try{ autoRegles(o,d); }catch(e){} }
    // 19/11 : la case reste jaune tant que rien n'est choisi   // même liste pour toutes les gammes (Nicolas)
 function listeVitrages(g){ if(g==="ALU - LALOI") return CAT.vitrages_laloi; const fr=FRN(g).vitrages; return fr || CAT.vitrage_composition; }
 /* 18/11/2026 : avec un seuil (alu standard, alu plat, 40 mm, PMR… ou seuil du fournisseur) → ni allège ni appui bas à remplir */
@@ -3821,7 +3860,8 @@ function refreshLive(k){
     if(k==="depose_totale" && S.ouv.depose_totale) S.ouv.pas_depose=false; if(k==="pas_depose" && S.ouv.pas_depose) S.ouv.depose_totale=false;   // 01/12 : l'une ou l'autre
     if(k==="gamme" && S.ouv.seuil_auto && S.ouv.seuil_type===S.ouv.seuil_auto){ S.ouv.seuil_type=""; S.ouv.seuil_auto=""; }   // 09/12 : seuil PMR du nouveau fournisseur
     if(k==="ouv_travaux" && S.ouv.plan_resa) S.ouv.plan_resa.nature=S.ouv.ouv_travaux||"";   // 11/12 : même choix que le plan de réservation
-    if(["couleur_int","couleur_ext","fermeture","ob_type","depose_seuil","seuil_std","seuil_plat","seuil_type","seuil_encastre","modele","pose"].includes(k) && (autoRegles(S.ouv,S.dossier)|autoDiffDOM(S.ouv))){ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }   // 11/12 : remplissage automatique
+    if(k==="repere"){ try{ syncEtage(S.ouv); }catch(_){} }   // 13/12 : étage = mot « étage » dans le repère
+    if((["couleur_int","couleur_ext","fermeture","ob_type","depose_seuil","seuil_std","seuil_plat","seuil_type","seuil_encastre","modele","pose","cylindre","semi_fixe"].includes(k)||String(k).startsWith("vantaux.")) && (autoRegles(S.ouv,S.dossier)|autoDiffDOM(S.ouv))){ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }   // 11/12 : remplissage automatique
     if(k==="gamme"||k==="pose_neuf_mode"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(String(k).startsWith("erp.")){ if(["erp.actif","erp.ap","erp.ap_type","erp.groom"].includes(k)) syncAccessoiresERP(S.ouv); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="gc.etage") etageRepere(S.ouv);
@@ -4133,7 +4173,7 @@ function renderDossier0(){
         <div class="row" style="align-self:end;gap:8px;flex-wrap:wrap"><button class="btn small" id="cAutreDevis">+ Autre devis pour ce client</button><button class="btn small" id="cRattacher">Rattacher à un autre client…</button></div>
       </div></div>
       <div class="card"><h2><span class="num">2</span>Le chantier</h2>
-        ${F.area("adresse_chantier","Adresse du chantier",d.adresse_chantier)}
+        ${blocAdresse(d)}
         <div class="row" style="gap:8px;margin-top:8px"><button class="btn small primary" id="cMaPos">📍 Ma position</button><button class="btn small" id="cNav">Itinéraire Google Maps</button><button class="btn small" id="cWaze">Itinéraire Waze</button><button class="btn small" id="cTel">Appeler le client</button></div>
         <div class="checks" style="margin-top:10px">${F.chk("erp","Établissement recevant du public (mairie, restaurant, commerce…)",d.erp)}</div>
         <div style="margin-top:12px">${F.area("observations","Observations générales",d.observations)}</div>
@@ -4200,6 +4240,7 @@ function renderDossier0(){
     $$("[data-concdel]").forEach(b=>b.onclick=e=>{ e.preventDefault(); oublierConcurrent(b.dataset.concdel); S.comOpen=true; renderDossier(); });
     if($("#cDevisOff")) $("#cDevisOff").onclick=async()=>{ if(!await demander("Détacher le devis signé ? La comparaison s'arrête (le métré reste tel quel).","Détacher")) return; delete d.devis_signe; d.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; }); save(); renderDossier(); };
     $("#cMaPos").onclick=()=>adresseMaPosition(d);
+    try{ initAdresse(d); }catch(_){}
     $("#cNav").onclick=()=>itineraire(d.adresse_chantier); $("#cWaze").onclick=()=>itineraire(d.adresse_chantier,"waze");
     $("#cTel").onclick=()=>{ const t=String(d.client.telephone||"").replace(/[^\d+]/g,""); if(t) location.href="tel:"+t; else toast("Pas de téléphone"); };
   }
@@ -4335,12 +4376,12 @@ function renderVR(t){
   <div class="hint" style="margin:14px 0 6px">Type de pose</div>
   <div class="vrpose">${C.types_pose.map(p=>`<button data-vrpose="${p.id}" class="${v.type_pose===p.id?"on":""}"><img src="${SCHEMAS[p.img]||""}" alt=""><span>${esc(p.nom)}</span></button>`).join("")}</div>
   <div class="grid g4" style="margin-top:14px">
-    ${F.sel("vr.fournisseur","Fournisseur (volets posés à part – le monobloc reste chez le fabricant de la menuiserie)",VR_FOURN,v.fournisseur||fournVR(v))}${F.sel("vr.coffre","Coffre",C.coffre,v.coffre)}${F.sel("vr.motorisation","Motorisation",C.motorisation,v.motorisation)}
+    ${F.sel("vr.fournisseur","Fournisseur (volets posés à part – le monobloc reste chez le fabricant de la menuiserie)",VR_FOURN,v.fournisseur||fournVR(v))}${F.sel("vr.coffre","Coffre",vrL("coffre",fournVR(v)),v.coffre)}${F.sel("vr.motorisation","Motorisation",vrL("motorisation",fournVR(v)),v.motorisation)}
     <div class="checks" style="align-items:flex-end">${F.chk("vr.assurance","Assurance",v.assurance)}</div>
     ${fournVR(v)&&vrSeparees(v).lignes.length?`${F.sel("vr.lame","Type de lame (volets à part)",VR_LAMES,v.lame||VR_LAMES[0])}${F.sel("vr.coulisses_type","Coulisses (volets à part)",VR_COULISSES,v.coulisses_type||VR_COULISSES[0])}
     <div class="checks" style="align-items:flex-end">${F.chk("vr.arrets_bas","Arrêts bas sur TOUS les volets",v.arrets_bas)}</div>`:""}
-    ${F.sel("vr.couleur_coffre","Couleur coffre",C.couleurs,v.couleur_coffre)}${F.sel("vr.couleur_coulisses","Couleur coulisses",C.couleurs,v.couleur_coulisses)}
-    ${F.sel("vr.couleur_tablier","Couleur tablier",C.couleurs,v.couleur_tablier)}
+    ${F.sel("vr.couleur_coffre","Couleur coffre",vrL("couleurs",fournVR(v)),v.couleur_coffre)}${F.sel("vr.couleur_coulisses","Couleur coulisses",vrL("couleurs",fournVR(v)),v.couleur_coulisses)}
+    ${F.sel("vr.couleur_tablier","Couleur tablier",vrL("couleurs",fournVR(v)),v.couleur_tablier)}
   </div><div id="vrCtlH" style="margin-top:12px"></div></div>
   ${blocAccVR(v)}
   <div class="row" style="margin-bottom:12px"><span class="hint">Une ligne par repère.</span><span class="spacer"></span><button class="btn primary" id="vrAdd">+ Ajouter un volet roulant</button></div>
@@ -4469,7 +4510,7 @@ function renderOuverture(){
   $("#app").innerHTML=`
   <div class="row" style="margin-bottom:12px"><span class="posebar">${esc(libellePose(o))}</span>
     <select id="chgPose" style="max-width:260px;min-height:38px;font-size:14px">${Object.entries(CAT.poses).filter(([k])=>k!=="neuf_tab"||k===o.pose).map(([k,p])=>`<option value="${k}"${k===o.pose?" selected":""}>${esc(p.nom)}</option>`).join("")}</select>
-    <span class="spacer"></span><button class="btn small" id="oPrev">‹ Précédente</button><button class="btn small" id="oNext">Suivante ›</button><button class="btn small danger" id="oSuppr" title="Supprimer cette menuiserie du métré">🗑 Supprimer la fiche</button><button class="btn small" id="oVariante" title="Même menuiserie en une autre version (cintrée, coulissante…), à chiffrer en option">⇄ Variante de cette menuiserie</button><button class="btn small" id="oComme2" title="Nouvelle ouverture avec les mêmes caractéristiques">⧉ Comme celle-ci</button><button class="btn small navy" id="oDone">Terminer</button></div>
+    <span class="spacer"></span><button class="btn small" id="oPrev">‹ Précédente</button><button class="btn small" id="oNext">Suivante ›</button><button class="btn small danger" id="oSuppr" title="Supprimer cette menuiserie du métré">🗑 Supprimer la fiche</button><button class="btn small" id="oVariante" title="Même menuiserie en une autre version (cintrée, coulissante…), à chiffrer en option">⇄ Variante de cette menuiserie</button><button class="btn small" id="oComme2" title="Nouvelle ouverture avec les mêmes caractéristiques">⧉ Comme celle-ci</button><button class="btn small" id="oIdem2" title="Même menuiserie, mêmes cotes, mêmes options : seul le repère change">⧉ Identique (mêmes cotes)</button><button class="btn small navy" id="oDone">Terminer</button></div>
 
   ${o.devis?`<details class="card dv-det"><summary><b>Ligne du devis signé n° ${esc(o.devis.num||"")}</b> – ${esc(o.devis.repere?o.devis.repere+" : ":"")}${esc(o.devis.type)} · ${o.devis.L??"?"} × ${o.devis.H??"?"}${o.devis.qte>1?" · ×"+o.devis.qte:""}</summary>
     ${o.devis.sous?.length?`<p class="hint">${esc(o.devis.sous.map(x=>(x.repere?x.repere+" : ":"")+x.type+" "+x.L+" × "+x.H).join(" + "))}</p>`:""}
@@ -4493,13 +4534,15 @@ function renderOuverture(){
   <datalist id="dlPieces">${listePiecesDL()}</datalist></div>
 
   <div class="card"><h2><span class="num">2</span>Pose, dépose et dormant</h2><div class="checks">
-    ${!["libre","neuf_depose"].includes(o.pose)&&!o.renovation?`<label class="chip${poseNeuf(o)?" on":""}"><input type="checkbox" data-poseneuf="1"${poseNeuf(o)?" checked":""}>Pose en neuf (construction neuve)</label>`:""}
+    ${/* 13/12/2026 (Nicolas) : 1re ligne = rénovation, dépose totale, pose en neuf, pas de dépose ; 2e ligne = délignage, dépose du seuil, tapées ; Travaux d'ouverture à côté du dormant */""}
     ${POSES_RENO.includes(o.pose)&&!o.applique_neuf?F.chk("renovation","Pose en rénovation (sur cadre existant)",o.renovation):""}
-    <label class="f" style="min-width:250px;margin-left:4px">Travaux d'ouverture<select data-k="ouv_travaux">${opts(PLAN_NATURES,ouvTravaux(o),"Aucun (ouverture existante)")}</select></label>
-    ${o.pose!=="libre"?F.chk("tapee_persienne","Tapées de persienne",o.tapee_persienne):""}
+    ${poseNeuf(o)?"":o.pose==="neuf_depose"&&!o.renovation?`<label class="chip on" title="Toujours vrai en neuf avec dépose"><input type="checkbox" checked disabled>Dépose totale (d'office)</label>`:(o.renovation?"":F.chk("depose_totale","Dépose totale",o.depose_totale))}
+    ${!["libre","neuf_depose"].includes(o.pose)&&!o.renovation?`<label class="chip${poseNeuf(o)?" on":""}"><input type="checkbox" data-poseneuf="1"${poseNeuf(o)?" checked":""}>Pose en neuf (construction neuve)</label>`:""}
+    ${poseNeuf(o)?`<label class="chip on"><input type="checkbox" checked disabled>Pas de dépose (construction neuve)</label>`:(o.pose==="neuf_depose"||o.renovation)?"":F.chk("pas_depose","Pas de dépose (aucune menuiserie à déposer)",o.pas_depose)}
     ${POSES_APPLIQUE.includes(o.pose)&&!o.renovation?F.chk("applique_neuf","Pose en applique",o.applique_neuf):""}
-    ${poseNeuf(o)?`<label class="chip on"><input type="checkbox" checked disabled>Pas de dépose (construction neuve)</label>`:o.pose==="neuf_depose"&&!o.renovation?`<label class="chip on" title="Toujours vrai en neuf avec dépose"><input type="checkbox" checked disabled>Dépose totale (d'office)</label>`:(o.renovation?"":F.chk("depose_totale","Dépose totale",o.depose_totale)+F.chk("pas_depose","Pas de dépose (aucune menuiserie à déposer)",o.pas_depose))}
+  </div><div class="checks" style="margin-top:8px">
     ${poseNeuf(o)?"":F.chk("deligner","Déligner les cochonnets",o.deligner)+F.chk("depose_seuil","Dépose du seuil ou appui",o.depose_seuil)}
+    ${o.pose!=="libre"?F.chk("tapee_persienne","Tapées de persienne",o.tapee_persienne):""}
   </div>${poseNeuf(o)?`<div class="hint" style="margin-top:8px">Pose en neuf : le schéma et les cotes de la pose restent ; ce qui compte, c'est la largeur et la hauteur TABLEAU, enduit compris. La fabrication est calculée par l'usine.</div>
     <div class="neuf-consignes"><div>⚠ ${esc(NEUF_COTES)}</div>
       <div class="hint" style="margin:8px 0 4px;color:#7a4a00">Consignes à noter (touchez pour cocher / décocher) – recopiées sur le PDF et dans ProDevis :</div>
@@ -4507,6 +4550,7 @@ function renderOuverture(){
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="neufAutre" placeholder="Autre consigne (ex. dalle finie avant la pose)…" style="flex:1;min-width:220px"><button type="button" class="btn small" id="neufAjout">＋ Ajouter (retenue pour les prochains chantiers)</button></div></div>`:""}<div class="grid g4" style="margin-top:12px">
     <div style="grid-column:span 2">${dImp?`<label class="f">Dormant / aile <span class="fabhint">(imposé : ${raisonDormant(o)})</span><select disabled><option>${esc(dImp)}</option></select></label>`
           :F.sel("dormant_aile",`Dormant / aile${poseRehauDediee(o)?` <span class="fabhint">(${nomPoseRehau(o)})</span>`:""}`,listeDormants(o),o.dormant_aile)}</div>
+    <div style="grid-column:span 2"><label class="f">Travaux d'ouverture<select data-k="ouv_travaux">${opts(PLAN_NATURES,ouvTravaux(o),"Aucun (ouverture existante)")}</select></label></div>
     ${aileRecouvrement(o)?`<div style="grid-column:span 2">${F.sel("delignage","Délignage de l'aile de recouvrement",DELIGNAGES,o.delignage)}</div>
       <div class="hint" style="grid-column:span 2;align-self:end">${o.pose==="tunnel"&&!deposeTot(o)?"Menuiserie en tunnel (tableau − 10)":"Dépose totale"} ; les ailes de ${largeurAile(o)} mm recouvrent le mur${o.delignage&&o.delignage!=="Sans délignage"?" sauf côté délignés":""}.</div>`:""}
   </div></div>
@@ -4526,7 +4570,7 @@ function renderOuverture(){
   <div class="card"><h2><span class="num">4</span>Ouvrants</h2><div class="grid g4">
     <label class="f">Répartition vantaux (G · M · D)<div class="vantaux">${["G","M","D"].map(k=>`<select data-k="vantaux.${k}">${opts(sansOB(o)?CAT.vantail.filter(x=>!/OB/.test(x)):CAT.vantail,o.vantaux[k],k)}</select>`).join("")}</div></label>
     ${sansGV(o)?`<div class="hint" style="align-self:end">${porteEntree(o)?"Porte d'entrée":cintreDe(o)?"Menuiserie cintrée":"Porte de service"} : pas de grille de ventilation</div>`:F.sel("gv","GV (grille de ventilation)",listeGV(o.gamme),o.gv)}
-    ${sansAllege(o)&&!o.allege?"":F.numb("allege","Allège (mm)",o.allege)}<div class="checks" style="align-self:end">${F.chk("gc.etage","À l'étage",o.gc.etage)}<span class="rep-num">${[1,2,3,4].map(n=>`<button class="btn small${new RegExp(`\\s${n}$`).test(o.repere||"")?" on":""}" data-repnum="${n}" title="Ajouter ${n} au repère (ex. Chambre ${n})">${n}</button>`).join("")}</span></div>${gcBoutons(o)}${FRN(o.gamme).ob&&!sansOB(o)?F.sel("ob_type","Oscillo-battant (type)",FRN(o.gamme).ob,o.ob_type):""}${FRN(o.gamme).ferrage?F.sel("ferrage","Ferrage / fiches",FRN(o.gamme).ferrage,o.ferrage):""}
+    ${sansAllege(o)&&!o.allege?"":F.numb("allege","Allège (mm)",o.allege)}<div class="hint" style="align-self:end">${o.gc&&o.gc.etage?"À l'étage (écrit dans le repère)":"Rez-de-chaussée (« étage » pas écrit dans le repère)"}</div>${gcBoutons(o)}${FRN(o.gamme).ob&&!sansOB(o)?F.sel("ob_type","Oscillo-battant (type)",FRN(o.gamme).ob,o.ob_type):""}${FRN(o.gamme).ferrage?F.sel("ferrage","Ferrage / fiches",FRN(o.gamme).ferrage,o.ferrage):""}
   </div></div>
 
   <div class="card"><h2><span class="num">5</span>Vitrage, soubassement et imposte</h2><div class="grid g4">
@@ -4570,7 +4614,7 @@ function renderOuverture(){
   <div class="card" id="vrInline"></div>
 
   <details class="card gc-det" id="gcBloc" ${o.gc.type||o.gc.a_chiffrer||o.gc.deja_pose||o.gc.client_pose||(calcGC(o).requis&&!poigneeACle(o))?"open":""}><summary><h2 style="display:inline"><span class="num">8</span>Garde-corps <small style="font-weight:400;text-transform:none">– fenêtres à l'étage · LAHFER (balconnets, barres d'appui, grilles)</small></h2> <span class="hint" id="gcResume">${o.gc.deja_pose?"déjà posé":o.gc.client_pose?"posé par le client":o.gc.type?esc(o.gc.modele||o.gc.type):calcGC(o).requis&&poigneeACle(o)?"poignée à clé : pas obligatoire":calcGC(o).requis?"⚠ obligatoire":"touche pour ouvrir"}</span></summary>
-    <div class="checks" style="margin-top:8px">${F.chk("gc.deja_pose","Garde-corps déjà posé (existant, on le garde)",o.gc.deja_pose)}${F.chk("gc.client_pose","Le client s'engage à poser un garde-corps",o.gc.client_pose)}${F.chk("gc.etage","À l'étage (hauteur de chute > 1 m)",o.gc.etage)}${F.chk("gc.zsp","Radiateur / marche sous la fenêtre (stationnement précaire)",o.gc.zsp)}${F.chk("gc.epais","Allège très épaisse (> 50 cm)",o.gc.epais)}</div>
+    <div class="checks" style="margin-top:8px">${F.chk("gc.deja_pose","Garde-corps déjà posé (existant, on le garde)",o.gc.deja_pose)}${F.chk("gc.client_pose","Le client s'engage à poser un garde-corps",o.gc.client_pose)}${F.chk("gc.zsp","Radiateur / marche sous la fenêtre (stationnement précaire)",o.gc.zsp)}${F.chk("gc.epais","Allège très épaisse (> 50 cm)",o.gc.epais)}</div>
     <div class="grid g4" style="margin-top:10px">
       ${F.numb("gc.appui_h","Hauteur d'appui : sol → bas du dormant (mm)",o.gc.appui_h)}${o.gc.zsp?F.numb("gc.zsp_h","Hauteur du radiateur / marche (mm)",o.gc.zsp_h):"<div></div>"}
       <div id="gcConseil" class="gc-conseil" style="grid-column:span 2"></div>
@@ -4646,7 +4690,7 @@ function renderOuverture(){
   $$("[data-pbentre]").forEach(b=>b.onclick=()=>{ o.pb_entre=!o.pb_entre; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
   $$("[data-citype]").forEach(b=>b.onclick=()=>{ o.cintre=Object.assign(o.cintre||{}, {type:b.dataset.citype}); syncCintreCotes(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
   $$("[data-fotype]").forEach(b=>b.onclick=()=>{ o.forme=Object.assign(o.forme||{}, {type:b.dataset.fotype}); syncFormeCotes(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
-  $$("[data-mod]").forEach(b=>b.onclick=()=>{ o.modele = o.modele===b.dataset.mod ? "" : b.dataset.mod; S.modOuvert=false; save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
+  $$("[data-mod]").forEach(b=>b.onclick=()=>{ const fam0=modeleDe(o)?.famille||""; o.modele = o.modele===b.dataset.mod ? "" : b.dataset.mod; S.modOuvert=false; try{ apresChangementModele(o,d,fam0); }catch(_){} save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
   $("#chgPose").onchange=e=>{ o.pose=e.target.value; save(); renderOuverture(); };
   $$("[data-poseneuf]").forEach(cb=>cb.onchange=()=>{ basculerPoseNeuf(o, cb.checked); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); });
   { const re=()=>{ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); };
@@ -4665,13 +4709,13 @@ function renderOuverture(){
   $("#oDone").onclick=()=>{ S.tab="ouvertures"; renderDossier(); scrollTo(0,0); };
   const ce=$('[data-k="cle.entrouvrant"]'); if(ce) ce.addEventListener("change",()=>{ const y=scrollY; setTimeout(()=>{ renderOuverture(); scrollTo(0,y); },0); });
   $$("[data-clegr]").forEach(b=>b.onclick=()=>{ const y=scrollY; cleOuv(o).groupe=b.dataset.clegr; save(); renderOuverture(); scrollTo(0,y); });
-  S.dernOuv=o.id; $("#oComme2").onclick=()=>commePrecedente(d,o);
+  S.dernOuv=o.id; $("#oComme2").onclick=()=>commePrecedente(d,o); $("#oIdem2").onclick=()=>commePrecedente(d,o,true);
   $("#oSuppr").onclick=async()=>{ const lv=vrLie(d,o), i=d.ouvertures.indexOf(o);
     if(!await demander(`Supprimer la fiche « ${o.repere||"n° "+(o.num_poseur||i+1)} »${lv?" et son volet roulant":""} ?`,"Supprimer")) return;
     d.ouvertures=d.ouvertures.filter(x=>x!==o); if(lv) d.vr.lignes=d.vr.lignes.filter(l=>l!==lv); save();
     const n=d.ouvertures[Math.min(i,d.ouvertures.length-1)]; if(n){ S.ouv=n; renderOuverture(); } else { S.tab="ouvertures"; renderDossier(); } scrollTo(0,0); toast("Fiche supprimée"); };
-  $("#app").insertAdjacentHTML("beforeend",`<div class="row" style="justify-content:center;margin:18px 0 30px"><button class="btn primary" id="oComme3">⧉ Ouverture suivante, comme celle-ci</button><button class="btn primary" id="oAdd3">+ Ajouter une ouverture</button></div>
-    <div class="row" style="justify-content:flex-end;gap:10px;margin:-14px 0 30px"><button class="btn" id="oPrev3" style="min-height:48px;font-size:16px">‹ Page précédente</button><button class="btn primary" id="oNext3" style="min-height:48px;font-size:16px">Page suivante ›</button></div>`); $("#oComme3").onclick=()=>commePrecedente(d,o); $("#oAdd3").onclick=()=>$("#mPose").classList.add("open");
+  $("#app").insertAdjacentHTML("beforeend",`<div class="row" style="justify-content:center;margin:18px 0 30px"><button class="btn primary" id="oComme3">⧉ Ouverture suivante, comme celle-ci</button><button class="btn primary" id="oIdem3" title="Mêmes cotes et mêmes options, seul le repère change">⧉ Ouverture suivante identique</button><button class="btn primary" id="oAdd3">+ Ajouter une ouverture</button></div>
+    <div class="row" style="justify-content:flex-end;gap:10px;margin:-14px 0 30px"><button class="btn" id="oPrev3" style="min-height:48px;font-size:16px">‹ Page précédente</button><button class="btn primary" id="oNext3" style="min-height:48px;font-size:16px">Page suivante ›</button><button class="btn navy" id="oDone3" style="min-height:48px;font-size:16px">Terminer</button></div>`); $("#oComme3").onclick=()=>commePrecedente(d,o); $("#oIdem3").onclick=()=>commePrecedente(d,o,true); $("#oDone3").onclick=()=>{ S.tab="ouvertures"; renderDossier(); scrollTo(0,0); }; $("#oAdd3").onclick=()=>$("#mPose").classList.add("open");
   { const ix=d.ouvertures.indexOf(o); $("#oPrev3").disabled=ix<=0; $("#oNext3").disabled=ix>=d.ouvertures.length-1;
     $("#oPrev3").onclick=()=>{ S.ouv=d.ouvertures[ix-1]; renderOuverture(); scrollTo(0,0); }; $("#oNext3").onclick=()=>{ S.ouv=d.ouvertures[ix+1]; renderOuverture(); scrollTo(0,0); }; }
   majFab(); majControle(); renderVRInline();
@@ -4743,6 +4787,35 @@ const CTL_CASES = [
   [/Appui à \d+ mm/,["allege","gc.appui_h","gc.deja_pose","gc.client_pose"]],[/^Garde-corps/,["gc.modele","gc.finition","gc.L","gc.H","gc.fixation","@.gc-grid"]],[/^Forme|^Pignon|^Plein cintre|^Triangle décalé|partie plate/,["forme."]] ];
 /* 03/12/2026 (Nicolas) : « 📍 Ma position » – le GPS de l'appareil + la Base Adresse Nationale (api-adresse.data.gouv.fr, gratuite, sans compte)
    remplissent l'adresse du chantier (n°, rue, code postal, ville). On peut annuler avec ↶. */
+/* 13/12/2026 (Nicolas) : adresse du chantier en 3 cases (adresse / code postal / ville) ; la ville se choisit dans la liste des communes du code postal
+   (geo.api.gouv.fr, gardée sur l'appareil pour le hors ligne). On garde d.adresse_chantier = « rue \n CP ville » (PDF, itinéraire, CRM… inchangés). */
+function adrDecoupe(t){ const L=String(t||"").split(/\n/).map(x=>x.trim()).filter(Boolean); let cp="", ville="", i=L.length-1;
+  if(i>=0){ const m=L[i].match(/^(.*?)[,\s]*\b(\d{5})\b\s*(.*)$/); if(m){ cp=m[2]; ville=m[3].trim(); L[i]=m[1].replace(/[,\s]+$/,""); if(!L[i]) L.pop(); } }
+  return {rue:L.join("\n"), cp, ville}; }
+const adrCompose = a => [a.rue, [a.cp,a.ville].filter(Boolean).join(" ")].filter(x=>String(x||"").trim()).join("\n");
+function blocAdresse(d){ const a=adrDecoupe(d.adresse_chantier);
+  return `<div class="grid g4 adr-bloc"><label class="f" style="grid-column:span 2">Adresse (n°, rue, lieu-dit)<textarea id="adrRue" rows="2">${esc(a.rue)}</textarea></label>
+    <label class="f">Code postal<input id="adrCP" inputmode="numeric" maxlength="5" value="${esc(a.cp)}" placeholder="46300"></label>
+    <label class="f">Ville<input id="adrVille" value="${esc(a.ville)}" placeholder="choisir dans la liste"></label></div>
+    <div id="adrVilles" class="checks" style="margin-top:6px"></div>
+    <textarea data-k="adresse_chantier" id="adrTout" style="display:none">${esc(d.adresse_chantier||"")}</textarea>`; }
+async function communesCP(cp){ const k="cp_"+cp; try{ const c=localStorage.getItem(k); if(c) return JSON.parse(c); }catch(_){}
+  const r=await fetch(`https://geo.api.gouv.fr/communes?codePostal=${cp}&fields=nom&format=json`); if(!r.ok) throw new Error("réseau");
+  const L=[...new Set((await r.json()).map(x=>x.nom))].sort((a,b)=>a.localeCompare(b,"fr")); try{ localStorage.setItem(k,JSON.stringify(L)); }catch(_){} return L; }
+function initAdresse(d){ const R=$("#adrRue"), C=$("#adrCP"), V=$("#adrVille"), T=$("#adrTout"), Z=$("#adrVilles"); if(!R||!C||!V||!T) return;
+  const ecrire=()=>{ T.value=adrCompose({rue:R.value.trim(),cp:C.value.trim(),ville:V.value.trim()}); T.dispatchEvent(new Event("input",{bubbles:true})); };
+  let dern=""; const villes=async()=>{ const cp=C.value.trim(); if(!/^\d{5}$/.test(cp)){ Z.innerHTML=""; dern=""; return; } if(cp===dern) return; dern=cp;
+    Z.innerHTML=`<span class="hint">Recherche des communes…</span>`;
+    try{ const L=await communesCP(cp); if(C.value.trim()!==cp) return;
+      if(!L.length){ Z.innerHTML=`<span class="hint">Aucune commune pour ${cp} : tape la ville</span>`; return; }
+      if(L.length===1 && !V.value.trim()){ V.value=L[0]; ecrire(); }
+      Z.innerHTML=`<span class="hint" style="align-self:center">Ville :</span>`+L.map(n=>`<button type="button" class="chip${n===V.value.trim()?" on":""}" data-adrv="${esc(n)}">${esc(n)}</button>`).join("");
+      Z.querySelectorAll("[data-adrv]").forEach(b=>b.onclick=()=>{ V.value=b.dataset.adrv; ecrire(); Z.querySelectorAll("[data-adrv]").forEach(x=>x.classList.toggle("on",x===b)); });
+    }catch(e){ Z.innerHTML=`<span class="hint">Pas de réseau : tape la ville à la main</span>`; } };
+  R.addEventListener("input",ecrire); V.addEventListener("input",ecrire); C.addEventListener("input",()=>{ C.value=C.value.replace(/\D/g,"").slice(0,5); ecrire(); villes(); });
+  /* « Ma position » ou le CRM remplissent l'adresse complète → on redécoupe */
+  T.addEventListener("input",()=>{ const a=adrDecoupe(T.value); if(document.activeElement!==R) R.value=a.rue; if(document.activeElement!==C) C.value=a.cp; if(document.activeElement!==V) V.value=a.ville; if(a.cp!==dern) villes(); });
+  villes(); }
 function adresseMaPosition(d){
   if(!navigator.geolocation){ toast("Cet appareil ne donne pas sa position"); return; }
   toast("📍 Recherche de votre position…");
@@ -8178,6 +8251,7 @@ function pagesVIT(d, head, row){
 .vit-cotes .schema{background:#f4f6fa;border-radius:12px;padding:10px}.vit-cotes .schema svg{width:100%;height:auto}
 .cote-box{border:1px solid #dde2ec;border-radius:12px;padding:12px;background:#fbfcfe}.cote-box h3{margin:0 0 8px;font-size:14px;color:#1b2f5e}
 .cote-in{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:8px 10px;align-items:center}
+.cote-box .cote-in{grid-template-columns:auto 1fr auto 1fr}.cote-box .cote-in .n{justify-self:end}
 .cote-in2{display:flex!important;flex-direction:column;gap:8px}.cote-r{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;border:1px solid #dde2ec;border-radius:10px;padding:8px 10px;background:#fff}.cote-r.on{border:2px solid #1b2f5e;background:#f3f7fd}.cote-rt{grid-column:1/-1;font-weight:700;color:#1b2f5e;font-size:14px}.cote-u{background:#1b2f5e;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;margin-left:4px}.cote-r input{font-size:20px;font-weight:700;text-align:right}.cote-in2 label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:#1b2f5e}.cote-in2 .cl{display:flex;align-items:center;gap:6px}
 .cote-in .n{min-width:28px;height:28px;border-radius:14px;background:#1b2f5e;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
 .cote-in input{font-size:20px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}.cote-in .lab{font-size:11px;color:#6b7385;text-align:center;font-weight:700}

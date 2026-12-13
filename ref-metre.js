@@ -150,7 +150,8 @@ function refOuverture(d,o){
   if(!pf && !porte && nb(o.allege)!=null && OP.allege) addL(r,OP.allege.replace("[valeur]",nb(o.allege)),"regle");
   /* grille : seulement en pièce sèche, jamais en cuisine / SdB / salle d'eau / WC ; « Pas de grille » choisi dans le métré = respecté */
   const gvRefus = !!o.gv && /^Pas de grille/i.test(o.gv);
-  if(piece.seche && !porte && !gvRefus && PIECES.pieces_seches && PIECES.pieces_seches.grille){ addL(r,OP.grille||PIECES.pieces_seches.grille,"regle");
+  /* 13/12/2026 (Nicolas) : jamais de grille d'office sur une porte-fenêtre – seulement si elle est choisie dans le métré */
+  if(piece.seche && !porte && !gvRefus && (!pf || (typeof grilleReelle==="function" && grilleReelle(o))) && PIECES.pieces_seches && PIECES.pieces_seches.grille){ addL(r,OP.grille||PIECES.pieces_seches.grille,"regle");
     if(pf && !o.gv && typeof gvPfQuestion==="function") r.notes.push("Porte-fenêtre avec serrure : grille mise par le référentiel, à confirmer (question « on met une grille ? »)"); }
   if(piece.sdbwc){ ((PIECES.salle_de_bain_wc||{}).proposer||[]).forEach(t=>{ if(/oscillo/i.test(t) && (ob||pf||porte)) return; r.proposer.push(t); }); }
   /* 5. phrases : pose → finition intérieure → finition extérieure → situation → réserve (toujours en dernier) */

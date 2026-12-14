@@ -10278,7 +10278,7 @@ function pageResaPT(d,e){ const v=calcResaPT(e), NAVY="#1e3a7b", GREY="#4a5260",
   else notes.push(["Poteaux d’aplomb, faces intérieures parallèles sur toute la hauteur.",INK]);
   if(v.sol) notes.push(["Motorisation solaire : pas de câble d’alimentation ; panneau à placer au soleil.",INK]);
   if(e.gond_pente) notes.push(["Le sol monte vers l’intérieur : prévoir un jeu supplémentaire sous le portail.",RED]);
-  notes.push([v.fam==="portillon"?"Le portillon sera commandé après retour de ce plan signé.":"Le portail sera commandé après retour de ce plan signé.",INK],["Toute modification des cotes doit être signalée à Foissac Fermetures avant les travaux.",INK]);
+  notes.push([v.fam==="portillon"?"Le portillon sera commandé après retour de ce plan signé.":"Le portail sera commandé après retour de ce plan signé.",INK]);
   notes.forEach(([t,col])=>{ g+=T(500,y,"•",9,true,col); wrap(t,9,300).forEach(ln=>{ g+=T(510,y,ln,9,false,col); y+=11.5; }); y+=3; });
   g+=T(30.8,584,`Plan établi le ${new Date().toLocaleDateString("fr-FR")} par ${planPar(d)} · Foissac Fermetures · version ${e.resa_version||1} · Toutes les cotes sont en millimètres`,7.5,false,GREY);
   return `<div class="pg rs-pg rs-emb"><svg viewBox="22 22 800 570" width="1047" height="${Math.round(1047*570/800)}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${g}</svg></div>`; }
@@ -10307,7 +10307,7 @@ function calcResaEmb(d,o){ const r=resaCS(o)||{}, f=calcFab(o), v=vrLie(d,o), se
   const coffre=v&&v.avec_menuiserie?(hauteurCoffreVR(v)||0):0, tL0=num(coteTab(o,"L")), tH0=num(coteTab(o,"H")), avecTab=tL0!=null&&tH0!=null, L=avecTab?tL0:f.L, H=avecTab?tH0:f.H, fabTab=avecTab||f.L==null||f.H==null;   /* 07/12 (Nicolas) : cotes TABLEAU en priorité */   // fabrication pas encore calculée : cotes relevées
   const mot=v?String(v.manoeuvre_menuis||v.motorisation||""):"", motorise=/lectri|moteur|motoris|radio|io\b|rts|filaire|solaire/i.test(mot);
   const sortie=v&&motorise?(v.fil_droite&&!v.fil_gauche?"droite":v.fil_gauche&&!v.fil_droite?"gauche":v.fil_droite&&v.fil_gauche?"droite":""):"";
-  return { type:seuil?"seuil":"allege", L, H, fabTab, coffre, iso, ...c, tab_l:L, tab_h:H!=null?(seuil&&!avecTab?H-SEUIL_ENC:H):null, res_l:L!=null?L+2*RESA_DEBORD:null,
+  return { type:seuil?"seuil":"allege", L, H, fabTab, coffre, iso, ...c, tab_l:L, tab_h:H!=null?(seuil?H-SEUIL_ENC:H):null   /* 14/12 (Nicolas) : seuil encastré → hauteur tableau fini = H − 50, toujours (ex. 2190 → 2140) */, res_l:L!=null?L+2*RESA_DEBORD:null,
     res_h:H!=null?H+coffre:null, sortie, moteur:mot.replace(/^[ÉE]lectrique\s*/i,"")||"électrique", v }; }
 function svgResaEmbCoupe(k){ const W=770, H=k.type==="seuil"?1402:1585, F='font-family="Liberation Sans,Arial,Helvetica,sans-serif"';
   const vt=(t,cx,cy,S,bold)=>{ const desc=/[gjpqyç(),]/.test(t)?0.21*S:0, y=-(0.905*S+desc+8)/2+0.905*S; return `<text ${F} font-size="${S}" ${bold?'font-weight="700"':""} text-anchor="middle" transform="translate(${cx} ${cy}) rotate(-90)" y="${y.toFixed(1)}">${esc(t)}</text>`; };
@@ -10368,7 +10368,7 @@ function pageResaEmb(d,o){ const k=calcResaEmb(d,o), md=modeleDe(o)||{}, r=resaC
   /* 4 · remarques */
   y+=4; g+=bar(y,"4 · REMARQUES"); y+=32;
   const notes=[]; if(k.sortie) notes.push([`Volet roulant motorisé (${k.moteur}) : prévoir l'arrivée électrique côté ${k.sortie} (sortie de fil du coffre), avant enduit.`,"#c71f1f"]);
-  notes.push(["La menuiserie sera commandée après retour de ce plan signé.",INK],["Toute modification des cotes doit être signalée à Foissac Fermetures avant les travaux.",INK]);
+  notes.push(["La menuiserie sera commandée après retour de ce plan signé.",INK]);
   notes.forEach(([t,col])=>{ const L=[]; let l=""; t.split(" ").forEach(w=>{ const n=(l+" "+w).trim(); if(larg(n,9,false)>300){ L.push(l); l=w; } else l=n; }); L.push(l);
     g+=T(500,y,"•",9,true,col); L.forEach(ln=>{ g+=T(510,y,ln,9,false,col); y+=11.5; }); y+=3; });
   const auj=new Date().toLocaleDateString("fr-FR");

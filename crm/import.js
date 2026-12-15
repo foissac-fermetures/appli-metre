@@ -259,3 +259,17 @@
   }
   setTimeout(maj, 4000); setInterval(maj, 20000);
 })();
+
+/* ===== 15/12/2026 (Claude Perso, demande de Nicolas) : PLUS DE FENÊTRE « 📞 Appel à … – comment ça s'est passé ? » et PLUS DE NOTE AUTOMATIQUE DES APPELS =====
+   La fenêtre (#callask, jrnAskShow) et la note « 📞 Appel à … » (jrnAdd appelé au clic sur un lien tel:) viennent du Journal du client de crm/index.html (11/12/2026).
+   On les coupe ICI, sans toucher crm/index.html (régénéré) :
+   - jrnAskShow ne fait plus rien, la fenêtre restée ouverte et la demande en attente (localStorage « crm-call-ask ») sont effacées ;
+   - jrnAdd refuse SEULEMENT la note automatique d'un appel (k « call » + « 📞 Appel à … », sans date choisie) : les SMS et les notes ajoutées à la main restent notés.
+   Claude Pro : ne pas remettre cette fenêtre ni la note automatique des appels sans demande de Nicolas. */
+(function () {
+  try { localStorage.removeItem("crm-call-ask"); } catch (e) {}
+  try { if (typeof jrnAskShow === "function") jrnAskShow = function () { const d = document.getElementById("callask"); if (d) d.remove(); try { localStorage.removeItem("crm-call-ask"); } catch (e) {} }; } catch (e) {}
+  try { if (typeof jrnAdd === "function") { const jrnAddOrig = jrnAdd;
+    jrnAdd = function (rid, e) { if (e && e.k === "call" && !e.d && /^📞 Appel à /.test(String(e.t || ""))) return Promise.resolve(null); return jrnAddOrig.apply(this, arguments); }; } } catch (e) {}
+  const d = document.getElementById("callask"); if (d) d.remove();
+})();

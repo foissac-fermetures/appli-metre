@@ -40,7 +40,7 @@ header.bar .brand img{height:30px;background:#fff;border-radius:6px;padding:2px 
 #app.hb #hAgenda{padding:10px 12px}#app.hb #hAgenda h2{font-size:16px}
 @media (max-width:700px){.hb-cpt{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .home-cat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff} .home-cat-t{cursor:pointer;user-select:none} .home-cat.ouvert>.list{margin-top:10px}
-header.bar .hist-btn{font-size:22px;line-height:1;padding:6px 12px;min-width:44px} header.bar .hist-btn:disabled{opacity:.35}
+header.bar .hist-btn{font-size:15px;font-weight:700;line-height:1;padding:6px 12px;min-width:44px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} header.bar .hist-btn b{font-size:22px;font-weight:400} header.bar .hist-btn:disabled{opacity:.35}   /* 15/12/2026 : « ↶ Annuler » / « ↷ Refaire » écrits en toutes lettres (Nicolas) */
 header.bar .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
 .btn{border:0;border-radius:10px;min-height:var(--tap);padding:0 16px;background:var(--soft);color:var(--navy);font-weight:600;display:inline-flex;align-items:center;gap:8px}
 .btn.primary{background:var(--red);color:#fff}
@@ -482,8 +482,8 @@ input:disabled{background:#eef1f7;color:#4a5368}
   <div class="title" id="barTitle"></div>
   <button class="btn ghost small" id="btnMesure" title="Façon de prendre les cotes">✍︎ Manuel</button>
   <button class="btn small hide" id="driveEtat" style="color:#fff;border:0;font-weight:700;white-space:nowrap"></button>
-  <button class="btn ghost small hide hist-btn" id="btnUndo" title="Annuler la dernière action" aria-label="Annuler la dernière action">↶</button>
-  <button class="btn ghost small hide hist-btn" id="btnRedo" title="Refaire" aria-label="Refaire">↷</button>
+  <button class="btn ghost small hide hist-btn" id="btnUndo" title="Annuler la dernière action" aria-label="Annuler la dernière action"><b>↶</b>Annuler</button>
+  <button class="btn ghost small hide hist-btn" id="btnRedo" title="Refaire" aria-label="Refaire"><b>↷</b>Refaire</button>
   <button class="btn ghost small hide" id="btnBack">‹ Retour</button>
 </header>
 

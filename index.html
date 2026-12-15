@@ -1136,7 +1136,8 @@ document.addEventListener("keydown", e=>{ const el=e.target; if(e.key!=="Enter" 
    trame de mesure « C0 55 10 06 … » avec la distance en float 32 bits little-endian, en mètres, à l'octet 7 ; commande laser / mesure « C0 56 01 00 1E ». */
 const GLM_SVC="02a6c0d0-0451-4000-b000-fb3210111989", GLM_CAR="02a6c0d1-0451-4000-b000-fb3210111989";
 /* Télémètre : seulement sur la tablette (25/11/2026, demande de Nicolas) – jamais sur le Mac ni le PC Windows (plus de recherche Bluetooth au clic). */
-const APPAREIL_TLM = (()=>{ try{ const u=navigator.userAgent||""; return /iPad|Android/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints>1); }catch(e){ return false; } })();
+/* 15/12/2026 (v364) : Bluefy supprimé de l'iPad – plus de télémètre relié à l'appli, les cotes se tapent au clavier (demande de Nicolas). Code gardé, désactivé. */
+const APPAREIL_TLM = false;
 const TLM={ mode: (()=>{ if(!APPAREIL_TLM) return "manuel"; try{ return localStorage.getItem("mode_mesure")||"manuel"; }catch(e){ return "manuel"; } })(), dev:null, car:null, cible:null, derniere:null, etat:"",
   voix: (()=>{ try{ return localStorage.getItem("tlm_voix")!=="0"; }catch(e){ return true; } })(),
   nb: (()=>{ try{ return +localStorage.getItem("tlm_nb")||1; }catch(e){ return 1; } })(),   // mesures par cote (1, 2 ou 3) : on garde la plus petite
@@ -4051,9 +4052,6 @@ async function renderHome(){
     <button class="btn hb-ic" id="hAide" title="Comment ça marche" aria-label="Aide">ⓘ</button>
     <button class="btn primary" id="hNew" style="padding:10px 16px">+ Nouveau rendez-vous</button></div>
   <p class="hint hide" id="hAideTxt">Chaque métré s'enregistre tout seul quand tu reviens à cette liste, dans <b>Mon Drive › Appli métré – Dossiers › Devis</b> (ou <b>› Métrés définitif</b> pour un métré définitif). Pour l'envoyer à Clémence : bouton <b>📨 Envoyer à Clémence</b> en haut du métré. Plusieurs devis pour un même client (gîtes, maison…) : « + Autre devis pour ce client » dans la fiche client, ou « ✂ Séparer en plusieurs devis » dans les ouvertures. Les métrés faits sur tes autres appareils apparaissent ici tout seuls (ou avec « ☁ Actualiser »).</p>
-  ${(()=>{ const ua=navigator.userAgent||""; if(!(/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))) return "";
-      const blue=!!navigator.bluetooth, ic=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
-      return `<p class="hint" style="border-left:4px solid #e07b00;padding:4px 10px;background:#fff7ec;border-radius:6px;font-size:12.5px">📱 Ouverte dans <b>${blue?"Bluefy":ic?"l'icône de l'écran d'accueil":"Safari"}</b> – Bluefy et l'icône ont chacun leur mémoire : un métré passe de l'un à l'autre par le Drive (témoin ☁ ✓).</p>`; })()}
   <div class="hb-cpt">${HOME_CATS.map(([id,titre])=>`<button class="hb-c${!rech&&catSel===id?" on":""}" data-catsel="${id}"><div class="l">${titre.replace(/^\S+\s/,"").replace(/^Métrés /,"").replace(/^de devis/,"Devis").replace(/^définitifs/,"Définitifs")}</div><div class="v">${parCat[id].length}</div></button>`).join("")}</div>
   <div class="card" id="hAgenda" style="margin-bottom:12px"><p class="hint">Chargement des rendez-vous…</p></div>
   <div class="row" style="margin:4px 0 8px"><h2 style="margin:0;font-size:17px">${rech?`Résultats pour « ${esc(S.homeRech)} » (${trouve.length})`:esc(HOME_CATS.find(c=>c[0]===catSel)?.[1]||"Mes métrés")}</h2><span class="spacer"></span>
@@ -4076,17 +4074,15 @@ async function renderHome(){
   if(!S.syncAuto || Date.now()-S.syncAuto>120000){ S.syncAuto=Date.now(); setTimeout(()=>synchroAccueil(false),300); } else setTimeout(envoyerEnAttente,500);
   if(driveDispo() && !jetonValide()){ const z=document.createElement("button"); z.id="hPasCo"; z.className="btn small"; z.style.cssText="display:block;margin:4px 0 0 auto;border:2px solid #e07b00;color:#b35f00";
     z.textContent="⚠ Pas connecté au Drive : touche ici pour voir et envoyer les métrés de tous tes appareils"; z.onclick=()=>$("#hSync").click(); $("#hSyncLe").after(z); }
-  /* Revue du 01/12/2026 (M5) : sur l'iPad, l'appli était ouverte par 3 portes (Bluefy, icône de l'écran d'accueil, Safari), chacune avec
-     sa propre copie des métrés → 7 conflits « modifié sur deux appareils ». Hors de Bluefy, un bandeau conseille Bluefy (seul avec le télémètre). */
-  { const ua=navigator.userAgent||"", ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
-    if(ipad && !navigator.bluetooth && lireLS("bluefy_masque","")!==new Date().toDateString()){
-      const z=document.createElement("div"); z.id="hBluefy";
-      z.style.cssText="margin:8px 0 0;padding:10px 12px;border:2px solid #1f5fbf;border-radius:10px;background:#eef4ff;color:#123a73;font-size:14px;line-height:1.4";
-      z.innerHTML=`📱 <b>Sur l'iPad, ouvre plutôt l'appli dans Bluefy.</b> C'est là que marche le télémètre, et tu gardes une seule copie de tes métrés (ici, c'est une autre copie : risque de « modifié sur deux appareils »).
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small primary" id="hBluefyCp">Copier l'adresse pour Bluefy</button><button class="btn small" id="hBluefyX">Masquer aujourd'hui</button></div>`;
-      ($("#hPasCo")||$("#hSyncLe")).after(z);
-      $("#hBluefyCp").onclick=async()=>{ const u=location.origin+location.pathname; try{ await navigator.clipboard.writeText(u); toast("Adresse copiée : ouvre Bluefy et colle-la dans la barre d'adresse"); }catch(e){ toast("Adresse : "+u); } };
-      $("#hBluefyX").onclick=()=>{ ecrireLS("bluefy_masque",new Date().toDateString()); z.remove(); }; } }
+  /* Revue du 01/12/2026 (M5) : sur l'iPad, chaque « porte » (Bluefy, icône de l'écran d'accueil, Safari) a sa propre copie des métrés → conflits.
+     15/12/2026 (v364) : Bluefy supprimé ; seule porte = l'ICÔNE de l'écran d'accueil. Ouverte dans Safari → bandeau d'avertissement. */
+  { const ua=navigator.userAgent||"", ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),
+      icone=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
+    if(ipad && !icone){
+      const z=document.createElement("div"); z.id="hSafari";
+      z.style.cssText="margin:8px 0 0;padding:10px 12px;border:2px solid #d3232f;border-radius:10px;background:#fff0f0;color:#7a1219;font-size:14px;line-height:1.4";
+      z.innerHTML=`⚠ <b>L'appli est ouverte dans Safari.</b> Ferme cette page et ouvre l'appli avec son <b>icône sur l'écran d'accueil</b> : ici c'est une autre copie de tes métrés (risque de « modifié sur deux appareils »).`;
+      ($("#hPasCo")||$("#hSyncLe")).after(z); } }
   $("#hCRM").onclick=()=>ouvrirCRM("nouveau");
   S.homeOuverts=S.homeOuverts||new Set();
   $$("[data-catsel]").forEach(el=>el.onclick=()=>{ ecrireLS("home_cat_sel",el.dataset.catsel); S.homeRech=""; renderHome(); });

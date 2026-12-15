@@ -273,3 +273,57 @@
     jrnAdd = function (rid, e) { if (e && e.k === "call" && !e.d && /^📞 Appel à /.test(String(e.t || ""))) return Promise.resolve(null); return jrnAddOrig.apply(this, arguments); }; } } catch (e) {}
   const d = document.getElementById("callask"); if (d) d.remove();
 })();
+
+/* ===== 15/12/2026 (Claude Perso, demande de Nicolas) : « 🔄 Le client m'a recontacté » = REMISE À ZÉRO DES RELANCES DU DEVIS =====
+   Bouton dans la barre d'actions de la fiche (#drawer .fqa), seulement s'il y a au moins 1 relance comptée et que le dossier n'est ni gagné ni perdu
+   (un dossier perdu garde la réactivation de crm/index.html). Fenêtre : raison (liste) + précision → suivi.razrel = { d, at, m, p }
+   + ligne dans le journal « 🔄 Relances remises à zéro – le client m'a recontacté : … ».
+   relInfo (crm/index.html) est enveloppé : après razrel, ne comptent plus que les relances / appels du 1er RDV notés APRÈS la remise à zéro,
+   et plus les essais écrits dans le suivi des FIC. Les « appels sans réponse » (appelsOf, appChip) ne changent pas. Rien n'est effacé de l'historique.
+   Ne rien mettre dans crm/index.html (régénéré). */
+(function () {
+  if (typeof relInfo !== "function" || typeof renderDrawer !== "function") return;
+  const RAZ_M = ["Demande de modification du devis", "Demande de réactualisation du devis", "Questions sur le devis", "Nouvelle demande / autre projet", "Autre"];
+  const _relInfo = relInfo;
+  relInfo = function (r) {
+    const s = (typeof suivi !== "undefined" && suivi[r.id]) || {}, z = s.razrel;
+    if (!z || !z.at) return _relInfo.apply(this, arguments);
+    const rv = s.reactive && s.reactive.d, apres = x => x.at ? x.at > z.at : x.d > z.d;
+    const crm = (s.relances || []).filter(x => (!rv || x.d >= rv) && apres(x)).length
+      + (typeof appelsOf === "function" ? appelsOf(r, "premier").filter(apres).length : 0);
+    return { crm, fic: 0, n: crm };
+  };
+  const css = document.createElement("style");
+  css.textContent = `.qab.raz{border-color:color-mix(in srgb,#2e7d32 55%,var(--line))}.qab.raz:hover{border-color:#2e7d32;color:#2e7d32}`;
+  document.head.appendChild(css);
+  const montrer = r => { try { const st = status(r); return !["gagne", "perdu"].includes(st) && relInfo(r).n > 0; } catch (e) { return false; } };
+  const _render = renderDrawer;
+  renderDrawer = function () { const out = _render.apply(this, arguments);
+    try { const r = rows.find(x => x.id === openId);
+      if (r && montrer(r)) document.querySelectorAll("#drawer .fqa").forEach(f => { if (f.querySelector("[data-razrel]")) return;
+        const nav = f.querySelector(".fnav"), html = `<button type="button" class="qab raz" data-razrel="1" title="Le client a rappelé (modifier / réactualiser le devis…) : les relances repartent de zéro">🔄 Le client m'a recontacté</button>`;
+        if (nav) nav.insertAdjacentHTML("beforebegin", html); else f.insertAdjacentHTML("beforeend", html); });
+    } catch (e) {}
+    return out; };
+  function ouvrir(r) {
+    let ov = document.getElementById("razov"); if (!ov) { ov = document.createElement("div"); ov.id = "razov"; ov.className = "fw-ov"; document.body.appendChild(ov); }
+    const n = relInfo(r).n;
+    ov.innerHTML = `<div class="fw-box" role="dialog" aria-modal="true" aria-label="Le client m'a recontacté"><div class="fw-hd"><b>🔄 ${esc(r.client)} : le client m'a recontacté</b><button class="btn sm" type="button" id="razx" aria-label="Fermer">✕</button></div>
+      <label>Pourquoi ?<select id="razm">${RAZ_M.map((o, i) => `<option ${i ? "" : "selected"}>${esc(o)}</option>`).join("")}</select></label>
+      <label>Précision (facultatif)<input type="text" id="razp" placeholder="Ex. : enlever le volet de la cuisine"></label>
+      <span class="sub">Les relances repartent de <b>zéro</b> (${n} relance${n > 1 ? "s" : ""} comptée${n > 1 ? "s" : ""} aujourd'hui). L'historique reste dans le journal du client.</span>
+      <div class="fw-ft"><button class="btn pri" type="button" id="razgo">🔄 Remettre les relances à zéro</button><button class="btn" type="button" id="razno">Annuler</button></div></div>`;
+    const close = () => ov.remove(); ov.querySelector("#razx").onclick = close; ov.querySelector("#razno").onclick = close; ov.onclick = e => { if (e.target === ov) close(); };
+    ov.querySelector("#razgo").onclick = async () => {
+      if (typeof db === "undefined" || !db || (typeof canWrite !== "undefined" && !canWrite)) return toast("Enregistrement impossible dans cette vue");
+      const m = ov.querySelector("#razm").value, p = ov.querySelector("#razp").value.trim();
+      const cur = suivi[r.id] || {}, now = new Date().toISOString(), d = iso(today());
+      const next = Object.assign({}, cur, { razrel: { d, at: now, m, p }, client: r.client, updated: now,
+        log: (cur.log || []).concat([{ d, at: now, t: "🔄 Relances remises à zéro – le client m'a recontacté : " + m + (p ? " (" + p + ")" : "") }]) });
+      try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; close(); toast(r.client + " : relances remises à zéro"); renderAll(); }
+      catch (e) { toast("Pas enregistré, réessaie"); } };
+    setTimeout(() => { const s = document.getElementById("razm"); if (s) s.focus(); }, 30);
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-razrel]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const r = rows.find(x => x.id === openId); if (r) ouvrir(r); }, true);
+})();

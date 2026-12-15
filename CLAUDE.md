@@ -38,6 +38,12 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 
 - E-mail du client (06/12/2026) : `crm/import.js` (dernier bloc) écrit `localStorage["crm-mails"]` = { nom du client : e-mail } ; le métré (`mailAuto`) remplit la case E-mail vide avec, sinon le classeur CRM ou le devis signé. À conserver.
 
+## Demande en attente pour Claude Pro (laissée par Claude Perso le 15/12/2026)
+
+CRM, fiche client (`renderDrawer`, `crm/index.html`, donc à faire dans la version claude.ai) : **fusionner les cartes « 📅 Rendez-vous » (`#rdvsec`) et « 1er rendez-vous »** en une seule carte, et **réparer « + Nouveau rendez-vous » (`#rdvnew`)**.
+Bug : `#rdvnew` (cas `other`) appelle `rdvOpenForm`, qui cherche `#rdvset` dans la carte « 1er rendez-vous » ; quand cette carte n'affiche que `done()` (vente signée + `metreStage`, sans plan), il n'y a pas de `#rdvset` → le bouton ne fait rien. Sinon le formulaire s'ouvre tout en bas de la fiche.
+Voulu par Nicolas : une seule carte = ligne du 1er RDV + historique (`rdvHistHtml`) + « + Nouveau rendez-vous » qui ouvre TOUJOURS le formulaire juste dessous, type pré-choisi selon le stade (`rdvTypeDef`). Garder l'enregistrement et la copie dans l'agenda Google tels quels. Supprimer cette note une fois fait.
+
 ## Revue des logiciels du 01/12/2026 (à conserver)
 
 - Métré (`index.html`) : `ongletDOuverture(d)` / `retenirOnglet(d,t)` (localStorage `onglet_par_metre`) – un métré s'ouvre sur le dernier onglet utilisé, sinon `premierOnglet(d)` quand le client est rempli (M4) ; bandeau `#hSafari` sur l'iPad ouvert dans Safari au lieu de l'icône de l'écran d'accueil (M5 ; l'ancien bandeau `#hBluefy` est retiré depuis v364) ; `etatSyncLe()` / `majSyncLe()` « ✓ À jour il y a N min », bandeau `#hPasCo` retiré dès que la connexion revient (M6) ; `supprimerMetres()` = une seule question, le dossier Drive part à la corbeille sans 2e fenêtre, ↶ remet tout (M7).

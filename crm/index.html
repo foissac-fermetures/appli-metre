@@ -457,6 +457,12 @@ details.relblk:not([open]){gap:0}
 .pzs.pzs-pro{background:color-mix(in srgb,#2563eb 12%,var(--panel));color:#1d4ed8;border-left:3px solid #2563eb}
 .hjr-perso .tx{color:#be185d}.hjtag{display:inline-block;font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#db2777 14%,var(--panel));color:#be185d}
 .mwleg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mwk{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.78rem}.mwk-c{background:color-mix(in srgb,#16a34a 16%,var(--panel));color:#15803d}.mwk-p{background:color-mix(in srgb,#2563eb 14%,var(--panel));color:#1d4ed8}.mwk-e{background:color-mix(in srgb,#db2777 14%,var(--panel));color:#be185d}
+.wkfree{position:absolute;left:2px;right:2px;border-radius:5px;background:color-mix(in srgb,#16a34a 13%,var(--panel));border:1px dashed color-mix(in srgb,#16a34a 55%,transparent);pointer-events:none;overflow:hidden}
+.wkfree span{display:block;font-size:.64rem;color:#15803d;padding:1px 4px;font-weight:600}
+.wkfree-l{padding:1px 8px;border-radius:999px;background:color-mix(in srgb,#16a34a 13%,var(--panel));color:#15803d;border:1px dashed color-mix(in srgb,#16a34a 55%,transparent)}
+.wkcom{font-size:.64rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.wkpick{font-size:.8rem;background:color-mix(in srgb,var(--c-rdv) 14%,transparent);color:var(--c-rdv);padding:3px 8px;border-radius:8px}
+.wkpanel{margin-bottom:12px}.wkpanel>summary{display:flex;gap:10px;align-items:baseline;cursor:pointer;list-style:none;padding:2px 0}.wkpanel>summary h2{margin:0;font-size:1rem}.wkpanel #wkbox2{margin-top:8px}
 .wkhide{display:inline-flex;gap:6px;align-items:center;font-size:.82rem;cursor:pointer}.wkhide input{width:auto}
 .agi-perso{border-left:3px solid #db2777;padding-left:6px;color:#be185d}.agi-pro{border-left:3px solid #2563eb;padding-left:6px}
 .wke-crm{background:color-mix(in srgb,#7c3aed 16%,var(--panel));color:#6d28d9;border-left:3px solid #7c3aed}
@@ -1218,6 +1224,7 @@ h2{text-transform:none;letter-spacing:0;font-weight:800;font-size:1.12rem}
   <div id="v-rdv" hidden>
     <section class="strip strip-rdv" id="rstrip" aria-label="Rendez-vous"></section>
     <div id="circuit"></div>
+    <details class="panel wkpanel" id="wklist" open><summary><h2>📅 Mon agenda de la semaine</h2><span class="sub">pour caler les rendez-vous</span></summary><div id="wkbox2"></div></details>
     <div class="cols">
       <div class="rcol" id="rdvList" aria-label="Clients à appeler pour fixer un rendez-vous"><div class="panel"><div class="empty">Chargement…</div></div></div>
       <aside class="panel" aria-label="Rendez-vous fixés">
@@ -3221,7 +3228,6 @@ async function loadAgenda(){
 }
 /* ---------- semaine de RDV dans la fiche client (sous le formulaire 1er RDV / métré) ----------
    agenda FOISSAC.FERMETURES (bleu) + agenda Google Nicolas Brouqui (vert) + RDV notés dans le CRM (violet). Un clic sur un créneau libre remplit jour et heure. */
-let wkStart = null, wkFor = null;
 const WK_H0 = 8, WK_H1 = 19, WK_PX = 30;
 let hidePerso = false; try { hidePerso = localStorage.getItem("crm-hide-perso") === "1"; } catch(_){}
 function setHidePerso(v){ hidePerso = !!v; try { localStorage.setItem("crm-hide-perso", hidePerso ? "1" : "0"); } catch(_){} }
@@ -3233,38 +3239,47 @@ function wkEvents(){
   rows.forEach(r => { const x = (suivi[r.id] || {}).rdv; if (x && x.d && !x.ev) add({ d: x.d, h: x.h || "", f: x.h ? rdvFin(x) : "", src: "crm", summary: r.client, lieu: (adrRdv(r) || r.lieu || "").replace(/^.*\d{5}\s*/, ""), rid: r.id }); });
   return out;
 }
-function wkHtml(r){
-  if (wkFor !== r.id) { wkFor = r.id; const sel = $("#rdvd") && $("#rdvd").value; const rv = rdvCur(r); wkStart = mondayOf(sel || (rv && rv.d) || iso(today())); }
-  const days = [0, 1, 2, 3, 4, 5].map(i => addDays(wkStart, i)), t = iso(today());
-  const sel = ($("#rdvd") && $("#rdvd").value) || "", selH = ($("#rdvh") && $("#rdvh").value) || "";
+const WKS = {};   // état de chaque grille : { start, key }
+let wkPick = null; // créneau choisi sur la grille de la liste « RDV à caler » : rempli dans la fiche du client ouvert ensuite
+const WK_LIBRE = [[8.5, 12.5], [13.5, 19]];   // heures de travail : les trous d'au moins 1 h sont en vert
+function wkCommune(l){ l = String(l || "").replace(/\n/g, ", "); const m = l.match(/\d{5}\s+([^,]+)/); return (m ? m[1] : l.split(",").pop()).trim().replace(/\s+/g, " ").slice(0, 22); }
+function wkHtml(r, boxId){ boxId = boxId || "wkbox"; const S = WKS[boxId] || (WKS[boxId] = {}), key = r ? r.id : "-";
+  if (S.key !== key || !S.start) { S.key = key; const sel = r && $("#rdvd") && $("#rdvd").value; const rv = r && rdvCur(r); S.start = mondayOf(sel || (rv && rv.d) || (wkPick && wkPick.d) || iso(today())); }
+  const days = [0, 1, 2, 3, 4, 5].map(i => addDays(S.start, i)), t = iso(today());
+  const sel = r ? (($("#rdvd") && $("#rdvd").value) || "") : (wkPick || {}).d || "", selH = r ? (($("#rdvh") && $("#rdvh").value) || "") : (wkPick || {}).h || "";
   const E = wkEvents().filter(e => days.includes(e.d));
   const hm = h => { const [a, b] = (h || "0:0").split(":").map(Number); return a + b / 60; };
-  const H = WK_H1 - WK_H0, nbAll = E.filter(e => !e.h).length;
+  const H = WK_H1 - WK_H0, hh = x => Math.floor(x) + "h" + (x % 1 ? "30" : "");
   const col = d => { const L = E.filter(e => e.d === d && e.h).sort((a, b) => a.h.localeCompare(b.h));
+    const occ = L.map(e => { const s0 = hm(e.h); return [s0, e.f ? Math.max(hm(e.f), s0 + .5) : s0 + 1.5]; });
+    const journee = E.some(e => e.d === d && !e.h && e.src !== "perso");
+    const libres = d < t || pd(d).getDay() === 6 || journee ? [] : WK_LIBRE.flatMap(([a, b]) => { const out = []; let c = a; occ.filter(o => o[1] > a && o[0] < b).sort((x, y) => x[0] - y[0]).forEach(o => { if (o[0] - c >= 1) out.push([c, o[0]]); c = Math.max(c, o[1]); }); if (b - c >= 1) out.push([c, b]); return out; });
+    const vert = libres.map(([a, b]) => `<div class="wkfree" style="top:${(a - WK_H0) * WK_PX}px;height:${(b - a) * WK_PX - 2}px" title="Libre de ${hh(a)} à ${hh(b)}"><span>libre ${hh(a)}–${hh(b)}</span></div>`).join("");
     const blocks = L.map(e => { const s0 = Math.max(WK_H0, hm(e.h)), s1 = Math.min(WK_H1, e.f ? Math.max(hm(e.f), s0 + .5) : s0 + 1.5); if (s1 <= WK_H0 || s0 >= WK_H1) return "";
-      return `<div class="wke wke-${e.src}${e.rid === r.id ? " me" : ""}" style="top:${(s0 - WK_H0) * WK_PX}px;height:${Math.max(18, (s1 - s0) * WK_PX - 2)}px" title="${esc(e.h.replace(":", "h") + (e.f ? "–" + e.f.replace(":", "h") : "") + " · " + e.summary + (e.lieu ? " · " + e.lieu : ""))}">${e.src === "perso" ? `<b>💗 ${esc(e.h.replace(":", "h"))}</b> ${esc(e.summary)}` : `<b>${esc(e.h.replace(":", "h"))}</b> ${esc(e.summary)}${e.lieu ? `<span>${esc(e.lieu)}</span>` : ""}`}</div>`; }).join("");
+      return `<div class="wke wke-${e.src}${r && e.rid === r.id ? " me" : ""}" style="top:${(s0 - WK_H0) * WK_PX}px;height:${Math.max(18, (s1 - s0) * WK_PX - 2)}px" title="${esc(e.h.replace(":", "h") + (e.f ? "–" + e.f.replace(":", "h") : "") + " · " + e.summary + (e.lieu ? " · " + e.lieu : ""))}">${e.src === "perso" ? `<b>💗 ${esc(e.h.replace(":", "h"))}</b> ${esc(e.summary)}` : `<b>${esc(e.h.replace(":", "h"))}</b> ${esc(e.summary)}${e.lieu ? `<span>${esc(e.lieu)}</span>` : ""}`}</div>`; }).join("");
     const allday = E.filter(e => e.d === d && !e.h).map(e => `<div class="wka wke-${e.src}" title="${esc(e.summary)}">${e.src === "perso" ? "💗 " : ""}${esc(e.summary)}</div>`).join("");
-    const mark = sel === d && selH ? `<div class="wksel" style="top:${(hm(selH) - WK_H0) * WK_PX}px;height:${WK_PX * 1.5 - 2}px">ce RDV</div>` : "";
-    return `<div class="wkc${d === sel ? " on" : ""}${d < t ? " past" : ""}" data-wkd="${d}"><div class="wkh"><b>${JOURS[pd(d).getDay()].slice(0, 3)}</b> ${fd(d)}</div><div class="wkad">${allday}</div><div class="wkb" style="height:${H * WK_PX}px">${blocks}${mark}</div></div>`; };
+    const com = [...new Set(E.filter(e => e.d === d && e.src !== "perso" && e.lieu).map(e => wkCommune(e.lieu)).filter(Boolean))];
+    const mark = sel === d && selH ? `<div class="wksel" style="top:${(hm(selH) - WK_H0) * WK_PX}px;height:${WK_PX * 1.5 - 2}px">${r ? "ce RDV" : "créneau gardé"}</div>` : "";
+    return `<div class="wkc${d === sel ? " on" : ""}${d < t ? " past" : ""}" data-wkd="${d}"><div class="wkh"><b>${JOURS[pd(d).getDay()].slice(0, 3)}</b> ${fd(d)}${com.length ? `<div class="wkcom" title="${esc(com.join(", "))}">📍 ${esc(com.join(", "))}</div>` : ""}</div><div class="wkad">${allday}</div><div class="wkb" style="height:${H * WK_PX}px">${vert}${blocks}${mark}</div></div>`; };
   const hours = Array.from({ length: H }, (_, i) => `<div style="height:${WK_PX}px">${WK_H0 + i}h</div>`).join("");
-  return `<div class="wk" id="wk"><div class="wkt"><button class="btn sm" type="button" id="wkprev" aria-label="Semaine précédente">◀</button><b>Semaine du ${fd(days[0])} au ${fd(days[5])}</b><button class="btn sm" type="button" id="wknext" aria-label="Semaine suivante">▶</button>${wkStart !== mondayOf(t) ? `<button class="lnk" type="button" id="wktoday">cette semaine</button>` : ""}</div>
+  return `<div class="wk"><div class="wkt"><button class="btn sm wk-prev" type="button" aria-label="Semaine précédente">◀</button><b>Semaine du ${fd(days[0])} au ${fd(days[5])}</b><button class="btn sm wk-next" type="button" aria-label="Semaine suivante">▶</button>${S.start !== mondayOf(t) ? `<button class="lnk wk-today" type="button">cette semaine</button>` : ""}${!r && wkPick ? `<span class="wkpick">Créneau gardé : ${esc(JOURS[pd(wkPick.d).getDay()])} ${fd(wkPick.d)} à ${esc(wkPick.h.replace(":", "h"))} · ouvre un client (« Fixer le RDV ») : le jour et l'heure seront remplis <button class="lnk wk-unpick" type="button">effacer</button></span>` : ""}</div>
     ${agendaState === "ok" ? "" : `<div class="sub">${esc(agendaMsg || "Lecture de l'agenda en cours…")}</div>`}
-    <div class="wkleg"><span class="wke-pro">💼 Mon agenda pro</span><span class="wke-perso">💗 Perso · Estelle</span><span class="wke-crm">RDV notés dans le CRM</span><label class="wkhide"><input type="checkbox" id="wkhide" ${hidePerso ? "checked" : ""}> Masquer le perso</label><span class="sub">clique sur un créneau libre pour le choisir</span></div>
+    <div class="wkleg"><span class="wke-pro">💼 Mon agenda pro</span><span class="wke-perso">💗 Perso · Estelle</span><span class="wke-crm">RDV notés dans le CRM</span><span class="wkfree-l">libre (1 h et plus)</span><label class="wkhide"><input type="checkbox" class="wk-hide" ${hidePerso ? "checked" : ""}> Masquer le perso</label><span class="sub">${r ? "clique sur un créneau pour remplir le jour et l'heure" : "clique sur un créneau pour le garder"}</span></div>
     <div class="wkg"><div class="wkhr"><div class="wkh">&nbsp;</div><div class="wkad"></div>${hours}</div>${days.map(col).join("")}</div></div>`;
 }
-function wireWk(r){
-  const box = $("#wkbox"); if (!box) return;
-  const re = () => { box.innerHTML = wkHtml(r); wireWk(r); };
-  const pv = $("#wkprev"), nx = $("#wknext"), td = $("#wktoday");
-  if (pv) pv.onclick = () => { wkStart = addDays(wkStart, -7); re(); };
-  if (nx) nx.onclick = () => { wkStart = addDays(wkStart, 7); re(); };
-  if (td) td.onclick = () => { wkStart = mondayOf(iso(today())); re(); };
-  { const hp = $("#wkhide"); if (hp) hp.onchange = () => { setHidePerso(hp.checked); re(); }; }
+function wireWk(r, boxId){ boxId = boxId || "wkbox"; const box = document.getElementById(boxId); if (!box) return; const S = WKS[boxId] || (WKS[boxId] = {});
+  const re = () => { box.innerHTML = wkHtml(r, boxId); wireWk(r, boxId); };
+  const q = c => box.querySelector(c), pv = q(".wk-prev"), nx = q(".wk-next"), td = q(".wk-today"), un = q(".wk-unpick");
+  if (pv) pv.onclick = () => { S.start = addDays(S.start, -7); re(); };
+  if (nx) nx.onclick = () => { S.start = addDays(S.start, 7); re(); };
+  if (td) td.onclick = () => { S.start = mondayOf(iso(today())); re(); };
+  if (un) un.onclick = () => { wkPick = null; re(); };
+  { const hp = q(".wk-hide"); if (hp) hp.onchange = () => { setHidePerso(hp.checked); re(); try { renderMyWeek(); } catch(_){} }; }
   box.querySelectorAll(".wkb").forEach(b => b.onclick = e => { if (e.target.closest(".wke")) return;
     const d = b.parentElement.dataset.wkd, y = e.clientY - b.getBoundingClientRect().top; let h = WK_H0 + Math.floor(y / (WK_PX / 2)) / 2; h = Math.min(WK_H1 - 1, Math.max(WK_H0, h));
-    const hh = pad2(Math.floor(h)) + ":" + (h % 1 ? "30" : "00");
-    const di = $("#rdvd"), hi = $("#rdvh"); if (di) { di.value = d; di.dispatchEvent(new Event("change")); } if (hi) hi.value = hh;
-    re(); toast("Créneau choisi : " + JOURS[pd(d).getDay()] + " " + fd(d) + " à " + hh.replace(":", "h") + " · clique « Enregistrer le RDV »"); });
+    const hh = pad2(Math.floor(h)) + ":" + (h % 1 ? "30" : "00"), lbl = JOURS[pd(d).getDay()] + " " + fd(d) + " à " + hh.replace(":", "h");
+    if (r) { const di = $("#rdvd"), hi = $("#rdvh"); if (hi) { hi.value = hh; hi.dispatchEvent(new Event("change")); } if (di) { di.value = d; di.dispatchEvent(new Event("change")); } re(); toast("Créneau choisi : " + lbl + " · clique « Enregistrer le RDV »"); }
+    else { wkPick = { d, h: hh }; re(); toast("Créneau gardé : " + lbl + " · ouvre le client à qui tu veux le proposer"); } });
 }
 function agendaFor(r){ const t = iso(today()); return agendaEv.filter(e => e.r && e.r.id === r.id && e.d >= t); }
 function agendaDay(d){ return agendaEv.filter(e => e.d === d).sort((a, b) => a.h.localeCompare(b.h)); }
@@ -3305,6 +3320,7 @@ function rdvItem(x){
 let rdvSort = (() => { try { return localStorage.getItem("crm-rdv-tri") || "date"; } catch(_){ return "date"; } })();
 function renderRdv(){
   try { renderGpsList(); } catch(_){}
+  try { const wl = $("#wklist"); if (wl) { if (!wl.dataset.w) { wl.dataset.w = "1"; try { if (localStorage.getItem("crm-wklist") === "0") wl.open = false; } catch(_){} wl.addEventListener("toggle", () => { try { localStorage.setItem("crm-wklist", wl.open ? "1" : "0"); } catch(_){} }); } $("#wkbox2").innerHTML = wkHtml(null, "wkbox2"); wireWk(null, "wkbox2"); } } catch(e){ console.warn(e); }
   try { renderCircuit(); } catch(_){}
   const q = $("#q").value.trim().toLowerCase();
   const hit = r => !q || [r.client, r.lieu, r.adr, r.tel, r.proj].join(" ").toLowerCase().includes(q);
@@ -3596,7 +3612,7 @@ function rdvFormHtml(r, rv, legend, MS){ return `<fieldset class="rdvset" id="rd
           </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
           <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
           ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
-          <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
+          <div id="appbox"></div><div id="wkbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
           <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
         </fieldset>`; }
@@ -7050,6 +7066,11 @@ function renderDrawer(){
     const L = agendaDay(d);
     el.innerHTML = L.length ? `<span class="eyebrow">Ce jour-là dans ton agenda</span>${L.map(e => `<div class="agi"><b>${esc(e.h ? e.h.replace(":", "h") + (e.f ? " – " + e.f.replace(":", "h") : "") : "journée")}</b> ${esc(e.summary)}${e.lieu ? ` <span class="sub">· ${esc(e.lieu)}</span>` : ""}</div>`).join("")}` : `<span class="sub">Rien dans ton agenda ce jour-là.</span>`; };
   const di = $("#rdvd"); if (di) { di.addEventListener("change", showDay); di.addEventListener("input", showDay); showDay(); }
+  { const wb = $("#wkbox"); if (wb && di) { // créneau gardé depuis la liste « RDV à caler »
+      if (wkPick && !di.value) { di.value = wkPick.d; const hi = $("#rdvh"); if (hi) hi.value = wkPick.h; wkPick = null; setTimeout(() => { rdvOpenForm(); showDay(); [di, $("#rdvh")].forEach(x => x && x.dispatchEvent(new Event("change"))); toast("Créneau gardé repris : vérifie et clique « Enregistrer le RDV »"); }, 80); }
+      const S = WKS.wkbox || (WKS.wkbox = {}); S.key = null; wb.innerHTML = wkHtml(r, "wkbox"); wireWk(r, "wkbox");
+      const sync = () => { const v = di.value; if (v && mondayOf(v) !== S.start) S.start = mondayOf(v); wb.innerHTML = wkHtml(r, "wkbox"); wireWk(r, "wkbox"); };
+      di.addEventListener("change", sync); const hi = $("#rdvh"); if (hi) hi.addEventListener("change", sync); } }
   { const fin = $("#rdvfin"); if (fin) { const upd = () => { fin.innerHTML = rdvFinInfo(r); }; ["#rdvd", "#rdvh", "#rdvdur"].forEach(q => { const el = $(q); if (el) { el.addEventListener("change", upd); el.addEventListener("input", upd); } }); upd(); } }
   { const ab = $("#appbox"); if (ab && r.tel && /\d{6}/.test(r.tel.replace(/\s/g, ""))) ab.innerHTML = `<div class="appbar"><button class="btn mess" type="button" data-mess="${esc(r.id)}">Messagerie</button><span class="sub">appel sans réponse ? je le note, je prépare le SMS et je le remets à demain</span></div>${appChip(r)}${app3(r)}`; }
   { const ag = $("#agol"); if (ag) { const upd = () => { const d = (di && di.value) || iso(today()); const [y, m, dd] = d.split("-").map(Number); ag.href = "https://calendar.google.com/calendar/r/week/" + y + "/" + m + "/" + dd; }; upd(); if (di) di.addEventListener("change", upd); } }

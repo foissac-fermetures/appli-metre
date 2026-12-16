@@ -2916,7 +2916,8 @@ function dc2Analyse(d, dv){
   c.ouvertures.forEach(co=>{ const o=d.ouvertures.find(x=>x.id===co.id); if(!o||!co.devis) return; const ou=typeof pdOu==="function"?pdOu(o):(o.repere||"Menuiserie");
     dcValeursOuv(co,co.devis).forEach(v=>add({grp:ou, ou, cle:`o${o.id}|${v.cle}`, lib:v.lib, dev:v.dev, met:v.met, appl:v.appl?()=>v.appl(o,v.dev):null, pd:pdTxt(ou,v.lib,v.met), grave:/Largeur|Hauteur|Quantit/.test(v.lib)?1:0}));
     const li=dv.lignes[co.devis.i]; if(!li) return;
-    dc2Ligne(add, ou, li, {phrases:(()=>{ try{ return pdObsClient(c,co).phrases||[]; }catch(e){ return []; } })(), mention:[o.obs_libre,o.observations].filter(Boolean).join(" "),
+    try{ dc2Faits(add, ou, `o${o.id}`, co, [li.texte, ...(li.opts||[])].join("   "), li.texte||""); }catch(e){ console.warn("dc2Faits",e); }
+    dc2Ligne(add, ou, li, {phrases:[], mention:[o.obs_libre,o.observations].filter(Boolean).join(" "),
       pose:(()=>{ try{ return pdPoseHT(co); }catch(e){ return null; } })(), tva:(()=>{ try{ return tvaMenuiserie(c,co).t; }catch(e){ return null; } })(), cle:`o${o.id}`, txtDv}); });
   /* 3. volets roulants posés à part : tout */
   const vs=vrSeparees(c.vr).lignes, av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
@@ -2951,7 +2952,7 @@ function dc2Analyse(d, dv){
       cmp("per",g("per"),null,dvb=>{ r.percage_tableau=/tableau/i.test(dvb); r.percage_face=/face/i.test(dvb); });
       cmp("cote",g("cote"),null,dvb=>{ r.fil_droite=/droite/i.test(dvb); r.fil_gauche=/gauche/i.test(dvb); });
     }
-    let ph=[]; try{ ph=pdObsVR(c,l).phrases||[]; }catch(e){}
+    let ph=[]; if(/persienn/i.test(l.depose||"") && !/persienn/i.test([li.texte,...(li.opts||[])].join(" "))) ph=[PD_DEPOSE_PERS];   // 16/12/2026 (v379) : seulement les faits du métré
     dc2Ligne(add, ou, li, {phrases:ph, mention:l.obs||"", pose:TARIFS_POSE.vr.pu, tva:(()=>{ try{ return tvaAutre(c,"vr").t; }catch(e){ return null; } })(), cle:k, txtDv, repere:pdRepere(l.repere)});
   }); } finally { window.PD_FORCE_EXACT=av; }
   /* 4. le reste de l'ancien contrôle (lignes en trop / oubliées, autres fiches, référentiel) – sans doublon */
@@ -2970,6 +2971,46 @@ function dc2Analyse(d, dv){
   T.err.forEach((t,i)=>add({grp:"Totaux du devis", ou:"Totaux", cle:"tot|"+i, lib:"Calcul", txt:"Erreur de calcul : "+t, info:1, grave:1}));
   return {P, T, dv}; }
 
+/* 16/12/2026 (v379, Nicolas – LERETEUX) : observations client contrôlées sur les FAITS du métré, pas sur des phrases toutes faites.
+   Peu importe comment Nicolas l'écrit dans ProDevis : on vérifie seulement que l'information y est (pose, dépose du seuil / appui,
+   dépose totale, isolation, travaux d'ouverture, consignes maçon, chaque finition avec ses cotes, ses côtés et « bas » / « haut »).
+   Les phrases mises seulement dans ProDevis (« Toutes les autres finitions… à la charge du client », descriptif de gamme…) ne sont jamais demandées au métré. */
+function dc2Morceaux(txt){ return String(txt||"").split(/(?<=[.!?])\s+|\s{2,}|\s+(?=(?:POSE|Pose|Finition|FINITION|Habillage|HABILLAGE|Toutes|TOUTES|CREATION|Création|MODIFICATION|Modification|DEPOSE|Dépose)\b)/).map(x=>x.trim()).filter(Boolean); }
+function dc2Faits(add, ou, k, o, txt, obs){ const T=" "+nrm(obs==null?txt:obs)+" ", M=dc2Morceaux(txt), md=modeleDe(o), fam=md&&md.famille||"";
+  const voit=re=>re.test(T), morceau=re=>M.find(m=>re.test(" "+nrm(m)+" "))||"";
+  const pdA=(quoi,met)=>`ProDevis › ${ou} › Observations client : ${quoi} « ${met} » (écrit comme tu veux)`;
+  const seuilMot = fam==="porte"||fam==="pf"||aSeuil(o) ? "SEUIL" : "APPUI";
+  /* pose */
+  if(o.renovation){ const ds=!!o.depose_seuil, met="POSE SUR CADRE EXISTANT"+(ds?` AVEC DEPOSE DE L'ANCIEN ${seuilMot}`:"");
+    if(!voit(/ cadre existant | renovation /)) add({grp:ou, ou, cle:k+"fPose", lib:"Pose (observations)", dev:"(rien sur la pose en rénovation)", met:"Rénovation (pose sur cadre existant)"+(ds?` + dépose de l'ancien ${seuilMot.toLowerCase()}`:""), grave:1, pd:pdA("ajouter",met)}); }
+  const dsDv=voit(/ depose (de )?(l )?(l ancien |l ancienne |ancien |des )?(seuil|appui|piece d appui)/);
+  if(o.depose_seuil && !dsDv) add({grp:ou, ou, cle:k+"fDs", lib:"Dépose de l'ancien "+seuilMot.toLowerCase(), dev:"(pas écrit)", met:"Dépose de l'ancien "+seuilMot.toLowerCase()+" (coché au métré)", grave:1, pd:pdA("ajouter",`DEPOSE DE L'ANCIEN ${seuilMot}`)});
+  if(!o.depose_seuil && dsDv) add({grp:ou, ou, cle:k+"fDs", lib:"Dépose de l'ancien seuil / appui", dev:`« ${morceau(/ depose /)} »`, met:"(pas de dépose du seuil / appui au métré)", grave:1,
+    pd:`ProDevis › ${ou} › Observations client : retirer la dépose de l'ancien seuil / appui (ou la cocher dans le métré si elle est prévue)`});
+  const dt=o.depose_totale||o.pose==="neuf_depose";
+  if(dt && !voit(/ depose totale /)) add({grp:ou, ou, cle:k+"fDt", lib:"Dépose totale", dev:"(pas écrit)", met:"Dépose totale de l'ancienne menuiserie", grave:1, pd:pdA("ajouter","DEPOSE TOTALE DE L'ANCIENNE MENUISERIE")});
+  if(!dt && !o.renovation && voit(/ depose totale /)) add({grp:ou, ou, cle:k+"fDt", lib:"Dépose totale", dev:`« ${morceau(/ depose totale /)} »`, met:"(pas de dépose totale au métré)", info:1, pd:`ProDevis › ${ou} › vérifier la dépose totale`});
+  if(!o.renovation){ const mot={feuillure:"feuillure",applique:"applique",tunnel:"tunnel",embrasure:"embrasure"}[o.pose], mDv=(T.match(/ pose en (feuillure|applique|tunnel|embrasure) /)||[])[1];
+    if(mot && mDv && mDv!==mot) add({grp:ou, ou, cle:k+"fPt", lib:"Type de pose", dev:`pose en ${mDv}`, met:`pose en ${mot}`, grave:1, pd:`ProDevis › ${ou} › Observations client : écrire « POSE EN ${mot.toUpperCase()} » (ou changer la pose dans le métré)`}); }
+  if(tapeeIsol(o)){ const mm=(String(o.dormant_aile||"").match(/(\d{2,3})\s*mm/)||[])[1], iDv=(T.match(/ isolation (?:de )?(\d{2,3})/)||[])[1];
+    if(mm && iDv && iDv!==mm) add({grp:ou, ou, cle:k+"fIs", lib:"Isolation", dev:`isolation de ${iDv} mm`, met:`isolation de ${mm} mm (${o.dormant_aile})`, grave:1, pd:`ProDevis › ${ou} › Observations client : isolation de ${mm} mm`});
+    if(mm && !iDv) add({grp:ou, ou, cle:k+"fIs", lib:"Isolation", dev:"(pas écrit)", met:`tapées pour une isolation de ${mm} mm`, pd:pdA("ajouter",`AVEC TAPEE POUR UNE ISOLATION DE ${mm} MM`)}); }
+  const tr=ouvTravaux(o), trDv=(T.match(/ (creation|modification|agrandissement|reduction) d ouverture /)||[])[1];
+  if(tr && !trDv) add({grp:ou, ou, cle:k+"fTr", lib:"Travaux d'ouverture", dev:"(pas écrit)", met:tr, grave:1, pd:pdA("ajouter",tr.toUpperCase())});
+  if(!tr && trDv) add({grp:ou, ou, cle:k+"fTr", lib:"Travaux d'ouverture", dev:`${trDv} d'ouverture`, met:"(rien au métré)", info:1, note:"ProDevis parle de travaux d'ouverture : à cocher dans le métré (onglet 2) si c'est prévu.", pd:`ProDevis › ${ou} › vérifier les travaux d'ouverture`});
+  try{ (poseNeuf(o)?o.neuf_cons||[]:[]).forEach((ph,j)=>{ const n=" "+nrm(ph)+" ", A=" "+nrm(txt)+" ", cle=/feuillur/.test(n)?[/feuillur/,/ macon/]:/ (appui|seuil) /.test(n)?[/ (appui|appuie|seuil)/,/ macon/]:/verifi/.test(n)?[/verifi/]:null;
+    const r=dc2Present(ph,txt); if(cle ? !cle.every(x=>x.test(A)) : (!r.ok&&!r.proche)) add({grp:ou, ou, cle:`${k}fNc${j}`, lib:"Consigne pose en neuf", dev:"(pas écrit)", met:ph, pd:pdA("ajouter",ph)}); }); }catch(e){}
+  /* finitions : chaque finition du métré doit se retrouver, avec ses cotes, ses côtés et bas / haut */
+  ["int","ext"].forEach(cote=>{ let L=[]; try{ L=texteFinitions(o,cote).filter(t=>!HAB_PAS.test(t)); }catch(e){}
+    L.forEach((t,j)=>{ const n=" "+nrm(t)+" ", typ=/ corni?eres? /.test(n)?/ corni?eres? /:/ couvres? ?joints? |couvre joint/.test(n)?/ couvres? ?joints? /:/ plats? /.test(n)?/ plats? /:/ silico/.test(n)?/ silico/:/ ciment /.test(n)?/ ciment /:/ enduit /.test(n)?/ enduit /:/ placo /.test(n)?/ placo /:/ compens/.test(n)?/ compens/:/ elargis/.test(n)?/ elargis/:/ tube /.test(n)?/ tube /:null;
+      const lib=(cote==="int"?"Finitions intérieures":"Finitions extérieures"), cl=`${k}fF${cote}${j}`;
+      if(!typ) return; const dims=(t.replace(/[1-4]\s*c[ôo]t[ée]s/gi,"").match(/\d{2,3}/g)||[]), nC=(t.match(/([1-4])\s*c[ôo]t[ée]s/i)||[])[1], sd=(t.match(/\((bas|haut)\)/i)||t.match(/\ben (bas|haut)\b/i)||[])[1];
+      const cands=M.filter(m=>typ.test(" "+nrm(m)+" ")); if(!cands.length){ add({grp:ou, ou, cle:cl, lib, dev:"(absente)", met:t, grave:1, pd:pdA("ajouter",t)}); return; }
+      const best=cands.find(m=>dims.every(x=>new RegExp(`(^|\\D)${x}(\\D|$)`).test(m)))||cands[0], bn=" "+nrm(best)+" ";
+      const manque=dims.filter(x=>!new RegExp(`(^|\\D)${x}(\\D|$)`).test(best)), cDv=(best.match(/([1-4])\s*c[ôo]t[ée]s/i)||[])[1];
+      const pb=[]; if(manque.length) pb.push("cote "+manque.join(" / ")); if(nC && cDv && cDv!==nC) pb.push(`${cDv} côtés au lieu de ${nC}`); if(nC && !cDv && /corni|couvre|plat/.test(n)) pb.push(`${nC} côtés pas écrit`);
+      if(sd && !new RegExp(` ${sd.toLowerCase()} `).test(bn)) pb.push(`« ${sd.toLowerCase()} » pas écrit`);
+      if(pb.length) add({grp:ou, ou, cle:cl, lib, dev:`« ${best} »`, met:t, grave:/côtés au lieu|cote /.test(pb.join()) ?1:0, note:pb.join(" · "), pd:`ProDevis › ${ou} › Observations client : corriger en « ${t} »`}); }); }); }
 /* observations client, mentions « sur le devis », pose, TVA, repère d'une ligne */
 function dc2Ligne(add, ou, li, o){ const k=o.cle, txt=[li.texte, ...(li.opts||[])].join("   ");
   if(o.repere && li.repere && li.repere!==o.repere && nrm(li.repere)===nrm(o.repere)) add({grp:ou, ou, cle:k+"rep", lib:"Repère (écriture)", dev:li.repere, met:o.repere, pd:`ProDevis › ${ou} › Repère : écrire « ${o.repere} » (majuscule / accents)`});
@@ -3144,7 +3185,7 @@ function habChiffre(o,cote,t){ const L=habListe(o,cote); let p=habParse(t), note
   m=tri(C.filter(c=>mx(c)>=mx(p)))[0];
   if(m) return {chiffre:m.x, note:[note,`équivalent le plus proche et au moins aussi grand que « ${t} » (ce type n'existe pas chez le fournisseur)`].filter(Boolean).join(" ; ")};
   return {chiffre:"À VÉRIFIER – "+t, note:"aucun équivalent dans la liste du fournisseur"}; }
-function habClient(t){ const p=habParse(t), c=p.cotes?` sur ${p.cotes} côtés`:"";
+function habClient(t){ const p=habParse(t), sd=(String(t).match(/\((bas|haut|droite|gauche)\)/i)||[])[1], c=(p.cotes?` sur ${p.cotes} côtés`:"")+(sd&&!p.bas?` en ${sd.toLowerCase()}`:"");   // v379 : « (Bas) » gardé
   if(/enduit à notre charge/i.test(t)) return "enduit à notre charge"+c;
   if(p.type==="plat"&&p.dims.length===1&&!/^j\d/i.test(t)) return `plats de ${p.dims[0]}${c}`;
   if(p.type==="corniere"&&p.dims.length===2&&!/^j\d/i.test(t)) return `cornière de ${p.dims[0]} x ${p.dims[1]}${c}${p.bas?" "+p.bas.replace(/×/g,"x").replace(/\s*mm\b/g,""):""}`;

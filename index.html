@@ -1340,8 +1340,11 @@ const poseNeuf = o => !!o && ((!!o.pose_neuf && !["libre","neuf_depose"].include
 /* 16/12/2026 (Nicolas) : TAPÉES D'ISOLATION (dormant avec tapée / doublage / isolation) → on donne au fournisseur la cote TABLEAU ENDUIT COMPRIS
    (cote mesurée, sans déduction) : c'est lui qui calcule la fabrication. Libellé « Tableau enduit compris » à la place de « Fabrication » (écran, PDF, ProDevis). */
 const TAPEE_ISOL_OUI = /tap[ée]e|isolation|fourrure|doublage de|\b1D\d/i, TAPEE_ISOL_NON = /persienne|sans tap|sans isol|avec ou sans|TP ?45/i;
-const tapeeIsol = o => !!o && o.pose!=="libre" && !o.renovation && !poseNeuf(o) && TAPEE_ISOL_OUI.test(o.dormant_aile||"") && !TAPEE_ISOL_NON.test(o.dormant_aile||"");
-const tabEnduit = o => poseNeuf(o) || tapeeIsol(o);
+/* 16/12/2026 (Nicolas, MALAURIE n°7) : cote TABLEAU ENDUIT COMPRIS SEULEMENT avec un dormant isolation (tapées), même en pose en neuf.
+   Pose en neuf avec un dormant normal (ex. rénovation 67 mm) = cote de FABRICATION. Fabrication saisie à la main (« forcer ») = toujours FABRICATION. */
+const tapeeIsol = o => !!o && o.pose!=="libre" && TAPEE_ISOL_OUI.test(o.dormant_aile||"") && !TAPEE_ISOL_NON.test(o.dormant_aile||"");
+const fabForcee = o => !!o && !!o.fab_force && (num(o.fab_force.L)!=null || num(o.fab_force.H)!=null);
+const tabEnduit = o => tapeeIsol(o) && !fabForcee(o);
 /* 16/12/2026 (Nicolas) : tapées d'isolation → PROFIL APPUI BAS TOUJOURS VIDE (l'usine calcule le profil à mettre, pas nous). */
 const isolDormant = o => !!o && o.pose!=="libre" && TAPEE_ISOL_OUI.test(o.dormant_aile||"") && !TAPEE_ISOL_NON.test(o.dormant_aile||"");
 const neufMode = o => o.pose==="neuf_tab" ? (o.pose_neuf_mode||"tunnel") : ({feuillure:"feuillure",embrasure:"embrasure",neuf:"applique",neuf_depose:"applique"}[o.pose]||"tunnel");
@@ -1356,7 +1359,7 @@ const NEUF_COTES = "Cotes TABLEAU enduit compris : fabrication calculée par l'u
 const neufPhrasesListe = () => { const L=[...NEUF_PHRASES]; (typeof qlPerso==="function"?qlPerso("neuf_phrases"):[]).forEach(p=>{ if(p&&!L.some(x=>x.toLowerCase()===p.toLowerCase())) L.push(p); }); return L; };
 function neufConsInit(o){ if(Array.isArray(o.neuf_cons)) return;   // fiches cochées avant v346 : on garde les phrases qui étaient mises d'office
   o.neuf_cons = o.pose_neuf||o.pose==="neuf_tab" ? NEUF_PHRASES.filter(p=>!/feuillures/.test(p) || neufMode(o)==="feuillure") : []; }
-function consignesNeuf(o){ if(!poseNeuf(o)) return []; neufConsInit(o); return [NEUF_COTES, ...o.neuf_cons]; }
+function consignesNeuf(o){ if(!poseNeuf(o)) return []; neufConsInit(o); return tapeeIsol(o) ? [NEUF_COTES, ...o.neuf_cons] : [...o.neuf_cons]; }   // 16/12/2026 : « cotes tableau enduit compris » seulement avec dormant isolation
 function basculerPoseNeuf(o, on){ migrerPoseNeuf(o);
   if(on){ if(!Array.isArray(o.neuf_cons)) o.neuf_cons=[]; o.pose_neuf=true; o.renovation=false; o.depose_totale=false; o.depose_seuil=false; o.pas_depose=true; }
   else { o.pose_neuf=false; o.pas_depose=false; } }
@@ -1473,7 +1476,7 @@ function libCote(o,k,i){ const P=CAT.poses[o.pose]||{}; return ((k==="H"&&P.cote
 const RECOUV_MIN=20, RECOUV_MAX=40, JEU_EMB=10, RECOUV_ABS=5, JEU_MINI=5;   // 21/11/2026 : si R < 5, on force R = 5 avec un jeu réduit (5 mm mini)   // 5 mm : minimum absolu (fabrication ≈ tableau), règle du 21/11/2026
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function recouvrementEmbrasure(o){
-  if(!["embrasure","feuillure"].includes(o.pose) || !sansAncienCadre(o) || o.renovation || tabEnduit(o)) return null;   // pose en neuf : l'usine calcule   // même règle en feuillure (21/11/2026)
+  if(!["embrasure","feuillure"].includes(o.pose) || !sansAncienCadre(o) || o.renovation || poseNeuf(o) || tapeeIsol(o)) return null;   // pose en neuf : l'usine calcule   // même règle en feuillure (21/11/2026)
   const c=o.cotes, Lt=num(c.L[0]), Le=num(c.L[2]), Ht=num(c.H[0]), He=num(c.H[2]);
   if(Lt==null||Le==null||Ht==null||He==null) return {R:null, Lt, Le, Ht, He};
   const rL=Math.floor((Le-Lt-JEU_EMB)/2), rH=He-Ht-JEU_EMB; let R=Math.min(RECOUV_MAX, rL, rH), reduit=false;
@@ -1490,8 +1493,8 @@ function calcFab(o){
       else out.src[k]=RE.R==null?`tableau + ${o.pose} à saisir`:`${o.pose} trop petite`;
       out.recouvrement=RE.R; continue; }
     if (o.pose==="libre"){ ref=null; }
-    else if (poseNeuf(o)){ ref=num(coteTab(o,k)); src="tableau enduit compris – fabrication calculée par l'usine"; ded=0; }
-    else if (tapeeIsol(o)){ ref=num(coteTab(o,k)); src="tableau enduit compris – tapées d'isolation : le fournisseur calcule la fabrication"; ded=0; }   // 16/12/2026 (Nicolas)   // 11/12/2026 (Nicolas) : on donne la cote tableau, l'usine calcule
+    else if (tapeeIsol(o)){ ref=num(coteTab(o,k)); src="tableau enduit compris – tapées d'isolation : le fournisseur calcule la fabrication"; ded=0; }   // 16/12/2026 (Nicolas) : SEULEMENT avec un dormant isolation
+    else if (poseNeuf(o) && o.pose!=="neuf"){ ref=num(coteTab(o,k)); src="tableau (pose en neuf)"; }   // 16/12/2026 : pose en neuf avec un dormant normal → fabrication = tableau − 10
     else if (o.pose==="neuf_depose" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // neuf + dépose, rénovation : hauteur = cote ② − 10
     else if (o.pose==="neuf_depose" && !o.renovation){ const i=k==="L"?0:1; ref=num(c[k][i]); src=libCote(o,k,i); if(k==="H") ded=5; }  // dépose totale : L = ① − 10, H = ① − 5
     else if (o.pose==="tunnel" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // tunnel + rénovation : hauteur = hors tout cadre − 10
@@ -2372,8 +2375,7 @@ function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.
 /* 09/12/2026 (Nicolas) : dans la saisie ProDevis, TOUJOURS la cote de fabrication (tous fournisseurs) ;
    la cote tableau seulement quand la fabrication n'est pas indiquée (le libellé le dit en majuscules). */
 function pdCotes(o){ const f=calcFab(o), tL=num(coteTab(o,"L")), tH=num(coteTab(o,"H"));
-  if(poseNeuf(o) && num(o.fab_force.L)==null && num(o.fab_force.H)==null) return {L:tL,H:tH,lib:"Largeur × hauteur (TABLEAU enduit compris – pose en neuf, l'usine calcule la fabrication)"};   // 11/12/2026
-  if(tapeeIsol(o) && num(o.fab_force.L)==null && num(o.fab_force.H)==null) return {L:tL,H:tH,lib:"Largeur × hauteur (TABLEAU enduit compris – tapées d'isolation, le fournisseur calcule la fabrication)"};   // 16/12/2026
+  if(tabEnduit(o)) return {L:tL,H:tH,lib:"Largeur × hauteur (TABLEAU enduit compris – tapées d'isolation, le fournisseur calcule la fabrication)"};   // 16/12/2026
   if(f.L!=null&&f.H!=null) return {L:f.L,H:f.H,lib:"Largeur × hauteur (fabrication)"};
   if(f.L==null&&f.H==null) return {L:tL,H:tH,lib:tL!=null||tH!=null?"Largeur × hauteur (TABLEAU – pas de cote de fabrication)":"Largeur × hauteur (fabrication)"};
   return {L:f.L??tL,H:f.H??tH,lib:`Largeur × hauteur (fabrication – ${f.L==null?"largeur":"hauteur"} = TABLEAU, pas de cote de fabrication)`}; }
@@ -4792,8 +4794,8 @@ function renderOuverture(){
   </div><div class="checks" style="margin-top:8px">
     ${poseNeuf(o)?"":F.chk("deligner","Déligner les cochonnets",o.deligner)+F.chk("depose_seuil","Dépose du seuil ou appui",o.depose_seuil)}
     ${o.pose!=="libre"?F.chk("tapee_persienne","Tapées de persienne",o.tapee_persienne):""}
-  </div>${poseNeuf(o)?`<div class="hint" style="margin-top:8px">Pose en neuf : le schéma et les cotes de la pose restent ; ce qui compte, c'est la largeur et la hauteur TABLEAU, enduit compris. La fabrication est calculée par l'usine.</div>
-    <div class="neuf-consignes"><div>⚠ ${esc(NEUF_COTES)}</div>
+  </div>${poseNeuf(o)?`<div class="hint" style="margin-top:8px">Pose en neuf : le schéma et les cotes de la pose restent. ${tapeeIsol(o)?"Dormant isolation : on donne la cote TABLEAU enduit compris, la fabrication est calculée par l'usine.":"Dormant sans isolation : on donne la cote de FABRICATION, comme d'habitude."}</div>
+    <div class="neuf-consignes">${tapeeIsol(o)?`<div>⚠ ${esc(NEUF_COTES)}</div>`:""}
       <div class="hint" style="margin:8px 0 4px;color:#7a4a00">Consignes à noter (touchez pour cocher / décocher) – recopiées sur le PDF et dans ProDevis :</div>
       <div class="checks">${(neufConsInit(o),[...new Set([...neufPhrasesListe(),...o.neuf_cons])]).map(p=>`<span class="chip${o.neuf_cons.includes(p)?" on":""}" data-neufp="${esc(p)}" style="cursor:pointer">${o.neuf_cons.includes(p)?"✓ ":""}${esc(p)}${NEUF_PHRASES.includes(p)?"":` <button type="button" class="btn small" data-neufoubli="${esc(p)}" title="Ne plus proposer cette phrase">✕</button>`}</span>`).join("")}</div>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="neufAutre" placeholder="Autre consigne (ex. dalle finie avant la pose)…" style="flex:1;min-width:220px"><button type="button" class="btn small" id="neufAjout">＋ Ajouter (retenue pour les prochains chantiers)</button></div></div>`:""}<div class="grid g4" style="margin-top:12px">
@@ -4808,7 +4810,7 @@ function renderOuverture(){
   <div class="card"><h2><span class="num">3</span>Dimensions (mm)</h2>
     <div class="checks" style="margin-bottom:8px">${F.chk("tab_impossible","Cotes tableau pas possibles (accès extérieur impossible, il faudrait une échelle…)",o.tab_impossible)}</div>
     <div class="row diag-row" style="gap:10px;align-items:end;margin-bottom:8px;flex-wrap:wrap"><span class="hint" style="align-self:center">Diagonales du tableau (facultatif, pour l'équerre) :</span>${F.numb("diag1","Diagonale 1 (mm)",o.diag1??"")}${F.numb("diag2","Diagonale 2 (mm)",o.diag2??"")}</div>
-    ${o.pose==="neuf"||poseNeuf(o)?`<div class="enduit-banner">Pose en neuf : toutes les dimensions sont relevées <b>ENDUIT COMPRIS</b>.</div>`:tapeeIsol(o)?`<div class="enduit-banner">Tapées d'isolation : on donne la cote <b>TABLEAU ENDUIT COMPRIS</b> (cote mesurée), le fournisseur calcule la fabrication.</div>`:""}
+    ${tabEnduit(o)?`<div class="enduit-banner">Dormant isolation (tapées) : on donne la cote <b>TABLEAU ENDUIT COMPRIS</b> (cote mesurée), le fournisseur calcule la fabrication.</div>`:o.pose==="neuf"||poseNeuf(o)?`<div class="enduit-banner">Pose en neuf : dimensions relevées <b>ENDUIT COMPRIS</b> – dormant sans isolation : on donne la cote de <b>FABRICATION</b>.</div>`:""}
     ${blocForme(o)}${blocCintre(o)}${formeDe(o)?`<div class="hint">Fixe de forme : la fabrication est celle du dessin ci-dessus (pas de cotes tableau ni hors tout).</div>`:`<div class="cotes">${cotesBox("L","Largeur – vue en plan",P.schemaL)}${cotesBox("H","Hauteur – vue en coupe",P.schemaH)}</div>`}
     ${listeElarg(o.gamme)?`<div style="margin-top:14px"><div class="hint" style="font-weight:700;color:var(--navy);margin-bottom:6px">ÉLARGISSEURS (vue de l'intérieur)</div><div class="grid g3">
       ${F.sel("elarg.gauche","À gauche",listeElarg(o.gamme),(o.elarg||{}).gauche)}${F.sel("elarg.haut","En haut",listeElarg(o.gamme),(o.elarg||{}).haut)}${F.sel("elarg.droite","À droite",listeElarg(o.gamme),(o.elarg||{}).droite)}

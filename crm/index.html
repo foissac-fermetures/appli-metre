@@ -3356,7 +3356,7 @@ function renderRdv(){
   const F = fixed.filter(x => hit(x.r));
   $("#rdvfix-n").textContent = F.length ? F.length + " à venir" : "";
   $("#rdvFix").innerHTML = F.length ? F.map(x => `<button class="fx" data-id="${esc(x.r.id)}"><time>${esc(rdvLabel(x))}${x.h && x.dur > 0 ? `<span class="sub" style="display:block">${esc(durLbl(x.dur))}</span>` : ""}</time><span style="min-width:0"><b>${esc(x.r.client)}</b><span class="sub" style="display:block">${esc(x.r.lieu || "")}${x.t ? " · " + esc(x.t) : ""}</span><span class="src">${esc(x.src)}</span>${nearChip(x.r, x.d)}</span></button>`).join("") : `<div class="empty">Aucun rendez-vous à venir.</div>`;
-  const open = (id, focus) => { openDossier(id); if (focus) setTimeout(() => { const f = $("#rdvset"); if (f) { cardReveal(f); const dm = f.closest("details"); if (dm) dm.open = true; f.scrollIntoView({ block: "center" }); const i = $("#rdvd"); if (i) i.focus(); } }, 50); };
+  const open = (id, focus) => { openDossier(id); if (focus) setTimeout(() => { const f = $("#rdvset"); if (f) { rdvBoxShow(true); cardReveal(f); const dm = f.closest("details"); if (dm) dm.open = true; f.scrollIntoView({ block: "center" }); const i = $("#rdvd"); if (i) i.focus(); } }, 50); };
   $("#rdvList").querySelectorAll(".nm[data-id]").forEach(el => { el.onclick = () => open(el.dataset.id); el.onkeydown = e => { if (e.key === "Enter") open(el.dataset.id); }; });
   $("#rdvList").querySelectorAll(".rdvgo").forEach(b => b.onclick = () => open(b.dataset.id, true));
   $("#rdvList").querySelectorAll(".attmod").forEach(b => b.onclick = () => { openDossier(b.dataset.id); setTimeout(() => { const e = $("#attedit"); if (e) { e.click(); const x = $(".attbox"); if (x) x.scrollIntoView({ block: "center" }); } }, 60); });
@@ -3605,8 +3605,9 @@ async function revoirClient(r, on){ if (!r || !db || !canWrite) return; const cu
   try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; } catch(_){}
   if (on !== false) { rdvWant = "suivi"; openDossier(r.id); } else renderAll(); }
 let rdvWant = "";
-function rdvOpenForm(type){ const f = $("#rdvset"); if (!f) return; const d = f.closest("details"); if (d) d.open = true; const sel = $("#rdvtype"); if (sel && type) { sel.value = type; sel.dispatchEvent(new Event("change")); }
-  f.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => { const i = $("#rdvd"); if (i) i.focus(); }, 350); }
+function rdvBoxShow(on){ const bx = $("#rdvnewbox"), nb = $("#rdvnew"); if (!bx) return; bx.hidden = !on; if (nb) { nb.setAttribute("aria-expanded", on ? "true" : "false"); nb.classList.toggle("pri", !on); nb.textContent = on ? "− Fermer le formulaire" : nb.dataset.lbl || "+ Nouveau rendez-vous"; } }
+function rdvOpenForm(type){ const f = $("#rdvset"); if (!f) return; rdvBoxShow(true); const d = f.closest("details"); if (d) d.open = true; const sel = $("#rdvtype"); if (sel && type) { sel.value = type; sel.dispatchEvent(new Event("change")); }
+  f.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => { const i = $("#rdvd"); if (i) i.focus({ preventScroll: true }); }, 350); }
 function lieuSelect(rv){ const k = rdvMagOf(rv) ? rv.lieu : ""; return `<div class="rdvlieu"><span class="sub">Où ?</span><label><input type="radio" name="rdvlieu" value="" ${k ? "" : "checked"}> 🏠 Chez le client</label>${Object.entries(MAGS).map(([v, m]) => `<label><input type="radio" name="rdvlieu" value="${v}" ${k === v ? "checked" : ""}> 🏬 Magasin de ${m.l}</label>`).join("")}</div>`; }
 async function saveAdrC(r, val){
   if (!db || saving) return; saving = true;
@@ -6285,7 +6286,7 @@ function renderTours(){
       <div style="padding:0 16px 16px"><a class="btn" href="${esc(mapsDir(t.ord))}" target="_blank" rel="noopener">Ouvrir l'itinéraire dans Google Maps</a></div>
     </section>`; }).join("") +
     (lost.length ? `<section class="panel tour"><div class="hd"><h2>Commune non reconnue · ${lost.length}</h2><span class="sub">ajoute ou corrige l'adresse dans la fiche pour les placer</span></div><ul class="stops">${lost.map(x => `<li><span class="leg">?</span><div><button class="nmb" type="button" data-id="${esc(x.r.id)}">${esc(x.r.client)}</button><div class="sub">${esc(adrRdv(x.r) || x.r.lieu || "sans commune")}</div></div></li>`).join("")}</ul></section>` : "");
-  const open = (id, focus, sms) => { if (sms) { const r = rows.find(x => x.id === id); smsFor = id; smsTpl = r ? defaultTpl(r) : "rdv"; } openDossier(id); if (focus || sms) setTimeout(() => { const f = sms ? $("#smsbox") : $("#rdvset"); if (f) f.scrollIntoView({ block: "center" }); }, 60); };
+  const open = (id, focus, sms) => { if (sms) { const r = rows.find(x => x.id === id); smsFor = id; smsTpl = r ? defaultTpl(r) : "rdv"; } openDossier(id); if (focus || sms) setTimeout(() => { if (!sms) rdvBoxShow(true); const f = sms ? $("#smsbox") : $("#rdvset"); if (f) f.scrollIntoView({ block: "center" }); }, 60); };
   $("#tours").querySelectorAll(".nmb").forEach(b => b.onclick = () => open(b.dataset.id));
   $("#tours").querySelectorAll(".trdv").forEach(b => b.onclick = () => open(b.dataset.id, true));
   $("#tours").querySelectorAll(".tsms").forEach(b => b.onclick = () => open(b.dataset.id, false, true));
@@ -6924,41 +6925,20 @@ function renderDrawer(){
           ${v.inf&&v.inf.length?`<div class="note">${esc(v.inf.join(" · "))}</div>`:""}
         </div>`).join("")}</div>`:""}
       </section>
-      ${(() => { const MS = metreStage(r), hasV = (r.vente || []).some(v => !v.ann), other = (!MS && !hasV) || (hasV && MS && !planOf(r));
-        const rvc = myRdv(r), rvF = rvc && rvc.d >= iso(today()) ? rvc : null;
-        return `<section class="fcard" style="--fc:var(--c-rdv)" id="rdvsec"><span class="fct">📅 Rendez-vous</span>${rdvHistHtml(r)}
-          ${(suivi[r.id] || {}).revoir && !rvF ? `<div class="sanschip">💬 À revoir : le client veut un nouveau rendez-vous (noté le ${esc(fd(suivi[r.id].revoir.d))}) · <button class="lnk" type="button" data-revoirno="${esc(r.id)}">plus besoin</button></div>` : ""}
-          ${other ? `<button class="btn pri" type="button" id="rdvnew">+ Nouveau rendez-vous</button>` : `<details class="rdvmore" ${rdvWant ? "open" : ""}><summary>+ Nouveau rendez-vous</summary>${rdvFormHtml(r, rvF, rvF ? "RDV " + rdvList(r).find(x => x.cur).n + " · à venir" : "RDV " + rdvNum(r), true)}</details>`}</section>`; })()}
-      ${(() => { const MS = metreStage(r), rv0 = myRdv(r), vd = venteD(r);
-        const done = V0 => `<div class="sub">${r.r1 ? "1er RDV le " + fd(r.r1) + " (suivi des FIC)" : rv0 && (!vd || rv0.d < vd) ? "1er RDV le " + fd(rv0.d) : sansOf(r) ? "Devis fait sans 1er RDV" : "Pas de date de 1er RDV notée"}${r.r1t ? " · " + esc(r.r1t) : ""}</div>`;
-        const rvAll = MS ? null : rdvCur(r), rv = rvAll && rvAll.d < iso(today()) ? null : rvAll, lg = rvAll && !rv ? "Nouveau rendez-vous (le précédent était le " + fd(rvAll.d) + ")" : "1er rendez-vous";
-        return `<section class="fcard" style="--fc:var(--c-rdv)"><span class="fct">1er rendez-vous</span>${sansOf(r) ? `<div class="sanschip">Devis sans 1er RDV : ${esc(sansOf(r).motif)}${sansOf(r).p ? " · " + esc(sansOf(r).p) : ""} · depuis le ${fd(sansOf(r).d)} · <button class="lnk" type="button" data-sansback="${esc(r.id)}">remettre en 1er RDV</button></div>` : ""}${MS || (r.vente || []).some(v => !v.ann) ? done() : status(r) !== "afaire" && !(rv && rv.d >= iso(today())) ? done() + `<details class="rdvmore"><summary>Noter un nouveau rendez-vous</summary><fieldset class="rdvset" id="rdvset">
-          <legend>${lg}</legend>
-          ${rv?`<span class="rdvnow">RDV fixé le ${esc(fd(rv.d))}${rv.h?" · "+esc(rdvPlage(rv)):""}${rdvMag(rv)?" · 🏬 "+rdvMagTxt(rv):""}${rv.t?" · "+esc(rv.t):""}</span>`:(!MS&&r.r1?`<span class="sub">Date de 1er RDV dans le suivi des FIC : ${fd(r.r1)}</span>`:`<span class="sub">Aucun rendez-vous noté.</span>`)}
-          <div class="three">
-            <label>Jour<input type="date" id="rdvd" value="${esc((rv||{}).d||"")}"></label>
-            <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
-            ${durSelect(rv)}
-          </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
-          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
-          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
-          <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
-          <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
-        </fieldset>${status(r) === "afaire" || attenteOf(r) && !MS ? attBox(r) : ""}</details>` : `<fieldset class="rdvset" id="rdvset">
-          <legend>${lg}</legend>
-          ${rv?`<span class="rdvnow">RDV fixé le ${esc(fd(rv.d))}${rv.h?" · "+esc(rdvPlage(rv)):""}${rdvMag(rv)?" · 🏬 "+rdvMagTxt(rv):""}${rv.t?" · "+esc(rv.t):""}</span>`:(!MS&&r.r1?`<span class="sub">Date de 1er RDV dans le suivi des FIC : ${fd(r.r1)}</span>`:`<span class="sub">Aucun rendez-vous noté.</span>`)}
-          <div class="three">
-            <label>Jour<input type="date" id="rdvd" value="${esc((rv||{}).d||"")}"></label>
-            <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
-            ${durSelect(rv)}
-          </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
-          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
-          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
-          <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
-          <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
-        </fieldset>${status(r) === "afaire" || attenteOf(r) && !MS ? attBox(r) : ""}`}${!sansOf(r) && status(r) === "afaire" && !r.r1 && !myRdv(r) ? `<div class="sanslink"><button class="lnk" type="button" data-sans="${esc(r.id)}">Devis possible sans se déplacer ? (dimensions, devis concurrent, plans fournis)</button></div>` : ""}</section>`; })()}
+      ${(() => { const MS = metreStage(r), hasV = (r.vente || []).some(v => !v.ann), rv0 = myRdv(r), vd = venteD(r), t0 = iso(today()), sv = suivi[r.id] || {};
+        // une seule carte : ligne du 1er RDV, historique, puis « + Nouveau rendez-vous » qui ouvre le formulaire juste dessous
+        const l1 = `<div class="sub rdv1">${r.r1 ? "1er RDV le " + fd(r.r1) + " (suivi des FIC)" : rv0 && (!vd || rv0.d < vd) ? "1er RDV le " + fd(rv0.d) : sansOf(r) ? "Devis fait sans 1er RDV" : "Pas de date de 1er RDV notée"}${r.r1t ? " · " + esc(r.r1t) : ""}</div>`;
+        const rvAll = rdvCur(r), rvF = rvAll && rvAll.d >= t0 ? rvAll : null, metreAFaire = hasV && MS && !planOf(r);
+        const lg = rvF ? "RDV " + ((rdvList(r).find(x => x.cur) || {}).n || rdvNum(r)) + " · à venir" : metreAFaire ? "RDV métré définitif" : (rdvList(r).length ? "Nouveau rendez-vous · RDV " + rdvNum(r) + (rvAll ? " (le précédent était le " + fd(rvAll.d) + ")" : "") : "1er rendez-vous");
+        const ouvert = !!rdvWant || (!rvF && ((!hasV && !MS && status(r) === "afaire") || metreAFaire));
+        const att = !hasV && !MS && (status(r) === "afaire" || attenteOf(r)) ? attBox(r) : "";
+        return `<section class="fcard" style="--fc:var(--c-rdv)" id="rdvsec"><span class="fct">📅 Rendez-vous</span>
+          ${sansOf(r) ? `<div class="sanschip">Devis sans 1er RDV : ${esc(sansOf(r).motif)}${sansOf(r).p ? " · " + esc(sansOf(r).p) : ""} · depuis le ${fd(sansOf(r).d)} · <button class="lnk" type="button" data-sansback="${esc(r.id)}">remettre en 1er RDV</button></div>` : ""}${l1}
+          ${rdvHistHtml(r)}
+          ${sv.revoir && !rvF ? `<div class="sanschip">💬 À revoir : le client veut un nouveau rendez-vous (noté le ${esc(fd(sv.revoir.d))}) · <button class="lnk" type="button" data-revoirno="${esc(r.id)}">plus besoin</button></div>` : ""}
+          <button class="btn ${ouvert ? "" : "pri"}" type="button" id="rdvnew" aria-expanded="${ouvert}" aria-controls="rdvnewbox">${ouvert ? "− Fermer le formulaire" : "+ Nouveau rendez-vous"}</button>
+          <div id="rdvnewbox" ${ouvert ? "" : "hidden"}>${rdvFormHtml(r, rvF, lg, hasV || MS)}${att}</div>
+          ${!sansOf(r) && status(r) === "afaire" && !r.r1 && !myRdv(r) ? `<div class="sanslink"><button class="lnk" type="button" data-sans="${esc(r.id)}">Devis possible sans se déplacer ? (dimensions, devis concurrent, plans fournis)</button></div>` : ""}</section>`; })()}
       <section class="fcard" style="--fc:var(--c-tache)"><span class="fct">Tâches</span>${drTasks(r)}</section>
       <section class="fcard" style="--fc:var(--c-rel)"><span class="fct">Relances et suivi${rels.length ? " · " + rels.length + " sur 3" : ""}</span>
         ${(() => { const open = !["gagne", "perdu"].includes(status(r)), nr = s.norel, dd = due(r);
@@ -7014,20 +6994,7 @@ function renderDrawer(){
       ${(() => { const V = (r.vente || []).filter(v => !v.ann); if (!V.length && !planOf(r)) return "";
         if (!metreStage(r)) { const et = V.map(v => v.et).find(k => ET[k]); return `<section class="fcard" style="--fc:var(--c-metre)"><span class="fct">Rendez-vous métré définitif</span><div class="sub">Étape du métré passée${et ? " · chantier au stade « " + ET[et].l + " »" : ""}${(r.pdf_metres || []).length ? " · " + r.pdf_metres.length + " métré(s) dans le Drive (carte Devis)" : ""}</div>${(suivi[r.id] || {}).metreok && V.some(v => v.et0 === "commande") ? `<button class="lnk" type="button" data-metundo="${esc(r.id)}">Le métré n'est pas encore fait : le remettre à faire</button>` : ""}</section>`; }
         const rvAll = rdvCur(r), rv = rvAll && rvAll.d < iso(today()) ? null : rvAll, MS = true;
-        return `<section class="fcard" style="--fc:var(--c-metre)"><span class="fct">Rendez-vous métré définitif</span>${planOf(r) ? "" : `<fieldset class="rdvset" id="rdvset">
-          <legend>RDV métré définitif</legend>
-          ${rv?`<span class="rdvnow">RDV fixé le ${esc(fd(rv.d))}${rv.h?" · "+esc(rdvPlage(rv)):""}${rdvMag(rv)?" · 🏬 "+rdvMagTxt(rv):""}${rv.t?" · "+esc(rv.t):""}</span>`:(!MS&&r.r1?`<span class="sub">Date de 1er RDV dans le suivi des FIC : ${fd(r.r1)}</span>`:`<span class="sub">Aucun rendez-vous noté.</span>`)}
-          <div class="three">
-            <label>Jour<input type="date" id="rdvd" value="${esc((rv||{}).d||"")}"></label>
-            <label>Heure<input type="time" id="rdvh" value="${esc((rv||{}).h||"")}"></label>
-            ${durSelect(rv)}
-          </div>${typeSelect(r, rv)}${lieuSelect(rv)}${rapChk(r, rv)}<div class="sub rdvfin" id="rdvfin" aria-live="polite"></div>
-          <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.88rem"><input type="checkbox" id="rdvcal" ${rv&&rv.ev?"checked disabled":"checked"} style="width:auto"> ${rv&&rv.ev?`Dans ton agenda pro (Google)${rv.lien?` · <a href="${esc(rv.lien)}" target="_blank" rel="noopener">voir</a>`:""}`:`Copier aussi dans l'agenda Google Nicolas Brouqui`}</label>
-          ${agendaFor(r).length?`<div class="agok">Déjà dans ton agenda pro : ${agendaFor(r).map(e => esc(fd(e.d) + (e.h ? " à " + e.h.replace(":", "h") : ""))).join(", ")}</div>`:""}
-          <div id="appbox"></div><div class="agday" id="agday"></div><div class="agopen"><a class="btn" id="agol" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir mon agenda</a><span class="sub">s\u2019ouvre à la semaine du jour choisi</span></div>
-          <label>Précision (facultatif)<input type="text" id="rdvt" value="${esc((rv||{}).t||"")}" placeholder="Ex. : métré sur place, voir avec Mme, portail côté rue"></label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="rdvsave" type="button" ${canWrite&&db?"":"disabled"}>💾 Enregistrer le RDV</button>${rv?`<button class="btn" id="rdvdel" type="button" ${canWrite&&db?"":"disabled"}>Retirer le RDV</button>`:""}</div>
-        </fieldset><button class="lnk" type="button" data-metdone="${esc(r.id)}" style="margin-top:6px">Le métré définitif est déjà fait</button>`}${planOf(r) ? "" : attBox(r)}${planBox(r)}</section>`; })()}
+        return `<section class="fcard" style="--fc:var(--c-metre)"><span class="fct">Rendez-vous métré définitif</span>${planOf(r) ? "" : `<div class="sub">${rv ? "RDV métré fixé le " + esc(fd(rv.d)) + (rv.h ? " · " + esc(rdvPlage(rv)) : "") : "RDV métré pas encore fixé"}</div><button class="btn" type="button" data-rdvgo="metre" style="margin-top:6px">📅 ${rv ? "Modifier le RDV métré" : "Fixer le RDV métré"} (carte Rendez-vous)</button><button class="lnk" type="button" data-metdone="${esc(r.id)}" style="margin-top:6px">Le métré définitif est déjà fait</button>`}${planOf(r) ? "" : attBox(r)}${planBox(r)}</section>`; })()}
       ${csavBox(r)}
       ${r.notes || r.fiche || r.docs ? `<section class="fcard" style="--fc:var(--c-note)"><span class="fct">Notes du Drive</span>
         ${r.notes?`<div class="sec"><span class="eyebrow">Suivi noté dans le tableau Drive</span><div class="note">${esc(r.notes)}</div></div>`:""}
@@ -7087,7 +7054,8 @@ function renderDrawer(){
   { const ab = $("#appbox"); if (ab && r.tel && /\d{6}/.test(r.tel.replace(/\s/g, ""))) ab.innerHTML = `<div class="appbar"><button class="btn mess" type="button" data-mess="${esc(r.id)}">Messagerie</button><span class="sub">appel sans réponse ? je le note, je prépare le SMS et je le remets à demain</span></div>${appChip(r)}${app3(r)}`; }
   { const ag = $("#agol"); if (ag) { const upd = () => { const d = (di && di.value) || iso(today()); const [y, m, dd] = d.split("-").map(Number); ag.href = "https://calendar.google.com/calendar/r/week/" + y + "/" + m + "/" + dd; }; upd(); if (di) di.addEventListener("change", upd); } }
   wireAtt(r);
-  { const nb = $("#rdvnew"); if (nb) nb.onclick = () => rdvOpenForm(rdvTypeDef(r)); const rn = document.querySelector("[data-revoirno]"); if (rn) rn.onclick = () => revoirClient(r, false);
+  { const nb = $("#rdvnew"); if (nb) { const rvc = rdvCur(r); nb.dataset.lbl = "+ Nouveau rendez-vous"; nb.onclick = () => { const bx = $("#rdvnewbox"); if (bx && !bx.hidden) rdvBoxShow(false); else { const ty = $("#rdvtype"), rvn = rdvCur(r); rdvOpenForm(rvn && rvn.d >= iso(today()) && ty && RT[ty.value] ? ty.value : rdvTypeDef(r)); } }; }
+    document.querySelectorAll("[data-rdvgo]").forEach(b => b.onclick = () => rdvOpenForm(b.dataset.rdvgo)); const rn = document.querySelector("[data-revoirno]"); if (rn) rn.onclick = () => revoirClient(r, false);
     const ty = $("#rdvtype"), du = $("#rdvdur"); if (ty && du) ty.addEventListener("change", () => { const v = RT[ty.value] && RT[ty.value].dur; if (v && [...du.options].some(o => +o.value === v)) du.value = String(v); du.dispatchEvent(new Event("change")); });
     if (rdvWant) { const w = rdvWant; rdvWant = ""; setTimeout(() => rdvOpenForm(w), 60); } }
   const rs2 = $("#rdvsave"); if (rs2) rs2.onclick = () => saveRdv(r, false);

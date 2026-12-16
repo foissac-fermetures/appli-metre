@@ -161,7 +161,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .pd-l{display:flex;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid #eceff4;cursor:pointer}.pd-l input{width:22px;height:22px;flex:none}
 .pd-lib{width:180px;flex:none;color:#6b7280;font-size:13px}.pd-v{flex:1;font-weight:600}.pd-l.fait .pd-v,.pd-tab tr.fait td{color:#9aa3af;text-decoration:line-through}
 .pd-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center}.pd-mbox{background:#fff;padding:16px;border-radius:12px;width:min(560px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.3)}.pd-mbox input,.pd-mbox textarea{width:100%;box-sizing:border-box;font-size:15px;padding:8px}.pd-ed{margin-left:4px}
-.pd-alerte{border-left:4px solid #d3232f;background:#fff4f4}.pd-alerte .pd-v{color:#a1141d;font-weight:600}
+.dc2-ok td{background:#eaf7ee}.dc2-pd td{background:#fff3e0}.pd-alerte{border-left:4px solid #d3232f;background:#fff4f4}.pd-alerte .pd-v{color:#a1141d;font-weight:600}
 .pd-chg{background:#fff4c2;color:#7a5b00;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;text-decoration:none!important;display:inline-block}.pd-tva{color:#d3232f}
 .pd-def{cursor:default;opacity:.75}.pd-def .pd-v{font-weight:400;color:#6b7280}.pd-okd{width:22px;flex:none;text-align:center;color:#1e7e34;font-weight:700}.pd-db{background:#e6f4ea;color:#1e7e34;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;display:inline-block}
 .pd-cache .pd-def{display:none}.pd-cp{padding:2px 7px!important;min-height:0!important;font-size:12px!important}.pd-grp{margin:6px 0;padding:6px 10px;background:#eef3ff;border-radius:8px;font-size:13px}.pd-idem{border-left:4px solid #8fa8e8}
@@ -2559,19 +2559,28 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["vdim","Largeur DDC × Hauteur CC (fabrication"+pdCotesVR(l,v).tab+")",pdCotesVR(l,v).v,2], ["qte","Quantité",l.quantite||l.qte||"1",2], ["rep","Repère",pdRepere(l.repere),2],
     ["lam","Type de lames",SOFERMI_LAME[v.lame]||SOFERMI_LAME[VR_LAMES[0]],2,!v.lame||v.lame===VR_LAMES[0]?"def":""],
     ["cof","Coffre",/ellipse|pan rond/i.test(cof)?"Coffre Pan rond (Ellipse)":"Coffre Pan coupé (Compak)",2,/ellipse|pan rond/i.test(cof)?"":"def"],
-    (sm=>["tai","Taille du coffre",sm&&+(mm||l.calc_cof||125)<150?`Taille du coffre : 150 mm (minimum ProDevis en rénovation solaire avec moustiquaire – métré : ${mm||l.calc_cof||125})`:`Taille du coffre : ${mm||l.calc_cof||125} mm`+(!mm&&l.calc_cof&&l.calc_cof_prov?" (calculée, tableau provisoire)":""),2,sm&&+(mm||l.calc_cof||125)<150?"alerte":!mm&&!l.calc_cof||(mm||String(l.calc_cof))==="125"?"def":""])(sol&&mous&&!tunnel&&!tradi),
+    (sm=>["tai","Taille du coffre",sm&&+(mm||l.calc_cof||125)<150?`Taille du coffre : 150 mm (minimum ProDevis en rénovation solaire avec moustiquaire – métré : ${mm||l.calc_cof||125})`:`Taille du coffre : ${mm||l.calc_cof||125} mm`+(!mm&&l.calc_cof&&l.calc_cof_prov?" (calculée, tableau provisoire)":""),2,sm&&+(mm||l.calc_cof||125)<150?"alerte":"alerte"])(sol&&mous&&!tunnel&&!tradi),   // 16/12/2026 (GIROMAGNY) : ProDevis RECALCULE la taille selon la hauteur (137 / 165…) → jamais « déjà par défaut », toujours à vérifier
     ["enr","Sens d'enroulement",SOFERMI_ENR[pose]||"⚠ Type de pose du volet non choisi",2,pose==="linteau_ext"?"def":SOFERMI_ENR[pose]?"":"alerte"],
     sol&&mous&&!tunnel&&!tradi ? ["cou","Coulisses","Coulisses ALU C48T (seul choix ProDevis en rénovation solaire avec moustiquaire)"+(arretsBasVR(l,v)?" – arrêts bas : voir la liste":""),2,"alerte"] : ["cou","Coulisses",(x=>arretsBasVR(l,v)?x.replace(/\)$/,") avec arrêts bas").replace("ailes) avec arrêts bas","ailes) et arrêts bas"):x)(/^(solaire|manuel)$/.test(vrCoulCas(v,l))?SOFERMI_COUL["Grandes coulisses"]+(vrCoulCas(v,l)==="solaire"?" – obligatoire en solaire":" – manœuvre manuelle (à vérifier)"):SOFERMI_COUL[v.coulisses_type]||SOFERMI_COUL[VR_COULISSES[0]]),2,(!v.coulisses_type||v.coulisses_type===VR_COULISSES[0])&&!vrCoulCas(v,l)&&!arretsBasVR(l,v)?"def":""],
     ["ct","Couleur tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
-    ["mot","Manoeuvre",sol?"Produit « solaire » : la manœuvre est comprise":m,2,/Z300/.test(m)&&!sol?"def":""],
-    ["em","Commande individuelle",sol||!vrMotorise(l,v)?"":`Commande individuelle : ${emetVR(l,v)}`,2,/CalypsOne/.test(emetVR(l,v))?"def":""],
+    ["mot","Manoeuvre",sol?sofermiSolMot(l,v):m,2,sol?(/Néosol/.test(sofermiSolMot(l,v))?"def":"alerte"):/Z300/.test(m)?"def":""],
+    ["em",sol?"Émetteur":"Commande individuelle",!vrMotorise(l,v)?"":sol?sofermiSolEmet(l,v):`Commande individuelle : ${emetVR(l,v)}`,2,sol?(/NeosoL/.test(sofermiSolEmet(l,v))?"def":"alerte"):/CalypsOne/.test(emetVR(l,v))?"def":""],
+    ["pan","Panneau solaire",sol?(vrPanDeporte(l,v)?"Panneau solaire déporté":"Panneau solaire encastré"):"",2,sol&&vrPanDeporte(l,v)?"alerte":"def"],
     ["opt","Options du volet",T([mous&&`${l.moust||"Moustiquaire"} (produit « avec moustiquaire intégrée »)`,...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]),l.opt_autre]),2],
     ["per","Perçage des coulisses (obligatoire)",l.percage_tableau?"Perçage des coulisses : Tableau":l.percage_face?"Perçage des coulisses : Face":"⚠ À choisir : Tableau / Face / Sans",2,"alerte"],
     ["cote","Côté de manœuvre (obligatoire)",l.fil_droite?"Côté de manoeuvre : à droite":l.fil_gauche?"Côté de manoeuvre : à gauche":"⚠ À choisir : à gauche / à droite",2,"alerte"],
     ["dep",/persienn/i.test(l.depose||"")?"Dépose (dans le descriptif, sans prix)":"Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?(/persienn/i.test(l.depose)?`Observations client : « ${PD_DEPOSE_PERS} »`:l.depose):"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
-    ["obs","Onglet Observations",T([l.fil_coffre&&"Sortie de fil : "+l.fil_coffre,l.obs]),2],
+    ["obs","Onglet Observations",T([l.fil_coffre&&"Sortie de fil : "+l.fil_coffre,sol&&vrPanDeporte(l,v)&&vrPanTexte(l),l.obs]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
+/* 16/12/2026 (GIROMAGNY) : en solaire Sofermi, ProDevis demande le MOTEUR (Néosol par défaut / Somfy IO), l'ÉMETTEUR (NeosoL One par défaut / Amy IO…) et le PANNEAU (encastré par défaut / déporté).
+   Avant : « la manœuvre est comprise » → le moteur, l'émetteur et le panneau déporté n'étaient pas dans la fiche de saisie. */
+function vrPanDeporte(l,v){ return !!l.ps_deporte || /d[ée]port/i.test(String(l.motorisation||"")); }
+function vrPanTexte(l){ return `Panneau solaire DÉPORTÉ${l.ps_cote?" – "+String(l.ps_cote).toLowerCase()+" (vue int.)":""}${num(l.ps_dist)?" – câble "+num(l.ps_dist)+" m":""}${l.ps_empl?" – "+l.ps_empl:""}${l.ps_prec?" – "+l.ps_prec:""}`; }
+function sofermiSolMot(l,v){ const e=String(emetVR(l,v)||""), m=String(motVR(l,v)||"");
+  return /neosol/i.test(e+" "+m) ? "Manoeuvre électrique : Moteur RADIO Solaire Néosol" : "Manoeuvre électrique : Moteur RADIO Solaire Somfy IO"; }
+function sofermiSolEmet(l,v){ const e=String(emetVR(l,v)||"");
+  return /neosol/i.test(e)?"Emetteur NeosoL One":/amy/i.test(e)?"Emetteur mural Amy IO":/situo/i.test(e)?"Emetteur Situo 1 IO (à trouver dans la liste)":/sans/i.test(e)?"Sans émetteur (à trouver dans la liste)":`${e} (à trouver dans la liste)`; }
 /* 08/12/2026 (Nicolas) : volets roulants posés à part (applique, rénovation…) = autre fournisseur que la menuiserie (souvent Sofermi, GK Fermetures, Futurol) ;
    le monobloc reste chez le fabricant de la menuiserie. v.fournisseur (en-tête de l'onglet Volets roulants) ; coffre Sofermi → Sofermi par défaut. */
 const VR_FOURN = ["Sofermi","GK Fermetures","Futurol","Autre"];
@@ -2787,7 +2796,7 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     <div class="pd-et">Contrôle avant de valider le devis</div>
     <p>À retrouver dans ProDevis : <b>${O.filter(o=>!estVariante(o)).length} menuiserie(s)</b>, <b>${nPieces} pièce(s)</b>${d.vr.lignes.length?`, <b>${d.vr.lignes.reduce((s,l)=>s+(num(l.qte||l.quantite)||1),0)} volet(s) roulant(s)</b>`:""}${O.some(estVariante)?`, plus ${O.filter(estVariante).length} variante(s)`:""}.</p>
     <div class="pd-et">Contrôler le devis ProDevis avant de l'envoyer au client</div>
-    <p class="hint">Dans ProDevis, enregistrez le devis en PDF, puis choisissez-le ici : l'appli le compare au métré (menuiserie oubliée ou en trop, cotes à plus de ${CTLDV_ECART} mm, quantité, gamme, modèle, sens, couleurs, vitrage, volet roulant, soubassement). Rien n'est modifié.</p>
+    <p class="hint">Dans ProDevis, enregistrez le devis en PDF, puis choisissez-le ici : l'appli le compare au métré, ligne par ligne et option par option : cotes, quantité, repère, options des volets (coffre et taille, moteur, émetteur, panneau, perçage, côté…), couleurs, vitrage, observations client, mentions demandées sur le devis (PMR…), pose, TVA, client (nom, e-mail, téléphone) et totaux recalculés. Pour chaque différence : « ✏️ Prendre ProDevis » corrige le métré, « 📝 À corriger dans ProDevis » la met dans la liste à faire. ProDevis n'est jamais modifié.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="pdDC" title="Lit le PDF du devis dans ${DRIVE_PRODEVIS_CHEMIN}, le compare au métré, et vous choisissez la bonne réponse pour chaque différence">🔎 Double contrôle ProDevis (Drive)</button>
     <label class="btn" style="display:inline-block">📄 Choisir le PDF sur l'appareil<input type="file" id="pdPdf" accept="application/pdf,.pdf" hidden></label></div>
     ${d.pd_dc?`<span class="hint"> Dernier double contrôle : ${esc(d.pd_dc.fichier)} le ${new Date(d.pd_dc.le).toLocaleString("fr-FR")} – ${d.pd_dc.n} réponse(s) notée(s), ${d.pd_dc.corr} correction(s) du métré</span><br>`:""}
@@ -2854,26 +2863,176 @@ function relierFichesDevis(c,dv){ if(typeof ficheLigneDevis!=="function") return
     L.filter(l=>!l.devis).forEach(l=>{ const [a,b]=dims(l); let best=null, bd=1e9;
       D.forEach(m=>{ if(!libres.has(m[1])) return; const e=(a!=null&&m[0].L!=null?Math.abs(a-m[0].L):500)+(b!=null&&m[0].H!=null?Math.abs(b-m[0].H):500); if(e<bd){ bd=e; best=m; } });
       if(best) lier(l,best); }); }); }
+/* ===================================================================================================
+   16/12/2026 (v376) – DOUBLE CONTRÔLE ProDevis ↔ métré, VERSION COMPLÈTE (Nicolas, GIROMAGNY)
+   Avant : volets roulants = cotes + quantité seulement → taille du coffre, panneau déporté, mention PMR… passaient.
+   Maintenant, pour chaque ligne : cotes, quantité, repère, TOUTES les options des volets Sofermi (lames, coffre, taille,
+   enroulement, coulisses, couleurs, moteur, émetteur, panneau, perçage, côté), observations client, mentions demandées
+   « sur le devis » (PMR…), pose (main d'œuvre), TVA ; et pour le devis : client (nom, e-mail, téléphone) et totaux recalculés.
+   Chaque différence : « ✏️ Prendre ProDevis » (corrige le métré tout de suite, ↶ Annuler possible) ou
+   « 📝 À corriger dans ProDevis » (liste à cocher, avec quoi mettre exactement). Re-contrôle : relit le dernier PDF,
+   et dit ce qui a été corrigé dans ProDevis. Tout est noté dans le journal (bilan de la semaine).
+   =================================================================================================== */
+const DC2_FAM = { lam:/^Type de lames/i, cof:/^Coffre (Pan|Compak)/i, tai:/^Taille du coffre/i, enr:/^Sens d.enroulement/i, cou:/^Coulisses/i,
+  ct:/^Couleur Tablier/i, ccC:/^Couleur Coffre/i, ccL:/^Couleur Coulisses/i, ccF:/^Couleur Lame finale/i, mot:/^Manoeuvre|^Manœuvre/i,
+  em:/^(Emetteur|Émetteur|Commande individuelle|Sans émetteur)/i, pan:/^Panneau solaire/i, per:/^Perçage des coulisses/i, cote:/^Côté de man(oe|œ)uvre/i };
+const DC2_LIB = { lam:"Type de lames", cof:"Coffre", tai:"Taille du coffre", enr:"Sens d'enroulement", cou:"Coulisses", ct:"Couleur du tablier", ccC:"Couleur du coffre",
+  ccL:"Couleur des coulisses", ccF:"Couleur de la lame finale", mot:"Manœuvre (moteur)", em:"Émetteur", pan:"Panneau solaire", per:"Perçage des coulisses", cote:"Côté de manœuvre" };
+const dc2N = t => nrm(String(t||"").replace(/×/g,"x").replace(/\s+[–-]\s+.*$/,"").replace(/\((à trouver|calculée|minimum|seul choix)[^)]*\)/gi,""));
+const dc2Val = t => String(t||"").replace(/^[^:]*:\s*/,"").trim();            // « Taille du coffre : 165 mm » → « 165 mm »
+const dc2Eur = x => x==null?"—":Number(x).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+const dc2Mots = t => nrm(t).split(" ").filter(w=>w.length>2&&!/^(les|des|une|nous|sur|par|pour|avec|dans|aux|est|sont)$/.test(w));
+function dc2Present(phrase, texte){ const P=nrm(phrase), T=" "+nrm(texte)+" "; if(T.includes(" "+P+" ")||T.includes(P)) return {ok:true};
+  const mp=dc2Mots(phrase); let best=null, bs=0;
+  String(texte||"").split(/(?<=[.!?])\s+|\s{2,}/).forEach(ph=>{ const mt=dc2Mots(ph); if(!mt.length) return;
+    const n=mp.filter(w=>mt.some(x=>x===w||x.slice(0,6)===w.slice(0,6))).length/mp.length; if(n>bs){ bs=n; best=ph.trim(); } });
+  return {ok:false, proche:bs>=0.5?best:null}; }
+function dc2CoffreAvecTaille(cur, n, forme){ const base=String(forme||cur||"Pan rond (Ellipse)").replace(/\s*[–-]\s*\d{3}\s*mm.*$/,"").trim();
+  const L=[].concat(...(vrL("coffre","Sofermi")||[]).map(g=>g.items||[g])); const v=`${base} – ${n} mm`; return L.includes(v)?v:null; }
+function dc2Emetteur(dev){ const t=String(dev||"");
+  return /neosol/i.test(t)?"NeosoL ONE (solaire NEOSOL)":/amy/i.test(t)?"Amy 1 io (mural)":/situo/i.test(t)?"Situo 1 io (télécommande)":/calyps/i.test(t)?"Emetteur mural CalypsOne (Zigbee)":/rox/i.test(t)?"RoXOne (ROX)":/sans/i.test(t)?"Sans émetteur":null; }
+
+/* ---------- analyse : liste P des différences ---------- */
+function dc2Analyse(d, dv){
+  const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))}));
+  c.devis_signe=dv; c.ctl_devis={}; c._dcExact=true; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
+  ["vb","vr","zip","sb","gar","per"].forEach(k=>c[k]&&(c[k].lignes||[]).forEach(l=>delete l.devis)); if(c.pt) (c.pt.elements||[]).forEach(e=>delete e.devis);
+  relierFichesDevis(c,dv); if(c.vb&&typeof relierDevisVB==="function") relierDevisVB(c,dv);
+  const X=ecartsDevis(c)||[], P=[], txtDv=dv.lignes.map(li=>[li.repere,li.type,(li.opts||[]).join(" "),li.texte].join(" ")).join(" ");
+  const add=p=>{ p.cle=p.cle||`${p.ou}|${p.lib}`; if(!P.some(q=>q.cle===p.cle)) P.push(p); };
+  const pdTxt=(ou,lib,met)=>`ProDevis › ${ou} › ${lib} : mettre « ${met} »`;
+  /* 1. client */
+  const cl=d.client||(d.client={}), cliDv=String(dv.client||"").replace(/^(Monsieur et Madame|Monsieur|Madame|Mademoiselle|M\.|Mme)\s+/i,"").trim();
+  if(cliDv){ const mm=dc2Mots(cl.nom), md=dc2Mots(cliDv); if(mm.length && !mm.every(w=>md.includes(w))){
+    const ws=cliDv.split(/\s+/), nomP=ws.length>1?`${ws[ws.length-1].toUpperCase()} ${ws.slice(0,-1).map(w=>w[0]+w.slice(1).toLowerCase()).join(" ")}`:cliDv;
+    add({grp:"Client", ou:"Client", lib:"Nom du client", dev:dv.client, met:cl.nom||"—", grave:1, appl:()=>{ cl.nom=nomP; }, metApres:nomP,
+      pd:`ProDevis › fiche client : vérifier le client du devis (le métré dit « ${cl.nom} »)`}); } }
+  if(dv.mail && String(cl.email||"").trim().toLowerCase()!==dv.mail.toLowerCase())
+    add({grp:"Client", ou:"Client", lib:"E-mail", dev:dv.mail, met:cl.email||"—", grave:1, appl:()=>{ cl.email=dv.mail; }, pd:pdTxt("fiche client","E-mail",cl.email||"?")});
+  const chf=x=>String(x||"").replace(/\D/g,"").replace(/^33/,"0");
+  if(dv.tel && chf(dv.tel)!==chf(cl.telephone) && !chf(cl.telephone_fixe||"").includes(chf(dv.tel)))
+    add({grp:"Client", ou:"Client", lib:"Téléphone", dev:dv.tel, met:cl.telephone||"—", appl:()=>{ cl.telephone=dv.tel; }, pd:pdTxt("fiche client","Téléphone",cl.telephone||"?")});
+  /* 2. menuiseries : comparaison existante (cotes, quantité, couleurs, vitrage, modèle) */
+  c.ouvertures.forEach(co=>{ const o=d.ouvertures.find(x=>x.id===co.id); if(!o||!co.devis) return; const ou=typeof pdOu==="function"?pdOu(o):(o.repere||"Menuiserie");
+    dcValeursOuv(co,co.devis).forEach(v=>add({grp:ou, ou, cle:`o${o.id}|${v.cle}`, lib:v.lib, dev:v.dev, met:v.met, appl:v.appl?()=>v.appl(o,v.dev):null, pd:pdTxt(ou,v.lib,v.met), grave:/Largeur|Hauteur|Quantit/.test(v.lib)?1:0}));
+    const li=dv.lignes[co.devis.i]; if(!li) return;
+    dc2Ligne(add, ou, li, {phrases:(()=>{ try{ return pdObsClient(c,co).phrases||[]; }catch(e){ return []; } })(), mention:[o.obs_libre,o.observations].filter(Boolean).join(" "),
+      pose:(()=>{ try{ return pdPoseHT(co); }catch(e){ return null; } })(), tva:(()=>{ try{ return tvaMenuiserie(c,co).t; }catch(e){ return null; } })(), cle:`o${o.id}`, txtDv}); });
+  /* 3. volets roulants posés à part : tout */
+  const vs=vrSeparees(c.vr).lignes, av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
+  try{ vs.forEach((l,i)=>{ const r=(d.vr.lignes||[]).find(x=>x.id&&x.id===l.id)||d.vr.lignes[c.vr.lignes.indexOf(l)]; if(!l.devis||!r) return;
+    const li=dv.lignes[l.devis.i]; if(!li) return; const ou=`${l.repere||"Volet "+(i+1)} (volet roulant)`, k=`vr${l.id||i}`;
+    const f=pdCotesVR(l,c.vr);
+    if(f.L!=null&&li.L!=null&&f.L!==li.L) add({grp:ou, ou, cle:k+"L", lib:"Largeur (fabrication)", dev:li.L, met:f.L, grave:1, appl:()=>{ r.fab_l=String(li.L); }, pd:pdTxt(ou,"Largeur",f.L)});
+    if(f.H!=null&&li.H!=null&&f.H!==li.H) add({grp:ou, ou, cle:k+"H", lib:"Hauteur (fabrication)", dev:li.H, met:f.H, grave:1, appl:()=>{ r.fab_h=String(li.H); }, pd:pdTxt(ou,"Hauteur",f.H)});
+    const q=num(l.quantite??l.qte)||1; if(li.qte && li.qte!==q) add({grp:ou, ou, cle:k+"q", lib:"Quantité", dev:li.qte, met:q, grave:1, appl:()=>{ r.quantite=String(li.qte); }, pd:pdTxt(ou,"Quantité",q)});
+    const E=pdLignesVR(c,l,i), g=key=>(E.find(y=>y[0]===key)||[])[2]||"", B=li.opts||[], bul=re=>B.find(b=>re.test(b));
+    if(g("bib")===SOFERMI_BIB){
+      const cmp=(key,exp,fam,applFn)=>{ const dvb=bul(fam||DC2_FAM[key]); if(!exp||/^⚠/.test(exp)){ if(dvb&&applFn) add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:dc2Val(dvb), met:"(pas renseigné au métré)", appl:()=>applFn(dvb), pd:`compléter le métré`}); return; }
+        if(!dvb){ add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:"(absent de ProDevis)", met:dc2Val(exp), pd:pdTxt(ou,DC2_LIB[key],exp)}); return; }
+        if(dc2N(dvb)!==dc2N(exp)) add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:dc2Val(dvb), met:dc2Val(exp).replace(/\s+[–-]\s+.*$/,""), grave:/tai|cof|pan|cote|per|mot/.test(key)?1:0, appl:applFn?()=>applFn(dvb):null, pd:pdTxt(ou,DC2_LIB[key],exp.replace(/\s+[–-]\s+.*$/,""))}); };
+      const forme=x=>/ellipse|pan rond/i.test(x)?"Pan rond (Ellipse)":"Pan coupé (Compak)", cofCur=String(r.coffre||d.vr.coffre||"");
+      cmp("lam",g("lam")); cmp("enr",g("enr")); cmp("cou",g("cou"));
+      cmp("cof",g("cof"),null,dvb=>{ const n=(cofCur.match(/(\d{3})\s*mm/)||[])[1]; r.coffre=(n&&dc2CoffreAvecTaille(cofCur,n,forme(dvb)))||forme(dvb); });
+      (()=>{ const exp=g("tai"), dvb=bul(DC2_FAM.tai), ne=(String(exp).match(/(\d{3})\s*mm/)||[])[1], nd=(String(dvb||"").match(/(\d{3})/)||[])[1];
+        if(dvb&&ne&&nd&&ne!==nd){ const v=dc2CoffreAvecTaille(cofCur,nd,forme(bul(DC2_FAM.cof)||cofCur));
+          add({grp:ou, ou, cle:k+"tai", lib:"Taille du coffre", dev:`${nd} mm`, met:`${ne} mm`, grave:1, appl:v?()=>{ r.coffre=v; }:null, metApres:v,
+            note:"ProDevis recalcule la taille selon la hauteur : vérifiez laquelle est possible.", pd:pdTxt(ou,"Taille du coffre",`Taille du coffre : ${ne} mm`)}); }
+        else if(!dvb && ne) add({grp:ou, ou, cle:k+"tai", lib:"Taille du coffre", dev:"(absente de ProDevis)", met:`${ne} mm`, pd:pdTxt(ou,"Taille du coffre",`${ne} mm`)}); })();
+      cmp("ct",g("ct"),null,dvb=>{ r.couleur_tablier=dc2Val(dvb); });
+      (()=>{ const ct=dc2Val(g("ct")), cc=g("cc"), m={ccC:(cc.match(/Couleur Coffre : ([^·]+)/)||[])[1], ccL:(cc.match(/Couleur Coulisses : ([^·]+)/)||[])[1], ccF:null};
+        ["ccC","ccL","ccF"].forEach(key=>{ const e=(m[key]||"idem couleur tablier").trim(), dvb=bul(DC2_FAM[key]); if(!dvb) return; const dvv=dc2Val(dvb);
+          const eq=x=>/idem/i.test(x)?nrm(ct):nrm(x); if(eq(dvv)!==eq(e)) add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:dvv, met:e, pd:pdTxt(ou,DC2_LIB[key],e)}); }); })();
+      cmp("mot",g("mot"),null,/solaire/i.test(g("pro"))?dvb=>{ r.emetteur=/neosol/i.test(dvb)?"NeosoL ONE (solaire NEOSOL)":"Amy 1 io (mural)"; }:null);
+      if(g("em")) cmp("em",g("em"),null,dvb=>{ const e=dc2Emetteur(dvb); if(e) r.emetteur=e; });
+      if(g("pan")) cmp("pan",g("pan"),null,dvb=>{ r.ps_deporte=/d[ée]port/i.test(dvb); if(r.ps_deporte&&!/d[ée]port/i.test(r.motorisation||"")) r.motorisation="Panneau solaire déporté"; if(!r.ps_deporte&&/d[ée]port/i.test(r.motorisation||"")) r.motorisation=""; });
+      if(g("pan")==="Panneau solaire déporté" && (r.ps_cote||r.ps_dist)) add({grp:ou, ou, cle:k+"panD", lib:"Panneau déporté : côté et câble", dev:"(pas écrit sur le PDF)", met:vrPanTexte(r).replace(/^Panneau solaire DÉPORTÉ – /,""), info:1,
+        pd:`ProDevis › ${ou} › Observations / données fournisseur : écrire « ${vrPanTexte(r)} »`});
+      cmp("per",g("per"),null,dvb=>{ r.percage_tableau=/tableau/i.test(dvb); r.percage_face=/face/i.test(dvb); });
+      cmp("cote",g("cote"),null,dvb=>{ r.fil_droite=/droite/i.test(dvb); r.fil_gauche=/gauche/i.test(dvb); });
+    }
+    let ph=[]; try{ ph=pdObsVR(c,l).phrases||[]; }catch(e){}
+    dc2Ligne(add, ou, li, {phrases:ph, mention:l.obs||"", pose:TARIFS_POSE.vr.pu, tva:(()=>{ try{ return tvaAutre(c,"vr").t; }catch(e){ return null; } })(), cle:k, txtDv, repere:pdRepere(l.repere)});
+  }); } finally { window.PD_FORCE_EXACT=av; }
+  /* 4. le reste de l'ancien contrôle (lignes en trop / oubliées, autres fiches, référentiel) – sans doublon */
+  const H=new Set(P.map(p=>p.cle)), MAPK={L:"L",H:"H",quantite:"q",couleur_int:"ci",couleur_ext:"ce",vitrage:"vi",modele:"m"};
+  P.forEach(p=>{ const m=p.cle.match(/^(o[^|]+)\|(.+)$/); if(m&&MAPK[m[2]]) H.add(m[1]+MAPK[m[2]]); });
+  X.filter(x=>!H.has(x.cle)).forEach(x=>add({grp:x.qui, ou:x.qui, cle:"x|"+x.cle, lib:"À vérifier", info:1, grave:/absent/.test(x.txt)?1:0,
+    txt:x.txt.replace(/du devis absent du métré/g,"est dans ProDevis mais PAS dans le métré").replace(/du métré absent du devis/g,"est dans le métré mais PAS dans ProDevis").replace(/devis/g,"ProDevis")}));
+  /* 5. totaux recalculés */
+  const T={ok:[], err:[]}; const prod=dv.lignes.filter(li=>li.genre==="menuiserie"||li.genre==="accessoire");
+  if(dv.totHT!=null && prod.every(li=>li.pu!=null)){ const s=Math.round(prod.reduce((a,li)=>a+li.pu*(li.qte||1),0)*100)/100;
+    (Math.abs(s-dv.totHT)>0.05?T.err:T.ok).push(`Total HT ${dc2Eur(dv.totHT)} = somme des lignes ${dc2Eur(s)}`); }
+  const taux=[...new Set(prod.map(li=>li.tva).filter(x=>x!=null))];
+  if(dv.totHT!=null && dv.totTVA!=null && taux.length===1){ const t=Math.round(dv.totHT*taux[0])/100; (Math.abs(t-dv.totTVA)>0.05?T.err:T.ok).push(`TVA ${taux[0]} % : ${dc2Eur(dv.totTVA)} (calcul : ${dc2Eur(t)})`); }
+  if(dv.totHT!=null && dv.totTVA!=null && dv.totTTC!=null){ const t=Math.round((dv.totHT+dv.totTVA)*100)/100; (Math.abs(t-dv.totTTC)>0.05?T.err:T.ok).push(`Total TTC ${dc2Eur(dv.totTTC)} (calcul : ${dc2Eur(t)})`); }
+  if(dv.totTTC!=null && dv.acompte!=null && dv.acPct){ const a=Math.round(dv.totTTC*dv.acPct)/100; (Math.abs(a-dv.acompte)>0.05?T.err:T.ok).push(`Acompte ${dv.acPct} % : ${dc2Eur(dv.acompte)} (calcul : ${dc2Eur(a)})`); }
+  T.err.forEach((t,i)=>add({grp:"Totaux du devis", ou:"Totaux", cle:"tot|"+i, lib:"Calcul", txt:"Erreur de calcul : "+t, info:1, grave:1}));
+  return {P, T, dv}; }
+
+/* observations client, mentions « sur le devis », pose, TVA, repère d'une ligne */
+function dc2Ligne(add, ou, li, o){ const k=o.cle, txt=[li.texte, ...(li.opts||[])].join("   ");
+  if(o.repere && li.repere && li.repere!==o.repere && nrm(li.repere)===nrm(o.repere)) add({grp:ou, ou, cle:k+"rep", lib:"Repère (écriture)", dev:li.repere, met:o.repere, pd:`ProDevis › ${ou} › Repère : écrire « ${o.repere} » (majuscule / accents)`});
+  (o.phrases||[]).forEach((ph,j)=>{ const r=dc2Present(ph,txt); if(r.ok) return;
+    add({grp:ou, ou, cle:`${k}ph${j}`, lib:"Observation client", dev:r.proche?`« ${r.proche} »`:"(absente)", met:`« ${ph} »`, grave:r.proche?0:1,
+      note:r.proche?"Écrite autrement dans ProDevis (fautes ou autres mots).":"", pd:`ProDevis › ${ou} › Observations client : ${r.proche?`remplacer « ${r.proche} » par`:"ajouter"} « ${ph} »`}); });
+  const mt=String(o.mention||""); if(/sur le devis|PMR|prime ?adapt|maprimeadapt/i.test(mt)){ const kw=(mt.match(/PMR|MaPrimeAdapt|prime ?adapt/i)||[mt])[0];
+    if(!nrm(o.txtDv).includes(nrm(kw))) add({grp:ou, ou, cle:k+"men", lib:"Mention demandée sur le devis", dev:"(absente du PDF)", met:`« ${mt.trim()} »`, grave:1,
+      note:"Le métré demande cette mention SUR le devis : elle doit se voir sur le PDF (pas seulement dans l'onglet Observations).", pd:`ProDevis › ${ou} › Observations client : ajouter la mention (${mt.trim()})`}); }
+  if(o.pose!=null && li.mo!=null){ const q=li.qte||1; if(Math.abs(li.mo-o.pose)>0.01 && Math.abs(li.mo-o.pose*q)>0.01)
+    add({grp:ou, ou, cle:k+"mo", lib:"Pose (main d'œuvre)", dev:dc2Eur(li.mo), met:dc2Eur(o.pose)+" HT", grave:1, pd:`ProDevis › ${ou} › Prestations › Prix unitaire : ${o.pose} € HT`}); }
+  else if(o.pose && li.mo==null) add({grp:ou, ou, cle:k+"mo", lib:"Pose (main d'œuvre)", dev:"(pas de main d'œuvre)", met:dc2Eur(o.pose)+" HT", grave:1, pd:`ProDevis › ${ou} › Prestations › Prix unitaire : ${o.pose} € HT`});
+  if(o.tva!=null && li.tva!=null && Math.abs(li.tva-o.tva)>0.01) add({grp:ou, ou, cle:k+"tva", lib:"TVA", dev:`${li.tva} %`, met:`${o.tva} %`, grave:1, pd:`ProDevis › ${ou} › TVA : ${o.tva} %`}); }
+
+/* ---------- affichage ---------- */
+function dc2Afficher(d, R, fic){ const z=$("#pdCtlZone"); if(!z) return; const {P,T,dv}=R;
+  const st=d.pd_dc2||(d.pd_dc2={}); st.res=st.res||{};
+  /* ce qui était « à corriger dans ProDevis » au contrôle d'avant et qui a disparu = corrigé */
+  const corrigesPD=Object.entries(st.res).filter(([cle,v])=>v.etat==="pd" && !v.corrige && !P.some(p=>p.cle===cle));
+  corrigesPD.forEach(([cle,v])=>{ v.corrige=new Date().toISOString(); journaliser(d,{quoi:"double_controle",ou:v.ou,champ:v.lib,cle:"dc2."+cle,avant:v.dev,apres:v.met,texte:`double contrôle : corrigé dans ProDevis (devis n° ${dv.num||"?"})`}); });
+  st.dernier={le:new Date().toISOString(), fichier:fic.name, num:dv.num||"", n:P.length};
+  d.pd_dc={fichier:fic.name, le:st.dernier.le, n:P.length, corr:0, num:dv.num||""}; save();
+  const grp=[]; P.forEach((p,i)=>{ p.i=i; let g=grp.find(x=>x.n===p.grp); if(!g) grp.push(g={n:p.grp,L:[]}); g.L.push(p); });
+  const etat=p=>(st.res[p.cle]&&st.res[p.cle].txt===dc2Sig(p))?st.res[p.cle].etat:null;
+  const ligne=p=>{ const e=etat(p);
+    return `<tr data-dc2r="${p.i}" class="${e==="met"?"dc2-ok":e==="pd"?"dc2-pd":""}"><td>${esc(p.lib)}${p.note?`<div class="hint">${esc(p.note)}</div>`:""}</td>
+      ${p.txt?`<td colspan="2">${esc(p.txt)}</td>`:`<td><b>${esc(String(p.dev))}</b></td><td><b>${esc(String(p.met))}</b></td>`}
+      <td style="white-space:nowrap">${e==="met"?`✔ Métré corrigé`:e==="pd"?`📝 À corriger dans ProDevis`:e==="vu"?"✔ Vu"
+        :`${p.appl?`<button class="btn small" data-dc2a="${p.i}" title="Le métré prend la valeur de ProDevis${p.metApres?" : "+esc(p.metApres):""}">✏️ Prendre ProDevis</button> `:""}${p.pd?`<button class="btn small" data-dc2p="${p.i}" title="${esc(p.pd)}">📝 À corriger dans ProDevis</button>`:`<button class="btn small" data-dc2v="${p.i}">✔ Vu</button>`}`}</td></tr>`; };
+  const afaire=()=>Object.entries(st.res).filter(([,v])=>v.etat==="pd"&&!v.corrige);
+  z.innerHTML=`<div class="pd-ctl">
+    <p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} »${fic.modifiedTime?`, du ${new Date(fic.modifiedTime).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:""}) comparé au métré, ligne par ligne et option par option.
+      ${S.dcChoisir?` <button class="btn small" id="dcAutre">Choisir un autre PDF</button>`:""}</p>
+    ${corrigesPD.length?`<p style="color:#1e7e34;font-weight:700">✔ ${corrigesPD.length} point(s) corrigé(s) dans ProDevis depuis le dernier contrôle : ${corrigesPD.map(([,v])=>esc(v.ou+" – "+v.lib)).join(" · ")}</p>`:""}
+    ${!P.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence : le métré et ProDevis disent la même chose.</p>`:`
+    <p><b>${P.length} différence(s)</b>${P.filter(p=>p.grave).length?`, dont <b style="color:var(--err)">${P.filter(p=>p.grave).length} importante(s)</b>`:""}.
+      « ✏️ Prendre ProDevis » corrige le métré tout de suite (↶ Annuler possible) ; « 📝 À corriger dans ProDevis » la met dans la liste à faire.</p>
+    ${P.some(p=>p.appl&&!etat(p))?`<p><button class="btn small" id="dc2Tout">✏️ Prendre ProDevis pour tout ce qui peut corriger le métré (${P.filter(p=>p.appl&&!etat(p)).length})</button></p>`:""}
+    ${grp.map(g=>`<h3 style="margin:12px 0 4px">${esc(g.n)}</h3><table class="pt" style="width:100%"><tr><th>Quoi</th><th>ProDevis</th><th>Métré</th><th></th></tr>${g.L.map(ligne).join("")}</table>`).join("")}`}
+    <div class="card" style="margin-top:12px;background:#fff8e6"><h3 style="margin:0 0 6px">📝 À corriger dans ProDevis <span id="dc2N">(${afaire().length})</span></h3>
+      <div id="dc2Liste">${dc2ListeHTML(st)}</div>
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" id="dc2Re">🔄 Re-contrôler (après avoir ré-enregistré le PDF)</button><button class="btn" id="dc2Imp">🖨 Imprimer la liste</button></div></div>
+    <div class="card" style="margin-top:10px"><h3 style="margin:0 0 6px">Totaux recalculés</h3>${T.ok.map(t=>`<div style="color:#1e7e34">✔ ${esc(t)}</div>`).join("")}${T.err.map(t=>`<div style="color:var(--err);font-weight:700">✖ ${esc(t)}</div>`).join("")}${!T.ok.length&&!T.err.length?`<p class="hint">Totaux non lus dans ce PDF.</p>`:""}</div></div>`;
+  const marquer=(p,etatN)=>{ st.res[p.cle]={etat:etatN, txt:dc2Sig(p), ou:p.ou, lib:p.lib, dev:String(p.dev??p.txt??""), met:String(p.met??""), pd:p.pd||"", le:new Date().toISOString()};
+    journaliser(d,{quoi:"double_controle",ou:p.ou,champ:p.lib,cle:"dc2."+p.cle,avant:String(p.met??p.txt??"—"),apres:etatN==="met"?String(p.dev):etatN==="pd"?"ProDevis à corriger":"vu",
+      texte:`double contrôle ProDevis (devis n° ${dv.num||"?"}) – ${etatN==="met"?"métré corrigé avec la valeur de ProDevis":etatN==="pd"?"erreur dans ProDevis":"vu"}`}); };
+  const maj=()=>{ save(); if(G_JETON&&typeof envoyerJournal==="function") envoyerJournal(d).catch(()=>{}); const y=scrollY; dc2Afficher(d,R,fic); scrollTo(0,y); };
+  $$("[data-dc2a]",z).forEach(b=>b.onclick=()=>{ const p=P[+b.dataset.dc2a]; try{ p.appl(); }catch(e){ toast("Correction impossible : "+e.message); return; } marquer(p,"met"); maj(); toast(`Métré corrigé : ${p.ou} – ${p.lib}`); });
+  $$("[data-dc2p]",z).forEach(b=>b.onclick=()=>{ marquer(P[+b.dataset.dc2p],"pd"); maj(); });
+  $$("[data-dc2v]",z).forEach(b=>b.onclick=()=>{ marquer(P[+b.dataset.dc2v],"vu"); maj(); });
+  $$("[data-dc2f]",z).forEach(cb=>cb.onchange=()=>{ const v=st.res[cb.dataset.dc2f]; if(v){ v.fait=cb.checked; save(); } });
+  if($("#dc2Tout")) $("#dc2Tout").onclick=()=>{ const L=P.filter(p=>p.appl&&!etat(p)); if(!confirm(`Corriger ${L.length} point(s) du métré avec les valeurs de ProDevis ?\n\n${L.map(p=>`• ${p.ou} – ${p.lib} : ${p.met} → ${p.dev}`).join("\n")}`)) return;
+    L.forEach(p=>{ try{ p.appl(); marquer(p,"met"); }catch(e){} }); maj(); toast(`${L.length} correction(s) du métré`); };
+  if($("#dc2Re")) $("#dc2Re").onclick=()=>doubleControleProDevis(d);
+  if($("#dc2Imp")) $("#dc2Imp").onclick=()=>{ const w=window.open("","_blank"); if(!w) return; w.document.write(`<html><head><meta charset="utf-8"><title>À corriger dans ProDevis – ${esc(d.client.nom||"")}</title><style>body{font:13px Arial;margin:15mm}li{margin:4px 0}</style></head><body><h2>À corriger dans ProDevis – ${esc(d.client.nom||"")} – devis n° ${esc(dv.num||"?")}</h2><ul>${afaire().map(([,v])=>`<li>☐ <b>${esc(v.ou)} – ${esc(v.lib)}</b> : ${esc(v.pd||"")}<br><small>ProDevis : ${esc(v.dev)} · Métré : ${esc(v.met)}</small></li>`).join("")}</ul></body></html>`); w.document.close(); w.print(); };
+  if($("#dcAutre")) $("#dcAutre").onclick=()=>S.dcChoisir&&S.dcChoisir(); }
+const dc2Sig = p => String(p.dev??"")+"|"+String(p.met??"")+"|"+String(p.txt??"");
+function dc2ListeHTML(st){ const L=Object.entries(st.res||{}).filter(([,v])=>v.etat==="pd"&&!v.corrige);
+  return L.length?`<ul style="margin:0;padding-left:4px;list-style:none">${L.map(([cle,v])=>`<li style="margin:6px 0"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-dc2f="${esc(cle)}" ${v.fait?"checked":""} style="width:18px;height:18px;flex:0 0 auto;margin:2px 0 0"><span><b>${esc(v.ou)} – ${esc(v.lib)}</b> : ${esc(v.pd)}</span></label><div class="hint" style="margin-left:26px">ProDevis : ${esc(v.dev)} · Métré : ${esc(v.met)}</div></li>`).join("")}</ul>`
+    :`<p class="hint">Rien pour l'instant. Cliquez « 📝 À corriger dans ProDevis » sur une différence pour l'ajouter ici.</p>`; }
+
 async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(fic.name)} »…</p>`;
-  try{ const dv=await lireDevisDrive(fic.id);
-    const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))})); c.devis_signe=dv; c.ctl_devis={}; c._dcExact=true; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
-    ["vb","vr","zip","sb","gar","per"].forEach(k=>c[k]&&(c[k].lignes||[]).forEach(l=>delete l.devis)); if(c.pt) (c.pt.elements||[]).forEach(e=>delete e.devis);
-    relierFichesDevis(c,dv); if(c.vb&&typeof relierDevisVB==="function") relierDevisVB(c,dv);
-    const X=ecartsDevis(c)||[]; const P=[];   // P : différences avec une réponse à cocher
-    c.ouvertures.forEach(co=>{ const o=d.ouvertures.find(x=>x.id===co.id); if(!o||!co.devis) return; dcValeursOuv(co,co.devis).forEach(v=>P.push({...v,o,ou:pdOu(o)})); });
-    const faits=new Set(P.map(p=>`o${p.o.id}`+({L:"L",H:"H",quantite:"q",couleur_int:"ci",couleur_ext:"ce",vitrage:"vi",modele:"m"}[p.cle])));
-    X.filter(x=>!faits.has(x.cle)).forEach(x=>P.push({cle:x.cle,lib:x.qui,ou:x.qui,txt:x.txt.replace(/du devis absent du métré/g,"est dans ProDevis mais PAS dans le métré").replace(/du métré absent du devis/g,"est dans le métré mais PAS dans ProDevis").replace(/devis/g,"ProDevis"),info:1}));
-    S.dcPlan={d,P,fichier:fic.name,num:dv.num};
-    z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} »${fic.modifiedTime?`, du ${new Date(fic.modifiedTime).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:""}) comparé au métré.${S.dcChoisir?` <button class="btn small" id="dcAutre">Choisir un autre PDF</button>`:""}</p>
-      ${!P.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence : le métré et ProDevis disent la même chose.</p>`:`
-      <p><b>${P.length} différence(s)</b> – cochez la bonne réponse. « ProDevis » corrige le métré ; « Métré » = c'est ProDevis qui est faux (à corriger vous-même dans ProDevis).</p>
-      <table class="pt" style="width:100%"><tr><th>Menuiserie</th><th>Quoi</th><th>ProDevis</th><th>Métré</th></tr>
-      ${P.map((p,i)=>p.info?`<tr><td><b>${esc(p.ou)}</b></td><td colspan="1">${esc(p.txt)}</td><td><label><input type="radio" name="dc${i}" value="dev"> ProDevis juste</label></td><td><label><input type="radio" name="dc${i}" value="met"> Métré juste</label></td></tr>`
-        :`<tr><td><b>${esc(p.ou)}</b></td><td>${esc(p.lib)}</td><td><label><input type="radio" name="dc${i}" value="dev" ${p.def==="dev"?"checked":""}> ${esc(p.dev)}</label></td><td><label><input type="radio" name="dc${i}" value="met"> ${esc(p.met||"—")}</label></td></tr>`).join("")}</table>
-      <p class="hint">Cotes : pas de réponse cochée d'office. Les lignes « à vérifier » ne changent rien au métré : votre réponse est seulement notée.</p>
-      <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="dcOk">✔ Valider mes réponses</button><span class="hint">↶ annule après coup</span></div>`}</div>`;
-    d.pd_dc={fichier:fic.name, le:new Date().toISOString(), n:0, corr:0, num:dv.num||""}; save();
-    if($("#dcOk")) $("#dcOk").onclick=()=>dcValider(); if($("#dcAutre")) $("#dcAutre").onclick=()=>S.dcChoisir&&S.dcChoisir(); }
+  try{ const dv=await lireDevisDrive(fic.id); dc2Afficher(d, dc2Analyse(d,dv), fic); }   // 16/12/2026 : double contrôle complet (dc2…)
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Lecture impossible : ${esc(e.message)}</p>`; } }
 function dcValider(){ const R=S.dcPlan; if(!R) return; const {d,P}=R; let n=0, corr=0;
   P.forEach((p,i)=>{ const v=(document.querySelector(`input[name="dc${i}"]:checked`)||{}).value; if(!v) return; n++;
@@ -2889,16 +3048,7 @@ function dcValider(){ const R=S.dcPlan; if(!R) return; const {d,P}=R; let n=0, c
 async function controlerPDFProDevis(d,f){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(f.name)} »…</p>`;
   try{ const Lg=await lignesPDF(await f.arrayBuffer()); if(Lg.map(l=>l.t).join("").length<300) throw new Error("ce PDF n'a pas de texte lisible (scanné ?)");
     const dv=lireDevis(Lg); if(!dv.lignes.length) throw new Error("aucune ligne de devis trouvée dans ce PDF");
-    const c=JSON.parse(JSON.stringify({...d, ouvertures:d.ouvertures.map(o=>({...o,photos:[],croquis:null}))}));
-    c.devis_signe=dv; c.ctl_devis={}; c._dcExact=true; c.ouvertures.forEach(o=>{ delete o.devis; delete o.devis_gc; });
-    ["vb","vr","zip","sb","gar","per"].forEach(k=>c[k]&&(c[k].lignes||[]).forEach(l=>delete l.devis)); if(c.pt) (c.pt.elements||[]).forEach(e=>delete e.devis);
-    relierFichesDevis(c,dv); if(c.vb&&typeof relierDevisVB==="function") relierDevisVB(c,dv);
-    const X=ecartsDevis(c)||[], grp={}; X.forEach(x=>(grp[x.qui]=grp[x.qui]||[]).push(x));
-    d.pd_ctl={fichier:f.name, le:new Date().toISOString(), n:X.length}; save();
-    z.innerHTML=`<div class="pd-ctl"><p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> · ${dv.lignes.filter(li=>li.genre==="menuiserie").length} ligne(s) de produit lue(s)</p>
-      ${!X.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence avec le métré (cotes à l'identique).</p>`
-      :`<p style="color:var(--err);font-weight:700">⚠ ${X.length} différence(s) à regarder avant d'envoyer le devis :</p>${Object.entries(grp).map(([q,L])=>`<p style="margin:6px 0 2px"><b>${esc(q)}</b></p><ul style="margin:0 0 0 18px;padding:0">${L.map(x=>`<li>${esc(x.txt.replace(/devis/g,"ProDevis"))}</li>`).join("")}</ul>`).join("")}`}
-      <p class="hint">Cotes : ProDevis peut être en cotes tableau et le métré en fabrication – un petit écart est normal.</p></div>`; }
+    S.dcChoisir=null; d.pd_ctl={fichier:f.name, le:new Date().toISOString()}; dc2Afficher(d, dc2Analyse(d,dv), {name:f.name, modifiedTime:f.lastModified?new Date(f.lastModified).toISOString():null}); }   // 16/12/2026 : même double contrôle complet que le Drive
   catch(e){ z.innerHTML=`<p style="color:var(--err)">Lecture impossible : ${esc(e.message)}</p>`; } }
 /* ---------- 08/12/2026 (Nicolas) : corriger le métré depuis la saisie ProDevis (PC seulement) – ✏️ au bout de chaque ligne.
    Champs simples : petite fenêtre (valeur, Enlever) ; le reste : ouvre la fiche (ou l'onglet Volets), et au retour sur l'onglet Saisie ProDevis
@@ -11901,6 +12051,15 @@ function lireDevis(L){
     if(!dv.date && (m=t.match(/Date\s*:\s*(\d\d\/\d\d\/\d{4})/))) dv.date=m[1];
     if(!dv.client && (m=t.match(/\b((Monsieur|Madame|Mme|M\.)\s+[^\n]+?)\s*$/)) && l.x>250) dv.client=m[1].trim();
     if(!dv.ref && (m=s.match(/^Réf\.\s*:\s*(.*)/))) dv.ref=m[1].trim();
+    /* 16/12/2026 : double contrôle complet – contact client, totaux (lus même après « Total HT ») */
+    const eur=x=>+String(x).replace(/[\s\u00a0\u202f.]/g,"").replace(",",".");
+    if(!dv.tel && (m=t.match(/Contact client\s*:\s*([+\d][\d .]{8,})/))) dv.tel=m[1].trim();
+    if(!dv.mail && !dv.lignes.length && (m=t.match(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g))) { const x=m.find(a=>!/foissacfermetures/i.test(a)); if(x) dv.mail=x; }
+    if(dv.totHT==null && (m=t.match(/Total HT\s*:\s*([\d\s\u00a0\u202f.]+,\d\d)/))) dv.totHT=eur(m[1]);
+    if(dv.totTVA==null && (m=t.match(/Total TVA[^:]*:\s*([\d\s\u00a0\u202f.]+,\d\d)/))) dv.totTVA=eur(m[1]);
+    if(dv.totTTC==null && (m=t.match(/Total TTC\s*:\s*([\d\s\u00a0\u202f.]+,\d\d)/))) dv.totTTC=eur(m[1]);
+    if(dv.acompte==null && (m=t.match(/Acompte demandé\s*:\s*([\d\s\u00a0\u202f.]+,\d\d)/))) dv.acompte=eur(m[1]);
+    if(dv.acPct==null && (m=t.match(/Règlement\s*:\s*(\d+)\s*%/))) dv.acPct=+m[1];
     if(/^(REMISE|Remise commerciale)|Total HT|Images et photos|^Règlement\s*:/i.test(s)){ cur=null; bul=null; if(/Total HT|Images et photos|^Règlement/i.test(s)) fini=true; return; }
     if(fini) return;
     const suiv=L.slice(i+1,i+3).map(gauche).find(Boolean)||"";
@@ -11911,6 +12070,8 @@ function lireDevis(L){
     if(l.x<75 && / : /.test(s) && dv.lignes.length && !/^[•-]/.test(s)){ const [rep,typ]=s.split(/ : (.+)/); cur={genre:"autre", repere:rep.trim(), type:typ.trim(), opts:[], texte:[], sous:[]}; dv.lignes.push(cur); bul=null; return; }
     if(!cur) return;
     if((m=t.match(/Quantité\s*:\s*(\d+)/))) cur.qte=+m[1];
+    if((m=t.match(/Dont main d.oeuvre\s*:\s*([\d\s\u00a0\u202f.]+,\d\d)/))) cur.mo=+m[1].replace(/[\s\u00a0\u202f.]/g,"").replace(",",".");
+    if((m=t.match(/Taux de TVA\s*:\s*([\d,]+)\s*%/))) cur.tva=+m[1].replace(",",".");
     if((m=t.match(/Prix unitaire HT\s*:\s*([\d\s\u00a0\u202f.]+,\d\d)/))) cur.pu=+m[1].replace(/[\s\u00a0\u202f.]/g,"").replace(",",".");   // 12/12/2026 : prix pour le contrôle « à plus de 25 % de l'estimation » (référentiel)
     if((m=s.match(DV_DIM)) && cur.L==null){ cur.L=+m[1]; cur.H=+m[2]; return; }
     if((m=s.match(/^- (?:(.+?) : )?(.+?) : Larg\s+(\d+)\s*mm\s*x\s*Haut\s+(\d+)/))){ cur.sous.push({repere:m[1]||"", type:m[2], L:+m[3], H:+m[4]}); bul=null; return; }

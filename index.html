@@ -2982,7 +2982,8 @@ function dc2Faits(add, ou, k, o, txt, obs){ const T=" "+nrm(obs==null?txt:obs)+"
   const seuilMot = fam==="porte"||fam==="pf"||aSeuil(o) ? "SEUIL" : "APPUI";
   /* pose */
   if(o.renovation){ const ds=!!o.depose_seuil, met="POSE SUR CADRE EXISTANT"+(ds?` AVEC DEPOSE DE L'ANCIEN ${seuilMot}`:"");
-    if(!voit(/ cadre existant | renovation /)) add({grp:ou, ou, cle:k+"fPose", lib:"Pose (observations)", dev:"(rien sur la pose en rénovation)", met:"Rénovation (pose sur cadre existant)"+(ds?` + dépose de l'ancien ${seuilMot.toLowerCase()}`:""), grave:1, pd:pdA("ajouter",met)}); }
+    const Tr=" "+nrm([obs||"", ...String(txt).split(/\s{3}/).filter(x=>/^\s*pose\b/i.test(x))].join(" "))+" ";   // v380 : l'option ProDevis « Pose en rénovation » compte (pas « Dormant rénovation »)
+    if(!/ cadre existant | renovation /.test(Tr)) add({grp:ou, ou, cle:k+"fPose", lib:"Pose (observations)", dev:"(rien sur la pose en rénovation)", met:"Rénovation (pose sur cadre existant)"+(ds?` + dépose de l'ancien ${seuilMot.toLowerCase()}`:""), grave:1, pd:pdA("ajouter",met)}); }
   const dsDv=voit(/ depose (de )?(l )?(l ancien |l ancienne |ancien |des )?(seuil|appui|piece d appui)/);
   if(o.depose_seuil && !dsDv) add({grp:ou, ou, cle:k+"fDs", lib:"Dépose de l'ancien "+seuilMot.toLowerCase(), dev:"(pas écrit)", met:"Dépose de l'ancien "+seuilMot.toLowerCase()+" (coché au métré)", grave:1, pd:pdA("ajouter",`DEPOSE DE L'ANCIEN ${seuilMot}`)});
   if(!o.depose_seuil && dsDv) add({grp:ou, ou, cle:k+"fDs", lib:"Dépose de l'ancien seuil / appui", dev:`« ${morceau(/ depose /)} »`, met:"(pas de dépose du seuil / appui au métré)", grave:1,

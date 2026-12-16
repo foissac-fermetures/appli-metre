@@ -129,7 +129,7 @@ function refOuverture(d,o){
     const dorm = manuel(o,"dormant_aile") || choixDe(o,"Dormant") || TP[pre+"dormant"];
     if(dorm){ addL(r,dorm,manuel(o,"dormant_aile")?"metre":"pose","Dormant"); if((Pd.choix||{}).Dormant && !manuel(o,"dormant_aile")) r.choix.Dormant={val:dorm, liste:Pd.choix.Dormant, src:choixDe(o,"Dormant")?"choix":"pose"}; }
     (TP[pre+"auto"]||[]).forEach(t=>addL(r,t,"pose"));
-    if(!pf && !porte){ const ap = manuel(o,"appui_bas") || choixDe(o,"Appui") || TP[pre+"appui"]; if(ap){ addL(r,ap,manuel(o,"appui_bas")?"metre":"pose","Appui"); if((Pd.choix||{}).Appui && !manuel(o,"appui_bas")) r.choix.Appui={val:ap, liste:Pd.choix.Appui, src:choixDe(o,"Appui")?"choix":"pose"}; } }
+    if(!pf && !porte && !(typeof isolDormant==="function" && isolDormant(o))){ const ap = manuel(o,"appui_bas") || choixDe(o,"Appui") || TP[pre+"appui"]; if(ap){ addL(r,ap,manuel(o,"appui_bas")?"metre":"pose","Appui"); if((Pd.choix||{}).Appui && !manuel(o,"appui_bas")) r.choix.Appui={val:ap, liste:Pd.choix.Appui, src:choixDe(o,"Appui")?"choix":"pose"}; } }
   } else if(o.pose!=="libre") r.reste.push("Type de pose");
   /* 3. valeurs par défaut (pré-sélectionnées, modifiables) */
   const defs = Pd.defauts || {};

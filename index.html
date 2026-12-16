@@ -2370,7 +2370,7 @@ const PD_COTES_K = new Set(["dim","qte","all"]);
 const pdSig = (d,o) => JSON.stringify([PD_BIBLI[o.gamme]||o.gamme||"", estVariante(o), pdLignesOuv(d,o).filter(x=>!PD_COTES_K.has(x[0])).map(x=>[x[0],x[2]])]);
 const pdCopier = v => (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast(`Copié : ${v.length>60?v.slice(0,60)+"…":v.replace(/\t/g," ⇥ ")}`),()=>toast(`À taper : ${v}`));
 function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.renovation) return c.reno;
-  if(poseNeuf(o)){ const k={tunnel:"tunnel",feuillure:"tunnel",embrasure:"embrasure",applique:"neuf"}[neufMode(o)]; return c.pose[k]||libellePose(o); }   // feuillure rebouchée = tunnel
+  if(poseNeuf(o)) return c.pose.neuf||libellePose(o);   // 16/12/2026 (v381, Nicolas) : pose en neuf = TOUJOURS pose en applique (le maçon rebouche les feuillures)
   return c.pose[o.pose]||libellePose(o); }
 /* 09/12/2026 (Nicolas) : dans la saisie ProDevis, TOUJOURS la cote de fabrication (tous fournisseurs) ;
    la cote tableau seulement quand la fabrication n'est pas indiquée (le libellé le dit en majuscules). */
@@ -2991,7 +2991,8 @@ function dc2Faits(add, ou, k, o, txt, obs){ const T=" "+nrm(obs==null?txt:obs)+"
   const dt=o.depose_totale||o.pose==="neuf_depose";
   if(dt && !voit(/ depose totale /)) add({grp:ou, ou, cle:k+"fDt", lib:"Dépose totale", dev:"(pas écrit)", met:"Dépose totale de l'ancienne menuiserie", grave:1, pd:pdA("ajouter","DEPOSE TOTALE DE L'ANCIENNE MENUISERIE")});
   if(!dt && !o.renovation && voit(/ depose totale /)) add({grp:ou, ou, cle:k+"fDt", lib:"Dépose totale", dev:`« ${morceau(/ depose totale /)} »`, met:"(pas de dépose totale au métré)", info:1, pd:`ProDevis › ${ou} › vérifier la dépose totale`});
-  if(!o.renovation){ const mot={feuillure:"feuillure",applique:"applique",tunnel:"tunnel",embrasure:"embrasure"}[o.pose], mDv=(T.match(/ pose en (feuillure|applique|tunnel|embrasure) /)||[])[1];
+  if(!o.renovation){ const mot=(poseNeuf(o)||o.pose==="neuf")?"applique":{feuillure:"feuillure",applique:"applique",tunnel:"tunnel",embrasure:"embrasure"}[o.pose],   // v381 : pose en neuf = applique
+    mDv=(T.match(/ pose en (feuillure|applique|tunnel|embrasure) /)||[])[1];
     if(mot && mDv && mDv!==mot) add({grp:ou, ou, cle:k+"fPt", lib:"Type de pose", dev:`pose en ${mDv}`, met:`pose en ${mot}`, grave:1, pd:`ProDevis › ${ou} › Observations client : écrire « POSE EN ${mot.toUpperCase()} » (ou changer la pose dans le métré)`}); }
   if(tapeeIsol(o)){ const mm=(String(o.dormant_aile||"").match(/(\d{2,3})\s*mm/)||[])[1], iDv=(T.match(/ isolation (?:de )?(\d{2,3})/)||[])[1];
     if(mm && iDv && iDv!==mm) add({grp:ou, ou, cle:k+"fIs", lib:"Isolation", dev:`isolation de ${iDv} mm`, met:`isolation de ${mm} mm (${o.dormant_aile})`, grave:1, pd:`ProDevis › ${ou} › Observations client : isolation de ${mm} mm`});

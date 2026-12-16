@@ -2513,9 +2513,9 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     ["vit","Vitrage",vit,2,/^Double vitrage isolant 4FE\/20\/4 Faible/.test(vit)?"def":""],
     ["seu","Seuil",seu,2],
     ["fermc","Fermeture",cs||fixe?"":serr?"Fermeture par crémone barillet 5 points":ob?"":"Fermeture par crémone simple",2,serr?"":"def"],
+    ["cyl","Barillet",serr&&o.cylindre?`${o.cylindre} – cocher D'ABORD « Fermeture par crémone barillet 5 points » (sinon le barillet reste grisé)`:"",2,"alerte"],
     ["ren","Renforcement (obligatoire)",cs||fixe?"":"Renforcement de l'ouvrant",2,"alerte"],
-    ["poi","Poignée",poi||"Poignée tournante standard blanche",2,poi?"":"def"],
-    ["cyl","Barillet",serr&&o.cylindre?`${o.cylindre} (grisé dans ProDevis le 13/12 : à confirmer avec Nicolas)`:"",2,"alerte"] ];
+    ["poi","Poignée",poi||"Poignée tournante standard blanche",2,poi?"":"def"] ];
   if(vr) L.push(["vr","Volet roulant (Porteo)",T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.coffre_hauteur,vr.couleur_tablier&&"Tablier "+vr.couleur_tablier]),2,"alerte"]);
   L.push(["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
@@ -2557,7 +2557,7 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["opt","Options du volet",T([mous&&`${l.moust||"Moustiquaire"} (produit « avec moustiquaire intégrée »)`,...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]),l.opt_autre]),2],
     ["per","Perçage des coulisses (obligatoire)",l.percage_tableau?"Perçage des coulisses : Tableau":l.percage_face?"Perçage des coulisses : Face":"⚠ À choisir : Tableau / Face / Sans",2,"alerte"],
     ["cote","Côté de manœuvre (obligatoire)",l.fil_droite?"Côté de manoeuvre : à droite":l.fil_gauche?"Côté de manoeuvre : à gauche":"⚠ À choisir : à gauche / à droite",2,"alerte"],
-    ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
+    ["dep",/persienn/i.test(l.depose||"")?"Dépose (dans le descriptif, sans prix)":"Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?(/persienn/i.test(l.depose)?`Observations client : « ${PD_DEPOSE_PERS} »`:l.depose):"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
     ["obs","Onglet Observations",T([l.fil_coffre&&"Sortie de fil : "+l.fil_coffre,l.obs]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 /* 08/12/2026 (Nicolas) : volets roulants posés à part (applique, rénovation…) = autre fournisseur que la menuiserie (souvent Sofermi, GK Fermetures, Futurol) ;
@@ -2657,7 +2657,7 @@ function pdLignesGK(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Boolean
     ["cote","Côté de manœuvre (obligatoire)",cote?`Côté de manoeuvre vue intérieure : à ${cote}`:"⚠ À choisir : à gauche / à droite (vue intérieure)",2,"alerte"],
     ["sca","Sortie câble (obligatoire si moteur radio / filaire)",manu||sol?"":sortie?`Sortie Câble : ${sortie}`:"⚠ À choisir : Arrière / Dessus / Côté / Dans la coulisse / Sur la face",2,"alerte"],
     ["str","Sortie Treuil",manu?"Sortie Treuil : Sous coffre (ou Face à 90°)":"",2,"def"],
-    ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
+    ["dep",/persienn/i.test(l.depose||"")?"Dépose (dans le descriptif, sans prix)":"Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?(/persienn/i.test(l.depose)?`Observations client : « ${PD_DEPOSE_PERS} »`:l.depose):"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
     ["obs","Onglet Observations",T([arretsBasVR(l,v)&&"Arrêts bas de coulisses (pas de ligne chez GK)",l.obs]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 function futurolMot(t){ t=String(t||""); if(/filaire/i.test(t)) return "Manoeuvre électrique filaire Futur'auto"; if(/csi/i.test(t)) return "Manoeuvre électrique Somfy CSI (commande secours intégrée)";
@@ -2685,7 +2685,7 @@ function pdLignesFuturol(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur lame":T([!idem(cc)&&"Couleur coffre : "+cc,!idem(cl)&&"Couleur coulisses : "+cl]),2,idem(cc)&&idem(cl)?"":""],
     ["cou","Coulisse",coul,2,coul===(sol?"Coulisse 45×25 - Perçage tableau":"Coulisse 45×25 - Sans perçage")?"def":""],
     ["arb","Autres options : Arrêts bas de coulisses",arretsBasVR(l,v)?"Arrêts bas de coulisses":"",2],
-    ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
+    ["dep",/persienn/i.test(l.depose||"")?"Dépose (dans le descriptif, sans prix)":"Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?(/persienn/i.test(l.depose)?`Observations client : « ${PD_DEPOSE_PERS} »`:l.depose):"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
     ["obs","Onglet Observations",T([l.obs,l.allege&&"Hauteur d'allège : "+l.allege+" mm"]),2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 /* 09/12/2026 : commandes et accessoires du chantier (onglet Volets) → une carte « Accessoires » dans la saisie ProDevis */
@@ -2712,7 +2712,7 @@ function pdLignesVR(d,l,i){ const v=d.vr, fr=fournVR(v);
     ["mot","Manœuvre / motorisation",motVR(l,v),2], ["opt","Options",T([emetVR(l,v)&&"Émetteur : "+emetVR(l,v),optVR(l)]),2],
     ["per","Perçage des coulisses",l.percage_tableau?"Tableau":l.percage_face?"Face":"⚠ À choisir : Tableau / Face",2,"alerte"],
     ["cote","Côté de manœuvre / sortie de fil",T([l.fil_droite&&"À droite",l.fil_gauche&&"À gauche",l.fil_coffre&&"Sortie coffre : "+l.fil_coffre])||"⚠ À choisir",2,"alerte"],
-    ["dep","Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?l.depose:"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2], ["obs","Observations",l.obs,2],
+    ["dep",/persienn/i.test(l.depose||"")?"Dépose (dans le descriptif, sans prix)":"Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?(/persienn/i.test(l.depose)?`Observations client : « ${PD_DEPOSE_PERS} »`:l.depose):"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2], ["obs","Observations",l.obs,2],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaAutre(d,"vr")),2], ["pos","Pose (onglet Prestations › Prix unitaire)",`${TARIFS_POSE.vr.pu} € HT (pose volet roulant)`,2] ].filter(x=>String(x[2]||"").trim()); }
 function laloiForfaitLaquage(d){ const n={coulissant:0,galandage:0,fr67:0,pl67:0}; d.ouvertures.filter(o=>!estVariante(o)&&o.gamme==="ALU - LALOI"&&laloiHorsStd(o)).forEach(o=>{ const f=laloiFamille(o); if(f) n[f]+=num(o.quantite)||1; });
   const cs=n.coulissant+n.galandage, T=[cs&&`${Math.min(cs,4)} coulissant(s)`,n.fr67&&`${Math.min(n.fr67,4)} frappe(s)`,n.pl67&&`${Math.min(n.pl67,4)} porte(s) lourde(s)`].filter(Boolean);
@@ -2949,6 +2949,8 @@ function imprimerSaisiePD(d){ const html=htmlSaisiePDImpr(d);
 window.PD_FORCE_EXACT = false;
 /* offre commerciale Eclaz One : passer à false quand Nicolas dit qu'elle est terminée (le bouton de l'onglet Saisie ProDevis la coupe seulement sur cet appareil) */
 const ECLAZ_ONE_ACTIF = true;
+/* 16/12/2026 (Nicolas, réponse 4) : case « Titre » de l'onglet Client = liste « Titre » de la fiche client ProDevis */
+const PD_TITRES = ["Madame","Monsieur","Monsieur et Madame","Mademoiselle","Mairie","SCI","Entreprise","Société"];
 const pdEclazActif = () => ECLAZ_ONE_ACTIF && localStorage.getItem("pd_eclaz")!=="non";
 const ECLAZ_LIGNE = { nom_produit:"Offre sur toutes les menuiseries vitrage et ECLAZ ONE (PVC)",
   observation_client:"OFFERT SUR TOUTES LES MENUISERIES VITRAGE ECLAZ ONE (PVC) HORS PORTES FENETRES\n\nOffert sur toutes les menuiseries vitrage Eclaz One avec un Ug de 1.0W m2/K ce qui permet d'avoir un Uw de 1.2W m2/K de la fenêtre.\n\nEclaz One est un Verre à Isolation Renforcée (ITR) de très haute qualité possédant des performances exceptionnelles\n\n+10% d'isolation thermique\n\n+ 10% d'apport solaire\n\n+ 20% d'efficacité énergétique" };
@@ -2999,7 +3001,10 @@ function pdObsClient(d,o){ let r=null; try{ r=window.REFM&&REFM.refOuverture(d,o
     out=P.filter(x=>!/^Finitions (int|ext)/i.test(x)); out.splice(iF<0?Math.min(1,out.length):iF,0,...F); }
   else if(appuiNeuf) out=P.map(x=>x.replace(/\s*sur la partie basse pour habiller la pi[eè]ce d'appuie? existante/i,"")).filter(x=>!/^Finitions intérieures et extérieures avec\s*\.?$/i.test(x));
   return {phrases:out, proposer:r?r.proposer.filter(x=>!(pdLigneEclaz(d)&&/eclaz/i.test(x))):[]}; }
-function pdObsVR(d,l){ let r=null; try{ r=window.REFM&&REFM.refVR(d,l); }catch(e){} return {phrases:r?r.phrases.slice():[], proposer:r?r.proposer.slice():[]}; }
+function pdObsVR(d,l){ let r=null; try{ r=window.REFM&&REFM.refVR(d,l); }catch(e){} const P=r?r.phrases.slice():[];
+  if(/persienn/i.test(l.depose||"")) P.unshift(PD_DEPOSE_PERS);   // 16/12/2026 (Nicolas) : indication pour le client, pas de ligne ni de prix
+  return {phrases:P, proposer:r?r.proposer.slice():[]}; }
+const PD_DEPOSE_PERS = "Dépose des persiennes existantes.";
 function pdPoseHT(o){ const md=modeleDe(o), f=md&&md.famille, v=md?md.vantaux||1:0;
   const k = f==="of" ? (v<=1?"f1":v===2?"f2":"f3") : f==="pf" ? (v<=2?"pf12":"pf3") : f==="coulissant"?"cs" : f==="galandage"?"ga" : f==="porte"?"pe" : null; return k?TARIFS_POSE[k].pu:null; }
 /* ---------- en-tête client ProDevis ---------- */
@@ -3010,9 +3015,11 @@ function pdRefAffaire(d){ const n={}, add=(k,q)=>{ if(k) n[k]=(n[k]||0)+(num(q)|
   if(aVB(d)) d.vb.lignes.forEach(l=>add("VOLETS BATTANTS "+(/alu/i.test(JSON.stringify(d.vb))?"ALUMINIUM":/bois/i.test(JSON.stringify(d.vb))?"BOIS":"PVC"),l.qte));
   const L=Object.entries(n).sort((a,b)=>b[1]-a[1]); if(!L.length) return {val:"À DEMANDER", connu:false};
   return {val:L[0][0], connu:PD_REF_AFFAIRE_CONNUES.includes(L[0][0])}; }
-function pdClient(d){ const c=d.client||{}, nom0=String(c.nom||"").trim().replace(/\s+/g," ");
+function pdClient(d){ const c=d.client||{}; let nom0=String(c.nom||"").trim().replace(/\s+/g," ");
+  const civN=nom0.match(/^(M\.?\s*et\s*Mme|Monsieur et Madame|Mme|Madame|Mlle|Mademoiselle|M\.|Mr|Monsieur)\s+/i), CIVN=x=>/et/i.test(x)?"Monsieur et Madame":/^(mme|madame)/i.test(x)?"Madame":/^(mlle|mademoiselle)/i.test(x)?"Mademoiselle":"Monsieur";
+  if(civN) nom0=nom0.slice(civN[0].length);
   const org=nom0.match(/^(MAIRIE|COMMUNE|SCI|SARL|SASU|SAS|EURL|ENTREPRISE|SOCI[ÉE]T[ÉE]|ASSOCIATION|EHPAD|COMMUNAUT[ÉE])\b/i);
-  const T={MAIRIE:"Mairie",COMMUNE:"Mairie",SCI:"SCI",ENTREPRISE:"Entreprise"}, titre=c.civilite||c.titre||(org?(T[org[1].toUpperCase()]||(/^(SARL|SASU|SAS|EURL|SOCI)/i.test(org[1])?"Société":"Entreprise")):"À DEMANDER");
+  const T={MAIRIE:"Mairie",COMMUNE:"Mairie",SCI:"SCI",ENTREPRISE:"Entreprise"}, titre=c.civilite||c.titre||(civN?CIVN(civN[1]):"")||(org?(T[org[1].toUpperCase()]||(/^(SARL|SASU|SAS|EURL|SOCI)/i.test(org[1])?"Société":"Entreprise")):"À DEMANDER");
   let nom=nom0, prenom=""; if(!org){ const m=nom0.split(" "), maj=m.filter(x=>x.length>1&&x===x.toUpperCase()), pre=m.filter(x=>!(x.length>1&&x===x.toUpperCase())); if(maj.length&&pre.length){ nom=maj.join(" "); prenom=pre.join(" "); } }
   const a=adrDecoupe(d.adresse_chantier||c.adresse||""), ville=a.ville.toLowerCase().replace(/(^|[\s-])\S/g,x=>x.toUpperCase());
   const tels=String(c.telephone||"").replace(/[.\s]/g,"").match(/(\+33|0)\d{9}/g)||[], mob=tels.filter(t=>/^(\+33|0)[67]/.test(t)), fixe=tels.filter(t=>!/^(\+33|0)[67]/.test(t));
@@ -3035,7 +3042,7 @@ function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
         {pose_ht:pdPoseHT(o), pose_note:poseCarte(d,o), tva:tvaTxt(tv.t), observations_client:ob.phrases, a_proposer:ob.proposer, habillages:pdHabillages(o)}); });
     vrSeparees(d.vr).lignes.forEach((l,i)=>{ const L=pdLignesVR(d,l,i), c=pdCotesVR(l,d.vr), ob=pdObsVR(d,l);
       ajout({type:"volet roulant", repere:pdRepere(l.repere), fournisseur:fournVR(d.vr)||"", largeur:c.L, hauteur:c.H, cotes:"fabrication"+c.tab}, L,
-        {pose_ht:TARIFS_POSE.vr.pu, tva:tvaTxt(tvaAutre(d,"vr").t), observations_client:ob.phrases, a_proposer:ob.proposer}); });
+        {pose_ht:TARIFS_POSE.vr.pu, tva:tvaTxt(tvaAutre(d,"vr").t), observations_client:ob.phrases, a_proposer:ob.proposer, depose:l.depose&&!/PAS DE/i.test(l.depose)?l.depose:""}); });
     const acc=pdLignesAccVR(d); if(acc.length) F.accessoires_volets=acc.map(y=>({lib:y[1],val:y[2],alerte:y[4]==="alerte"}));
     /* lignes identiques / proches : « Identique à la ligne N sauf … » */
     const sig=p=>JSON.stringify(p.options.map(x=>[x.k,x.val]));
@@ -3045,7 +3052,7 @@ function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
       let best=null; av2.forEach(q=>{ const ch=p.options.filter(x=>!q.options.some(y=>y.k===x.k&&y.val===x.val)), rt=q.options.filter(y=>!p.options.some(x=>x.k===y.k)); const nD=ch.length+rt.length; if(nD<=4&&(!best||nD<best.nD)) best={q,ch,rt,nD}; });
       if(best){ const s=[...sauf(best.q), ...best.ch.map(x=>`${x.lib} : ${x.val}`), ...best.rt.map(y=>`${y.lib} : AUCUN(E)`)]; p.proche={ligne:best.q.n, repere:best.q.repere, changer:s, texte:`Comme la ligne ${best.q.n} (${best.q.repere}), changer seulement : ${s.join(" ; ")}`}; } });
     return F; } finally { window.PD_FORCE_EXACT=av; } }
-const APP_VERSION_PD = () => "v369";
+const APP_VERSION_PD = () => "v370";
 function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
   const tr=(lib,v,cl)=>`<tr${cl?` class="${cl}"`:""}><td class="c">☐</td><th>${e(lib)}</th><td>${e(v)}</td></tr>`;
   const carte=p=>`<h2>Ligne ${p.n} – ${e(p.repere||"sans repère")} – ${e(p.produit||p.type)} – ${p.largeur??"?"} × ${p.hauteur??"?"}${p.quantite>1?` – quantité ${p.quantite}`:""}${p.variante?" (VARIANTE – devis à part)":""}</h2>
@@ -3054,7 +3061,7 @@ function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
     ${p.options.map(x=>tr(x.lib,x.val+(x.defaut?"   (déjà par défaut dans ProDevis)":""),x.alerte?"al":x.defaut?"df":"")).join("")}
     ${p.retirer.length?tr("À RETIRER (reste de la ligne précédente)",p.retirer.join(" · "),"al"):""}
     ${(p.habillages&&[...p.habillages.int,...p.habillages.ext].some(h=>h.note))?tr("Habillages : à chiffrer / au client",[...p.habillages.int.map(h=>["int.",h]),...p.habillages.ext.map(h=>["ext.",h])].map(([c,h])=>`${c} chiffrer « ${h.chiffre} » – écrire au client « ${h.client} »${h.note?" ("+h.note+")":""}`).join(" · ")):""}
-    ${p.depose?tr(p.type==="volet roulant"?"Dépose (ligne à part)":"Dépose",p.type==="volet roulant"?`${p.depose} – produit / ligne ProDevis à définir avec Nicolas (en attente)`:p.depose,p.type==="volet roulant"?"al":""):""}
+    ${p.depose?tr("Dépose",/persienn/i.test(p.depose)?`${p.depose} – pas de ligne ni de prix : phrase « ${PD_DEPOSE_PERS} » dans les observations client`:p.type==="volet roulant"?`${p.depose} (ligne à part)`:p.depose):""}
     ${p.electricite?tr("Électricité (hors ProDevis)",p.electricite):""}
     ${p.observations_internes?tr("Onglet Observations (interne)",p.observations_internes,"al"):""}
     ${tr("Pose (Prestations › Prix unitaire)",p.pose_ht!=null?`${p.pose_ht} € HT`:"à chiffrer")}${tr("TVA",p.tva)}
@@ -4397,7 +4404,7 @@ function renderDossier0(){ PRIX_GAM=null;
     <div class="grid g2">
       <div class="card"><h2><span class="num">1</span>Le client <button class="btn small" id="cCRM" style="float:right">Remplir depuis le CRM</button></h2>
         ${d.crm?`<p class="hint" style="margin-top:-4px">Lié au CRM : ${esc(d.crm.nom)} · onglet ${esc(d.crm.onglet)}${d.crm.date_fic?" · FIC du "+fmtDate(d.crm.date_fic):""}</p>`:""}<div class="grid g2">
-        ${F.text("client.nom","Nom du client",d.client.nom)}${F.date("client.date_rdv","Date du RDV",d.client.date_rdv)}
+        ${F.sel("client.civilite","Titre (comme ProDevis)",PD_TITRES,d.client.civilite)}${F.text("client.nom","Nom du client",d.client.nom)}${F.date("client.date_rdv","Date du RDV",d.client.date_rdv)}
         ${F.text("client.telephone","Téléphone",d.client.telephone,'inputmode="tel"')}${F.text("client.email","E-mail",d.client.email,'inputmode="email"')}${!String(d.client.email||"").trim()?`<div style="align-self:end"><button class="btn small" id="mailGmail">🔎 Chercher l'e-mail dans Gmail</button></div>`:d.client._email_src?`<div class="hint" style="align-self:end">e-mail trouvé dans ${esc(d.client._email_src)}</div>`:""}
         ${F.text("metreur","Métreur",d.metreur)}${F.text("variante","Variante",d.variante)}
         <label class="f">Nom de ce devis <small>(si plusieurs devis pour ce client : Maison, Gîte 4…)</small><input data-k="devis_nom" list="dlNomsDevis" value="${esc(d.devis_nom||"")}" placeholder="un seul devis : laisser vide"></label><datalist id="dlNomsDevis">${NOMS_DEVIS.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>

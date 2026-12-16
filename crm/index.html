@@ -457,6 +457,11 @@ details.relblk:not([open]){gap:0}
 .pzs.pzs-pro{background:color-mix(in srgb,#2563eb 12%,var(--panel));color:#1d4ed8;border-left:3px solid #2563eb}
 .hjr-perso .tx{color:#be185d}.hjtag{display:inline-block;font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#db2777 14%,var(--panel));color:#be185d}
 .mwleg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mwk{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.78rem}.mwk-c{background:color-mix(in srgb,#16a34a 16%,var(--panel));color:#15803d}.mwk-p{background:color-mix(in srgb,#2563eb 14%,var(--panel));color:#1d4ed8}.mwk-e{background:color-mix(in srgb,#db2777 14%,var(--panel));color:#be185d}
+.rdvl{border-top:1px solid var(--line);padding:10px 0 8px;display:grid;gap:6px}.rdvl:first-of-type{border-top:0}
+.rdvl-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rdvl-i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c-rdv) 12%,transparent);flex:none}
+.rdvl-tx{display:grid;flex:1;min-width:160px}.rdvl-tx b{font-size:.95rem}.rdvl-dim{opacity:.55}
+.rdvl-p{font-size:.74rem;padding:2px 9px;border-radius:999px;white-space:nowrap}.rdvl-ok{background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}.rdvl-fut{background:color-mix(in srgb,var(--c-rdv) 14%,transparent);color:var(--c-rdv)}.rdvl-todo{background:color-mix(in srgb,#ea580c 14%,transparent);color:#c2410c}.rdvl-off{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
+.rdvh-l{margin-left:40px}.rdvl .sanschip,.rdvl .sanslink,.rdvl>.lnk,.rdvl>.attbox{margin-left:40px}.rdvl>.lnk{justify-self:start;text-align:left}.rdvl-slot:empty{display:none}
 .wkfree{position:absolute;left:2px;right:2px;border-radius:5px;background:color-mix(in srgb,#16a34a 13%,var(--panel));border:1px dashed color-mix(in srgb,#16a34a 55%,transparent);pointer-events:none;overflow:hidden}
 .wkfree span{display:block;font-size:.64rem;color:#15803d;padding:1px 4px;font-weight:600}
 .wkfree-l{padding:1px 8px;border-radius:999px;background:color-mix(in srgb,#16a34a 13%,var(--panel));color:#15803d;border:1px dashed color-mix(in srgb,#16a34a 55%,transparent)}
@@ -3599,7 +3604,9 @@ function rdvList(r){ const s0 = suivi[r.id] || {}, L = [];
   L.sort((a, b) => (a.d + (a.h || "")).localeCompare(b.d + (b.h || "")));
   let n = 0; L.forEach(x => { x.n = ++n; if (!x.type) x.type = x.n === 1 ? "premier" : metreStage(r) && (r.vente || []).some(v => !v.ann && v.d <= x.d) ? "metre" : "suivi"; }); return L; }
 function rdvNum(r){ return rdvList(r).filter(x => !x.cur).length + 1; }
-function rdvHistHtml(r){ const L = rdvList(r), t = iso(today());
+function rdvLineKind(x){ return x.type === "premier" ? "premier" : x.type === "metre" ? "metre" : x.type === "sav" ? "sav" : "suivi"; }
+function rdvHistHtml(r, kind){ const L = rdvList(r).filter(x => !kind || rdvLineKind(x) === kind), t = iso(today());
+  if (kind) return L.length ? `<div class="rdvh rdvh-l">${L.map(x => { const T = RT[x.type] || RT.suivi, past = x.d < t; return `<div class="rdvh-i ${past ? "past" : "fut"}"><b>RDV ${x.n}</b><span>${T.i} ${esc(T.l)}</span><span>${esc(fd(x.d))}${x.h ? " " + esc(x.h.replace(":", "h")) : ""}</span><span class="sub">${rdvMag(x) ? "🏬 " + esc(rdvMagTxt(x)) : x.tab ? "(suivi des FIC)" : "chez le client"}${x.t ? " · " + esc(x.t) : ""}</span><span>${past ? "✓" : "à venir"}</span></div>`; }).join("")}</div>` : "";
   return `<div class="rdvh">${L.length ? L.map(x => { const T = RT[x.type] || RT.suivi, past = x.d < t;
     return `<div class="rdvh-i ${past ? "past" : "fut"}"><b>RDV ${x.n}</b><span>${T.i} ${esc(T.l)}</span><span>${esc(fd(x.d))}${x.h ? " " + esc(x.h.replace(":", "h")) : ""}</span><span class="sub">${rdvMag(x) ? "🏬 " + esc(rdvMagTxt(x)) : x.tab ? "(suivi des FIC)" : "chez le client"}${x.t ? " · " + esc(x.t) : ""}</span><span>${past ? "✓" : "à venir"}</span></div>`; }).join("") : `<span class="sub">Aucun rendez-vous pour l'instant.</span>`}</div>`; }
 function rdvFormHtml(r, rv, legend, MS){ return `<fieldset class="rdvset" id="rdvset">
@@ -3621,8 +3628,12 @@ async function revoirClient(r, on){ if (!r || !db || !canWrite) return; const cu
   try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; } catch(_){}
   if (on !== false) { rdvWant = "suivi"; openDossier(r.id); } else renderAll(); }
 let rdvWant = "";
-function rdvBoxShow(on){ const bx = $("#rdvnewbox"), nb = $("#rdvnew"); if (!bx) return; bx.hidden = !on; if (nb) { nb.setAttribute("aria-expanded", on ? "true" : "false"); nb.classList.toggle("pri", !on); nb.textContent = on ? "− Fermer le formulaire" : nb.dataset.lbl || "+ Nouveau rendez-vous"; } }
-function rdvOpenForm(type){ const f = $("#rdvset"); if (!f) return; rdvBoxShow(true); const d = f.closest("details"); if (d) d.open = true; const sel = $("#rdvtype"); if (sel && type) { sel.value = type; sel.dispatchEvent(new Event("change")); }
+function rdvBoxShow(on, kind){ const bx = $("#rdvnewbox"); if (!bx) return;
+  if (on && !kind && !bx.closest(".rdvl")) { const ty = $("#rdvtype"); kind = rdvLineKind({ type: ty ? ty.value : "suivi" }); }
+  if (on && kind) { const slot = document.querySelector('#rdvsec .rdvl[data-kind="' + kind + '"] .rdvl-slot'); if (slot && bx.parentElement !== slot) slot.appendChild(bx); }
+  bx.hidden = !on; const k = on ? (bx.closest(".rdvl") || {}).dataset : null;
+  document.querySelectorAll("#rdvsec [data-rdvline]").forEach(b => { const me = on && k && b.dataset.rdvline === k.kind; b.classList.toggle("on", !!me); if (!b.dataset.lbl) b.dataset.lbl = b.textContent; b.textContent = me ? "− Fermer" : b.dataset.lbl; }); }
+function rdvOpenForm(type){ const f = $("#rdvset"); if (!f) return; rdvBoxShow(true, type ? rdvLineKind({ type }) : (($("#rdvnewbox").closest(".rdvl") || {}).dataset || {}).kind || "suivi"); const d = f.closest("details"); if (d) d.open = true; const sel = $("#rdvtype"); if (sel && type) { sel.value = type; sel.dispatchEvent(new Event("change")); }
   f.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => { const i = $("#rdvd"); if (i) i.focus({ preventScroll: true }); }, 350); }
 function lieuSelect(rv){ const k = rdvMagOf(rv) ? rv.lieu : ""; return `<div class="rdvlieu"><span class="sub">Où ?</span><label><input type="radio" name="rdvlieu" value="" ${k ? "" : "checked"}> 🏠 Chez le client</label>${Object.entries(MAGS).map(([v, m]) => `<label><input type="radio" name="rdvlieu" value="${v}" ${k === v ? "checked" : ""}> 🏬 Magasin de ${m.l}</label>`).join("")}</div>`; }
 async function saveAdrC(r, val){
@@ -6941,20 +6952,39 @@ function renderDrawer(){
           ${v.inf&&v.inf.length?`<div class="note">${esc(v.inf.join(" · "))}</div>`:""}
         </div>`).join("")}</div>`:""}
       </section>
-      ${(() => { const MS = metreStage(r), hasV = (r.vente || []).some(v => !v.ann), rv0 = myRdv(r), vd = venteD(r), t0 = iso(today()), sv = suivi[r.id] || {};
-        // une seule carte : ligne du 1er RDV, historique, puis « + Nouveau rendez-vous » qui ouvre le formulaire juste dessous
-        const l1 = `<div class="sub rdv1">${r.r1 ? "1er RDV le " + fd(r.r1) + " (suivi des FIC)" : rv0 && (!vd || rv0.d < vd) ? "1er RDV le " + fd(rv0.d) : sansOf(r) ? "Devis fait sans 1er RDV" : "Pas de date de 1er RDV notée"}${r.r1t ? " · " + esc(r.r1t) : ""}</div>`;
-        const rvAll = rdvCur(r), rvF = rvAll && rvAll.d >= t0 ? rvAll : null, metreAFaire = hasV && MS && !planOf(r);
-        const lg = rvF ? "RDV " + ((rdvList(r).find(x => x.cur) || {}).n || rdvNum(r)) + " · à venir" : metreAFaire ? "RDV métré définitif" : (rdvList(r).length ? "Nouveau rendez-vous · RDV " + rdvNum(r) + (rvAll ? " (le précédent était le " + fd(rvAll.d) + ")" : "") : "1er rendez-vous");
-        const ouvert = !!rdvWant || (!rvF && ((!hasV && !MS && status(r) === "afaire") || metreAFaire));
-        const att = !hasV && !MS && (status(r) === "afaire" || attenteOf(r)) ? attBox(r) : "";
-        return `<section class="fcard" style="--fc:var(--c-rdv)" id="rdvsec"><span class="fct">📅 Rendez-vous</span>
-          ${sansOf(r) ? `<div class="sanschip">Devis sans 1er RDV : ${esc(sansOf(r).motif)}${sansOf(r).p ? " · " + esc(sansOf(r).p) : ""} · depuis le ${fd(sansOf(r).d)} · <button class="lnk" type="button" data-sansback="${esc(r.id)}">remettre en 1er RDV</button></div>` : ""}${l1}
-          ${rdvHistHtml(r)}
-          ${sv.revoir && !rvF ? `<div class="sanschip">💬 À revoir : le client veut un nouveau rendez-vous (noté le ${esc(fd(sv.revoir.d))}) · <button class="lnk" type="button" data-revoirno="${esc(r.id)}">plus besoin</button></div>` : ""}
-          <button class="btn ${ouvert ? "" : "pri"}" type="button" id="rdvnew" aria-expanded="${ouvert}" aria-controls="rdvnewbox">${ouvert ? "− Fermer le formulaire" : "+ Nouveau rendez-vous"}</button>
-          <div id="rdvnewbox" ${ouvert ? "" : "hidden"}>${rdvFormHtml(r, rvF, lg, hasV || MS)}${att}</div>
-          ${!sansOf(r) && status(r) === "afaire" && !r.r1 && !myRdv(r) ? `<div class="sanslink"><button class="lnk" type="button" data-sans="${esc(r.id)}">Devis possible sans se déplacer ? (dimensions, devis concurrent, plans fournis)</button></div>` : ""}</section>`; })()}
+      ${(() => { const MS = metreStage(r), V = (r.vente || []).filter(v => !v.ann), hasV = V.length > 0, rv0 = myRdv(r), vd = venteD(r), t0 = iso(today()), sv = suivi[r.id] || {}, L = rdvList(r);
+        // une seule carte, une ligne par étape : 1er RDV · nouveaux RDV · métré définitif · SAV ; le formulaire s'ouvre sous la ligne cliquée
+        const rvAll = rdvCur(r), rvF = rvAll && rvAll.d >= t0 ? rvAll : null, metreAFaire = hasV && MS && !planOf(r) && !sv.metreok;
+        const p1 = L.find(x => x.type === "premier"), d1 = r.r1 || (p1 && p1.d) || (rv0 && (!vd || rv0.d < vd) && !rv0.type ? rv0.d : "");
+        const s1 = d1 && d1 < t0 ? "fait" : d1 ? "avenir" : sansOf(r) ? "sans" : hasV || MS ? "fait" : "afaire";
+        const nSu = L.filter(x => rdvLineKind(x) === "suivi").length, nSav = L.filter(x => rdvLineKind(x) === "sav").length;
+        const etapeMetrePassee = hasV && !MS, et = V.map(v => v.et).find(k => ET[k]);
+        const s3 = !hasV && !planOf(r) ? "off" : etapeMetrePassee || sv.metreok ? "fait" : L.some(x => x.type === "metre" && x.d >= t0) ? "avenir" : planOf(r) ? "plan" : "afaire";
+        const typeOuvert = rdvWant ? rdvLineKind({ type: rdvWant }) : !rvF && !hasV && !MS && status(r) === "afaire" ? "premier" : !rvF && metreAFaire ? "metre" : "";
+        const PILL = { fait: ["fait", "ok"], avenir: ["à venir", "fut"], afaire: ["à fixer", "todo"], sans: ["sans 1er RDV", "ok"], off: ["après la signature", "off"], plan: ["plan de réservation", "fut"] };
+        const pill = k => `<span class="rdvl-p rdvl-${PILL[k][1]}">${PILL[k][0]}</span>`;
+        const btn = (type, lbl, pri) => `<button class="btn sm ${pri ? "pri" : ""}" type="button" data-rdvline="${type}">${lbl}</button>`;
+        const line = (kind, ico, titre, sousTitre, etat, bouton, extra) => `<div class="rdvl ${etat === "off" ? "rdvl-dim" : ""}" data-kind="${kind}"><div class="rdvl-hd"><span class="rdvl-i">${ico}</span><div class="rdvl-tx"><b>${titre}</b><span class="sub">${sousTitre}</span></div>${etat ? pill(etat) : ""}${bouton || ""}</div>${rdvHistHtml(r, kind)}${extra || ""}<div class="rdvl-slot"></div></div>`;
+        const l1 = line("premier", "🤝", "1er rendez-vous",
+          d1 ? (d1 < t0 ? "Fait le " : "Prévu le ") + fd(d1) + (r.r1 ? " (suivi des FIC)" : "") + (r.r1t ? " · " + esc(r.r1t) : "") : sansOf(r) ? "Devis fait sans 1er RDV" : hasV || MS ? "Pas de date de 1er RDV notée" : "Pas encore de rendez-vous",
+          s1, s1 === "afaire" ? btn("premier", "📅 Fixer le 1er RDV", true) : "",
+          (sansOf(r) ? `<div class="sanschip">Devis sans 1er RDV : ${esc(sansOf(r).motif)}${sansOf(r).p ? " · " + esc(sansOf(r).p) : ""} · depuis le ${fd(sansOf(r).d)} · <button class="lnk" type="button" data-sansback="${esc(r.id)}">remettre en 1er RDV</button></div>` : "") +
+          (!sansOf(r) && status(r) === "afaire" && !r.r1 && !myRdv(r) ? `<div class="sanslink"><button class="lnk" type="button" data-sans="${esc(r.id)}">Devis possible sans se déplacer ? (dimensions, devis concurrent, plans fournis)</button></div>` : "") +
+          (!hasV && !MS && (status(r) === "afaire" || attenteOf(r)) ? attBox(r) : ""));
+        const l2 = line("suivi", "💬", "Nouveaux rendez-vous", nSu ? nSu + " rendez-vous de suivi" : s1 === "afaire" ? "Après le 1er rendez-vous" : "Suivi du devis, contrôle avant paiement…", "",
+          btn("suivi", "+ Nouveau RDV", s1 !== "afaire" && !hasV),
+          sv.revoir && !rvF ? `<div class="sanschip">💬 À revoir : le client veut un nouveau rendez-vous (noté le ${esc(fd(sv.revoir.d))}) · <button class="lnk" type="button" data-revoirno="${esc(r.id)}">plus besoin</button></div>` : "");
+        const rvM = L.filter(x => x.type === "metre" && x.d >= t0)[0];
+        const l3 = line("metre", "📐", "Métré définitif",
+          s3 === "off" ? "Après la signature du devis" : etapeMetrePassee ? "Étape du métré passée" + (et ? " · chantier au stade « " + ET[et].l + " »" : "") + ((r.pdf_metres || []).length ? " · " + r.pdf_metres.length + " métré(s) dans le Drive" : "") : sv.metreok ? "Métré définitif fait" : rvM ? "Prévu le " + fd(rvM.d) + (rvM.h ? " à " + rvM.h.replace(":", "h") : "") : planOf(r) ? "Plan de réservation en cours" : "Signé le " + fd(vd) + " · pas encore fixé",
+          s3, s3 === "afaire" || s3 === "avenir" ? btn("metre", s3 === "avenir" ? "✏️ Modifier le RDV métré" : "📅 Fixer le RDV métré", s3 === "afaire") : "",
+          (metreAFaire ? `<button class="lnk" type="button" data-metdone="${esc(r.id)}">Le métré définitif est déjà fait</button>` : "") +
+          (sv.metreok && V.some(v => v.et0 === "commande") ? `<button class="lnk" type="button" data-metundo="${esc(r.id)}">Le métré n'est pas encore fait : le remettre à faire</button>` : "") +
+          (hasV && MS && !planOf(r) ? attBox(r) : "") + (MS ? planBox(r) : ""));
+        const l4 = line("sav", "🛠️", "SAV", nSav ? nSav + " rendez-vous SAV" : "Intervention après la pose, réglage, dépannage", "", btn("sav", "+ RDV SAV", false), "");
+        return `<section class="fcard" style="--fc:var(--c-rdv)" id="rdvsec" data-ouvert="${typeOuvert}"><span class="fct">📅 Rendez-vous</span>
+          ${l1}${l2}${l3}${l4}
+          <div id="rdvnewbox" hidden>${rdvFormHtml(r, rvF, rvF ? "RDV " + ((L.find(x => x.cur) || {}).n || rdvNum(r)) + " · à venir" : "Nouveau rendez-vous · RDV " + rdvNum(r), hasV || MS)}</div></section>`; })()}
       <section class="fcard" style="--fc:var(--c-tache)"><span class="fct">Tâches</span>${drTasks(r)}</section>
       <section class="fcard" style="--fc:var(--c-rel)"><span class="fct">Relances et suivi${rels.length ? " · " + rels.length + " sur 3" : ""}</span>
         ${(() => { const open = !["gagne", "perdu"].includes(status(r)), nr = s.norel, dd = due(r);
@@ -7007,10 +7037,6 @@ function renderDrawer(){
         <details class="relblk"><summary><h4>Historique · ${hist.length}</h4></summary>${hist.length ? `<ul class="log">${hist.map(x => `<li><time>${fd(x.d)}</time><span>${x.h}</span></li>`).join("")}</ul>` : `<span class="sub">Rien de noté pour ce dossier.</span>`}</details>
         ${!db?`<span class="sub">L'enregistrement n'est pas disponible dans cette vue.</span>`:""}`; })()}
       </section>
-      ${(() => { const V = (r.vente || []).filter(v => !v.ann); if (!V.length && !planOf(r)) return "";
-        if (!metreStage(r)) { const et = V.map(v => v.et).find(k => ET[k]); return `<section class="fcard" style="--fc:var(--c-metre)"><span class="fct">Rendez-vous métré définitif</span><div class="sub">Étape du métré passée${et ? " · chantier au stade « " + ET[et].l + " »" : ""}${(r.pdf_metres || []).length ? " · " + r.pdf_metres.length + " métré(s) dans le Drive (carte Devis)" : ""}</div>${(suivi[r.id] || {}).metreok && V.some(v => v.et0 === "commande") ? `<button class="lnk" type="button" data-metundo="${esc(r.id)}">Le métré n'est pas encore fait : le remettre à faire</button>` : ""}</section>`; }
-        const rvAll = rdvCur(r), rv = rvAll && rvAll.d < iso(today()) ? null : rvAll, MS = true;
-        return `<section class="fcard" style="--fc:var(--c-metre)"><span class="fct">Rendez-vous métré définitif</span>${planOf(r) ? "" : `<div class="sub">${rv ? "RDV métré fixé le " + esc(fd(rv.d)) + (rv.h ? " · " + esc(rdvPlage(rv)) : "") : "RDV métré pas encore fixé"}</div><button class="btn" type="button" data-rdvgo="metre" style="margin-top:6px">📅 ${rv ? "Modifier le RDV métré" : "Fixer le RDV métré"} (carte Rendez-vous)</button><button class="lnk" type="button" data-metdone="${esc(r.id)}" style="margin-top:6px">Le métré définitif est déjà fait</button>`}${planOf(r) ? "" : attBox(r)}${planBox(r)}</section>`; })()}
       ${csavBox(r)}
       ${r.notes || r.fiche || r.docs ? `<section class="fcard" style="--fc:var(--c-note)"><span class="fct">Notes du Drive</span>
         ${r.notes?`<div class="sec"><span class="eyebrow">Suivi noté dans le tableau Drive</span><div class="note">${esc(r.notes)}</div></div>`:""}
@@ -7075,8 +7101,9 @@ function renderDrawer(){
   { const ab = $("#appbox"); if (ab && r.tel && /\d{6}/.test(r.tel.replace(/\s/g, ""))) ab.innerHTML = `<div class="appbar"><button class="btn mess" type="button" data-mess="${esc(r.id)}">Messagerie</button><span class="sub">appel sans réponse ? je le note, je prépare le SMS et je le remets à demain</span></div>${appChip(r)}${app3(r)}`; }
   { const ag = $("#agol"); if (ag) { const upd = () => { const d = (di && di.value) || iso(today()); const [y, m, dd] = d.split("-").map(Number); ag.href = "https://calendar.google.com/calendar/r/week/" + y + "/" + m + "/" + dd; }; upd(); if (di) di.addEventListener("change", upd); } }
   wireAtt(r);
-  { const nb = $("#rdvnew"); if (nb) { const rvc = rdvCur(r); nb.dataset.lbl = "+ Nouveau rendez-vous"; nb.onclick = () => { const bx = $("#rdvnewbox"); if (bx && !bx.hidden) rdvBoxShow(false); else { const ty = $("#rdvtype"), rvn = rdvCur(r); rdvOpenForm(rvn && rvn.d >= iso(today()) && ty && RT[ty.value] ? ty.value : rdvTypeDef(r)); } }; }
-    document.querySelectorAll("[data-rdvgo]").forEach(b => b.onclick = () => rdvOpenForm(b.dataset.rdvgo)); const rn = document.querySelector("[data-revoirno]"); if (rn) rn.onclick = () => revoirClient(r, false);
+  { document.querySelectorAll("#rdvsec [data-rdvline]").forEach(b => b.onclick = () => { const bx = $("#rdvnewbox"), k = b.dataset.rdvline; if (bx && !bx.hidden && (bx.closest(".rdvl") || {}).dataset.kind === k) { rdvBoxShow(false); return; }
+        let ty = k === "suivi" ? (rdvTypeDef(r) === "ctrl" ? "ctrl" : "suivi") : k; rdvOpenForm(ty); });
+    { const sec = $("#rdvsec"); if (sec && sec.dataset.ouvert && !rdvWant) rdvBoxShow(true, sec.dataset.ouvert); } const rn = document.querySelector("[data-revoirno]"); if (rn) rn.onclick = () => revoirClient(r, false);
     const ty = $("#rdvtype"), du = $("#rdvdur"); if (ty && du) ty.addEventListener("change", () => { const v = RT[ty.value] && RT[ty.value].dur; if (v && [...du.options].some(o => +o.value === v)) du.value = String(v); du.dispatchEvent(new Event("change")); });
     if (rdvWant) { const w = rdvWant; rdvWant = ""; setTimeout(() => rdvOpenForm(w), 60); } }
   const rs2 = $("#rdvsave"); if (rs2) rs2.onclick = () => saveRdv(r, false);

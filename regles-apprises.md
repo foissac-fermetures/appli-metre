@@ -4,7 +4,7 @@ Registre tenu par Claude (relecture chaque lundi du « Journal des corrections (
 Une règle est appliquée d'office quand elle est SÛRE : même correction 2 fois ou plus, ou confirmée par ProDevis
 (double contrôle « ✏️ Prendre ProDevis »). Les cas douteux sont posés à Nicolas (A / B) et notés « en attente ».
 
-Dernière relecture du journal : 2026-12-16T13:50 (entrées jusqu'au 16/12/2026 12:49 UTC incluses)
+Dernière relecture du journal : aucune – la première relecture (lundi 21/12/2026) reprend TOUT le journal depuis le début (412 corrections au 16/12/2026).
 
 | Date | Règle | D'où elle vient | Où dans l'appli | Version |
 |---|---|---|---|---|

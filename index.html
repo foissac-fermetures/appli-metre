@@ -1336,6 +1336,11 @@ const NEUF_MODES = [["tunnel","Tunnel"],["feuillure","Feuillure (rebouchée par 
 /* 11/12/2026 (v345, Nicolas) : la pose choisie (embrasure, feuillure, tunnel…) GARDE son schéma et ses cotes ; « Pose en neuf » = simple case o.pose_neuf.
    Les fiches faites avec l'ancien "neuf_tab" sont remises sur leur pose (migrerPoseNeuf). */
 const poseNeuf = o => !!o && ((!!o.pose_neuf && !["libre","neuf_depose"].includes(o.pose) && !o.renovation) || o.pose==="neuf_tab");
+/* 16/12/2026 (Nicolas) : TAPÉES D'ISOLATION (dormant avec tapée / doublage / isolation) → on donne au fournisseur la cote TABLEAU ENDUIT COMPRIS
+   (cote mesurée, sans déduction) : c'est lui qui calcule la fabrication. Libellé « Tableau enduit compris » à la place de « Fabrication » (écran, PDF, ProDevis). */
+const TAPEE_ISOL_OUI = /tap[ée]e|isolation|fourrure|doublage de|\b1D\d/i, TAPEE_ISOL_NON = /persienne|sans tap|sans isol|avec ou sans|TP ?45/i;
+const tapeeIsol = o => !!o && o.pose!=="libre" && !o.renovation && !poseNeuf(o) && TAPEE_ISOL_OUI.test(o.dormant_aile||"") && !TAPEE_ISOL_NON.test(o.dormant_aile||"");
+const tabEnduit = o => poseNeuf(o) || tapeeIsol(o);
 const neufMode = o => o.pose==="neuf_tab" ? (o.pose_neuf_mode||"tunnel") : ({feuillure:"feuillure",embrasure:"embrasure",neuf:"applique",neuf_depose:"applique"}[o.pose]||"tunnel");
 function migrerPoseNeuf(o){ if(!o || o.pose!=="neuf_tab") return false; const m=o.pose_neuf_mode||"tunnel";
   o.pose = (o.pose_avant && o.pose_avant!=="neuf_tab" && CAT.poses[o.pose_avant]) ? o.pose_avant : ({feuillure:"feuillure",embrasure:"embrasure",applique:"neuf"}[m]||"tunnel");
@@ -1465,7 +1470,7 @@ function libCote(o,k,i){ const P=CAT.poses[o.pose]||{}; return ((k==="H"&&P.cote
 const RECOUV_MIN=20, RECOUV_MAX=40, JEU_EMB=10, RECOUV_ABS=5, JEU_MINI=5;   // 21/11/2026 : si R < 5, on force R = 5 avec un jeu réduit (5 mm mini)   // 5 mm : minimum absolu (fabrication ≈ tableau), règle du 21/11/2026
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function recouvrementEmbrasure(o){
-  if(!["embrasure","feuillure"].includes(o.pose) || !sansAncienCadre(o) || o.renovation || poseNeuf(o)) return null;   // pose en neuf : l'usine calcule   // même règle en feuillure (21/11/2026)
+  if(!["embrasure","feuillure"].includes(o.pose) || !sansAncienCadre(o) || o.renovation || tabEnduit(o)) return null;   // pose en neuf : l'usine calcule   // même règle en feuillure (21/11/2026)
   const c=o.cotes, Lt=num(c.L[0]), Le=num(c.L[2]), Ht=num(c.H[0]), He=num(c.H[2]);
   if(Lt==null||Le==null||Ht==null||He==null) return {R:null, Lt, Le, Ht, He};
   const rL=Math.floor((Le-Lt-JEU_EMB)/2), rH=He-Ht-JEU_EMB; let R=Math.min(RECOUV_MAX, rL, rH), reduit=false;
@@ -1482,7 +1487,8 @@ function calcFab(o){
       else out.src[k]=RE.R==null?`tableau + ${o.pose} à saisir`:`${o.pose} trop petite`;
       out.recouvrement=RE.R; continue; }
     if (o.pose==="libre"){ ref=null; }
-    else if (poseNeuf(o)){ ref=num(coteTab(o,k)); src="tableau enduit compris – fabrication calculée par l'usine"; ded=0; }   // 11/12/2026 (Nicolas) : on donne la cote tableau, l'usine calcule
+    else if (poseNeuf(o)){ ref=num(coteTab(o,k)); src="tableau enduit compris – fabrication calculée par l'usine"; ded=0; }
+    else if (tapeeIsol(o)){ ref=num(coteTab(o,k)); src="tableau enduit compris – tapées d'isolation : le fournisseur calcule la fabrication"; ded=0; }   // 16/12/2026 (Nicolas)   // 11/12/2026 (Nicolas) : on donne la cote tableau, l'usine calcule
     else if (o.pose==="neuf_depose" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // neuf + dépose, rénovation : hauteur = cote ② − 10
     else if (o.pose==="neuf_depose" && !o.renovation){ const i=k==="L"?0:1; ref=num(c[k][i]); src=libCote(o,k,i); if(k==="H") ded=5; }  // dépose totale : L = ① − 10, H = ① − 5
     else if (o.pose==="tunnel" && o.renovation && k==="H"){ ref=num(c[k][2]); src=libCote(o,k,2); }  // tunnel + rénovation : hauteur = hors tout cadre − 10
@@ -1495,7 +1501,7 @@ function calcFab(o){
     else if (ref!=null){ out[k]=ref-ded; out.auto[k]=true; src= ded ? `${src} − ${ded}` : `= ${src}`; }
     if(typeof formeDe==="function" && formeDe(o)){ const fc=formeFab(o); out[k]=fc[k]; out.auto[k]=fc[k]!=null; out.src[k]="dessin de la forme"; continue; }   // fixe de forme : fabrication = cotes du dessin
     /* seuil encastré (coulissant / galandage) : + SEUIL_ENC (50 mm depuis le 01/12/2026, avant 40) sur la hauteur de fabrication (règle de Nicolas) */
-    if (k==="H" && out.auto.H && seuilEncastre(o)){ out[k]+=SEUIL_ENC; src+=` + ${SEUIL_ENC} (seuil encastré)`; }
+    if (k==="H" && out.auto.H && seuilEncastre(o) && !tapeeIsol(o)){ out[k]+=SEUIL_ENC; src+=` + ${SEUIL_ENC} (seuil encastré)`; }
     out.src[k]=src;
   }
   return out;
@@ -2364,6 +2370,7 @@ function pdPose(o){ const c=PD_CFG[o.gamme]; if(!c) return libellePose(o); if(o.
    la cote tableau seulement quand la fabrication n'est pas indiquée (le libellé le dit en majuscules). */
 function pdCotes(o){ const f=calcFab(o), tL=num(coteTab(o,"L")), tH=num(coteTab(o,"H"));
   if(poseNeuf(o) && num(o.fab_force.L)==null && num(o.fab_force.H)==null) return {L:tL,H:tH,lib:"Largeur × hauteur (TABLEAU enduit compris – pose en neuf, l'usine calcule la fabrication)"};   // 11/12/2026
+  if(tapeeIsol(o) && num(o.fab_force.L)==null && num(o.fab_force.H)==null) return {L:tL,H:tH,lib:"Largeur × hauteur (TABLEAU enduit compris – tapées d'isolation, le fournisseur calcule la fabrication)"};   // 16/12/2026
   if(f.L!=null&&f.H!=null) return {L:f.L,H:f.H,lib:"Largeur × hauteur (fabrication)"};
   if(f.L==null&&f.H==null) return {L:tL,H:tH,lib:tL!=null||tH!=null?"Largeur × hauteur (TABLEAU – pas de cote de fabrication)":"Largeur × hauteur (fabrication)"};
   return {L:f.L??tL,H:f.H??tH,lib:`Largeur × hauteur (fabrication – ${f.L==null?"largeur":"hauteur"} = TABLEAU, pas de cote de fabrication)`}; }
@@ -4105,7 +4112,7 @@ function refreshLive(k){
     if(k==="ouv_travaux" && S.ouv.plan_resa) S.ouv.plan_resa.nature=S.ouv.ouv_travaux||"";   // 11/12 : même choix que le plan de réservation
     if(k==="repere"){ try{ syncEtage(S.ouv); }catch(_){} }   // 13/12 : étage = mot « étage » dans le repère
     if((["couleur_int","couleur_ext","fermeture","ob_type","depose_seuil","seuil_std","seuil_plat","seuil_type","seuil_encastre","modele","pose","cylindre","semi_fixe"].includes(k)||String(k).startsWith("vantaux.")) && (autoRegles(S.ouv,S.dossier)|autoDiffDOM(S.ouv))){ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }   // 11/12 : remplissage automatique
-    if(k==="gamme"||k==="pose_neuf_mode"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
+    if(k==="gamme"||k==="dormant_aile"||k==="pose_neuf_mode"||k==="renovation"||k==="applique_neuf"||k==="depose_totale"||k==="pas_depose"||k==="tapee_persienne"||(k.startsWith("vantaux.")&&(!modeleDe(S.ouv)||modeleDe(S.ouv).famille==="porte"))){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(String(k).startsWith("erp.")){ if(["erp.actif","erp.ap","erp.ap_type","erp.groom"].includes(k)) syncAccessoiresERP(S.ouv); const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
     if(k==="gc.etage") etageRepere(S.ouv);
     if(["seuil_std","seuil_plat","seuil_type","seuil_encastre","resa_cs.actif","resa_cs.isol","resa_cs.L","resa_cs.H","appui_bas","gc.etage","gc.deja_pose","gc.client_pose","poignee","poignee_modele","vitrage","clair_voulu","sb_type","sb_vit","sb_teinte","af_vit","af_teinte","mt_trav","mt_men","modele_porte","profil"].includes(k)){ const y=scrollY; renderOuverture(); scrollTo(0,y); return; }
@@ -4741,7 +4748,7 @@ function renderOuverture(){
   const cotesBox=(k,titre,schema)=>`<div class="cote-box"><h3>${titre}</h3>
     ${schema&&SCHEMAS[schema]?`<div class="schema" id="sch${k}">${schemaHTML(o,k)}</div>`:""}
     <div class="cote-in">${P.cotes.map((_,i)=>!coteUtile(o,i,k)?"":`<span class="n">${numCote(o,k,i)}</span><label class="f">${esc(libCote(o,k,i))}${libCote(o,k,i)==="Cadre existant"?" (si rénovation)":""}<input data-k="cotes.${k}.${i}" inputmode="numeric" value="${esc(o.cotes[k][i])}" placeholder="mm"></label>`).join("")}</div>
-    <div class="fab"><span>Fabrication</span><b id="fab${k}">–</b><small id="fabSrc${k}"></small><span class="spacer"></span>
+    <div class="fab"><span>${tabEnduit(o)?"Tableau enduit compris":"Fabrication"}</span><b id="fab${k}">–</b><small id="fabSrc${k}"></small><span class="spacer"></span>
       <input data-k="fab_force.${k}" inputmode="numeric" placeholder="forcer" value="${esc(o.fab_force[k])}" title="Saisir pour remplacer le calcul"></div>
     <div class="fab-alerte" id="fabAl${k}" role="alert"></div>
     ${o.devis&&o.devis[k]!=null?`<div class="dv-cote">Devis signé : ${o.devis[k]} mm${o.devis.dims_fab?" (cote de fabrication)":""}</div>`:""}</div>`;
@@ -4797,7 +4804,7 @@ function renderOuverture(){
   <div class="card"><h2><span class="num">3</span>Dimensions (mm)</h2>
     <div class="checks" style="margin-bottom:8px">${F.chk("tab_impossible","Cotes tableau pas possibles (accès extérieur impossible, il faudrait une échelle…)",o.tab_impossible)}</div>
     <div class="row diag-row" style="gap:10px;align-items:end;margin-bottom:8px;flex-wrap:wrap"><span class="hint" style="align-self:center">Diagonales du tableau (facultatif, pour l'équerre) :</span>${F.numb("diag1","Diagonale 1 (mm)",o.diag1??"")}${F.numb("diag2","Diagonale 2 (mm)",o.diag2??"")}</div>
-    ${o.pose==="neuf"||poseNeuf(o)?`<div class="enduit-banner">Pose en neuf : toutes les dimensions sont relevées <b>ENDUIT COMPRIS</b>.</div>`:""}
+    ${o.pose==="neuf"||poseNeuf(o)?`<div class="enduit-banner">Pose en neuf : toutes les dimensions sont relevées <b>ENDUIT COMPRIS</b>.</div>`:tapeeIsol(o)?`<div class="enduit-banner">Tapées d'isolation : on donne la cote <b>TABLEAU ENDUIT COMPRIS</b> (cote mesurée), le fournisseur calcule la fabrication.</div>`:""}
     ${blocForme(o)}${blocCintre(o)}${formeDe(o)?`<div class="hint">Fixe de forme : la fabrication est celle du dessin ci-dessus (pas de cotes tableau ni hors tout).</div>`:`<div class="cotes">${cotesBox("L","Largeur – vue en plan",P.schemaL)}${cotesBox("H","Hauteur – vue en coupe",P.schemaH)}</div>`}
     ${listeElarg(o.gamme)?`<div style="margin-top:14px"><div class="hint" style="font-weight:700;color:var(--navy);margin-bottom:6px">ÉLARGISSEURS (vue de l'intérieur)</div><div class="grid g3">
       ${F.sel("elarg.gauche","À gauche",listeElarg(o.gamme),(o.elarg||{}).gauche)}${F.sel("elarg.haut","En haut",listeElarg(o.gamme),(o.elarg||{}).haut)}${F.sel("elarg.droite","À droite",listeElarg(o.gamme),(o.elarg||{}).droite)}
@@ -10936,7 +10943,7 @@ function construireImpression0(d){
       <table class="pt">${row(d.concurrents.map((c,i)=>[`Concurrent ${i+1}`,c]))}</table>
       ${tablePosePDF(d)}<table class="pt">${row([["Observations",d.observations]])}</table>${boitePrev}</div></div>
 `) + `    ${!d.ouvertures.length?"":`<table class="pt"><tr><th>N°</th><th>Repère</th><th>Qté</th><th>Pose</th><th>Gamme</th><th>Tableau L×H</th><th>Fabrication L×H</th><th>Vantaux</th></tr>
-    ${d.ouvertures.map((o,i)=>{const f=calcFab(o);return `<tr${estVariante(o)?' style="background:#fff4e5"':""}><td><b>${esc(o.num_poseur||"")}</b>${estVariante(o)?` <small>var. ${esc(o.variante||"B")}</small>`:""}</td><td>${esc(o.repere)}${estVariante(o)?" <i>(variante – option)</i>":""}</td><td>${esc(o.quantite)}</td><td>${esc(libellePose(o))}</td><td>${esc(o.gamme)}</td><td>${esc(coteTab(o,"L"))} × ${esc(coteTab(o,"H"))}</td><td><b>${f.L??""} × ${f.H??""}</b>${poseNeuf(o)?"<br><small>tableau enduit compris</small>":""}</td><td>${esc([o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean).join(" · "))}</td></tr>`;}).join("")}</table>`}</div>`;
+    ${d.ouvertures.map((o,i)=>{const f=calcFab(o);return `<tr${estVariante(o)?' style="background:#fff4e5"':""}><td><b>${esc(o.num_poseur||"")}</b>${estVariante(o)?` <small>var. ${esc(o.variante||"B")}</small>`:""}</td><td>${esc(o.repere)}${estVariante(o)?" <i>(variante – option)</i>":""}</td><td>${esc(o.quantite)}</td><td>${esc(libellePose(o))}</td><td>${esc(o.gamme)}</td><td>${esc(coteTab(o,"L"))} × ${esc(coteTab(o,"H"))}</td><td><b>${f.L??""} × ${f.H??""}</b>${tabEnduit(o)?"<br><small>tableau enduit compris</small>":""}</td><td>${esc([o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean).join(" · "))}</td></tr>`;}).join("")}</table>`}</div>`;
   /* 27/11/2026 (Nicolas) : la fiche d'identité client ne sort que s'il y a de vraies infos commerciales (ou, en définitif, des choses « À prévoir »).
      Origine et lignes « (CRM) / (agenda) » remplies toutes seules ne comptent pas : tout le reste est déjà sur les pages suivantes.
      Sans elle : le récapitulatif des ouvertures garde une page seulement à partir de 3 menuiseries. */
@@ -10958,7 +10965,7 @@ function construireImpression0(d){
       <div class="pst">HAUTEUR <small>– vue en coupe</small></div>${schemaHTML(o,"H","psch",true)||`<div class="hint">Pas de schéma</div>`}
       <div class="pdt2">${["L","H"].map(k=>`<table class="pt pdt"><tr class="pdir"><th colspan="2">${k==="L"?"LARGEUR":"HAUTEUR"}</th></tr>`+
         P.cotes.map((_,j)=>!coteUtile(o,j,k)?"":`<tr><th><span class="pn">${numCote(o,k,j)}</span>${esc(libCote(o,k,j))}</th><td>${esc(o.cotes[k][j]??"")||(o.tab_impossible&&/tableau/i.test(libCote(o,k,j))?"<small>pas possible</small>":"")}</td></tr>`).join("")
-        +`<tr class="pfabr"><th>${poseNeuf(o)?"COTE TABLEAU ENDUIT COMPRIS":"FABRICATION"}</th><td>${f[k]??""}</td></tr>`
+        +`<tr class="pfabr"><th>${tabEnduit(o)?"COTE TABLEAU ENDUIT COMPRIS":"FABRICATION"}</th><td>${f[k]??""}</td></tr>`
         +(k==="H"&&cintreDe(o)?(()=>{ const r=cintreCalc(o), R=x=>x==null?"":Math.round(x); if(r.t==="faux") return "";
           return `<tr><th>Départ du cintre</th><td>${R(r.Hm)}</td></tr><tr><th>Flèche</th><td>${R(r.f)}</td></tr>${r.fab&&r.fab.Hm!=null?`<tr class="pfabr"><th>DÉPART CINTRE FAB.</th><td>${R(r.fab.Hm)}</td></tr><tr class="pfabr"><th>FLÈCHE FAB.</th><td>${R(r.fab.f)}</td></tr>`:""}`; })():"")
         +`</table>`).join("")}</div>`}

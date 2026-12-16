@@ -4379,6 +4379,7 @@ function renderDossier0(){ PRIX_GAM=null;
     <button class="${def?"on":""}" data-circuit="definitif" aria-pressed="${def}">Métré définitif<small>Clémence : METRES DEFINITIF</small></button>`}
     <div class="clem-bloc">${(()=>{ const E=envoisClemence(d), der=E[E.length-1]; const qui=typeof destinataire==="function"?destinataire(d):"Clémence"; return `<button class="btn ${E.length?"":"primary"} clem-btn" id="dClem">📨 ${E.length?`Renvoyer à ${qui} (modif)`:`Envoyer à ${qui}`}</button>
       <small class="clem-etat">${der?`✓ Envoyé le ${new Date(der.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} → ${esc(der.dossier)}${E.length>1?` (${E.length} envois)`:""}`:`→ ECHANGES › ${esc(cibleClemence(d).nom)}`}</small>`; })()}</div>
+    ${prevenirClemenceOK(d)?(()=>{ const der=envoisClemence(d).slice(-1)[0]; return `<div class="clem-bloc"><button class="btn clem-btn" id="dClemMail" title="Ouvre ton logiciel de mail avec un message tout prêt pour Clémence (${CLEMENCE_MAIL}) : tu ajoutes ta phrase et tu envoies">✉ Prévenir Clémence</button><small class="clem-etat">${der.prevenu?`✓ Mail ouvert le ${new Date(der.prevenu).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:"pas encore prévenue pour ce dernier envoi"}</small></div>`; })():""}
     ${aSAV(d)?"":(()=>{ /* 10/12/2026 (Nicolas) : « Devis à faire ProDevis » (Claude fera le devis quand Nicolas le demandera) + « Créer dans le CRM », sur la même ligne */
       const E=envoisPD(d), der=E[E.length-1];
       return `<div class="clem-bloc"><button class="btn clem-btn" id="dPD" title="Range ce métré dans Mon Drive › Appli métré – Dossiers › ${DRIVE_PD_AFAIRE} : Claude fera le devis dans ProDevis quand tu le lui demanderas">📤 ${E.length?"Redonner à faire (modif)":"Devis à faire ProDevis"}</button>
@@ -4408,7 +4409,7 @@ function renderDossier0(){ PRIX_GAM=null;
   $("#tabDAO").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="dao/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim())+"&retour="+encodeURIComponent(d.id); };   // Mini DAO (voir CLAUDE.md du dépôt)
   $("#tabCRM").onclick=async()=>{ clearTimeout(S.saveT); await DB.put(d); location.href="crm/?client="+encodeURIComponent((d.client&&d.client.nom||"").trim()); };   // lien direct vers le CRM (19/11/2026, voir CLAUDE.md du dépôt)
   $$("[data-circuit]").forEach(b=>b.onclick=()=>choisirCircuit(b.dataset.circuit));
-  $("#dClem").onclick=envoiAvecControleDevis; if($("#dPD")) $("#dPD").onclick=envoyerAProDevis; if($("#dCRMnew")) $("#dCRMnew").onclick=()=>creerDansCRM(d); $("#dPrint").onclick=imprimer; if($("#dPlans")) $("#dPlans").onclick=()=>apercuPlansResa(); $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
+  $("#dClem").onclick=envoiAvecControleDevis; if($("#dClemMail")) $("#dClemMail").onclick=()=>prevenirClemence(d); if($("#dPD")) $("#dPD").onclick=envoyerAProDevis; if($("#dCRMnew")) $("#dCRMnew").onclick=()=>creerDansCRM(d); $("#dPrint").onclick=imprimer; if($("#dPlans")) $("#dPlans").onclick=()=>apercuPlansResa(); $("#dSave").onclick=enregistrerDrive; if($("#dVar")) $("#dVar").onclick=ouvrirVariante;
   const t=$("#tab"), FIC=CAT.fic;
   if(S.tab==="client"){
     const nbCom=[d.client.origine,d.client.situation,d.client.travail,d.logement.maison,d.logement.motivation1,d.logement.motivation2,d.logement.precisions,
@@ -11362,6 +11363,7 @@ async function envoyerClemence(){
     const ml=d.clemence._mail; delete d.clemence._mail; if(ml) d.clemence.envois[d.clemence.envois.length-1].mail=ml.ok?"Roxane":"échec";
     await DB.put(d); renderDossier(); toast(`✓ Envoyé : ${f.name||nom} → ${cible.nom}${ml&&ml.ok?" · mail envoyé à Roxane":""}`);
     if(ml && !ml.ok && await demander(`Le devis est bien déposé dans DEVIS CLIM, mais le mail à Roxane n'est pas parti (${ml.err}).\n\nOuvrir le mail tout prêt pour l'envoyer toi-même ?`,"Ouvrir le mail","Plus tard")) location.href=ml.mailto;
+    if(prevenirClemenceOK(d) && await demander(`✓ Métré définitif déposé dans METRES DEFINITIF.\n\nPrévenir Clémence par mail ? (ton logiciel de mail s'ouvre avec le message prêt, tu ajoutes ce que tu veux avant d'envoyer)`,"✉ Prévenir Clémence","Plus tard")) prevenirClemence(d);   // 16/12/2026
   }catch(e){   // 19/11 : échec bien visible (SAV Chartendrault jamais arrivé) + on ne garde pas « envoyé »
     d.clemence.envoye=envoisClemence(d).length>0; try{ await DB.put(d); }catch(_){} renderDossier();
     await demander(`⚠ Le PDF N'EST PAS arrivé chez ${qui} (ECHANGES › ${cible.nom}).\n\n${/Failed to fetch|network/i.test(e.message)?"Réseau coupé.":"Erreur : "+e.message}\n\nRéessaie avec le bouton « 📨 Envoyer à ${qui} » dès que tu as du réseau.`,"Compris"); }
@@ -11512,6 +11514,19 @@ async function mailRoxane(d, f, modif){
   }catch(e){ return {ok:false, err:e.message, mailto}; }
 }
 
+/* 16/12/2026 (Nicolas) : « ✉ Prévenir Clémence » – MÉTRÉS DÉFINITIFS seulement (les devis plus tard si ça marche bien).
+   Ouvre le logiciel de mail (Outlook / Mail) avec le message prêt ; Nicolas ajoute sa phrase (« suite à la demande d'Océane »…) et envoie lui-même. */
+const CLEMENCE_MAIL = "contact46@foissacfermetures.fr";
+const envoisDefClemence = d => envoisClemence(d).filter(e=>e.dossier===CLEMENCE.definitif.nom);   // seulement les envois dans METRES DEFINITIF
+const prevenirClemenceOK = d => { if(!d || aSAV(d) || typeof cibleClemence!=="function" || cibleClemence(d)!==CLEMENCE.definitif) return false; const E=envoisClemence(d); return E.length>0 && E[E.length-1].dossier===CLEMENCE.definitif.nom; };
+function texteMailClemence(d){ const E=envoisDefClemence(d), cl=(d.client.nom||"").trim()||"sans nom", modif=E.length>1;
+  const objet = modif ? `Métré définitif modifié – ${cl}` : `Métré définitif – ${cl}`;
+  const corps = ["Bonjour Clémence,", "", modif ? `Je t'ai envoyé le métré définitif modifié de ${cl}.` : `Je t'ai envoyé le métré définitif de ${cl}.`, "", "", "Nicolas"].join("\n");
+  return {objet, corps}; }
+function prevenirClemence(d){ d=d||S.dossier; if(!prevenirClemenceOK(d)) return; const {objet, corps}=texteMailClemence(d);
+  const E=envoisClemence(d); E[E.length-1].prevenu=new Date().toISOString(); try{ save(); }catch(_){}
+  location.href=`mailto:${CLEMENCE_MAIL}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(corps)}`;
+  setTimeout(()=>{ if(S.view==="dossier") renderDossier(); },600); }
 /* Choix bien visible Devis / Métré définitif (écrit dans « Document ») */
 function choisirCircuit(c){
   const d=S.dossier; d.type_document = c==="definitif" ? "DEVIS DÉFINITIF" : "DEVIS"; save(); renderDossier();

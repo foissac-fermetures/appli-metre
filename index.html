@@ -126,6 +126,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #c9d6f3;border-color:v
 .pp-img img{max-height:260px}.vb-imgs.pp-imgs{display:grid;grid-template-columns:2.6fr 1.3fr 2fr;gap:8px;align-items:center;margin-top:4mm}.vb-imgs.pp-imgs img{width:100%;max-height:55mm;object-fit:contain}
 .dos-cli{border-left:5px solid var(--navy,#1b2f5e);cursor:pointer}.dos-cli.ouvert{background:#eef1f7}.dos-ico{font-size:20px;margin-right:6px}.dos-chev{font-size:18px;margin-left:8px;color:var(--navy,#1b2f5e)}
 .dos-sous{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:4px 0 10px 18px;border-left:3px solid #c9d1e3;margin:-4px 0 6px 8px}
+.hm-an{grid-column:1/-1}.hm-sous{display:block}.hm-sous>.item{margin:0 0 8px}.hm-t{cursor:pointer}.hm-t.ouvert{background:#eef3fb}
 .rdv-types{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rdv-t{padding:12px;font-size:16px}.rdv-t.on{background:#1b2f5e;border-color:#1b2f5e;color:#fff !important}.rdv-add{padding:14px;font-size:16px}
 .tab-add{border:2px dashed #b9c2d6 !important;background:transparent !important;color:var(--navy,#1b2f5e) !important}
 .log-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#eef1f7;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-weight:600}.log-bar select{font-size:16px;padding:6px 8px}
@@ -4541,6 +4542,22 @@ const estEnvoye = d => envoisClemence(d).length>0 || !!d.envoye_main;
 const HOME_CATS=[["dv_a","📝 Métrés de devis à envoyer",d=>!estDefinitif(d)&&!estEnvoye(d)],["dv_e","📨 Métrés de devis envoyés",d=>!estDefinitif(d)&&estEnvoye(d)],
   ["df_a","📏 Métrés définitifs à envoyer",d=>estDefinitif(d)&&!estEnvoye(d)],["df_e","✅ Métrés définitifs envoyés",d=>estDefinitif(d)&&estEnvoye(d)]];
 const homeCatOuverte=id=>{ const m=lireLS("home_cats",{}); return id in m ? m[id] : /_a$/.test(id); };
+/* 17/12/2026 (Nicolas) : « Devis envoyés » et « Définitifs envoyés » (fiches SAV comprises) rangés en DOSSIERS 📁 année › 📁 mois,
+   d'après la DATE DU RENDEZ-VOUS (client.date_rdv, sinon dernière modification). Année et mois en cours ouverts d'office ;
+   ouvert / fermé retenu dans localStorage « home_mois ». Les catégories « à envoyer » restent en liste. */
+const MOIS_FR=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+const dateRangement = d => String((d.client&&d.client.date_rdv)||d.modifie||d.cree||"").slice(0,10);
+function homeMoisOuvert(k){ const m=lireLS("home_mois",{}); if(k in m) return m[k]; const t=jourLocal().slice(0,7), cle=k.split(":").pop(); return cle===t||cle===t.slice(0,4); }
+function homeParMois(L,cat,rendGroupe){ const A={};
+  L.forEach(d=>{ const dt=dateRangement(d), a=/^\d{4}/.test(dt)?dt.slice(0,4):"Sans date", mo=/^\d{4}-\d{2}/.test(dt)?dt.slice(0,7):"";
+    ((A[a]=A[a]||{})[mo]=A[a][mo]||[]).push(d); });
+  const tri=L=>L.sort((x,y)=>dateRangement(y).localeCompare(dateRangement(x))||(y.modifie||"").localeCompare(x.modifie||""));
+  return Object.keys(A).sort((x,y)=>y.localeCompare(x)).map(a=>{ const ka=`${cat}:${a}`, oa=homeMoisOuvert(ka), n=Object.values(A[a]).reduce((s,x)=>s+x.length,0);
+    return `<div class="hm-an"><div class="item hm-t${oa?" ouvert":""}" data-hmois="${esc(ka)}"><div class="row"><span class="dos-ico">📁</span><span class="t">${esc(a)}</span><span class="spacer"></span><span class="badge b-n">${n} métré${n>1?"s":""}</span><span class="dos-chev">${oa?"▾":"▸"}</span></div></div>
+      ${oa?`<div class="dos-sous hm-sous">${Object.keys(A[a]).sort((x,y)=>y.localeCompare(x)).map(mo=>{ const km=`${cat}:${mo||a+"-?"}`, om=homeMoisOuvert(km), M=tri(A[a][mo]);
+        return `<div class="item hm-t${om?" ouvert":""}" data-hmois="${esc(km)}"><div class="row"><span class="dos-ico">📁</span><span class="t">${mo?MOIS_FR[+mo.slice(5,7)-1]+" "+a:"Mois inconnu"}</span><span class="spacer"></span><span class="badge b-n">${M.length}</span><span class="dos-chev">${om?"▾":"▸"}</span></div>
+          ${om?"":`<div class="s">${esc([...new Set(M.map(d=>d.client.nom||"Sans nom"))].join(" · "))}</div>`}</div>
+          ${om?`<div class="dos-sous">${groupesClients(M).map(rendGroupe).join("")}</div>`:""}`; }).join("")}</div>`:""}</div>`; }).join(""); }
 async function renderHome(){
   S.homeOuverts=S.homeOuverts||new Set(); S.view="home"; S.dossier=null; S.ouv=null; setBar("Mes métrés", false);
   const ds=(await DB.all()).sort((a,b)=>(b.modifie||"").localeCompare(a.modifie||""));
@@ -4572,7 +4589,7 @@ async function renderHome(){
   <div class="card" id="hAgenda" style="margin-bottom:12px"><p class="hint">Chargement des rendez-vous…</p></div>
   <div class="row" style="margin:4px 0 8px"><h2 style="margin:0;font-size:17px">${rech?`Résultats pour « ${esc(S.homeRech)} » (${trouve.length})`:esc(HOME_CATS.find(c=>c[0]===catSel)?.[1]||"Mes métrés")}</h2><span class="spacer"></span>
     ${ds.length?(S.selMode?`<button class="btn small" id="hSelTout">Tout cocher</button><button class="btn small danger" id="hSelDel">Supprimer la sélection</button><button class="btn small" id="hSelFin">Annuler</button>`:`<button class="btn small" id="hSel">Supprimer plusieurs…</button>`):""}</div>
-  ${ds.length?`<div class="list">${groupesClients(rech?trouve:(parCat[catSel]||[])).map(rendGroupe).join("")||`<div class="hint" style="padding:6px 2px">${rech?"Aucun métré à ce nom.":"Aucun."}</div>`}</div>`
+  ${ds.length?`<div class="list">${((!rech&&/_e$/.test(catSel))?homeParMois(parCat[catSel]||[],catSel,rendGroupe):groupesClients(rech?trouve:(parCat[catSel]||[])).map(rendGroupe).join(""))||`<div class="hint" style="padding:6px 2px">${rech?"Aucun métré à ce nom.":"Aucun."}</div>`}</div>`
     : `<div class="card hint">Aucun métré pour l'instant. Appuie sur « + Nouveau rendez-vous ».</div>`}
   <div id="hCorb"></div>`;
   CORB.all().then(C=>{ const z=$("#hCorb"); if(!z) return; const jours=d=>Math.max(0,30-Math.floor((Date.now()-new Date(d.supprime_le).getTime())/86400000));
@@ -4604,6 +4621,7 @@ async function renderHome(){
   $$("[data-catsel]").forEach(el=>el.onclick=()=>{ ecrireLS("home_cat_sel",el.dataset.catsel); S.homeRech=""; renderHome(); });
   $("#hAide").onclick=()=>$("#hAideTxt").classList.toggle("hide");
   { const r=$("#hRech"); let t=null; r.oninput=()=>{ clearTimeout(t); t=setTimeout(async()=>{ S.homeRech=r.value; const pos=r.selectionStart; await renderHome(); const r2=$("#hRech"); if(r2){ r2.focus(); try{ r2.setSelectionRange(pos,pos); }catch(_){} } },250); }; }
+  $$("[data-hmois]").forEach(el=>el.onclick=()=>{ const k=el.dataset.hmois, m=lireLS("home_mois",{}), ouv=homeMoisOuvert(k); m[k]=!ouv; ecrireLS("home_mois",m); renderHome(); });
   $$(".item[data-grp]").forEach(el=>el.onclick=e=>{ if(e.target.closest("button")) return; const k=el.dataset.grp;
     if(S.selMode){ const ids=groupesClients(ds).find(G=>G.cle===k).L.map(d=>d.id), tous=ids.every(id=>S.sel.has(id)); ids.forEach(id=>tous?S.sel.delete(id):S.sel.add(id)); renderHome(); return; }
     S.homeOuverts.has(k)?S.homeOuverts.delete(k):S.homeOuverts.add(k); renderHome(); });

@@ -5274,7 +5274,7 @@ function jrnProjOf(G, text){ if (G.length < 2) return G[0].id; const T = new Set
 function jrnItems(r){ const G = projGroup(r), out = [], add = o => { if (o.d) out.push(o); };
   G.forEach(x => { const s = suivi[x.id] || {}, P = x.id;
     (s.log || []).forEach((e, i) => add({ at: e.at || e.d, d: e.d, k: e.k || jrnKind(e.t), t: e.t, txt: e.txt || "", to: e.to || "", res: e.res || "", p: P, src: "log", i }));
-    (s.relances || []).forEach(e => add({ at: e.at || e.d, d: e.d, k: e.mode === "sms" ? "sms" : e.mode === "mail" ? "mail" : "call", t: "Relance par " + modeTxt(e.mode) + (e.note ? " : " + e.note : ""), p: P }));
+    (s.relances || []).forEach(e => add({ at: e.at || e.d, d: e.d, k: e.mode === "sms" ? "sms" : e.mode === "mail" ? "mail" : "call", t: "Relance par " + modeTxt(e.mode) + ((e.note || e.t) ? " : " + (e.note || e.t) : ""), p: P }));
     cnNotes(x).forEach(n => add({ at: n.at, d: n.d, k: "call", t: "Note d'appel" + (n.dur ? " (" + n.dur + ")" : ""), txt: n.txt || "", p: P }));
     (s.rdvH || []).forEach(v => add({ at: v.d + "T" + (v.h || "08:00"), d: v.d, k: "rdv", t: "RDV" + (v.t ? " " + v.t : "") + (v.h ? " à " + v.h.replace(":", "h") : "") + (v.lieu && MAGS[v.lieu] ? " " + rdvMagTxt(v) : ""), p: P }));
     if (s.rdv && s.rdv.d) add({ at: s.rdv.d + "T" + (s.rdv.h || "08:00"), d: s.rdv.d, k: "rdv", t: (s.rdv.d >= iso(today()) ? "RDV prévu" : "RDV") + (s.rdv.t ? " · " + s.rdv.t : "") + (s.rdv.h ? " à " + s.rdv.h.replace(":", "h") : ""), p: P });

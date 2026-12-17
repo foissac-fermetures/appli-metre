@@ -3062,7 +3062,7 @@ function dc2Faits(add, ou, k, o, txt, obs){ const T=" "+nrm(obs==null?txt:obs)+"
       if(pb.length) add({grp:ou, ou, cle:cl, lib, dev:`« ${best} »`, met:t, grave:/côtés au lieu|cote /.test(pb.join()) ?1:0, note:pb.join(" · "), pd:`ProDevis › ${ou} › Observations client : corriger en « ${t} »`}); }); }); }
 /* observations client, mentions « sur le devis », pose, TVA, repère d'une ligne */
 function dc2Ligne(add, ou, li, o){ const k=o.cle, txt=[li.texte, ...(li.opts||[])].join("   ");
-  if(o.repere && li.repere && li.repere!==o.repere && nrm(li.repere)===nrm(o.repere)) add({grp:ou, ou, cle:k+"rep", lib:"Repère (écriture)", dev:li.repere, met:o.repere, pd:`ProDevis › ${ou} › Repère : écrire « ${o.repere} » (majuscule / accents)`});
+  if(false && o.repere && li.repere && li.repere!==o.repere && nrm(li.repere)===nrm(o.repere)) add(   /* 17/12/2026 (Nicolas) : repère écrit autrement (tiret, majuscules, accents) = pas une erreur, comme pour les ouvertures */{grp:ou, ou, cle:k+"rep", lib:"Repère (écriture)", dev:li.repere, met:o.repere, pd:`ProDevis › ${ou} › Repère : écrire « ${o.repere} » (majuscule / accents)`});
   (o.phrases||[]).forEach((ph,j)=>{ const r=dc2Present(ph,txt); if(r.ok) return;
     add({grp:ou, ou, cle:`${k}ph${j}`, lib:"Observation client", dev:r.proche?`« ${r.proche} »`:"(absente)", met:`« ${ph} »`, grave:r.proche?0:1,
       note:r.proche?"Écrite autrement dans ProDevis (fautes ou autres mots).":"", pd:`ProDevis › ${ou} › Observations client : ${r.proche?`remplacer « ${r.proche} » par`:"ajouter"} « ${ph} »`}); });

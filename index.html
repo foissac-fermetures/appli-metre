@@ -2056,12 +2056,26 @@ function dessinEnsLibre(o, opt={}){
       else g+=t(cx,yb-12,lab,8,RED);
       if(opt.edit) zones+=`<rect data-enspart="${p.id}" x="${xa}" y="${ya0}" width="${xb-xa}" height="${yb-ya0}" fill="transparent" style="cursor:pointer"><title>Élément ${r.num} : toucher pour le sélectionner</title></rect>`; } });
   if(!opt.mini){ /* cotes : chaîne du bas (éléments posés en bas) et de droite (éléments à droite) + totaux */
-    R.filter(r=>Math.abs(r.y+r.h-Ht)<1 && r.w*sc>=46).forEach(r=>{ g+=l(X(r.x),Y(Ht)+8,X(r.x),Y(Ht)+26,1,RED)+pill(X(r.x+r.w/2),Y(Ht)+20,String(Math.round(r.w))); });
-    R.filter(r=>Math.abs(r.x+r.w-Wt)<1 && r.h*sc>=46).forEach(r=>{ g+=pill(X(Wt)+24,Y(r.y+r.h/2),String(Math.round(r.h)),-90); });
+    /* 17/12/2026 (v394, Nicolas : « la hauteur ne se dessine pas sur mon schéma ») : chaînes de cotes sur les 4 côtés
+       (bas / haut = largeurs, droite / gauche = hauteurs), plus de cote sautée sur les petites cases (pastille à plat ou décalée),
+       chaîne de gauche / du haut seulement si elle dit autre chose que celle de droite / du bas. */
+    const seg=(L,pos,len)=>L.map(r=>[Math.round(r[pos]),Math.round(r[len])]).sort((a,b)=>a[0]-b[0]), meme=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const chaineH=(L,xc,cote)=>L.forEach(([y0,h],i)=>{ const px=h*sc, ym=Y(y0+h/2);
+      g+=l(xc-7,Y(y0),xc+7,Y(y0),1,RED)+l(xc-7,Y(y0+h),xc+7,Y(y0+h),1,RED);
+      g+=px>=46?pill(xc,ym,String(h),-90):px>=20?pill(xc,ym,String(h)):pill(xc+(cote>0?1:-1)*(i%2?48:0),ym,String(h)); });
+    const chaineL=(L,yc,haut)=>L.forEach(([x0,w],i)=>{ const px=w*sc, xm=X(x0+w/2);
+      g+=l(X(x0),yc-7,X(x0),yc+7,1,RED)+l(X(x0+w),yc-7,X(x0+w),yc+7,1,RED);
+      g+=pill(xm,yc+(px>=46?0:(i%2?(haut?-20:20):0)),String(w)); });
+    const bas=seg(R.filter(r=>Math.abs(r.y+r.h-Ht)<1),"x","w"), haut=seg(R.filter(r=>r.y<1),"x","w");
+    const dro=seg(R.filter(r=>Math.abs(r.x+r.w-Wt)<1),"y","h"), gau=seg(R.filter(r=>r.x<1),"y","h");
+    if(bas.length>1) chaineL(bas,Y(Ht)+20,false);
+    if(haut.length>1 && !meme(haut,bas)) chaineL(haut,Y(0)-22,true);
+    if(dro.length>1) chaineH(dro,X(Wt)+24,1);
+    if(gau.length>1 && !meme(gau,dro)) chaineH(gau,X(0)-24,-1);
     g+=l(X(0),Y(Ht)+44,X(Wt),Y(Ht)+44,1,RED)+pill(X(Wt/2),Y(Ht)+44,String(Math.round(Wt)));
     g+=l(X(Wt)+50,Y(0),X(Wt)+50,Y(Ht),1,RED)+pill(X(Wt)+50,Y(Ht/2),String(Math.round(Ht)),-90);
     g+=t(X(Wt/2),Y(Ht)+62,"Ensemble composé – vue de l'intérieur"+(opt.edit?" · touche un élément pour le sélectionner":""),10,"#5b6478"); }
-  const svg=`<svg ${opt.mini?'class="mini" ':''}viewBox="0 0 ${Wt*sc+2*M+(opt.mini?0:30)} ${H+M+MB}" xmlns="http://www.w3.org/2000/svg" ${opt.cls?`class="${opt.cls}"`:""} style="max-width:100%;height:auto">${g}${zones}</svg>`;
+  const svg=`<svg ${opt.mini?'class="mini" ':''}viewBox="${opt.mini?0:-44} 0 ${Wt*sc+2*M+(opt.mini?0:74)} ${H+M+MB}" xmlns="http://www.w3.org/2000/svg" ${opt.cls?`class="${opt.cls}"`:""} style="max-width:100%;height:auto">${g}${zones}</svg>`;
   if(opt.mini) return svg;
   const tab=`<table class="pt" style="margin-top:6px"><tr><th>N°</th><th>Élément</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Place</th><th>Détail</th></tr>${R.map(r=>`<tr><td><b>${r.num}</b></td><td>${esc(ens2Nom(r.n,r))}</td><td>${Math.round(r.w)}</td><td>${ens2HFab(r.n,r.h)}</td><td>${esc(ens2Pos(r,R,e))}</td><td>${esc(ens2Det(r.n,r,e))}</td></tr>`).join("")}</table>`;
   return svg+tab; }

@@ -2888,7 +2888,7 @@ async function doubleControleProDevis(d){ const z=$("#pdCtlZone"); if(!z) return
    aux lignes du PDF ProDevis → le même volet sortait deux fois (« du ProDevis absent du métré » + « du métré absent du ProDevis »).
    Relie chaque ligne de fiche à une ligne du PDF : même repère d'abord, sinon les cotes les plus proches, sinon l'ordre. */
 function relierFichesDevis(c,dv){ if(typeof ficheLigneDevis!=="function") return;
-  const F={vr:[x=>x.vr&&x.vr.lignes.filter(l=>!l.ouv_id),"fab_l","fab_h","tab_l","tab_h"], zip:[x=>x.zip&&x.zip.lignes,"L","H"], pt:[x=>x.pt&&x.pt.elements,"L","H"], sb:[x=>x.sb&&x.sb.lignes,"L",null], gar:[x=>x.gar&&x.gar.lignes,"LT","HT"], per:[x=>x.per&&x.per.lignes,"L1","H"]};
+  const F={vr:[x=>x.vr&&x.vr.lignes.filter(l=>!l.ouv_id||!l.avec_menuiserie),"fab_l","fab_h","tab_l","tab_h"],   /* 17/12/2026 (LERETEUX) : volet posé à part mais rattaché à une fenêtre = relié aussi */ zip:[x=>x.zip&&x.zip.lignes,"L","H"], pt:[x=>x.pt&&x.pt.elements,"L","H"], sb:[x=>x.sb&&x.sb.lignes,"L",null], gar:[x=>x.gar&&x.gar.lignes,"LT","HT"], per:[x=>x.per&&x.per.lignes,"L1","H"]};
   const n=t=>nrm(String(t||"")).replace(/\b(vr|volet|roulant|n°?\s*\d+)\b/g," ").replace(/\s+/g," ").trim();
   Object.entries(F).forEach(([f,[get,kL,kH,kL2,kH2]])=>{ const L=(get(c)||[]).filter(l=>!l.devis); if(!L.length) return;
     const D=dv.lignes.map((li,i)=>[li,i]).filter(([li])=>ficheLigneDevis(li)===f), libres=new Set(D.map(x=>x[1]));
@@ -2970,7 +2970,8 @@ function dc2Analyse(d, dv){
     if(g("bib")===SOFERMI_BIB){
       const cmp=(key,exp,fam,applFn)=>{ const dvb=bul(fam||DC2_FAM[key]); if(!exp||/^⚠/.test(exp)){ if(dvb&&applFn) add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:dc2Val(dvb), met:"(pas renseigné au métré)", appl:()=>applFn(dvb), pd:`compléter le métré`}); return; }
         if(!dvb){ add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:"(absent de ProDevis)", met:dc2Val(exp), pd:pdTxt(ou,DC2_LIB[key],exp)}); return; }
-        if(dc2N(dvb)!==dc2N(exp) && !(/^c/.test(key)&&key!=="cof"&&key!=="cou"&&key!=="cote"&&dc2CoulEq(dc2Val(dvb),dc2Val(exp)))) add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:dc2Val(dvb), met:dc2Val(exp).replace(/\s+[–-]\s+.*$/,""), grave:/tai|cof|pan|cote|per|mot/.test(key)?1:0, appl:applFn?()=>applFn(dvb):null, pd:pdTxt(ou,DC2_LIB[key],exp.replace(/\s+[–-]\s+.*$/,""))}); };
+        const sansExpl=x=>dc2N(String(x).replace(/\s*\((?:seul choix|obligatoire|minimum|le métré)[^)]*\)/gi,"").replace(/\s*\([^)]*\)\s*$/,""));   // 17/12 : « (48x43 mm) » / « (seul choix…) » ne comptent pas
+        if(dc2N(dvb)!==dc2N(exp) && sansExpl(dvb)!==sansExpl(exp) && !(/^c/.test(key)&&key!=="cof"&&key!=="cou"&&key!=="cote"&&dc2CoulEq(dc2Val(dvb),dc2Val(exp)))) add({grp:ou, ou, cle:k+key, lib:DC2_LIB[key], dev:dc2Val(dvb), met:dc2Val(exp).replace(/\s+[–-]\s+.*$/,""), grave:/tai|cof|pan|cote|per|mot/.test(key)?1:0, appl:applFn?()=>applFn(dvb):null, pd:pdTxt(ou,DC2_LIB[key],exp.replace(/\s+[–-]\s+.*$/,""))}); };
       const forme=x=>/ellipse|pan rond/i.test(x)?"Pan rond (Ellipse)":"Pan coupé (Compak)", cofCur=String(r.coffre||d.vr.coffre||"");
       cmp("lam",g("lam")); cmp("enr",g("enr")); cmp("cou",g("cou"));
       cmp("cof",g("cof"),null,dvb=>{ const n=(cofCur.match(/(\d{3})\s*mm/)||[])[1]; r.coffre=(n&&dc2CoffreAvecTaille(cofCur,n,forme(dvb)))||forme(dvb); });
@@ -2997,8 +2998,15 @@ function dc2Analyse(d, dv){
   /* 4. le reste de l'ancien contrôle (lignes en trop / oubliées, autres fiches, référentiel) – sans doublon */
   const H=new Set(P.map(p=>p.cle)), MAPK={L:"L",H:"H",quantite:"q",couleur_int:"ci",couleur_ext:"ce",vitrage:"vi",modele:"m"};
   P.forEach(p=>{ const m=p.cle.match(/^(o[^|]+)\|(.+)$/); if(m&&MAPK[m[2]]) H.add(m[1]+MAPK[m[2]]); });
-  X.filter(x=>!H.has(x.cle)).forEach(x=>add({grp:x.qui, ou:x.qui, cle:"x|"+x.cle, lib:"À vérifier", info:1, grave:/absent/.test(x.txt)?1:0,
-    txt:x.txt.replace(/du devis absent du métré/g,"est dans ProDevis mais PAS dans le métré").replace(/du métré absent du devis/g,"est dans le métré mais PAS dans ProDevis").replace(/devis/g,"ProDevis")}));
+  /* 17/12/2026 (Nicolas) : plus de contrôle des PRIX dans le double contrôle ; « Quoi : devis X → métré Y » = vrai choix (qui a raison ?) */
+  X.filter(x=>!H.has(x.cle) && !/^Prix\b/i.test(x.txt)).forEach(x=>{ const m=x.txt.match(/^([^:]+?) : devis (.+?) → métré (.+?)(?: \([+-]?\d+ mm\))?$/), o=x.aller&&x.aller.o?d.ouvertures.find(q=>q.id===x.aller.o):null;
+    if(m){ const lib=m[1].trim(), dev=m[2].replace(/^tirant /,"").replace(/^«\s*|\s*»$/g,""), met=m[3].replace(/^«\s*|\s*»$/g,""); let appl=null, metApres="";
+      if(o && /^Ouvrant principal/.test(lib)){ appl=()=>{ const v=o.vantaux||(o.vantaux={}); const g=v.G; v.G=v.D; v.D=g; }; metApres="ouvrant principal à "+dev.toLowerCase(); }
+      else if(o && /^(Largeur|Hauteur)$/.test(lib) && num(dev)!=null){ const K=lib==="Largeur"?"L":"H"; appl=()=>{ o.fab_force=o.fab_force||{}; o.fab_force[K]=String(num(dev)); }; metApres=`fabrication ${lib.toLowerCase()} ${num(dev)}`; }
+      add({grp:x.qui, ou:x.qui, cle:"x|"+x.cle, lib:lib==="Ouvrant principal"?"Ouvrant principal (sens)":lib, dev:/^Ouvrant/.test(lib)?"tirant "+dev.toLowerCase():dev, met:/^Ouvrant/.test(lib)?"tirant "+met.toLowerCase():met, grave:1,
+        appl, metApres, pd:`ProDevis › ${x.qui} › ${lib} : mettre « ${/^Ouvrant/.test(lib)?"tirant "+met.toLowerCase():met} »`}); return; }
+    add({grp:x.qui, ou:x.qui, cle:"x|"+x.cle, lib:"À vérifier", info:1, grave:/absent/.test(x.txt)?1:0,
+    txt:x.txt.replace(/du devis absent du métré/g,"est dans ProDevis mais PAS dans le métré").replace(/du métré absent du devis/g,"est dans le métré mais PAS dans ProDevis").replace(/devis/g,"ProDevis")}); });
   /* 5. totaux recalculés */
   const T={ok:[], err:[]}; const prod=dv.lignes.filter(li=>li.genre==="menuiserie"||li.genre==="accessoire");
   if(dv.totHT!=null && prod.every(li=>li.pu!=null)){ const s=Math.round(prod.reduce((a,li)=>a+li.pu*(li.qte||1),0)*100)/100;
@@ -3438,7 +3446,7 @@ function ecartsDevis(d){
     if(r.vitrage && o.vitrage && o.vitrage!==r.vitrage) add(`o${o.id}vi`,qui,`Vitrage : devis « ${r.vitrage} » → métré « ${o.vitrage} »`,A);
     const v=vrLie(d,o);
     if(r.vr && !v) add(`o${o.id}vr`,qui,`Volet roulant prévu au devis (${r.vr_brut}), absent du métré`,A);
-    if(!r.vr && v) add(`o${o.id}vr`,qui,`Volet roulant saisi au métré, pas prévu au devis`,A);
+    if(!r.vr && v && (v.avec_menuiserie || !d._dcExact)) add(`o${o.id}vr`,qui,`Volet roulant saisi au métré, pas prévu au devis`,A);   // 17/12 : volet posé à part = sa propre ligne ProDevis
     if(r.vr && v){ const td=[r.vr_brut,...(r.opts||[]).filter(x=>/^Man(o|œ)euvre/i.test(x))].join(" "), tm=v.manoeuvre_menuis||"";
       if(tm && ((motR(td)&&manR(tm)&&!motR(tm)) || (manR(td)&&!motR(td)&&motR(tm)))) add(`o${o.id}vm`,qui,`Manœuvre du volet : devis « ${td.trim()} » → métré « ${tm} »`,A); }
     const sdv=/soubassement/i.test(r.texte||"")||(r.opts||[]).some(x=>/soubassement/i.test(x)), smt=num(o.sb)>0||(ensActif(o)&&num(o.ens.soub_h)>0);
@@ -3455,7 +3463,7 @@ function ecartsDevis(d){
     const pris=new Set(d.vb.lignes.filter(l=>l.devis).map(l=>l.devis.i));
     dv.lignes.forEach((li,i)=>{ if(estLigneVB(li) && !pris.has(i)) add(`dvb${i}`,"Volets battants",`Volet battant du devis absent du métré : ${libLigneDevis(li)}`,{tab:"vb"}); }); }
   /* autres fiches : volets roulants seuls, zip, portail, store banne, garage, pergola */
-  const FICHES={vr:["Volet roulant",d=>d.vr&&d.vr.lignes.filter(l=>!l.ouv_id),"fab_l","fab_h"], zip:["Store zip",d=>d.zip&&d.zip.lignes,"L","H"], pt:["Portail / portillon",d=>d.pt&&d.pt.elements,"L","H"],
+  const FICHES={vr:["Volet roulant",d=>d.vr&&d.vr.lignes.filter(l=>!l.ouv_id||!l.avec_menuiserie),"fab_l","fab_h"],   /* 17/12/2026 : volets posés à part rattachés à une fenêtre comptés aussi */ zip:["Store zip",d=>d.zip&&d.zip.lignes,"L","H"], pt:["Portail / portillon",d=>d.pt&&d.pt.elements,"L","H"],
     sb:["Store banne",d=>d.sb&&d.sb.lignes,"L",null], gar:["Porte de garage",d=>d.gar&&d.gar.lignes,"LT","HT"], per:["Pergola",d=>d.per&&d.per.lignes,"L1","H"]};
   if(typeof ficheLigneDevis==="function") Object.entries(FICHES).forEach(([f,[nom,get,kL,kH]])=>{ const L=get(d)||[], A={tab:f};
     const nDev=dv.lignes.map((li,i)=>[li,i]).filter(([li])=>ficheLigneDevis(li)===f), pris=new Set(L.filter(l=>l.devis).map(l=>l.devis.i));

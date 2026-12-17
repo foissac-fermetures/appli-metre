@@ -985,6 +985,13 @@ body{margin:0}
 .strip .kpi .v{font-size:clamp(1.05rem,1.55vw,1.55rem);white-space:nowrap}
 .strip .kpi .eyebrow{line-height:1.25}
 .qi .pill{display:table}
+/* « À relancer » (colonne étroite) : retard + montant en haut, puis le client sur toute la largeur */
+#queue .qi{grid-template-columns:minmax(0,1fr) auto;row-gap:4px;align-items:start}
+#queue .qi>.when{grid-column:1;grid-row:1}#queue .qi>.amt{grid-column:2;grid-row:1;text-align:right}
+#queue .qi>span:nth-child(2){grid-column:1/-1;grid-row:2}
+#queue .qi .nm{white-space:normal;overflow:visible;font-size:1rem}
+#queue .qnous select{max-width:100%;width:100%}#queue .qnous{display:flex;gap:6px;align-items:center;margin-top:4px}
+.nvdban.sm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-start;margin:4px 0}
 .app{display:flex;min-height:100%}
 .side{position:sticky;top:0;align-self:flex-start;height:100vh;width:244px;flex:none;background:var(--side);color:var(--side-ink);padding:24px 14px calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(14px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px;overflow-y:auto}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:20px}
@@ -2837,6 +2844,7 @@ function nvdHint(r){ const s = suivi[r.id] || {}, st = baseStatus(r); if (s.chez
   if (!hit) return null; const txt = ((hit.txt || "") || (hit.t || "")).replace(/^Relance par [^:]+: /, "").trim();
   return { at: String(hit.at || hit.d), txt: txt.length > 120 ? txt.slice(0, 117) + "…" : txt }; }
 function nvdBanner(r, small){ const h = nvdHint(r); if (!h) return "";
+  if (small) return `<span class="nvdban sm" data-nvd="${esc(r.id)}" title="${esc(h.txt)}">🔁 Nouveau devis demandé ? <button class="btn sm pri" type="button" data-nvdyes="${esc(r.id)}">Sortir des relances</button><button class="lnk sub" type="button" data-nvdno="${esc(r.id)}">non</button></span>`;
   return `<div class="nvdban${small ? " sm" : ""}" data-nvd="${esc(r.id)}"><span>🔁 ${small ? "Nouveau devis demandé ?" : "Ta note parle d'un nouveau devis :"} <i>« ${esc(h.txt)} »</i></span>
     <span class="nvd-b"><button class="btn sm pri" type="button" data-nvdyes="${esc(r.id)}">Sortir des relances – attend un nouveau devis</button><button class="lnk sub" type="button" data-nvdno="${esc(r.id)}">non</button></span></div>`; }
 function nvdMotif(r){ const h = nvdHint(r); const p = h ? h.txt.replace(/\s+/g, " ").slice(0, 70) : ""; return "Attend un nouveau devis de notre part" + (p ? " (" + p + ")" : ""); }

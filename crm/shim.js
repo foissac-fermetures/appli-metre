@@ -25,7 +25,22 @@
   const hasGmail = () => granted.indexOf(GMAIL) >= 0;
   const hasRead = () => granted.indexOf(GMAIL_R) >= 0;
   const hasSheets = () => granted.indexOf(SHEETS) >= 0;
-  const tokenOk = () => token && Date.now() < tokenEnd - 60000;
+  /* Revue des logiciels du 16/12/2026 (G1) : UNE connexion Google pour le CRM ET l'appli de métré (même adresse, même client OAuth).
+     localStorage « g_jeton_commun » = {t, f, sc} (sc = droits réellement accordés). Le CRM y écrit son jeton neuf et reprend celui
+     du métré s'il couvre SCOPES et dure plus longtemps (aussi en direct par l'événement « storage » si le métré est ouvert dans un
+     autre onglet). Constat : « Se connecter à Google » cliqué 36 fois en 15 jours. Même code dans index.html (G_COMMUN). */
+  const G_COMMUN = "g_jeton_commun";
+  function communEcrire(t, f, sc) { try { localStorage.setItem(G_COMMUN, JSON.stringify({ t, f, sc: sc || "" })); } catch (e) {} }
+  function communPrendre() {
+    try { const j = JSON.parse(localStorage.getItem(G_COMMUN) || "null");
+      if (!j || !j.t || !(j.f > Date.now() + 120000) || j.t === token) return false;
+      if (token && Date.now() < tokenEnd - 60000 && j.f <= tokenEnd) return false;
+      const a = String(j.sc || "").split(/\s+/); if (!SCOPES.split(" ").every(s => a.includes(s))) return false;
+      token = j.t; tokenEnd = j.f; granted = j.sc;
+      try { localStorage.setItem(LS_TOKEN, JSON.stringify({ t: token, f: tokenEnd, s: SCOPES, g: granted })); localStorage.setItem(LS_OK, "1"); } catch (e) {}
+      return true; } catch (e) { return false; }
+  }
+  const tokenOk = () => (token && Date.now() < tokenEnd - 60000) || (communPrendre() && Date.now() < tokenEnd - 60000);
   function loadGis() {
     if (gReady) return gReady;
     gReady = new Promise((ok, ko) => {
@@ -42,7 +57,7 @@
       if (!gClient) { loadGis().then(() => signIn(withGmail).then(ok, ko), ko); return; }
       gClient.callback = r => {
         if (r.error) return ko(new Error(r.error));
-        token = r.access_token; tokenEnd = Date.now() + r.expires_in * 1000; granted = r.scope || SCOPES;
+        token = r.access_token; tokenEnd = Date.now() + r.expires_in * 1000; granted = r.scope || SCOPES; communEcrire(token, tokenEnd, granted);
         if (hasGmail()) wantGmail = false; if (hasRead()) wantRead = false;
         try { localStorage.setItem(LS_TOKEN, JSON.stringify({ t: token, f: tokenEnd, s: SCOPES, g: granted })); localStorage.setItem(LS_OK, "1"); if (hasGmail()) localStorage.setItem("crm_g_gmail", "1"); if (hasSheets()) localStorage.setItem("crm_g_sheets", "1"); if (hasRead()) localStorage.setItem("crm_g_gmailr", "1"); } catch (e) {}
         banner(); authWaiters.splice(0).forEach(f => f()); ok(token);
@@ -67,7 +82,7 @@
   }
 
   /* ---------- bandeau de connexion ---------- */
-  let bar = null;
+  let bar = null, autoEchec = false;
   function banner() {
     if (!document.body) { document.addEventListener("DOMContentLoaded", banner, { once: true }); return; }
     if (!bar) {
@@ -87,21 +102,34 @@
       return; }
     if (tokenOk()) { bar.hidden = true; return; }
     bar.hidden = false;
+    /* G1 (16/12/2026) : connexion déjà faite une fois → pas de bouton à cliquer exprès : le premier clic n'importe où (onglet, carte…)
+       la refait tout seul (renouvellement automatique plus bas). Le bouton revient seulement si ce renouvellement a échoué. */
+    if (localStorage.getItem(LS_OK) && !autoEchec && navigator.onLine) {
+      bar.dataset.auto = "1";
+      bar.innerHTML = `<span style="font-weight:400">🔄 Connexion Google à refaire : elle se fait toute seule à ton premier clic (petite fenêtre Google qui se ferme seule).</span>`;
+      return; }
+    delete bar.dataset.auto;
     bar.innerHTML = `<span>${localStorage.getItem(LS_OK) ? "La connexion Google a expiré." : "Pour lire ton Drive, ton agenda et garder tes données, connecte-toi à Google."}</span><button type="button" style="font:inherit;padding:7px 14px;border-radius:8px;border:0;background:#fff;color:#1b2f5e;cursor:pointer">Se connecter à Google</button><span id="gbarmsg" style="font-weight:400"></span>`;
     bar.querySelector("button").onclick = () => signIn().then(() => { store.pull(true); }, e => { bar.querySelector("#gbarmsg").textContent = e.message; });
   }
   setInterval(() => { if (token && !tokenOk()) banner(); }, 60000);
+  // G1 (16/12/2026) : le métré (autre onglet) vient d'obtenir un jeton → le CRM le prend sans rien demander
+  window.addEventListener("storage", e => { if (e.key !== G_COMMUN) return; const was = token && Date.now() < tokenEnd - 60000;
+    if (!communPrendre() || was) return;
+    autoEchec = false; banner(); authWaiters.splice(0).forEach(f => f());
+    try { store.pull(true); } catch (_) {} try { if (typeof window.loadAgenda === "function") window.loadAgenda(); } catch (_) {} });
   /* Renouvellement automatique : le badge Google dure 1 h. Au premier clic après expiration (ou à moins de 10 min de la fin),
      on le renouvelle sans rien demander (petite fenêtre Google qui se ferme seule). Le navigateur exige un clic pour l'ouvrir. */
   if (localStorage.getItem(LS_OK)) loadGis().catch(() => {});
   let renewAt = 0;
   document.addEventListener("click", e => {
     if (!localStorage.getItem(LS_OK) || !gClient) return;
+    communPrendre();   // G1 (16/12) : le métré vient peut-être de se reconnecter
     if (token && Date.now() < tokenEnd - 600000) return;
     if (Date.now() - renewAt < 30000) return;
-    if (e.target && e.target.closest && e.target.closest("#gbar")) return;
+    if (e.target && e.target.closest && e.target.closest("#gbar:not([data-auto])")) return;
     renewAt = Date.now(); const was = tokenOk();
-    signIn().then(() => { if (!was) { try { store.pull(true); } catch (_) {} } }, () => {});
+    signIn().then(() => { autoEchec = false; if (!was) { try { store.pull(true); } catch (_) {} } }, () => { if (!tokenOk()) { autoEchec = true; banner(); } });
   }, true);
 
   /* ---------- données : stockage local + espace caché du Drive ---------- */

@@ -327,3 +327,38 @@
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-razrel]"); if (!b) return; e.preventDefault(); e.stopPropagation();
     const r = rows.find(x => x.id === openId); if (r) ouvrir(r); }, true);
 })();
+
+/* ===== 16/12/2026 – revue des logiciels du 16/12 (C8, choix de Nicolas) : « Aucun de ceux-là » =====
+   Carte « 📏 Venus de l'appli de métré » du tableau de bord : le 08/12, « Pas un client » a été cliqué 13 fois à la suite.
+   Un bouton en haut de la carte (#metignall, s'il y a au moins 2 métrés sans fiche) marque d'un coup TOUS ces métrés comme
+   « pas un client » (pas les fiches SAV, qui gardent leur bouton Ignorer), avec « ↶ Annuler » pendant 10 s.
+   Même mémoire que le bouton de chaque ligne (metIgn / localStorage « crm-met-ign », dans crm/index.html). À conserver. */
+(function () {
+  if (typeof metNewRender !== "function" || typeof metNew !== "function" || typeof metIgn === "undefined") return;
+  const cle = m => upAscii(m.nom).replace(/\s+/g, " ").trim();
+  const sauver = () => { try { localStorage.setItem("crm-met-ign", JSON.stringify(metIgn)); } catch (_) {} };
+  function annulable(cles) {
+    document.getElementById("metignundo")?.remove();
+    const z = document.createElement("div"); z.id = "metignundo";
+    z.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;display:flex;gap:14px;align-items:center;padding:10px 16px;border-radius:12px;background:#1b2f5e;color:#fff;font:600 14px -apple-system,Segoe UI,Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)";
+    z.innerHTML = `<span>${cles.length} métré${cles.length > 1 ? "s" : ""} retiré${cles.length > 1 ? "s" : ""} de la liste</span><button type="button" id="metignannul" style="font:inherit;padding:6px 12px;border-radius:8px;border:0;background:#fff;color:#1b2f5e;cursor:pointer">↶ Annuler</button>`;
+    document.body.appendChild(z);
+    const fin = setTimeout(() => z.remove(), 10000);
+    z.querySelector("#metignannul").onclick = () => { clearTimeout(fin); cles.forEach(k => { delete metIgn[k]; }); sauver(); z.remove(); metNewRender(); };
+  }
+  const _render = metNewRender;
+  metNewRender = function () {
+    const out = _render.apply(this, arguments);
+    try {
+      const el = document.getElementById("metnew"); if (!el) return out;
+      const L = metNew().filter(m => !m.sav); if (L.length < 2) return out;
+      const hd = el.querySelector(".hd"); if (!hd || hd.querySelector("#metignall")) return out;
+      const b = document.createElement("button"); b.type = "button"; b.id = "metignall"; b.className = "btn sm";
+      b.style.marginLeft = "auto"; b.textContent = `Aucun de ceux-là (${L.length})`;
+      b.title = "Ce ne sont pas des clients : les retirer tous de la liste (les fiches SAV restent)";
+      b.onclick = () => { const cles = []; L.forEach(m => { const k = cle(m); if (k && !metIgn[k]) { metIgn[k] = 1; cles.push(k); } }); sauver(); metNewRender(); if (cles.length) annulable(cles); };
+      hd.appendChild(b);
+    } catch (e) { console.warn(e); }
+    return out;
+  };
+})();

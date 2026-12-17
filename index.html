@@ -160,6 +160,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .pd-card{padding:10px 14px}.pd-et{font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 2px}
 .pd-l{display:flex;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid #eceff4;cursor:pointer}.pd-l input{width:22px;height:22px;flex:none}
 .pd-lib{width:180px;flex:none;color:#6b7280;font-size:13px}.pd-v{flex:1;font-weight:600}.pd-l.fait .pd-v,.pd-tab tr.fait td{color:#9aa3af;text-decoration:line-through}
+.pd-cur{outline:2px solid #2563eb;outline-offset:-1px;background:#eef4ff;border-radius:6px}.pd-carte{margin-left:auto}
 .pd-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center}.pd-mbox{background:#fff;padding:16px;border-radius:12px;width:min(560px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.3)}.pd-mbox input,.pd-mbox textarea{width:100%;box-sizing:border-box;font-size:15px;padding:8px}.pd-ed{margin-left:4px}
 .dc2-ok td{background:#eaf7ee}.dc2-pd td{background:#fff3e0}.pd-alerte{border-left:4px solid #d3232f;background:#fff4f4}.pd-alerte .pd-v{color:#a1141d;font-weight:600}
 .pd-chg{background:#fff4c2;color:#7a5b00;font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600;text-decoration:none!important;display:inline-block}.pd-tva{color:#d3232f}
@@ -3175,7 +3176,50 @@ function initSaisiePD(d,t){ const maj=()=>{ const tous=$$("[data-pdok]",t), f=to
   if($("#pdDC")) $("#pdDC").onclick=()=>doubleControleProDevis(d);
   if($("#pdDCHaut")) $("#pdDCHaut").onclick=()=>{ const z=$("#pdCtlZone"); if(z) z.scrollIntoView({behavior:"smooth",block:"start"}); doubleControleProDevis(d); };   // 09/12 : aussi en haut de l'onglet
   $("#pdRaz").onclick=()=>{ if(!confirm("Tout décocher ?")) return; d.pd_ok={}; save(); renderDossier(); };
-  $("#pdPrint").onclick=()=>imprimerSaisiePD(d); $("#pdLog").onchange=e=>{ d.tva_logement=e.target.value; save(); const y=scrollY; renderDossier(); scrollTo(0,y); }; maj(); }
+  $("#pdPrint").onclick=()=>imprimerSaisiePD(d); $("#pdLog").onchange=e=>{ d.tva_logement=e.target.value; save(); const y=scrollY; renderDossier(); scrollTo(0,y); }; maj();
+  try{ pdRaccourcis(d,t,maj); }catch(e){ console.warn(e); } }
+/* Revue des logiciels du 16/12/2026 (M8, choix de Nicolas) : 574 cases « ligne tapée » cochées une par une en 15 jours (260 le 08/12),
+   69 % à moins de 3 s l'une de l'autre. Trois raccourcis (à conserver) :
+   - bouton « ✔ Carte tapée » (data-pdcarte) en haut de chaque carte : coche toutes ses lignes d'un coup (2e appui = « ↶ Décocher la carte ») ;
+   - ⧉ / Copier L / Copier H / L ⇥ H : la ligne copiée se coche toute seule ;
+   - clavier (PC) : Espace = coche la ligne surlignée en bleu (.pd-cur, S.pdCur) et passe à la suivante non cochée ; Maj + Espace = décoche la dernière cochée. */
+function pdCocher(d,c,v){ if(!c||c.checked===v) return false; c.checked=v; d.pd_ok=d.pd_ok||{}; if(v) d.pd_ok[c.dataset.pdok]=true; else delete d.pd_ok[c.dataset.pdok]; c.closest(".pd-l,tr")?.classList.toggle("fait",v); return true; }
+function pdVisibles(t){ return $$("[data-pdok]",t).filter(c=>c.offsetParent!==null); }
+function pdSuivante(t,apres){ const L=pdVisibles(t), i=apres?L.indexOf(apres):-1; for(let j=i+1;j<L.length;j++) if(!L[j].checked) return L[j]; return null; }
+function pdMarquer(t,c){ $$(".pd-cur",t).forEach(x=>x.classList.remove("pd-cur")); S.pdCur=c?c.dataset.pdok:null; const l=c&&c.closest(".pd-l,tr"); if(l) l.classList.add("pd-cur"); return l; }
+function pdRaccourcis(d,t,maj){
+  const cartes=[], majCartes=()=>cartes.forEach(f=>f());
+  $$(".pd-card",t).forEach(card=>{ const cs=$$("[data-pdok]",card); if(cs.length<2) return; const row=card.querySelector(".row"); if(!row) return;
+    const tout=()=>cs.every(c=>c.checked), b=document.createElement("button");
+    b.type="button"; b.className="btn small pd-carte"; b.dataset.pdcarte="1";
+    const lib=()=>{ const x=tout(); b.textContent=x?"↶ Décocher la carte":"✔ Carte tapée"; b.title=x?"Décoche toutes les lignes de cette carte":"Coche d'un coup les "+cs.length+" lignes de cette carte"; b.classList.toggle("primary",!x); };
+    b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); const v=!tout(); cs.forEach(c=>pdCocher(d,c,v)); save(); maj(); majCartes(); pdMarquer(t,v?pdSuivante(t,cs[cs.length-1]):cs[0]); b.blur(); };
+    lib(); cartes.push(lib); row.appendChild(b); });
+  $$("[data-pdok]",t).forEach(c=>c.addEventListener("change",()=>{ majCartes(); pdMarquer(t,c.checked?pdSuivante(t,c):c); }));
+  $$("[data-pdcp]",t).forEach(b=>b.addEventListener("click",()=>{ const c=b.closest(".pd-l,tr")?.querySelector("[data-pdok]");
+    if(c&&pdCocher(d,c,true)){ save(); maj(); majCartes(); pdMarquer(t,pdSuivante(t,c)); } b.blur(); }));
+  if(!pdSurPC()) return;
+  let c=null; if(S.pdCur){ c=$$("[data-pdok]",t).find(x=>x.dataset.pdok===S.pdCur)||null; if(c&&c.checked) c=pdSuivante(t,c); }
+  pdMarquer(t,c||pdSuivante(t,null));
+  const a=$("#pdAvance"); if(a&&!$("#pdClav")) a.insertAdjacentHTML("afterend",`<span class="hint" id="pdClav">⌨ <b>Espace</b> = cocher la ligne en bleu et passer à la suivante · <b>Maj + Espace</b> = revenir</span>`);
+  S.pdCtx={d,t,maj,majCartes}; }
+function pdEspace(e){
+  if(e.key!==" "||e.ctrlKey||e.metaKey||e.altKey) return false;
+  if(typeof S==="undefined"||S.view!=="dossier"||S.tab!=="pd"||!S.pdCtx||!document.body.contains(S.pdCtx.t)) return false;
+  const a=document.activeElement; if(a&&(a.isContentEditable||/^(TEXTAREA|SELECT)$/.test(a.tagName)||(a.tagName==="INPUT"&&!/^(checkbox|radio|button|submit)$/i.test(a.type)))) return false;
+  if(document.querySelector(".modal.open")) return false;
+  return true; }
+document.addEventListener("keyup",e=>{ if(pdEspace(e)) e.preventDefault(); },true);
+document.addEventListener("keydown",e=>{ if(!pdEspace(e)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return;
+  const X=S.pdCtx, a=document.activeElement; if(a&&a!==document.body&&a.blur) a.blur();
+  let c=X.t.querySelector(".pd-cur [data-pdok]"); if(c&&c.checked) c=pdSuivante(X.t,c);
+  if(e.shiftKey){ const L=pdVisibles(X.t); for(let j=(c?L.indexOf(c):L.length)-1;j>=0;j--) if(L[j].checked){ pdCocher(X.d,L[j],false); save(); X.maj(); X.majCartes(); pdMarquer(X.t,L[j])?.scrollIntoView({block:"center",behavior:"smooth"}); break; }
+    try{ journalUsage.log("dossier/pd:espace-retour"); }catch(_){} return; }
+  if(!c){ toast("Toutes les lignes sont cochées ✓"); return; }
+  pdCocher(X.d,c,true); save(); X.maj(); X.majCartes();
+  const l=pdMarquer(X.t,pdSuivante(X.t,c)); if(l) l.scrollIntoView({block:"center",behavior:"smooth"}); else toast("Toutes les lignes sont cochées ✓");
+  try{ journalUsage.log("dossier/pd:espace"); }catch(_){} },true);
+
 function imprimerSaisiePD(d){ const html=htmlSaisiePDImpr(d);
   const f=document.createElement("iframe"); f.style.cssText="position:absolute;width:0;height:0;border:0"; document.body.appendChild(f);
   f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close(); setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ toast("Impression impossible sur cet appareil"); } setTimeout(()=>f.remove(),60000); },300); }
@@ -3291,7 +3335,7 @@ function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
       let best=null; av2.forEach(q=>{ const ch=p.options.filter(x=>!q.options.some(y=>y.k===x.k&&y.val===x.val)), rt=q.options.filter(y=>!p.options.some(x=>x.k===y.k)); const nD=ch.length+rt.length; if(nD<=4&&(!best||nD<best.nD)) best={q,ch,rt,nD}; });
       if(best){ const s=[...sauf(best.q), ...best.ch.map(x=>`${x.lib} : ${x.val}`), ...best.rt.map(y=>`${y.lib} : AUCUN(E)`)]; p.proche={ligne:best.q.n, repere:best.q.repere, changer:s, texte:`Comme la ligne ${best.q.n} (${best.q.repere}), changer seulement : ${s.join(" ; ")}`}; } });
     return F; } finally { window.PD_FORCE_EXACT=av; } }
-const APP_VERSION_PD = () => "v384";
+const APP_VERSION_PD = () => "v385";
 function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
   const tr=(lib,v,cl)=>`<tr${cl?` class="${cl}"`:""}><td class="c">☐</td><th>${e(lib)}</th><td>${e(v)}</td></tr>`;
   const carte=p=>`<h2>Ligne ${p.n} – ${e(p.repere||"sans repère")} – ${e(p.produit||p.type)} – ${p.largeur??"?"} × ${p.hauteur??"?"}${p.quantite>1?` – quantité ${p.quantite}`:""}${p.variante?" (VARIANTE – devis à part)":""}</h2>
@@ -4430,7 +4474,13 @@ function carteMetre(d, sous=false){ normaliser(d); const n=nbErreurs(d);
 /* Avant d'ouvrir un métré : s'il a pu changer sur un autre appareil, on récupère d'abord la dernière version du Drive (18/11/2026) */
 async function ouvrirMetreAJour(id){
   if(driveDispo() && navigator.onLine && (Date.now()-(S.syncOuv||0))>60000){
-    if(!jetonValide()){ if(await demander("Avant de travailler dessus : vérifier dans le Drive si ce métré a été modifié sur un autre appareil ? (reconnexion Google)","Vérifier (conseillé)","Ouvrir sans vérifier")){ try{ await demanderJeton(); }catch(e){} } }
+    if(!jetonValide()){
+      /* G1 (16/12/2026) : plus de question « vérifier dans le Drive ? » (23 fois en 15 jours, « Ouvrir sans vérifier » 15 fois).
+         Le clic sur la carte relance déjà la connexion (renouvellement automatique) : on l'attend ; sinon on la lance ici, dans le clic. */
+      if(G_JETON_EN_COURS){ toast("Reconnexion à Google…"); try{ await Promise.race([G_JETON_EN_COURS, new Promise((_,ko)=>setTimeout(ko,20000))]); }catch(e){} }
+      else if(localStorage.getItem("g_ok4") && !gParRedirection()){ try{ await demanderJeton(); }catch(e){} }
+      else if(await demander("Avant de travailler dessus : vérifier dans le Drive si ce métré a été modifié sur un autre appareil ? (reconnexion Google)","Vérifier (conseillé)","Ouvrir sans vérifier")){ try{ await demanderJeton(); }catch(e){} }
+      if(!jetonValide()) toast("Ouvert sans vérifier les autres appareils (pas connecté à Google)"); }
     if(jetonValide()){ toast("Vérification des autres appareils…"); try{ await synchroniserMetres(false); S.syncOuv=Date.now(); }catch(e){} } }
   const d=(await DB.all()).find(x=>x.id===id); if(!d){ renderHome(); return; }
   if(d._conflit){ toast("Ce métré a été modifié sur deux appareils : choisis d'abord la bonne version"); renderHome(); return; }
@@ -11327,7 +11377,7 @@ const gParRedirection = () => { const ua=navigator.userAgent||"", ios=/iPad|iPho
   try{ const P=new URLSearchParams(h.slice(1)), att=JSON.parse(localStorage.getItem("g_redir")||"null"); localStorage.removeItem("g_redir");
     let q="";
     if(att && P.get("state")===att.state){
-      if(P.get("access_token")){ const t=P.get("access_token"), f=Date.now()+(+P.get("expires_in")||3600)*1000; localStorage.setItem("g_jeton",JSON.stringify({t,f,s:DRIVE_SCOPE})); localStorage.setItem("g_ok4","1"); localStorage.setItem("g_redir_msg","ok"); }
+      if(P.get("access_token")){ const t=P.get("access_token"), f=Date.now()+(+P.get("expires_in")||3600)*1000; localStorage.setItem("g_jeton",JSON.stringify({t,f,s:DRIVE_SCOPE})); localStorage.setItem("g_jeton_commun",JSON.stringify({t,f,sc:P.get("scope")||""})); localStorage.setItem("g_ok4","1"); localStorage.setItem("g_redir_msg","ok"); }
       else localStorage.setItem("g_redir_msg","erreur : "+(P.get("error")||"?"));
       if(att.ouvrir) q="?ouvrir="+encodeURIComponent(att.ouvrir); }
     history.replaceState(null,"",location.pathname+q);
@@ -11346,7 +11396,22 @@ try{ const j=JSON.parse(localStorage.getItem("g_jeton")||"null"); if(j && j.s===
 function prechargerGoogle(){ if(driveDispo() && navigator.onLine) chargerScript("https://accounts.google.com/gsi/client").then(()=>{
   G_CLIENT=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID, scope:DRIVE_SCOPE, hint:"nb@foissacfermetures.fr", callback:()=>{}});
 }).catch(()=>{}); }
-function jetonValide(){ return G_JETON && Date.now()<G_FIN-60000; }
+/* Revue des logiciels du 16/12/2026 (G1) : UNE connexion Google pour le métré ET le CRM (même adresse, même client OAuth).
+   localStorage « g_jeton_commun » = {t, f, sc} (sc = droits réellement accordés par Google). Chaque appli y écrit son jeton neuf et
+   reprend celui de l'autre s'il couvre tous ses droits et dure plus longtemps ; l'événement « storage » le passe aussi à l'onglet
+   de l'autre appli déjà ouvert. Constat : CRM « Se connecter à Google » 36 fois, question « vérifier dans le Drive ? » 23 fois
+   en 15 jours. Même code dans crm/shim.js (G_COMMUN). À conserver. */
+var G_COMMUN="g_jeton_commun";
+function gCommunEcrire(t,f,sc){ try{ localStorage.setItem(G_COMMUN,JSON.stringify({t,f,sc:sc||""})); }catch(_){} }
+function gCommunPrendre(){ try{ const j=JSON.parse(localStorage.getItem(G_COMMUN)||"null");
+  if(!j||!j.t||!(j.f>Date.now()+120000)||j.t===G_JETON) return false;
+  if(G_JETON && Date.now()<G_FIN-60000 && j.f<=G_FIN) return false;   // le nôtre est encore bon et dure autant
+  const a=String(j.sc||"").split(/\s+/); if(!DRIVE_SCOPE.split(" ").every(s=>a.includes(s))) return false;
+  G_JETON=j.t; G_FIN=j.f; localStorage.setItem("g_jeton",JSON.stringify({t:G_JETON,f:G_FIN,s:DRIVE_SCOPE})); return true; }catch(_){ return false; } }
+function jetonValide(){ if(G_JETON && Date.now()<G_FIN-60000) return true; return gCommunPrendre() && Date.now()<G_FIN-60000; }
+window.addEventListener("storage",e=>{ if(e.key!==G_COMMUN) return; const avant=G_JETON && Date.now()<G_FIN-60000;
+  if(!gCommunPrendre() || avant) return;
+  try{ majEtatDrive(); }catch(_){} try{ $("#hPasCo")?.remove(); }catch(_){} try{ if(S.view==="home") afficherAgenda(false); }catch(_){} });
 /* Doit être appelé dans le clic (sinon la fenêtre Google est bloquée). */
 function demanderJeton(force){
   if(!force && jetonValide()) return Promise.resolve(G_JETON);
@@ -11355,7 +11420,7 @@ function demanderJeton(force){
   if(gParRedirection()){ gPartirChezGoogle(); return ko(new Error("connexion Google en cours…")); }
   if(!G_CLIENT) return ko(new Error("Google pas encore prêt, réessaie dans 2 secondes"));
   G_CLIENT.callback=r=>{ if(r.error) return ko(new Error(r.error)); G_JETON=r.access_token; G_FIN=Date.now()+r.expires_in*1000;
-    try{ localStorage.setItem("g_jeton",JSON.stringify({t:G_JETON,f:G_FIN,s:DRIVE_SCOPE})); localStorage.setItem("g_ok4","1"); }catch(e){} ok(G_JETON); };
+    try{ localStorage.setItem("g_jeton",JSON.stringify({t:G_JETON,f:G_FIN,s:DRIVE_SCOPE})); localStorage.setItem("g_ok4","1"); }catch(e){} gCommunEcrire(G_JETON,G_FIN,r.scope); ok(G_JETON); };
   G_CLIENT.error_callback=e=>ko(new Error(e.type==="popup_closed"?"fenêtre Google fermée":"connexion Google impossible"));
   G_CLIENT.requestAccessToken({prompt: localStorage.getItem("g_ok4") ? "" : "consent"});
   });
@@ -11369,6 +11434,7 @@ var G_JETON_EN_COURS=null;
 var G_AUTO_AT=0;
 document.addEventListener("click", e=>{
   try{
+    gCommunPrendre();   // G1 (16/12) : le CRM vient peut-être de se reconnecter
     if(!localStorage.getItem("g_ok4") || !G_CLIENT || G_JETON_EN_COURS || gParRedirection() || !navigator.onLine) return;
     if(G_JETON && Date.now() < G_FIN-600000) return;
     if(Date.now()-G_AUTO_AT < 30000) return;

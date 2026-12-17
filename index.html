@@ -56,7 +56,7 @@ h2 .num{background:var(--navy);color:#fff;border-radius:6px;padding:1px 8px;font
 .grid{display:grid;gap:12px}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:820px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:520px){.g2,.g3,.g4{grid-template-columns:1fr}}
+@media (max-width:520px){.g2,.g3,.g4{grid-template-columns:1fr}} .g3l{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end} @media (max-width:520px){.g3l{grid-template-columns:1fr}}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
 input,select,textarea{font:inherit;font-size:17px;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:var(--tap);padding:8px 12px;background:#fbfcfe;width:100%}
 textarea{min-height:90px;resize:vertical}
@@ -4805,7 +4805,7 @@ function renderDossier0(){ PRIX_GAM=null;
     $("#cTel").onclick=()=>{ const t=String(d.client.telephone||"").replace(/[^\d+]/g,""); if(t) location.href="tel:"+t; else toast("Pas de téléphone"); };
   }
   if(S.tab==="ouvertures"){
-    t.innerHTML=barreLogement(d)+`<div class="row" style="margin-bottom:12px"><span class="hint">Une fiche par ouverture (repère). Appuie sur une fiche pour la remplir.</span><span class="spacer"></span>${d.ouvertures.length>1?`<button class="btn mt-btn" title="Ex. toutes les poignées en inox">🪄 Modifier tout d'un coup</button>`:""}${d.ouvertures.length>1?`<button class="btn" id="oSep">${S.sepMode?"✕ Annuler la séparation":"✂ Séparer en plusieurs devis"}</button><button class="btn" id="oTriN">Trier par niveau</button><button class="btn primary" id="oTri" title="Range les fiches dans l'ordre des N° poseur (1, 2, 3…) ; le PDF suit cet ordre">↕ Ranger par N° poseur</button>`:""}${d.ouvertures.length?`<button class="btn" id="oComme" title="Nouvelle ouverture avec les mêmes caractéristiques que la dernière ouverte">⧉ Comme la précédente</button>`:""}<button class="btn primary" id="oAdd">+ Ajouter une ouverture</button></div>
+    t.innerHTML=ongletOuvVide(d)+barreLogement(d)+`<div class="row" style="margin-bottom:12px"><span class="hint">Une fiche par ouverture (repère). Appuie sur une fiche pour la remplir.</span><span class="spacer"></span>${d.ouvertures.length>1?`<button class="btn mt-btn" title="Ex. toutes les poignées en inox">🪄 Modifier tout d'un coup</button>`:""}${d.ouvertures.length>1?`<button class="btn" id="oSep">${S.sepMode?"✕ Annuler la séparation":"✂ Séparer en plusieurs devis"}</button><button class="btn" id="oTriN">Trier par niveau</button><button class="btn primary" id="oTri" title="Range les fiches dans l'ordre des N° poseur (1, 2, 3…) ; le PDF suit cet ordre">↕ Ranger par N° poseur</button>`:""}${d.ouvertures.length?`<button class="btn" id="oComme" title="Nouvelle ouverture avec les mêmes caractéristiques que la dernière ouverte">⧉ Comme la précédente</button>`:""}<button class="btn primary" id="oAdd">+ Ajouter une ouverture</button></div>
     ${S.sepMode?`<div class="card" style="border:2px solid var(--red,#d3232f)"><b>Séparer en plusieurs devis</b> – coche les menuiseries qui doivent partir dans un autre devis (même client).
       <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn primary" id="oSepGo">Mettre la sélection (${(S.sepSel||new Set()).size}) dans un nouveau devis…</button><button class="btn" id="oSepLog">Un devis par logement (Gîte 1, Gîte 2…)</button></div></div>`:""}
     <div class="list">${d.ouvertures.map((o,i)=>{ const c=controleOuverture(o), f=calcFab(o);
@@ -4940,14 +4940,17 @@ function renderVR(t){
   <p class="hint">Nombre de personnes, durée de pose et manutention : onglet « Client & chantier », rubrique Pose.</p>
   <div class="hint" style="margin:14px 0 6px">Type de pose</div>
   <div class="vrpose">${C.types_pose.map(p=>`<button data-vrpose="${p.id}" class="${v.type_pose===p.id?"on":""}"><img src="${SCHEMAS[p.img]||""}" alt=""><span>${esc(p.nom)}</span></button>`).join("")}</div>
-  <div class="grid g4" style="margin-top:14px">
-    ${F.sel("vr.fournisseur","Fournisseur (volets posés à part – le monobloc reste chez le fabricant de la menuiserie)",VR_FOURN,v.fournisseur||fournVR(v))}${F.sel("vr.coffre","Coffre",vrL("coffre",fournVR(v)),v.coffre)}${F.sel("vr.motorisation","Motorisation",vrL("motorisation",fournVR(v)),v.motorisation)}
-    <div class="checks" style="align-items:flex-end">${F.chk("vr.assurance","Assurance",v.assurance)}</div>
-    ${fournVR(v)&&vrSeparees(v).lignes.length?`${F.sel("vr.lame","Type de lame (volets à part)",VR_LAMES,v.lame||VR_LAMES[0])}${F.sel("vr.coulisses_type","Coulisses (volets à part)",VR_COULISSES,v.coulisses_type||VR_COULISSES[0])}
-    <div class="checks" style="align-items:flex-end">${F.chk("vr.arrets_bas","Arrêts bas sur TOUS les volets",v.arrets_bas)}</div>`:""}
-    ${F.sel("vr.couleur_coffre","Couleur coffre",vrL("couleurs",fournVR(v)),v.couleur_coffre)}${F.sel("vr.couleur_coulisses","Couleur coulisses",vrL("couleurs",fournVR(v)),v.couleur_coulisses)}
-    ${F.sel("vr.couleur_tablier","Couleur tablier",vrL("couleurs",fournVR(v)),v.couleur_tablier)}
-  </div><div id="vrCtlH" style="margin-top:12px"></div></div>
+  <!-- 17/12/2026 (Nicolas) : 1 ligne fournisseur / coffre / motorisation, 1 ligne lame / coulisses, 1 ligne des 3 couleurs -->
+  <div class="grid g3l" style="margin-top:14px">
+    ${F.sel("vr.fournisseur","Fournisseur",VR_FOURN,v.fournisseur||fournVR(v))}${F.sel("vr.coffre","Coffre",vrL("coffre",fournVR(v)),v.coffre)}${F.sel("vr.motorisation","Motorisation",vrL("motorisation",fournVR(v)),v.motorisation)}
+  </div>
+  <p class="hint" style="margin:4px 0 0">Fournisseur des volets posés à part – le monobloc reste chez le fabricant de la menuiserie.</p>
+  ${fournVR(v)&&vrSeparees(v).lignes.length?`<div class="grid g3l" style="margin-top:12px">${F.sel("vr.lame","Type de lame (volets à part)",VR_LAMES,v.lame||VR_LAMES[0])}${F.sel("vr.coulisses_type","Coulisses (volets à part)",VR_COULISSES,v.coulisses_type||VR_COULISSES[0])}
+    <div class="checks" style="align-items:flex-end">${F.chk("vr.arrets_bas","Arrêts bas sur TOUS les volets",v.arrets_bas)}</div></div>`:""}
+  <div class="grid g3l" style="margin-top:12px">
+    ${F.sel("vr.couleur_coffre","Couleur coffre",vrL("couleurs",fournVR(v)),v.couleur_coffre)}${F.sel("vr.couleur_coulisses","Couleur coulisses",vrL("couleurs",fournVR(v)),v.couleur_coulisses)}${F.sel("vr.couleur_tablier","Couleur tablier",vrL("couleurs",fournVR(v)),v.couleur_tablier)}
+  </div>
+  <div class="checks" style="margin-top:10px">${F.chk("vr.assurance","Assurance",v.assurance)}</div><div id="vrCtlH" style="margin-top:12px"></div></div>
   ${blocAccVR(v)}
   <div class="row" style="margin-bottom:12px"><span class="hint">Une ligne par repère.</span><span class="spacer"></span><button class="btn primary" id="vrAdd">+ Ajouter un volet roulant</button></div>
   <datalist id="dlPiecesVR">${listePiecesDL()}</datalist>
@@ -6524,6 +6527,11 @@ function ongletsVisibles(d){
   if(t.has("fc") || d.fc) v.push("fc");   // 03/12 : fiche pour taper le devis dans ProDevis
   v.push("controle"); return v;
 }
+/* 17/12/2026 (Nicolas, Mme ARMAGNAC) : onglet Ouvertures coché par erreur et vide → bouton pour le retirer
+   (seulement s'il reste un autre onglet de produit : sinon l'onglet Ouvertures revient tout seul) */
+function ouvRetirable(d){ if(d.ouvertures.length || aSAV(d)) return false; const c={...d, types:(d.types||[]).filter(x=>x!=="menuiseries")}; return !ongletsVisibles(c).includes("ouvertures"); }
+function ongletOuvVide(d){ return ouvRetirable(d) ? `<div class="card" style="border-left:5px solid #e8a33d;background:#fff4e5"><div class="row" style="gap:10px;flex-wrap:wrap"><span><b>Aucune menuiserie dans ce métré.</b> Si l'onglet a été choisi par erreur, tu peux le retirer (il revient avec « + Ajouter… » → Menuiseries).</span><span class="spacer"></span><button class="btn small danger" onclick="retirerOngletOuv()">✕ Retirer l'onglet Ouvertures</button></div></div>` : ""; }
+function retirerOngletOuv(){ const d=S.dossier; if(!ouvRetirable(d)) return; d.types=(d.types||[]).filter(x=>x!=="menuiseries"); save(); S.tab=ongletsVisibles(d).find(x=>x!=="client")||"client"; renderDossier(); scrollTo(0,0); toast("Onglet Ouvertures retiré"); }
 /* Mode logement (gîtes, appartements) : « je suis dans le Gîte 2 » → repères « Gîte 2 · … » */
 const LOGEMENTS_CHOIX = ["", ...REP_LOGEMENTS.flatMap(L=>[1,2,3,4,5].map(n=>`${L} ${n}`))];
 function barreLogement(d){ return `<div class="log-bar"><span>🏠 Logement en cours :</span><select id="logCourant">${LOGEMENTS_CHOIX.map(x=>`<option value="${esc(x)}" ${(d.logement_courant||"")===x?"selected":""}>${x||"Aucun (maison individuelle)"}</option>`).join("")}</select>

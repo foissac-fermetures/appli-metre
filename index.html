@@ -2742,8 +2742,9 @@ function pdLignesFuturol(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
 function pdLignesAccVR(d){ const v=d.vr; if(!v) return []; const f=frVR(v), q=x=>num(x)||1, sol=(v.lignes||[]).some(l=>vrSolaire(l,v));
   const ou={"Sofermi":" – Sofermi : ligne « CENTRALISATION » (émetteur de centralisation)","Futurol":" – Futurol : gamme « Commandes générales multicom et Futur'com » (ou Autres options d'un volet)","GK Fermetures":" – GK : pas de commande générale, « Autres options : Commande Supplémentaire » sur un volet"}[f]||"";
   const SL=sofermiLaq(v), FX=[];   /* 17/12/2026 : forfaits laquage Sofermi, UNE fois pour tout le devis (COMPLÉMENT 3) */
-  if(SL&&(SL.enc||v.forf_laq_enc)) FX.push(["fle","Forfait laquage encadrement Sofermi (1 fois pour tout le devis)",v.forf_laq_enc?"Forfait laquage encadrement Sofermi – 1 fois (dans ProDevis : « Autres options : Coloris Coffre, Coulisses et Lame finale », qui s'ouvre quand la couleur n'est pas standard – libellé exact du forfait à confirmer)":"⚠ MANQUANT – couleur hors standard : forfait obligatoire (décoché dans le métré)",2,"alerte"]);
-  if(SL&&(SL.tab||v.forf_laq_tab)) FX.push(["flt","Forfait laquage tablier Sofermi (1 fois pour tout le devis)",v.forf_laq_tab?"Forfait laquage tablier Sofermi – 1 fois (libellé exact ProDevis à relever)":"⚠ MANQUANT – couleur hors liste : forfait obligatoire (décoché dans le métré)",2,"alerte"]);
+  /* 17/12/2026 : relevé ProDevis (Chiffrage seul, rien enregistré) – ce sont 2 PRODUITS à part : bibliothèque SOFERMI - VOLETS ROULANTS 2026-05 V4 › Gamme « Forfaits » */
+  if(SL&&(SL.enc||v.forf_laq_enc)) FX.push(["fle","Forfait Laquage RAL pour encadrement (1 fois pour tout le devis)",v.forf_laq_enc?`${SOFERMI_BIB} › Gamme « Forfaits » › produit « Forfait Laquage RAL pour encadrement » – quantité 1 (≈ 140,76 € HT au 17/12/2026)`:"⚠ MANQUANT – couleur hors standard : forfait obligatoire (décoché dans le métré)",2,"alerte"]);
+  if(SL&&(SL.tab||v.forf_laq_tab)) FX.push(["flt","Forfait Laquage RAL pour tablier (1 fois pour tout le devis)",v.forf_laq_tab?`${SOFERMI_BIB} › Gamme « Forfaits » › produit « Forfait Laquage RAL pour tablier » – quantité 1 (≈ 1 052,18 € HT au 17/12/2026)`:"⚠ MANQUANT – couleur hors liste : forfait obligatoire (décoché dans le métré)",2,"alerte"]);
   return [ ...FX, v.cde_generale&&["cg","Commande générale",`${q(v.cde_gen_qte)} × ${v.cde_gen_type||"⚠ modèle à choisir"}${ou}`,2,v.cde_gen_type?"":"alerte"],
     v.box&&["box","Box domotique",`${q(v.box_qte)} × ${v.box}`,2],
     v.chargeur&&sol&&["chg","Chargeur solaire",VR_CHARGEUR[f],2],
@@ -3281,7 +3282,7 @@ function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
       ajout({type:"volet roulant", repere:pdRepere(l.repere), fournisseur:fournVR(d.vr)||"", largeur:c.L, hauteur:c.H, cotes:"fabrication"+c.tab}, L,
         {pose_ht:TARIFS_POSE.vr.pu, tva:tvaTxt(tvaAutre(d,"vr").t), observations_client:ob.phrases, a_proposer:ob.proposer, depose:l.depose&&!/PAS DE/i.test(l.depose)?l.depose:""}); });
     const acc=pdLignesAccVR(d); if(acc.length) F.accessoires_volets=acc.map(y=>({lib:y[1],val:y[2],alerte:y[4]==="alerte"}));
-    { const SL=sofermiLaq(d.vr); if(SL) F.sofermi_couleurs={volets:SL.L.map(x=>({repere:pdRepere(x.l.repere), couleur:x.coul, quoi:x.quoi, cas:x.cas})), forfait_encadrement:{requis:SL.enc, coche:!!d.vr.forf_laq_enc}, forfait_tablier:{requis:SL.tab, coche:!!d.vr.forf_laq_tab}}; }
+    { const SL=sofermiLaq(d.vr); if(SL) F.sofermi_couleurs={volets:SL.L.map(x=>({repere:pdRepere(x.l.repere), couleur:x.coul, quoi:x.quoi, cas:x.cas})), forfait_encadrement:{produit:"Forfait Laquage RAL pour encadrement", gamme:"Forfaits", bibliotheque:SOFERMI_BIB, requis:SL.enc, coche:!!d.vr.forf_laq_enc}, forfait_tablier:{produit:"Forfait Laquage RAL pour tablier", gamme:"Forfaits", bibliotheque:SOFERMI_BIB, requis:SL.tab, coche:!!d.vr.forf_laq_tab}}; }
     /* lignes identiques / proches : « Identique à la ligne N sauf … » */
     const sig=p=>JSON.stringify(p.options.map(x=>[x.k,x.val]));
     F.lignes.forEach((p,i)=>{ const av2=F.lignes.slice(0,i).filter(q=>q.bibliotheque===p.bibliotheque&&q.gamme===p.gamme&&q.produit===p.produit&&q.variante===p.variante);
@@ -3290,7 +3291,7 @@ function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
       let best=null; av2.forEach(q=>{ const ch=p.options.filter(x=>!q.options.some(y=>y.k===x.k&&y.val===x.val)), rt=q.options.filter(y=>!p.options.some(x=>x.k===y.k)); const nD=ch.length+rt.length; if(nD<=4&&(!best||nD<best.nD)) best={q,ch,rt,nD}; });
       if(best){ const s=[...sauf(best.q), ...best.ch.map(x=>`${x.lib} : ${x.val}`), ...best.rt.map(y=>`${y.lib} : AUCUN(E)`)]; p.proche={ligne:best.q.n, repere:best.q.repere, changer:s, texte:`Comme la ligne ${best.q.n} (${best.q.repere}), changer seulement : ${s.join(" ; ")}`}; } });
     return F; } finally { window.PD_FORCE_EXACT=av; } }
-const APP_VERSION_PD = () => "v383";
+const APP_VERSION_PD = () => "v384";
 function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
   const tr=(lib,v,cl)=>`<tr${cl?` class="${cl}"`:""}><td class="c">☐</td><th>${e(lib)}</th><td>${e(v)}</td></tr>`;
   const carte=p=>`<h2>Ligne ${p.n} – ${e(p.repere||"sans repère")} – ${e(p.produit||p.type)} – ${p.largeur??"?"} × ${p.hauteur??"?"}${p.quantite>1?` – quantité ${p.quantite}`:""}${p.variante?" (VARIANTE – devis à part)":""}</h2>
@@ -3311,7 +3312,7 @@ function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
     <h2>Client ProDevis</h2><table>${tr("Titre",C.titre,/DEMANDER/.test(C.titre)?"al":"")}${tr("Nom",C.nom)}${tr("Prénom",C.prenom||"(vide)")}${tr("Adresse",C.adresse)}${tr("Code postal",C.cp)}${tr("Ville",C.ville)}${tr("Mobile",C.mobile||"—")}${tr("Fixe",C.fixe||"—")}${tr("Mail",C.mail||"—")}${tr("Origine client (Données commerciales)",C.origine)}${tr("Référence affaire proposée",C.reference_affaire)}</table>
     ${F.ligne_manuelle_entete?`<h2>Ligne manuelle en 1re position (Nouveau → Ajouter une ligne manuelle) – offre Eclaz One</h2><table>${tr("Nom du produit",F.ligne_manuelle_entete.nom_produit)}<tr><td class="c">☐</td><th>Observation document client</th><td><pre>${e(F.ligne_manuelle_entete.observation_client)}</pre></td></tr></table>`:""}
     ${F.lignes.map(carte).join("")}
-    ${F.accessoires_volets?`<h2>${F.accessoires_volets.some(x=>/Forfait laquage/.test(x.lib))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</h2><table>${F.accessoires_volets.map(x=>tr(x.lib,x.val,x.alerte?"al":"")).join("")}</table>`:""}
+    ${F.accessoires_volets?`<h2>${F.accessoires_volets.some(x=>/Forfait laquage/i.test(x.lib))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</h2><table>${F.accessoires_volets.map(x=>tr(x.lib,x.val,x.alerte?"al":"")).join("")}</table>`:""}
     <h2>Récapitulatif de la pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${e(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
     ${P.aC.length?`<p>Pose à chiffrer à la main : ${e(P.aC.join(" · "))}</p>`:""}
     <p style="color:#777;margin-top:10px">Rappel saisie : retirer les lignes « Habillage … » du descriptif PDF (Visuel → Document client → Modifier → Options du produit) ; le prix reste celui de l'habillage chiffré.</p></body></html>`; }
@@ -3851,8 +3852,8 @@ function controleVREntete(v){
   if(f==="Sofermi" && !v.chargeur && v.lignes.some(l=>!vrUsine(l)&&vrSolaire(l,v))) W.push("Volets solaires Sofermi : chargeur Booster + conseillé");
   if(f==="GK Fermetures" && v.cde_generale) W.push("GK : pas de « commande générale » dans ProDevis – émetteur en « Commande Supplémentaire » ou voir avec GK");
   { const SL=sofermiLaq(v); if(SL){ const qui=A=>A.map(x=>`${x.l.repere||"sans repère"} (${x.coul})`).join(", ");   /* 17/12/2026 : couleurs Sofermi (COMPLÉMENT 3) */
-    if(SL.enc && !v.forf_laq_enc) E.push(`Couleur hors standard Sofermi (${qui([...SL.liste,...SL.hors])}) : « Forfait laquage encadrement » manquant (une fois pour le devis)`);
-    if(SL.tab && !v.forf_laq_tab) E.push(`Couleur hors liste Sofermi (${qui(SL.hors)}) : « Forfait laquage tablier » manquant (une fois pour le devis)`); } }
+    if(SL.enc && !v.forf_laq_enc) E.push(`Couleur hors standard Sofermi (${qui([...SL.liste,...SL.hors])}) : « Forfait Laquage RAL pour encadrement » manquant (une fois pour le devis)`);
+    if(SL.tab && !v.forf_laq_tab) E.push(`Couleur hors liste Sofermi (${qui(SL.hors)}) : « Forfait Laquage RAL pour tablier » manquant (une fois pour le devis)`); } }
   return {E,W};
 }
 function controleLigneVR(l, v){
@@ -4873,7 +4874,7 @@ function blocAccVR(v){ const f=frVR(v), sol=(v.lignes||[]).some(l=>vrSolaire(l,v
   </div>
   ${(SL=>SL&&(SL.enc||v.forf_laq_enc||v.forf_laq_tab)?`<div class="hint" style="margin:12px 0 4px"><b>🎨 Couleurs Sofermi – forfaits laquage (une seule fois pour tout le devis)</b></div>
   <p class="hint" style="margin:0 0 6px">${SL.liste.length?`Liste avec forfait : ${esc(SL.liste.map(x=>`${x.l.repere||"sans repère"} (${x.coul})`).join(", "))}. `:""}${SL.hors.length?`<b style="color:var(--err)">Hors liste, À VÉRIFIER avec Sofermi : ${esc(SL.hors.map(x=>`${x.l.repere||"sans repère"} (${x.coul})`).join(", "))}.</b>`:""}</p>
-  <div class="checks">${F.chk("vr.forf_laq_enc","Forfait laquage encadrement Sofermi"+(SL.enc?" (obligatoire)":""),v.forf_laq_enc)}${SL.tab||v.forf_laq_tab?F.chk("vr.forf_laq_tab","Forfait laquage tablier Sofermi"+(SL.tab?" (obligatoire)":""),v.forf_laq_tab):""}</div>`:"")(sofermiLaq(v))}
+  <div class="checks">${F.chk("vr.forf_laq_enc","Forfait Laquage RAL pour encadrement (Sofermi)"+(SL.enc?" (obligatoire)":""),v.forf_laq_enc)}${SL.tab||v.forf_laq_tab?F.chk("vr.forf_laq_tab","Forfait Laquage RAL pour tablier (Sofermi)"+(SL.tab?" (obligatoire)":""),v.forf_laq_tab):""}</div>`:"")(sofermiLaq(v))}
   <div class="hint" style="margin:12px 0 4px"><b>Accès et garage</b></div>
   <div class="grid g4" style="align-items:end">
     ${F.numb("vr.tlc_garage_qte","Télécommande porte de garage / portail (nombre)",v.tlc_garage_qte)}${F.text("vr.tlc_garage_modele","Modèle / porte concernée",v.tlc_garage_modele)}

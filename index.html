@@ -3075,11 +3075,21 @@ function dc2Afficher(d, R, fic){ const z=$("#pdCtlZone"); if(!z) return; const {
   d.pd_dc={fichier:fic.name, le:st.dernier.le, n:P.length, corr:0, num:dv.num||""}; save();
   const grp=[]; P.forEach((p,i)=>{ p.i=i; let g=grp.find(x=>x.n===p.grp); if(!g) grp.push(g={n:p.grp,L:[]}); g.L.push(p); });
   const etat=p=>(st.res[p.cle]&&st.res[p.cle].txt===dc2Sig(p))?st.res[p.cle].etat:null;
-  const ligne=p=>{ const e=etat(p);
+  /* 17/12/2026 (Nicolas) : colonnes ProDevis / Métré bien séparées et ALIGNÉES d'un groupe à l'autre (largeurs fixes, couleurs),
+     et le bouton de choix SOUS la valeur qu'on choisit : « ProDevis a raison » / « Le métré a raison » */
+  const ligne=p=>{ const e=etat(p), choix=!e&&!p.txt;
+    const bPD=choix&&p.appl?`<div><button class="btn small dc2-b" data-dc2a="${p.i}" title="Le métré prend la valeur de ProDevis${p.metApres?" : "+esc(p.metApres):""}">☝ ProDevis a raison<br><small>je corrige le métré</small></button></div>`:"";
+    const bME=choix&&p.pd?`<div><button class="btn small dc2-b" data-dc2p="${p.i}" title="${esc(p.pd)}">☝ Le métré a raison<br><small>à corriger dans ProDevis</small></button></div>`:"";
     return `<tr data-dc2r="${p.i}" class="${e==="met"?"dc2-ok":e==="pd"?"dc2-pd":""}"><td>${esc(p.lib)}${p.note?`<div class="hint">${esc(p.note)}</div>`:""}</td>
-      ${p.txt?`<td colspan="2">${esc(p.txt)}</td>`:`<td><b>${esc(String(p.dev))}</b></td><td><b>${esc(String(p.met))}</b></td>`}
-      <td style="white-space:nowrap">${e==="met"?`✔ Métré corrigé`:e==="pd"?`📝 À corriger dans ProDevis`:e==="vu"?"✔ Vu"
-        :`${p.appl?`<button class="btn small" data-dc2a="${p.i}" title="Le métré prend la valeur de ProDevis${p.metApres?" : "+esc(p.metApres):""}">✏️ Prendre ProDevis</button> `:""}${p.pd?`<button class="btn small" data-dc2p="${p.i}" title="${esc(p.pd)}">📝 À corriger dans ProDevis</button>`:`<button class="btn small" data-dc2v="${p.i}">✔ Vu</button>`}`}</td></tr>`; };
+      ${p.txt?`<td colspan="2" class="dc2-txt">${esc(p.txt)}</td>`:`<td class="dc2-c dc2-cpd${e==="met"?" dc2-gagne":""}"><b>${esc(String(p.dev))}</b>${bPD}</td><td class="dc2-c dc2-cme${e==="pd"?" dc2-gagne":""}"><b>${esc(String(p.met))}</b>${bME}</td>`}
+      <td class="dc2-et">${e==="met"?`✔ Métré corrigé<br><small>(ProDevis avait raison)</small>`:e==="pd"?`📝 À corriger dans ProDevis<br><small>(le métré avait raison)</small>`:e==="vu"?"✔ Vu"
+        :(!p.appl||!p.pd||p.txt)&&!(p.appl&&p.pd)?`${p.txt&&p.appl?`<button class="btn small" data-dc2a="${p.i}">✏️ Prendre ProDevis</button> `:""}${p.txt&&p.pd?`<button class="btn small" data-dc2p="${p.i}" title="${esc(p.pd)}">📝 À corriger dans ProDevis</button> `:""}<button class="btn small" data-dc2v="${p.i}">✔ Vu</button>`:`<button class="btn small" data-dc2v="${p.i}" title="Ni l'un ni l'autre à changer">✔ Vu</button>`}</td></tr>`; };
+  const DC2_CSS=`<style>.dc2t{width:100%;table-layout:fixed;border-collapse:collapse}.dc2t col.q{width:22%}.dc2t col.v{width:30%}.dc2t col.a{width:18%}
+    .dc2t th,.dc2t td{padding:6px 8px;vertical-align:top;border-bottom:1px solid #d9dde5;overflow-wrap:anywhere}
+    .dc2t th.dc2-cpd,.dc2t td.dc2-cpd{background:#eaf2ff;border-left:4px solid #2f6fd6}.dc2t th.dc2-cme,.dc2t td.dc2-cme{background:#eaf7ee;border-left:4px solid #2e9e57}
+    .dc2t td.dc2-et{border-left:4px solid #fff}.dc2t .dc2-b{margin-top:6px;line-height:1.15;text-align:left}.dc2t td.dc2-gagne{box-shadow:inset 0 0 0 2px #1e7e34}
+    .dc2t th{font-size:13px;text-align:left}.dc2t td.dc2-txt{background:#fafafa}</style>`;
+  const tete=`<colgroup><col class="q"><col class="v"><col class="v"><col class="a"></colgroup><tr><th>Quoi</th><th class="dc2-cpd">📄 ProDevis (le devis)</th><th class="dc2-cme">📏 Métré (l'appli)</th><th>Choix</th></tr>`;
   const afaire=()=>Object.entries(st.res).filter(([,v])=>v.etat==="pd"&&!v.corrige);
   z.innerHTML=`<div class="pd-ctl">
     <p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} »${fic.modifiedTime?`, du ${new Date(fic.modifiedTime).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:""}) comparé au métré, ligne par ligne et option par option.
@@ -3087,9 +3097,9 @@ function dc2Afficher(d, R, fic){ const z=$("#pdCtlZone"); if(!z) return; const {
     ${corrigesPD.length?`<p style="color:#1e7e34;font-weight:700">✔ ${corrigesPD.length} point(s) corrigé(s) dans ProDevis depuis le dernier contrôle : ${corrigesPD.map(([,v])=>esc(v.ou+" – "+v.lib)).join(" · ")}</p>`:""}
     ${!P.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence : le métré et ProDevis disent la même chose.</p>`:`
     <p><b>${P.length} différence(s)</b>${P.filter(p=>p.grave).length?`, dont <b style="color:var(--err)">${P.filter(p=>p.grave).length} importante(s)</b>`:""}.
-      « ✏️ Prendre ProDevis » corrige le métré tout de suite (↶ Annuler possible) ; « 📝 À corriger dans ProDevis » la met dans la liste à faire.</p>
+      Pour chaque différence, appuyez sous la valeur qui est juste : <b style="color:#2f6fd6">☝ ProDevis a raison</b> (le métré est corrigé tout de suite, ↶ Annuler possible) ou <b style="color:#2e9e57">☝ Le métré a raison</b> (ajouté à la liste « À corriger dans ProDevis »).</p>
     ${P.some(p=>p.appl&&!etat(p))?`<p><button class="btn small" id="dc2Tout">✏️ Prendre ProDevis pour tout ce qui peut corriger le métré (${P.filter(p=>p.appl&&!etat(p)).length})</button></p>`:""}
-    ${grp.map(g=>`<h3 style="margin:12px 0 4px">${esc(g.n)}</h3><table class="pt" style="width:100%"><tr><th>Quoi</th><th>ProDevis</th><th>Métré</th><th></th></tr>${g.L.map(ligne).join("")}</table>`).join("")}`}
+    ${DC2_CSS}${grp.map(g=>`<h3 style="margin:14px 0 4px">${esc(g.n)}</h3><table class="pt dc2t">${tete}${g.L.map(ligne).join("")}</table>`).join("")}`}
     <div class="card" style="margin-top:12px;background:#fff8e6"><h3 style="margin:0 0 6px">📝 À corriger dans ProDevis <span id="dc2N">(${afaire().length})</span></h3>
       <div id="dc2Liste">${dc2ListeHTML(st)}</div>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" id="dc2Re">🔄 Re-contrôler (après avoir ré-enregistré le PDF)</button><button class="btn" id="dc2Imp">🖨 Imprimer la liste</button></div></div>
@@ -3110,7 +3120,7 @@ function dc2Afficher(d, R, fic){ const z=$("#pdCtlZone"); if(!z) return; const {
 const dc2Sig = p => String(p.dev??"")+"|"+String(p.met??"")+"|"+String(p.txt??"");
 function dc2ListeHTML(st){ const L=Object.entries(st.res||{}).filter(([,v])=>v.etat==="pd"&&!v.corrige);
   return L.length?`<ul style="margin:0;padding-left:4px;list-style:none">${L.map(([cle,v])=>`<li style="margin:6px 0"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-dc2f="${esc(cle)}" ${v.fait?"checked":""} style="width:18px;height:18px;flex:0 0 auto;margin:2px 0 0"><span><b>${esc(v.ou)} – ${esc(v.lib)}</b> : ${esc(v.pd)}</span></label><div class="hint" style="margin-left:26px">ProDevis : ${esc(v.dev)} · Métré : ${esc(v.met)}</div></li>`).join("")}</ul>`
-    :`<p class="hint">Rien pour l'instant. Cliquez « 📝 À corriger dans ProDevis » sur une différence pour l'ajouter ici.</p>`; }
+    :`<p class="hint">Rien pour l'instant. Appuyez sur « ☝ Le métré a raison » sous une différence pour l'ajouter ici.</p>`; }
 
 async function dcLire(d,fic){ const z=$("#pdCtlZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(fic.name)} »…</p>`;
   try{ const dv=await lireDevisDrive(fic.id); dc2Afficher(d, dc2Analyse(d,dv), fic); }   // 16/12/2026 : double contrôle complet (dc2…)

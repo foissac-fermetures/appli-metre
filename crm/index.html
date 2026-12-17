@@ -462,6 +462,7 @@ details.relblk:not([open]){gap:0}
 .rdvl-tx{display:grid;flex:1;min-width:160px}.rdvl-tx b{font-size:.95rem}.rdvl-dim{opacity:.55}
 .rdvl-p{font-size:.74rem;padding:2px 9px;border-radius:999px;white-space:nowrap}.rdvl-ok{background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}.rdvl-fut{background:color-mix(in srgb,var(--c-rdv) 14%,transparent);color:var(--c-rdv)}.rdvl-todo{background:color-mix(in srgb,#ea580c 14%,transparent);color:#c2410c}.rdvl-off{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
 .rdvh-l{margin-left:40px}.rdvl .sanschip,.rdvl .sanslink,.rdvl>.lnk,.rdvl>.attbox{margin-left:40px}.rdvl>.lnk{justify-self:start;text-align:left}.rdvl-slot:empty{display:none}
+.nvdban{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#ea580c 10%,transparent);border:1px solid color-mix(in srgb,#ea580c 35%,transparent);font-size:.88rem}.nvdban.sm{font-size:.8rem;padding:6px 8px;margin:4px 0}.nvdban i{color:var(--muted)}.nvd-b{display:flex;gap:8px;align-items:center}
 .ficclean{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:6px}.ficcl-l{max-height:340px;overflow:auto;display:grid;gap:6px}.ficcl-i{padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--muted) 7%,transparent)}.ficcl-av{font-size:.8rem;color:var(--muted);text-decoration:line-through}.ficcl-ap{font-size:.85rem;font-weight:600}
 .wkfree{position:absolute;left:2px;right:2px;border-radius:5px;background:color-mix(in srgb,#16a34a 13%,var(--panel));border:1px dashed color-mix(in srgb,#16a34a 55%,transparent);pointer-events:none;overflow:hidden}
 .wkfree span{display:block;font-size:.64rem;color:#15803d;padding:1px 4px;font-weight:600}
@@ -2825,6 +2826,41 @@ function renderList(){
 /* -- « Pas de relance » : c'est à nous de faire quelque chose (nouveau devis, modification…) -- */
 const NOUS_BASE = ["Attend un nouveau devis de notre part", "Attend une modification du devis", "Attend un échantillon / un coloris", "Attend une info du fournisseur", "Le client nous rappelle de lui-même"];
 function nousOf(r){ return (suivi[r.id] || {}).chez_nous || null; }
+/* -- nouveau devis demandé (Nicolas, 17/12/2026) : (1) deviné dans ses notes → proposé en 1 clic ;
+      (2) relances reprises toutes seules quand le nouveau devis arrive dans le Drive (ou la tâche « Faire le devis » est cochée),
+      compteur remis à zéro (razrel) et montant du nouveau devis retenu (Total TTC lu dans le PDF). -- */
+const NVD_RX = /nouveaux? devis|nouvelle (proposition|offre|version|étude)|refaire (le |un |son )?(devis|chiffrage)|devis (à|a) refaire|re-?chiffr|autre devis|devis modifi|modifier (le |son )?devis|modif(ication)? (du |de son )?devis|refus.{0,25}b[aâ]timents? de france|\bABF\b/i;
+function nvdHint(r){ const s = suivi[r.id] || {}, st = baseStatus(r); if (s.chez_nous || st === "gagne" || st === "perdu" || !canWrite) return null;
+  const lim = addDays(iso(today()), -10), no = s.nvdNon || "";
+  let L = []; try { L = jrnItems(r).filter(x => x.p === r.id); } catch(_){ return null; }
+  const hit = L.filter(x => (x.d || "") >= lim && String(x.at || x.d) > no && !/^(Pas de relance|Relances reprises|Tâche)/.test(x.t || "") && NVD_RX.test((x.t || "") + " " + (x.txt || ""))).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+  if (!hit) return null; const txt = ((hit.txt || "") || (hit.t || "")).replace(/^Relance par [^:]+: /, "").trim();
+  return { at: String(hit.at || hit.d), txt: txt.length > 120 ? txt.slice(0, 117) + "…" : txt }; }
+function nvdBanner(r, small){ const h = nvdHint(r); if (!h) return "";
+  return `<div class="nvdban${small ? " sm" : ""}" data-nvd="${esc(r.id)}"><span>🔁 ${small ? "Nouveau devis demandé ?" : "Ta note parle d'un nouveau devis :"} <i>« ${esc(h.txt)} »</i></span>
+    <span class="nvd-b"><button class="btn sm pri" type="button" data-nvdyes="${esc(r.id)}">Sortir des relances – attend un nouveau devis</button><button class="lnk sub" type="button" data-nvdno="${esc(r.id)}">non</button></span></div>`; }
+function nvdMotif(r){ const h = nvdHint(r); const p = h ? h.txt.replace(/\s+/g, " ").slice(0, 70) : ""; return "Attend un nouveau devis de notre part" + (p ? " (" + p + ")" : ""); }
+function nvdWire(root){ (root || document).querySelectorAll("[data-nvdyes]").forEach(b => b.onclick = e => { e.stopPropagation(); const r = rows.find(x => x.id === b.dataset.nvdyes); if (r) saveNous(r, nvdMotif(r)); });
+  (root || document).querySelectorAll("[data-nvdno]").forEach(b => b.onclick = async e => { e.stopPropagation(); const r = rows.find(x => x.id === b.dataset.nvdno); if (!r || !db) return; const h = nvdHint(r), cur = suivi[r.id] || {}, next = Object.assign({}, cur, { nvdNon: h ? h.at : new Date().toISOString(), client: r.client, updated: new Date().toISOString() });
+    try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; renderAll(); } catch(_){ toast("Pas enregistré, réessaie"); } });
+  (root || document).querySelectorAll(".nvdban").forEach(x => ["mousedown", "keydown"].forEach(ev => x.addEventListener(ev, e => e.stopPropagation()))); }
+async function nvdTotalTTC(fileId){ try { const mcp = await claude.use("mcp"); const res = await mcp.callTool("Google Drive", "read_file_content", { fileId }); const p = res && (res.payload || res);
+    const txt = typeof p === "string" ? p : JSON.stringify(p || ""); const m = txt.replace(/\\n/g, "\n").match(/Total\s*TTC\s*:?\s*([\d\s\u202f\u00a0.]+,\d{2})/i);
+    return m ? +m[1].replace(/[\s\u202f\u00a0.]/g, "").replace(",", ".") : null; } catch(_){ return null; } }
+let nvdBusy = false;
+async function nvdAuto(){ if (nvdBusy || !db || !canWrite) return; nvdBusy = true;
+  try { for (const r of rows) { const s = suivi[r.id] || {}, cn = s.chez_nous; if (!cn || !/devis/i.test(cn.motif || "")) continue;
+      const f = (r.pdf_devis || []).filter(x => x && x[2] && String(x[2]).slice(0, 10) >= cn.d && !/sign/i.test(x[0] || "")).sort((a, b) => String(b[2]).localeCompare(String(a[2])))[0];
+      const t = !f && tList().find(x => x.rid === r.id && x.type === "devis" && x.done && x.done.d >= cn.d);
+      if (!f && !t) continue;
+      const d = f ? String(f[2]).slice(0, 10) : t.done.d, now = new Date().toISOString(), next = Object.assign({}, s, { log: (s.log || []).slice() });
+      delete next.chez_nous; next.next = addDays(d, RELANCE_J); next.razrel = { d, at: now, m: "Nouveau devis envoyé", p: f ? f[0] : "tâche « Faire le devis » cochée" };
+      next.log.push({ d, at: now, t: "Relances reprises : nouveau devis " + (f ? "« " + f[0] + " » du " + fd(d) : "fait (tâche cochée)") + " · compteur des relances remis à zéro" });
+      if (f && f[1]) { const ttc = await nvdTotalTTC(f[1]); if (ttc > 0) { next.mtSel = { t: ttc, d, src: f[0] }; next.log.push({ d, at: now, t: "Montant à relancer : " + eur(ttc) + " TTC (nouveau devis)" }); } }
+      next.client = r.client; next.updated = now;
+      try { await db.collection("suivi").doc(r.id).set(next); suivi[r.id] = next; toast("🔁 " + r.client + " : nouveau devis trouvé, relances reprises");
+        if (f) for (const x of tOpen().filter(x => x.rid === r.id && x.type === "devis")) { try { await tDone(x.id, "nouveau devis dans le Drive"); } catch(_){} } } catch(_){} } }
+  finally { nvdBusy = false; } }
 const nousTask = m => /devis/i.test(m || "") ? "devis" : "";
 async function saveNous(r, motif){
   if (!db || saving) return; saving = true;
@@ -2859,9 +2895,10 @@ function renderQueue(){
   $("#queue").innerHTML = list.map(({r,d}) => { const w = whenLabel(d); return `
     <div class="qi" role="button" tabindex="0" data-id="${esc(r.id)}">
       <span class="when ${w.late?"late":""}">${esc(w.t)}</span>
-      <span style="min-width:0"><span class="nm" style="display:block">${esc(r.client)}</span>${status(r)==="rappeler"?`<span class="pill st-rappeler" style="padding:1px 7px;margin:2px 0">Positif · à rappeler</span>`:""}${canLose(r)?`<span style="display:block;margin:3px 0">${loseBtn(r, true)}</span>`:""}<span class="sub">${lastRel(r)?esc(relLabel(lastRel(r))):(esc(r.proj||"")+(r.lieu?" · "+esc(r.lieu):""))}</span>${pdfBadge(r)?`<span class="qdv">${pdfBadge(r)}</span>`:""}${nousSel(r)}</span>
+      <span style="min-width:0"><span class="nm" style="display:block">${esc(r.client)}</span>${status(r)==="rappeler"?`<span class="pill st-rappeler" style="padding:1px 7px;margin:2px 0">Positif · à rappeler</span>`:""}${canLose(r)?`<span style="display:block;margin:3px 0">${loseBtn(r, true)}</span>`:""}${nvdBanner(r, true)}<span class="sub">${lastRel(r)?esc(relLabel(lastRel(r))):(esc(r.proj||"")+(r.lieu?" · "+esc(r.lieu):""))}</span>${pdfBadge(r)?`<span class="qdv">${pdfBadge(r)}</span>`:""}${nousSel(r)}</span>
       <span class="amt">${esc(amountTxt(r))}</span>
     </div>`; }).join("");
+  nvdWire($("#queue"));
   $("#queue").querySelectorAll(".qnous").forEach(q => { ["click", "keydown", "mousedown"].forEach(ev => q.addEventListener(ev, e => e.stopPropagation())); wireLists(q);
     q.querySelector("select").addEventListener("change", e => { const v = e.target.value; if (!v || v === "__new") return; const r = rows.find(x => x.id === q.dataset.qn); if (r) saveNous(r, listLabel("nous", v)); }); });
   $("#queue").querySelectorAll(".qi").forEach(b => {
@@ -2882,7 +2919,7 @@ function needMetre(r){ const vd = venteD(r); if (!vd) return false;
   return true; }
 function fixStages(){ for (const r of rows) { const V = r.vente || []; if (!V.length) continue; let need = null;
     for (const v of V) { if (v.et0 == null) v.et0 = v.et; if (v.et0 === "commande") { if (need == null) need = needMetre(r); v.et = need ? "metre" : "commande"; } else v.et = v.et0; } } }
-function renderAll(){ try { clearTimeout(window.__ficS); window.__ficS = setTimeout(() => { try { ficScan(); } catch(e){ console.warn(e); } }, 900); } catch(_){} try { projApply(); } catch(e){ console.warn(e); } try { fixStages(); } catch(e){ console.warn(e); } try { renderMails(); } catch(e){ console.warn(e); } try { renderOrg(); } catch(e){ console.warn(e); } try { if (cvSel && !(callRec && callRec.on && callRec.rid === cvSel)) renderCv(); } catch(e){ console.warn(e); } renderPay(); renderTaches(); renderPose(); renderSav(); renderDash(); renderTours(); renderStrip(); renderList(); renderQueue(); renderChantiers(); renderRdv(); renderMailCount(); if (openId) renderDrawer(); }
+function renderAll(){ try { clearTimeout(window.__ficS); window.__ficS = setTimeout(() => { try { ficScan(); } catch(e){ console.warn(e); } }, 900); } catch(_){} try { clearTimeout(window.__nvdS); window.__nvdS = setTimeout(() => { nvdAuto().catch(e => console.warn(e)); }, 1500); } catch(_){} try { projApply(); } catch(e){ console.warn(e); } try { fixStages(); } catch(e){ console.warn(e); } try { renderMails(); } catch(e){ console.warn(e); } try { renderOrg(); } catch(e){ console.warn(e); } try { if (cvSel && !(callRec && callRec.on && callRec.rid === cvSel)) renderCv(); } catch(e){ console.warn(e); } renderPay(); renderTaches(); renderPose(); renderSav(); renderDash(); renderTours(); renderStrip(); renderList(); renderQueue(); renderChantiers(); renderRdv(); renderMailCount(); if (openId) renderDrawer(); }
 
 /* ---------- chantiers signés ---------- */
 function chantiers(){ return rows.flatMap(r => (r.vente||[]).map((v,i) => ({r, v, i}))); }
@@ -6947,6 +6984,7 @@ function renderDrawer(){
       <div class="fcl-top"><div class="row"><div style="min-width:0"><span class="eyebrow">${esc(MOIS[r.m])} ${yOf(r)} · ${esc(r.hors_fic?"Vente sans FIC " + yOf(r):(r.src||"source inconnue"))}</span><h2 style="font-size:1.6rem;text-transform:none;letter-spacing:0">${esc(r.client)}</h2>${aliasBox(r)}${r.manuel ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><span class="manchip">créé dans le CRM</span><button class="btn sm" type="button" data-ncedit="${esc(r.id)}">Modifier les infos</button></div>` : ""}</div>
       <button class="x" id="dx" aria-label="Fermer">✕</button></div></div>
       ${status(r)==="perdu"?reactBox(r):""}
+      ${nvdBanner(r)}
       ${canLose(r)?`<div class="lostbar"><span><b>${esc(relDetail(r))}</b> sans réponse : règle des 3 relances atteinte.</span>${loseBtn(r)}</div>`:""}
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="pill ${ST[st].c}">${ST[st].l}</span>${nextPill(r)}${r.coul==="orange"?`<span class="coul"><i style="background:var(--s-call)"></i>Ligne orange dans le suivi des FIC : positif, à rappeler</span>`:r.coul==="rouge"?`<span class="coul"><i style="background:var(--s-dead)"></i>Ligne rouge dans le suivi des FIC : perdu${signed(r)!=null?" (une vente signée reste rattachée)":""}</span>`:""}${d?`<span class="sub ${whenLabel(d).late?"late":""}">Relance ${esc(whenLabel(d).t)} (${fd(d)})</span>`:""}</div>
       <dl class="kv">
@@ -7091,7 +7129,7 @@ function renderDrawer(){
   applyCards(r); kvStyle();
   try { wireCt(r); } catch(e){ console.warn(e); }
   try { wireCall(r); } catch(e){ console.warn(e); }
-  $("#dx").onclick = closeDossier;
+  $("#dx").onclick = closeDossier; try { nvdWire($("#drawer")); } catch(_){}
   $("#drawer").querySelectorAll(".pdf-more").forEach(b => b.onclick = () => { b.previousElementSibling.hidden = false; b.remove(); });
   const cp = $("#cp"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(r.tel); toast("Numéro copié"); } catch(e){ const rg = document.createRange(); rg.selectNodeContents($("#telv")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); toast("Numéro sélectionné, faites Ctrl+C"); } };
   const acoPick = () => { const k = $("#acook"); return k && k.checked && $("#mst").value === "gagne" ? { m: +$("#acom").value || 0, mode: $("#acomode").value, d: $("#acod").value || iso(today()) } : null; };

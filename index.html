@@ -475,6 +475,7 @@ input:disabled{background:#eef1f7;color:#4a5368}
 .neuf-consignes{margin-top:10px;padding:8px 12px;border-radius:10px;background:#fff4e0;border:1px solid #f0b34a;color:#7a4a00;font-weight:600;font-size:14px}
 .neuf-consignes div+div{margin-top:4px}
 .vr-averif{color:#c0161f;font-weight:700;margin-top:2px}
+.dc2-vieux{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fff4e0;border:2px solid #f0a020;color:#7a4a00;font-weight:600}
 </style>
 </head>
 <body>
@@ -3094,6 +3095,9 @@ function dc2Afficher(d, R, fic){ const z=$("#pdCtlZone"); if(!z) return; const {
   z.innerHTML=`<div class="pd-ctl">
     <p>Devis ProDevis <b>n° ${esc(dv.num||"?")}</b> (« ${esc(fic.name)} »${fic.modifiedTime?`, du ${new Date(fic.modifiedTime).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:""}) comparé au métré, ligne par ligne et option par option.
       ${S.dcChoisir?` <button class="btn small" id="dcAutre">Choisir un autre PDF</button>`:""}</p>
+    ${(()=>{ const t=fic.modifiedTime?new Date(fic.modifiedTime):null, mn=t?Math.round((Date.now()-t)/60000):0; if(!t||mn<10) return "";   /* 17/12/2026 (Nicolas, LERETEUX) : le PDF du jour n'était pas encore sur le Drive → l'ancien PDF a été lu */
+      const age=mn<60?mn+" min":mn<1440?Math.round(mn/60)+" h":Math.round(mn/1440)+" jour(s)";
+      return `<div class="dc2-vieux">⚠ Ce PDF a été enregistré il y a <b>${age}</b> (${t.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}). Si tu viens d'ouvrir ou de modifier le devis dans ProDevis, le Drive ne l'a peut-être pas encore reçu : les différences ci-dessous viennent alors de l'ANCIEN devis. Attends une minute, puis <button class="btn small" id="dc2Vieux">🔄 Chercher le nouveau PDF</button></div>`; })()}
     ${corrigesPD.length?`<p style="color:#1e7e34;font-weight:700">✔ ${corrigesPD.length} point(s) corrigé(s) dans ProDevis depuis le dernier contrôle : ${corrigesPD.map(([,v])=>esc(v.ou+" – "+v.lib)).join(" · ")}</p>`:""}
     ${!P.length?`<p style="color:#1e7e34;font-weight:700">✔ Aucune différence : le métré et ProDevis disent la même chose.</p>`:`
     <p><b>${P.length} différence(s)</b>${P.filter(p=>p.grave).length?`, dont <b style="color:var(--err)">${P.filter(p=>p.grave).length} importante(s)</b>`:""}.
@@ -3115,6 +3119,7 @@ function dc2Afficher(d, R, fic){ const z=$("#pdCtlZone"); if(!z) return; const {
   if($("#dc2Tout")) $("#dc2Tout").onclick=()=>{ const L=P.filter(p=>p.appl&&!etat(p)); if(!confirm(`Corriger ${L.length} point(s) du métré avec les valeurs de ProDevis ?\n\n${L.map(p=>`• ${p.ou} – ${p.lib} : ${p.met} → ${p.dev}`).join("\n")}`)) return;
     L.forEach(p=>{ try{ p.appl(); marquer(p,"met"); }catch(e){} }); maj(); toast(`${L.length} correction(s) du métré`); };
   if($("#dc2Re")) $("#dc2Re").onclick=()=>doubleControleProDevis(d);
+  if($("#dc2Vieux")) $("#dc2Vieux").onclick=()=>doubleControleProDevis(d);
   if($("#dc2Imp")) $("#dc2Imp").onclick=()=>{ const w=window.open("","_blank"); if(!w) return; w.document.write(`<html><head><meta charset="utf-8"><title>À corriger dans ProDevis – ${esc(d.client.nom||"")}</title><style>body{font:13px Arial;margin:15mm}li{margin:4px 0}</style></head><body><h2>À corriger dans ProDevis – ${esc(d.client.nom||"")} – devis n° ${esc(dv.num||"?")}</h2><ul>${afaire().map(([,v])=>`<li>☐ <b>${esc(v.ou)} – ${esc(v.lib)}</b> : ${esc(v.pd||"")}<br><small>ProDevis : ${esc(v.dev)} · Métré : ${esc(v.met)}</small></li>`).join("")}</ul></body></html>`); w.document.close(); w.print(); };
   if($("#dcAutre")) $("#dcAutre").onclick=()=>S.dcChoisir&&S.dcChoisir(); }
 const dc2Sig = p => String(p.dev??"")+"|"+String(p.met??"")+"|"+String(p.txt??"");

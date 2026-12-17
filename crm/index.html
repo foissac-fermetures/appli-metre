@@ -462,6 +462,7 @@ details.relblk:not([open]){gap:0}
 .rdvl-tx{display:grid;flex:1;min-width:160px}.rdvl-tx b{font-size:.95rem}.rdvl-dim{opacity:.55}
 .rdvl-p{font-size:.74rem;padding:2px 9px;border-radius:999px;white-space:nowrap}.rdvl-ok{background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}.rdvl-fut{background:color-mix(in srgb,var(--c-rdv) 14%,transparent);color:var(--c-rdv)}.rdvl-todo{background:color-mix(in srgb,#ea580c 14%,transparent);color:#c2410c}.rdvl-off{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
 .rdvh-l{margin-left:40px}.rdvl .sanschip,.rdvl .sanslink,.rdvl>.lnk,.rdvl>.attbox{margin-left:40px}.rdvl>.lnk{justify-self:start;text-align:left}.rdvl-slot:empty{display:none}
+.ficclean{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:6px}.ficcl-l{max-height:340px;overflow:auto;display:grid;gap:6px}.ficcl-i{padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--muted) 7%,transparent)}.ficcl-av{font-size:.8rem;color:var(--muted);text-decoration:line-through}.ficcl-ap{font-size:.85rem;font-weight:600}
 .wkfree{position:absolute;left:2px;right:2px;border-radius:5px;background:color-mix(in srgb,#16a34a 13%,var(--panel));border:1px dashed color-mix(in srgb,#16a34a 55%,transparent);pointer-events:none;overflow:hidden}
 .wkfree span{display:block;font-size:.64rem;color:#15803d;padding:1px 4px;font-weight:600}
 .wkfree-l{padding:1px 8px;border-radius:999px;background:color-mix(in srgb,#16a34a 13%,var(--panel));color:#15803d;border:1px dashed color-mix(in srgb,#16a34a 55%,transparent)}
@@ -4926,6 +4927,16 @@ async function ficRun(){ if (ficBusy || !ficQ.some(q => !q.err)) { ficPanel(); r
   }
   const okN = ficQ.filter(q => q.doneAt).length; if (okN) toast("📝 " + okN + " dossier" + (okN > 1 ? "s" : "") + " mis à jour dans le tableau des FIC");
   ficQ = ficQ.filter(q => !q.doneAt); ficSaveQ(); ficBusy = false; ficPanel(); try { if (typeof renderCv === "function" && $("#cvres")) renderCv(); } catch(_){} }
+/* CONCLUSION (règle de Nicolas, 17/12/2026) : on garde seulement la DERNIÈRE conclusion ;
+   seuls les appels sans réponse s'additionnent (1er, 2e, 3e… puis il passe le client en perdu) ;
+   une vraie conclusion après des appels sans réponse efface tout et reste seule. */
+const FIC_NRP = /\bNRP\b|sans r[ée]ponse|pas de r[ée]ponse|pas r[ée]pondu|ne r[ée]pond|r[ée]pondeur|messagerie|injoignable|pas d[ée]croch|n'a pas d[ée]croch/i;
+function ficSegs(cur){ return String(cur || "").split(/\s+·\s+|\n+/).map(x => x.trim()).filter(Boolean); }
+function ficConcl(segs){ let base = null, nrp = [];
+  segs.forEach(t => { if (FIC_NRP.test(t)) nrp.push(t.replace(/\s*\(\d+e sans réponse\)$/, "")); else { base = t; nrp = []; } });
+  const out = base ? [base] : []; nrp.forEach((t, i) => out.push(i ? t + " (" + (i + 1) + "e sans réponse)" : t));
+  // une vraie conclusion avant les appels sans réponse reste devant (ex. « à rappeler en janvier » puis 2 appels sans réponse)
+  return out.join(" · "); }
 async function ficApply(r, ops){
   if (ops.length && ops[0].k === "fix") return ficFix(r, ops[0]);
   const fid = r.fid || ((!r.y || r.y === 2026) ? SOURCES.fic.id : null); if (!fid) throw new Error("tableau de l'année " + r.y + " introuvable");
@@ -4954,7 +4965,7 @@ async function ficApply(r, ops){
   if (cand.length > 1) throw new Error("plusieurs lignes « " + r.client + " » dans " + tab);
   const ri = cand[0], row = V[ri] || [];
   const nc = ["CONCLUSION", "INFORMATIONS", "INFORMATION"].map(col).find(c => c >= 0), notes = ops.filter(o => o.k === "note").map(o => o.t);
-  if (notes.length) { if (nc == null) throw new Error("pas de colonne CONCLUSION dans " + tab); const cur = String(row[nc] ?? "").trim(); data.push({ range: "'" + tab + "'!" + ficCol(nc) + (ri + 1), values: [[(cur ? cur + " · " : "") + notes.join(" · ")]] }); }
+  if (notes.length) { if (nc == null) throw new Error("pas de colonne CONCLUSION dans " + tab); const cur = String(row[nc] ?? "").trim(); const nv = ficConcl(ficSegs(cur).concat(notes)); if (nv !== cur) data.push({ range: "'" + tab + "'!" + ficCol(nc) + (ri + 1), values: [[nv]] }); }
   const r1 = ops.find(o => o.k === "r1"), c1 = col("DATE R1"), r1w = r1 && c1 >= 0 && !String(row[c1] ?? "").trim(); if (r1w) data.push({ range: "'" + tab + "'!" + ficCol(c1) + (ri + 1), values: [[ficDate(r1.d)]] });
   if (data.length) await ficApi("update", { id: fid, data }); if (r1w) await ficFmtDates(fid, tab, [{ row: ri, col: c1 }]);
   try { await ficRepair(fid, tab, V, hi, end, col); } catch(_){}
@@ -4971,7 +4982,38 @@ function ficPanel(){ const el = $("#ficbox"); if (!el) return; const on = !!(fic
   const rt = $("#ficretry"); if (rt) rt.onclick = () => { ficErr = ""; ficKick(); };
   el.querySelectorAll("[data-ficre]").forEach(x => x.onclick = () => { const q = E[+x.dataset.ficre]; if (q) { delete q.err; ficSaveQ(); ficKick(); } });
   el.querySelectorAll("[data-ficno]").forEach(x => x.onclick = () => { const q = E[+x.dataset.ficno]; if (!q) return; ficQ = ficQ.filter(y => y !== q); ficSaveQ();
-    const cur = suivi[q.rid]; if (cur && db) { const next = Object.assign({}, cur, q.mark); db.collection("suivi").doc(q.rid).set(next).then(() => { suivi[q.rid] = next; }).catch(() => {}); } ficPanel(); }); }
+    const cur = suivi[q.rid]; if (cur && db) { const next = Object.assign({}, cur, q.mark); db.collection("suivi").doc(q.rid).set(next).then(() => { suivi[q.rid] = next; }).catch(() => {}); } ficPanel(); });
+  try { ficCleanUI(); } catch(_){} }
+/* ---- 🧹 nettoyer les CONCLUSION déjà trop remplies (lignes NICO), avec sauvegarde pour annuler (meta/fic_clean) ---- */
+async function ficCleanScan(){ const fid = SOURCES.fic.id, out = [];
+  for (const tab of FIC_TABS) { let V; try { V = (await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" })).values || []; } catch(e){ continue; }
+    let H = null, first = true, nb = 0;
+    for (let i = 0; i < V.length; i++) { const row = V[i] || [], a = ficUp(row[0]);
+      if (a === "CLIENT") { if (H) first = false; H = row.map(ficUp); nb++; continue; } if (!H || !a || a === "NRB" || a.includes("ANALYSE DES FIC")) continue;
+      const cc = H.indexOf("COMMERCIAL"), nc = ["CONCLUSION", "INFORMATIONS", "INFORMATION"].map(n => H.indexOf(n)).find(c => c >= 0); if (nc == null || nc < 0) continue;
+      const mine = cc >= 0 ? /NICO/i.test(String(row[cc] || "")) : nb === 1; if (!mine) continue;
+      const cur = String(row[nc] ?? "").trim(); if (!cur) continue; const nv = ficConcl(ficSegs(cur));
+      if (nv && nv !== cur) out.push({ tab, row: i + 1, col: ficCol(nc), client: String(row[0] || ""), avant: cur, apres: nv }); } }
+  return out; }
+async function ficCleanRun(L){ const fid = SOURCES.fic.id; if (!L.length) return;
+  try { await db.doc("meta/fic_clean").set({ at: new Date().toISOString(), cells: L.map(x => ({ tab: x.tab, row: x.row, col: x.col, client: x.client, avant: x.avant })) }); } catch(e){ throw new Error("sauvegarde impossible : rien n'a été modifié"); }
+  for (let i = 0; i < L.length; i += 50) await ficApi("update", { id: fid, data: L.slice(i, i + 50).map(x => ({ range: "'" + x.tab + "'!" + x.col + x.row, values: [[x.apres]] })) }); }
+async function ficCleanUndo(){ const fid = SOURCES.fic.id; const d = await db.doc("meta/fic_clean").get(); const v = d && (d.data ? d.data() : d); const C = (v && v.cells) || []; if (!C.length) throw new Error("rien à remettre");
+  for (let i = 0; i < C.length; i += 50) await ficApi("update", { id: fid, data: C.slice(i, i + 50).map(x => ({ range: "'" + x.tab + "'!" + x.col + x.row, values: [[x.avant]] })) });
+  await db.doc("meta/fic_clean").set({ at: new Date().toISOString(), cells: [], annule: true }); return C.length; }
+function ficCleanUI(){ const host = $("#ficbox"); if (!host || !(ficMeta && ficMeta.since) || !(window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets())) return;
+  if (!host.querySelector("#ficclean")) host.insertAdjacentHTML("beforeend", ` <button class="lnk sub" type="button" id="ficclean">🧹 Nettoyer les conclusions</button><div id="ficcleanbox"></div>`);
+  const b = $("#ficclean"); b.onclick = async () => { const box = $("#ficcleanbox"); box.innerHTML = `<div class="sub">Lecture du tableau des FIC…</div>`;
+    let L; try { L = await ficCleanScan(); } catch(e){ box.innerHTML = `<div class="sub" style="color:var(--s-lost)">${esc(String(e.message || e))}</div>`; return; }
+    box.innerHTML = `<div class="ficclean"><b>${L.length ? L.length + " case" + (L.length > 1 ? "s" : "") + " CONCLUSION à raccourcir" : "Rien à nettoyer : toutes tes conclusions sont déjà courtes ✓"}</b>
+      ${L.length ? `<div class="sub">On garde seulement la dernière conclusion (et les appels sans réponse qui la suivent). L'ancien texte est sauvegardé : « ↶ Remettre comme avant » le remet.</div>
+      <div class="ficcl-l">${L.map(x => `<div class="ficcl-i"><b>${esc(x.client)}</b> <span class="sub">${esc(x.tab)} · ligne ${x.row}</span><div class="ficcl-av">${esc(x.avant)}</div><div class="ficcl-ap">→ ${esc(x.apres)}</div></div>`).join("")}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri" type="button" id="ficclgo">🧹 Nettoyer ces ${L.length} case${L.length > 1 ? "s" : ""}</button><button class="btn" type="button" id="ficclno">Annuler</button></div>` : ""}
+      <div style="margin-top:6px"><button class="lnk sub" type="button" id="ficclundo">↶ Remettre comme avant le dernier nettoyage</button></div></div>`;
+    const go = $("#ficclgo"); if (go) go.onclick = async () => { go.disabled = true; go.textContent = "Nettoyage en cours…"; try { await ficCleanRun(L); toast("🧹 " + L.length + " conclusion" + (L.length > 1 ? "s" : "") + " raccourcie" + (L.length > 1 ? "s" : "")); box.innerHTML = `<div class="sub">✓ ${L.length} case(s) nettoyée(s). <button class="lnk" type="button" id="ficclundo">↶ Remettre comme avant</button></div>`; wireUndo(); } catch(e){ toast("⚠️ " + String(e.message || e).slice(0, 90)); go.disabled = false; go.textContent = "Réessayer"; } };
+    const no = $("#ficclno"); if (no) no.onclick = () => { box.innerHTML = ""; };
+    const wireUndo = () => { const u = $("#ficclundo"); if (u) u.onclick = async () => { u.disabled = true; try { const n = await ficCleanUndo(); toast("↶ " + n + " case(s) remise(s) comme avant"); box.innerHTML = ""; } catch(e){ toast("⚠️ " + String(e.message || e).slice(0, 90)); u.disabled = false; } }; };
+    wireUndo(); }; }
 /* ---- corriger le tableau : fiche modifiée dans le CRM (auto) + « 🔍 Comparer avec le tableau » ---- */
 const FIC_FL = [["CLIENT", "Nom"], ["TELEPHONE", "Téléphone"], ["ADRESSE", "Adresse"], ["CODE POSTAL", "Code postal"], ["LIEU", "Lieu"], ["CONNAISSANCE", "Connaissance"], ["PROJET", "Projet"]];
 function ficFields(r, cpCol){ const cm = String(r.adr || "").match(/^(.*?)[,\s]*\b(\d{5})\s+(.+)$/), F = { CLIENT: r.client || "", TELEPHONE: r.tel || "", CONNAISSANCE: r.src || "", PROJET: r.proj || "" };

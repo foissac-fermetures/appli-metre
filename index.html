@@ -933,7 +933,7 @@ function normaliser(d){ (d.ouvertures||[]).forEach(o=>{ if(o.bavette_9070 && (!o
   { const OM={"Bouche-à-oreille":"Bouche à Oreille","Autre":"Autres"}; if(d.client && OM[d.client.origine]) d.client.origine=OM[d.client.origine]; }   /* 13/12/2026 : liste « Origine client » de ProDevis (Pub, Salon / foire gardés tels quels) */
   (d.ouvertures||[]).forEach(o=>{ if(!o.ens || !o.ens.actif) seuilPMRAuto(o); }); ((d.vr&&d.vr.lignes)||[]).forEach(l=>{ ["avec_menuiserie","coffre_hauteur"].forEach(k=>{ if(typeof l[k]==="string" && /compris dans la hauteur, hauteur 205 mm/.test(l[k]) && !/non compris/.test(l[k])) l[k]=l[k].replace(/coffre compris/i,m=>m[0]==="C"?"Coffre non compris":"coffre non compris"); }); });   /* 06/12/2026 (Nicolas) : volet intégré Laloi = coffre NON compris (fab 2190 + coffre 205 = 2395) */
   (d.ouvertures||[]).forEach(o=>{ if(o.gv==="Mortaise de ventilation sur menuiserie") o.gv="Mortaise + grille de ventilation sur menuiserie"; });   /* 05/12/2026 : une mortaise = toujours avec sa grille */
-  try{ majDurees(d); }catch(e){} try{ migrerPlusVR(d); }catch(e){} try{ migrerOptsVR(d); }catch(e){} try{ (d.vr&&d.vr.lignes||[]).forEach(l=>recalcPlusVR(l,d.vr)); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} /* 14/12/2026 (Nicolas) : Laloi propose aussi le coffre 168 pour les petites hauteurs → plus de conversion 168 → 205 */   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
+  try{ majDurees(d); }catch(e){} try{ migrerPlusVR(d); }catch(e){} try{ migrerOptsVR(d); }catch(e){} try{ sofermiLaqAuto(d); }catch(e){} try{ (d.vr&&d.vr.lignes||[]).forEach(l=>recalcPlusVR(l,d.vr)); }catch(e){} try{ (d.ouvertures||[]).forEach(migrerSB); }catch(e){} /* 14/12/2026 (Nicolas) : Laloi propose aussi le coffre 168 pour les petites hauteurs → plus de conversion 168 → 205 */   // LALOI : toujours coffre 205 (Nicolas, 18/11/2026)
   migrerPose(d); try{ migrerPoseParties(d); }catch(e){} (d.ouvertures||[]).forEach(o=>["fermeture","profil"].forEach(k=>{ if(typeof o[k]==="string" && /G63|G75/.test(o[k])) o[k]=o[k].replace("6 points","5 points"); }));   /* 26/11/2026 : GardenGate G63/G75 = serrure 5 points */
   (d.ouvertures||[]).forEach(o=>["poignee_modele","poignee","accessoires_poignee"].forEach(k=>{ if(typeof o[k]==="string" && /F9$/.test(o[k]) && !/PORTEO/.test(o.gamme||"")) o[k]=o[k]+" (inox)"; })); (d.ouvertures||[]).forEach(porteoPoigneeMigr); if(d.vb) migrerVB(d.vb); d.ouvertures.forEach(nettoyerOuv); if(!d.vr) d.vr=nouveauVR(); d.ouvertures.forEach(migrerObs); d.ouvertures.forEach(o=>{ if(o.semi_fixe && modeleDe(o) && !aSemiFixe(o)) o.semi_fixe=""; }); d.ouvertures.forEach(o=>{ o.comp=Object.assign(COMP_VIDE(), o.comp||{}); }); if(d.clim && !d.clim.tableau) d.clim.tableau={img:"",txt:"",place:""}; d.ouvertures.forEach(o=>{ o.gc=Object.assign(GC_VIDE(), o.gc||{}); o.erp=Object.assign(ERP_VIDE(), o.erp||{}); }); d.ouvertures.forEach((o,i)=>{ if(o.num_poseur===undefined) o.num_poseur=String(i+1); if(!Array.isArray(o.photos)) o.photos=[]; }); d.ouvertures.forEach(o=>repriseCotes(o,d)); if(!d.equipe_pose && d.vr.equipe) d.equipe_pose={"Seul":"Tout seul"}[d.vr.equipe]||d.vr.equipe; d.ouvertures.forEach(o=>{ normFinitions(o); if(typeof reglesPose==='function') reglesPose(o); }); return d; }
 /* Volet roulant lié à une ouverture : repère, quantité et cotes tableau suivent la fiche ouverture */
@@ -2564,10 +2564,12 @@ function pdLignesSofermi(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
     sol&&mous&&!tunnel&&!tradi ? ["cou","Coulisses","Coulisses ALU C48T (seul choix ProDevis en rénovation solaire avec moustiquaire)"+(arretsBasVR(l,v)?" – arrêts bas : voir la liste":""),2,"alerte"] : ["cou","Coulisses",(x=>arretsBasVR(l,v)?x.replace(/\)$/,") avec arrêts bas").replace("ailes) avec arrêts bas","ailes) et arrêts bas"):x)(/^(solaire|manuel)$/.test(vrCoulCas(v,l))?SOFERMI_COUL["Grandes coulisses"]+(vrCoulCas(v,l)==="solaire"?" – obligatoire en solaire":" – manœuvre manuelle (à vérifier)"):SOFERMI_COUL[v.coulisses_type]||SOFERMI_COUL[VR_COULISSES[0]]),2,(!v.coulisses_type||v.coulisses_type===VR_COULISSES[0])&&!vrCoulCas(v,l)&&!arretsBasVR(l,v)?"def":""],
     ["ct","Couleur tablier",`Couleur Tablier : ${ct}`,2,/^Blanc$/i.test(ct)?"def":""],
     ["cc","Couleur coffre / coulisses / lame finale",idem(cc)&&idem(cl)?"idem couleur tablier":T([!idem(cc)&&"Couleur Coffre : "+cc,!idem(cl)&&"Couleur Coulisses : "+cl]),2,idem(cc)&&idem(cl)?"def":""],
+    ...(sc=>sc.cas==="liste"?[["laq","Caches alu laqués (couleur avec forfait)",`Caches alu laqués : OUI (obligatoire – couleur ${sc.quoi} « ${sc.coul} » avec forfait Sofermi)`+(l.opts&&l.opts.caches_alu?"":" – ⚠ pas coché dans le métré"),2,"alerte"]]
+      :sc.cas==="hors"?[["laq","Couleur hors liste Sofermi",`À VÉRIFIER : couleur hors liste Sofermi (${sc.quoi} « ${sc.coul} »), confirmer avec Sofermi`,2,"alerte"]]:[])(sofermiCasVolet(l,v)),
     ["mot","Manoeuvre",sol?sofermiSolMot(l,v):m,2,sol?(/Néosol/.test(sofermiSolMot(l,v))?"def":"alerte"):/Z300/.test(m)?"def":""],
     ["em",sol?"Émetteur":"Commande individuelle",!vrMotorise(l,v)?"":sol?sofermiSolEmet(l,v):`Commande individuelle : ${emetVR(l,v)}`,2,sol?(/NeosoL/.test(sofermiSolEmet(l,v))?"def":"alerte"):/CalypsOne/.test(emetVR(l,v))?"def":""],
     ["pan","Panneau solaire",sol?(vrPanDeporte(l,v)?"Panneau solaire déporté":"Panneau solaire encastré"):"",2,sol&&vrPanDeporte(l,v)?"alerte":"def"],
-    ["opt","Options du volet",T([mous&&`${l.moust||"Moustiquaire"} (produit « avec moustiquaire intégrée »)`,...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]),l.opt_autre]),2],
+    ["opt","Options du volet",T([mous&&`${l.moust||"Moustiquaire"} (produit « avec moustiquaire intégrée »)`,...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]&&!(k==="caches_alu"&&sofermiCasVolet(l,v).cas==="liste")).map(x=>x[1]),l.opt_autre]),2],
     ["per","Perçage des coulisses (obligatoire)",l.percage_tableau?"Perçage des coulisses : Tableau":l.percage_face?"Perçage des coulisses : Face":"⚠ À choisir : Tableau / Face / Sans",2,"alerte"],
     ["cote","Côté de manœuvre (obligatoire)",l.fil_droite?"Côté de manoeuvre : à droite":l.fil_gauche?"Côté de manoeuvre : à gauche":"⚠ À choisir : à gauche / à droite",2,"alerte"],
     ["dep",/persienn/i.test(l.depose||"")?"Dépose (dans le descriptif, sans prix)":"Dépose (ligne à part)",l.depose&&!/PAS DE/i.test(l.depose)?(/persienn/i.test(l.depose)?`Observations client : « ${PD_DEPOSE_PERS} »`:l.depose):"",2], ["ele","Électricité (hors ProDevis)",l.electricite,2],
@@ -2618,6 +2620,25 @@ const arretsBasVR = (l,v) => l.arrets_bas===undefined ? !!(v&&v.arrets_bas) : !!
 function vrMotorise(l,v){ const m=String(motVR(l,v)||""); return !!m && !/manuel|treuil|tirage|sangle|tringle|choisir/i.test(m); }
 function emetDefVR(l,v){ const f=frVR(v), m=String(motVR(l,v)||""); if(f==="Sofermi") return /neosol/i.test(m)?"NeosoL ONE (solaire NEOSOL)":/rox/i.test(m)?"RoXOne (ROX)":/zigbee|z300|zbl/i.test(m)||!/somfy|\bio\b|rs100|solaire/i.test(m)?"Emetteur mural CalypsOne (Zigbee)":"Amy 1 io (mural)"; return VR_EMETTEURS[f][0]; }
 const emetVR = (l,v) => vrMotorise(l,v) ? (l.emetteur||emetDefVR(l,v)) : "";
+/* 17/12/2026 (COMPLÉMENT 3 – Perso, mail « COULEUR SOFERMI » de Clémence du 14/12, validé par Nicolas) : couleurs des volets roulants SOFERMI en 3 cas.
+   Standard (Blanc 9016, Beige clair 1015, Marron 8019, Aluminium 9006, Gris anthracite 7016) : rien.
+   Liste avec forfait (7035, 6021, 6005, 3005, bronzes, 8014, noirs, faux bois / chêne doré, 1013, 1019, 7012, 7022, 7038, 9007, 2900, 7039) : « Caches alu laqués : OUI » sur chaque volet + « Forfait laquage encadrement Sofermi » UNE fois.
+   Autre RAL : « À VÉRIFIER avec Sofermi » + forfait tablier ET forfait encadrement UNE fois. Couleurs prises : tablier, coffre, coulisses (le pire cas). */
+const SOFERMI_COUL_LISTE = /7035|6021|6005|3005|3004|rouge basque|29770|bronze|futura|8014|marron clair|9005|\bnoir\b|faux bois|\bbois\b|chene|1013|1019|beige moyen|beige fonce|7012|basalte|7022|gris sombre|7038|9007|2900|graphite|7039|vert clair|vert fonce/;
+const SOFERMI_COUL_STD = /9016|1015|8019|9006|7016|anthracite|^(blanc|marron|aluminium|alu|beige clair)\b[^a-z]*$/;
+const SOFERMI_CAS_LIB = {std:"Standard Sofermi : rien à ajouter", liste:"Liste Sofermi avec forfait : caches alu laqués + forfait laquage encadrement (1 fois)", hors:"Hors liste Sofermi : À VÉRIFIER avec Sofermi + forfaits laquage tablier et encadrement (1 fois)"};
+function sofermiCasCouleur(c){ const t=String(c||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+  if(!t || /^idem/.test(t)) return null; if(SOFERMI_COUL_LISTE.test(t)) return "liste"; if(SOFERMI_COUL_STD.test(t)) return "std"; return "hors"; }
+function sofermiCasVolet(l,v){ const R={std:0,liste:1,hors:2}; let best={cas:"std",coul:String(l.couleur_tablier||v.couleur_tablier||"Blanc"),quoi:"tablier"};
+  [["tablier",l.couleur_tablier||v.couleur_tablier],["coffre",l.couleur_coffre||v.couleur_coffre],["coulisses",l.couleur_coulisses||v.couleur_coulisses]].forEach(([q,c])=>{ const k=sofermiCasCouleur(c); if(k&&R[k]>R[best.cas]) best={cas:k,coul:String(c),quoi:q}; });
+  return best; }
+/* besoins du devis : null si les volets à part ne sont pas Sofermi */
+function sofermiLaq(v){ if(!v || fournVR(v)!=="Sofermi") return null; const L=vrSeparees(v).lignes.map(l=>({l, ...sofermiCasVolet(l,v)}));
+  const liste=L.filter(x=>x.cas==="liste"), hors=L.filter(x=>x.cas==="hors"); return {L, liste, hors, enc:liste.length+hors.length>0, tab:hors.length>0}; }
+/* remplissage d'office : caches cochés quand un volet PASSE en « liste avec forfait », forfaits cochés quand le besoin change (décocher à la main = alerte) */
+function sofermiLaqAuto(d){ const v=d&&d.vr, S2=sofermiLaq(v); if(!S2) return;
+  S2.L.forEach(x=>{ const l=x.l; if(x.cas==="liste" && l._laqVu!=="liste"){ if(!l.opts||typeof l.opts!=="object") l.opts={}; l.opts.caches_alu=true; l.option=l._optc=optVR(l); } l._laqVu=x.cas; });
+  const sig=(S2.enc?"e":"")+(S2.tab?"t":""); if(v._forfVu!==sig){ v.forf_laq_enc=S2.enc; v.forf_laq_tab=S2.tab; v._forfVu=sig; } }
 function optVR(l){ return [l.moust, ...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]), l.opt_autre].filter(Boolean).join(" · "); }
 function texteAccVR(v){ const f=frVR(v), q=x=>num(x)||1;
   return [v.cde_generale&&`Commande générale : ${q(v.cde_gen_qte)} × ${v.cde_gen_type||"à choisir"}`, v.box&&`${q(v.box_qte)} × ${v.box}`, v.chargeur&&VR_CHARGEUR[f],
@@ -2712,7 +2733,10 @@ function pdLignesFuturol(d,l,i){ const v=d.vr, T=x=>Array.isArray(x)?x.filter(Bo
 /* 09/12/2026 : commandes et accessoires du chantier (onglet Volets) → une carte « Accessoires » dans la saisie ProDevis */
 function pdLignesAccVR(d){ const v=d.vr; if(!v) return []; const f=frVR(v), q=x=>num(x)||1, sol=(v.lignes||[]).some(l=>vrSolaire(l,v));
   const ou={"Sofermi":" – Sofermi : ligne « CENTRALISATION » (émetteur de centralisation)","Futurol":" – Futurol : gamme « Commandes générales multicom et Futur'com » (ou Autres options d'un volet)","GK Fermetures":" – GK : pas de commande générale, « Autres options : Commande Supplémentaire » sur un volet"}[f]||"";
-  return [ v.cde_generale&&["cg","Commande générale",`${q(v.cde_gen_qte)} × ${v.cde_gen_type||"⚠ modèle à choisir"}${ou}`,2,v.cde_gen_type?"":"alerte"],
+  const SL=sofermiLaq(v), FX=[];   /* 17/12/2026 : forfaits laquage Sofermi, UNE fois pour tout le devis (COMPLÉMENT 3) */
+  if(SL&&(SL.enc||v.forf_laq_enc)) FX.push(["fle","Forfait laquage encadrement Sofermi (1 fois pour tout le devis)",v.forf_laq_enc?"Forfait laquage encadrement Sofermi – 1 fois (libellé exact ProDevis à relever ; piste : « Autres options : Coloris Coffre, Coulisses et Lame finale »)":"⚠ MANQUANT – couleur hors standard : forfait obligatoire (décoché dans le métré)",2,"alerte"]);
+  if(SL&&(SL.tab||v.forf_laq_tab)) FX.push(["flt","Forfait laquage tablier Sofermi (1 fois pour tout le devis)",v.forf_laq_tab?"Forfait laquage tablier Sofermi – 1 fois (libellé exact ProDevis à relever)":"⚠ MANQUANT – couleur hors liste : forfait obligatoire (décoché dans le métré)",2,"alerte"]);
+  return [ ...FX, v.cde_generale&&["cg","Commande générale",`${q(v.cde_gen_qte)} × ${v.cde_gen_type||"⚠ modèle à choisir"}${ou}`,2,v.cde_gen_type?"":"alerte"],
     v.box&&["box","Box domotique",`${q(v.box_qte)} × ${v.box}`,2],
     v.chargeur&&sol&&["chg","Chargeur solaire",VR_CHARGEUR[f],2],
     num(v.emet_plus_qte)&&["emp","Émetteurs en plus",`${num(v.emet_plus_qte)} × ${v.emet_plus_type||"⚠ modèle à choisir"}${f==="GK Fermetures"?" – « Autres options : Commande Supplémentaire »":""}`,2,v.emet_plus_type?"":"alerte"],
@@ -2777,7 +2801,7 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
     VS.forEach((l,i)=>{ const o={id:"vr"+(d.vr.lignes.indexOf(l)), gamme:"VR"}, L=pdLignesVR(d,l,i);
       h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">VR ${i+1} / ${VS.length}</span><b>${esc(l.repere||"Volet sans repère")}</b></div>${L.map(([k,lib,v,etape,fl],j)=>ligne(o,L,k,lib,v,etape,j,fl)).join("")}</div>`; }); }
     const LA=pdLignesAccVR(d); if(LA.length){ const o={id:"vracc", gamme:"VR"};
-      h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">Accessoires</span><b>Commandes et accessoires des volets (tout le chantier)</b></div>${LA.map(([k,lib,v,etape,fl],j)=>ligne(o,LA,k,lib,v,etape,j,fl)).join("")}</div>`; } }
+      h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">Accessoires</span><b>${sofermiLaq(d.vr)&&LA.some(x=>/^fl[et]$/.test(x[0]))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</b></div>${LA.map(([k,lib,v,etape,fl],j)=>ligne(o,LA,k,lib,v,etape,j,fl)).join("")}</div>`; } }
   h+=`</div></div>`;
   /* fin de liste */
   const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon (GardenGate : pas de bibliothèque ProDevis, ligne libre)","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports (GardenGate : pas de bibliothèque ProDevis, ligne libre)","per"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
@@ -3232,7 +3256,7 @@ function pdClient(d){ const c=d.client||{}; let nom0=String(c.nom||"").trim().re
   return {titre, nom, prenom, adresse:a.rue.replace(/\n/g,", "), cp:a.cp, ville, mobile:mob.join(" / "), fixe:fixe.join(" / "), mail:c.email||"", origine:c.origine||"À DEMANDER",
     reference_affaire:ra.val+(ra.connu||ra.val==="À DEMANDER"?"":" (proposition : vérifier que ce libellé existe dans la liste ProDevis)")}; }
 /* ---------- la fiche complète (sert au HTML et au .json) ---------- */
-const PD_RETIRER = {ob:"Oscillo-battant : AUCUN", gv:"Ventilation : AUCUNE", all:"Hauteur d'allège : AUCUNE", sf:"Fermeture semi-fixe : AUCUNE", seu:"Seuil : AUCUN", cyl:"Barillet : AUCUN", fermc:"Fermeture : crémone simple (retirer « crémone barillet 5 points »)"};
+const PD_RETIRER = {laq:"Caches alu laqués : AUCUN (volet précédent en couleur Sofermi avec forfait)", ob:"Oscillo-battant : AUCUN", gv:"Ventilation : AUCUNE", all:"Hauteur d'allège : AUCUNE", sf:"Fermeture semi-fixe : AUCUNE", seu:"Seuil : AUCUN", cyl:"Barillet : AUCUN", fermc:"Fermeture : crémone simple (retirer « crémone barillet 5 points »)"};
 const PD_HORS_OPT = new Set(["bib","gam","pro","dim","vdim","qte","rep","tva","pos","obs","dep","ele"]);
 function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
   try{ const F={version_appli:APP_VERSION_PD(), cree_le:new Date().toISOString(), client:pdClient(d), ligne_manuelle_entete:pdLigneEclaz(d), lignes:[], pose:posesChiffrees(d)};
@@ -3249,6 +3273,7 @@ function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
       ajout({type:"volet roulant", repere:pdRepere(l.repere), fournisseur:fournVR(d.vr)||"", largeur:c.L, hauteur:c.H, cotes:"fabrication"+c.tab}, L,
         {pose_ht:TARIFS_POSE.vr.pu, tva:tvaTxt(tvaAutre(d,"vr").t), observations_client:ob.phrases, a_proposer:ob.proposer, depose:l.depose&&!/PAS DE/i.test(l.depose)?l.depose:""}); });
     const acc=pdLignesAccVR(d); if(acc.length) F.accessoires_volets=acc.map(y=>({lib:y[1],val:y[2],alerte:y[4]==="alerte"}));
+    { const SL=sofermiLaq(d.vr); if(SL) F.sofermi_couleurs={volets:SL.L.map(x=>({repere:pdRepere(x.l.repere), couleur:x.coul, quoi:x.quoi, cas:x.cas})), forfait_encadrement:{requis:SL.enc, coche:!!d.vr.forf_laq_enc}, forfait_tablier:{requis:SL.tab, coche:!!d.vr.forf_laq_tab}}; }
     /* lignes identiques / proches : « Identique à la ligne N sauf … » */
     const sig=p=>JSON.stringify(p.options.map(x=>[x.k,x.val]));
     F.lignes.forEach((p,i)=>{ const av2=F.lignes.slice(0,i).filter(q=>q.bibliotheque===p.bibliotheque&&q.gamme===p.gamme&&q.produit===p.produit&&q.variante===p.variante);
@@ -3257,7 +3282,7 @@ function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
       let best=null; av2.forEach(q=>{ const ch=p.options.filter(x=>!q.options.some(y=>y.k===x.k&&y.val===x.val)), rt=q.options.filter(y=>!p.options.some(x=>x.k===y.k)); const nD=ch.length+rt.length; if(nD<=4&&(!best||nD<best.nD)) best={q,ch,rt,nD}; });
       if(best){ const s=[...sauf(best.q), ...best.ch.map(x=>`${x.lib} : ${x.val}`), ...best.rt.map(y=>`${y.lib} : AUCUN(E)`)]; p.proche={ligne:best.q.n, repere:best.q.repere, changer:s, texte:`Comme la ligne ${best.q.n} (${best.q.repere}), changer seulement : ${s.join(" ; ")}`}; } });
     return F; } finally { window.PD_FORCE_EXACT=av; } }
-const APP_VERSION_PD = () => "v370";
+const APP_VERSION_PD = () => "v382";
 function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
   const tr=(lib,v,cl)=>`<tr${cl?` class="${cl}"`:""}><td class="c">☐</td><th>${e(lib)}</th><td>${e(v)}</td></tr>`;
   const carte=p=>`<h2>Ligne ${p.n} – ${e(p.repere||"sans repère")} – ${e(p.produit||p.type)} – ${p.largeur??"?"} × ${p.hauteur??"?"}${p.quantite>1?` – quantité ${p.quantite}`:""}${p.variante?" (VARIANTE – devis à part)":""}</h2>
@@ -3278,7 +3303,7 @@ function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
     <h2>Client ProDevis</h2><table>${tr("Titre",C.titre,/DEMANDER/.test(C.titre)?"al":"")}${tr("Nom",C.nom)}${tr("Prénom",C.prenom||"(vide)")}${tr("Adresse",C.adresse)}${tr("Code postal",C.cp)}${tr("Ville",C.ville)}${tr("Mobile",C.mobile||"—")}${tr("Fixe",C.fixe||"—")}${tr("Mail",C.mail||"—")}${tr("Origine client (Données commerciales)",C.origine)}${tr("Référence affaire proposée",C.reference_affaire)}</table>
     ${F.ligne_manuelle_entete?`<h2>Ligne manuelle en 1re position (Nouveau → Ajouter une ligne manuelle) – offre Eclaz One</h2><table>${tr("Nom du produit",F.ligne_manuelle_entete.nom_produit)}<tr><td class="c">☐</td><th>Observation document client</th><td><pre>${e(F.ligne_manuelle_entete.observation_client)}</pre></td></tr></table>`:""}
     ${F.lignes.map(carte).join("")}
-    ${F.accessoires_volets?`<h2>Commandes et accessoires des volets (tout le chantier)</h2><table>${F.accessoires_volets.map(x=>tr(x.lib,x.val,x.alerte?"al":"")).join("")}</table>`:""}
+    ${F.accessoires_volets?`<h2>${F.accessoires_volets.some(x=>/Forfait laquage/.test(x.lib))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</h2><table>${F.accessoires_volets.map(x=>tr(x.lib,x.val,x.alerte?"al":"")).join("")}</table>`:""}
     <h2>Récapitulatif de la pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${e(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
     ${P.aC.length?`<p>Pose à chiffrer à la main : ${e(P.aC.join(" · "))}</p>`:""}
     <p style="color:#777;margin-top:10px">Rappel saisie : retirer les lignes « Habillage … » du descriptif PDF (Visuel → Document client → Modifier → Options du produit) ; le prix reste celui de l'habillage chiffré.</p></body></html>`; }
@@ -3817,6 +3842,9 @@ function controleVREntete(v){
   if(num(v.contacteur_qte) && !v.contacteur_type) E.push("Contacteur à clé : type à choisir (saillie / encastré, radio / filaire)");
   if(f==="Sofermi" && !v.chargeur && v.lignes.some(l=>!vrUsine(l)&&vrSolaire(l,v))) W.push("Volets solaires Sofermi : chargeur Booster + conseillé");
   if(f==="GK Fermetures" && v.cde_generale) W.push("GK : pas de « commande générale » dans ProDevis – émetteur en « Commande Supplémentaire » ou voir avec GK");
+  { const SL=sofermiLaq(v); if(SL){ const qui=A=>A.map(x=>`${x.l.repere||"sans repère"} (${x.coul})`).join(", ");   /* 17/12/2026 : couleurs Sofermi (COMPLÉMENT 3) */
+    if(SL.enc && !v.forf_laq_enc) E.push(`Couleur hors standard Sofermi (${qui([...SL.liste,...SL.hors])}) : « Forfait laquage encadrement » manquant (une fois pour le devis)`);
+    if(SL.tab && !v.forf_laq_tab) E.push(`Couleur hors liste Sofermi (${qui(SL.hors)}) : « Forfait laquage tablier » manquant (une fois pour le devis)`); } }
   return {E,W};
 }
 function controleLigneVR(l, v){
@@ -3826,6 +3854,9 @@ function controleLigneVR(l, v){
     if(inc.marques.length>1 && ma && ma!==inc.marques[0]) W.push(`Motorisation « ${motVR(l,v)} » : marque différente des autres volets (${inc.marques[0]}) – à vérifier (demande du client ?)`);
     else if(inc.protos.length>1 && pr && pr!==inc.protos[0]) W.push(`Motorisation « ${motVR(l,v)} » : radio ${pr} alors que les autres sont en ${inc.protos[0]} (télécommandes pas compatibles) – à vérifier`); }catch(e){}
   if(tL==null||tH==null) E.push("Cote tableau manquante");
+  if(!vrUsine(l) && fournVR(v)==="Sofermi"){ const sc=sofermiCasVolet(l,v);   /* 17/12/2026 : couleurs Sofermi (COMPLÉMENT 3) */
+    if(sc.cas==="liste" && !(l.opts&&l.opts.caches_alu)) E.push(`Couleur ${sc.quoi} « ${sc.coul} » (liste Sofermi avec forfait) : caches alu laqués obligatoires – à cocher`);
+    if(sc.cas==="hors") W.push(`À VÉRIFIER avec Sofermi : couleur ${sc.quoi} « ${sc.coul} » hors liste Sofermi (forfaits tablier + encadrement)`); }
   /* 09/12/2026 : options du volet, règles des fournisseurs */
   if(!vrUsine(l)){ const f=fournVR(v), lame=v.lame||"Alu standard", sol=vrSolaire(l,v), em=emetVR(l,v);
     if(l.emetteur && vrMotorise(l,v) && !VR_EMETTEURS[frVR(v)].includes(l.emetteur)) W.push(`Émetteur « ${l.emetteur} » : pas dans la liste ${f||""} – à rechoisir`);
@@ -4818,7 +4849,8 @@ function blocOptsLigneVR(l,v,k){ const f=frVR(v), mot=vrMotorise(l,v), E=VR_EMET
       <div style="min-width:210px">${F.sel(`${k}.moust`,"Moustiquaire intégrée",VR_MOUST,l.moust)}</div>
       ${mot?`<div style="min-width:280px">${F.sel(`${k}.emetteur`,`Émetteur (vide = ${emetDefVR(l,v)})`,hors?[...E,l.emetteur]:E,l.emetteur)}</div>`:`<div class="hint" style="align-self:center">Volet manuel : pas d'émetteur</div>`}
       <div class="checks">${F.chk(`${k}.arrets_bas`,"Arrêts bas sur coulisses",arretsBasVR(l,v))}</div></div>
-    <div class="checks" style="margin-top:8px;flex-wrap:wrap">${VR_OPT_LIGNE.filter(x=>!x[2]||x[2]===fournVR(v)||(l.opts&&l.opts[x[0]])).map(([o,lab])=>F.chk(`${k}.opts.${o}`,lab,l.opts&&l.opts[o])).join("")}</div>
+    ${(sc=>sc?`<div class="hint" style="margin-top:8px;${sc.cas==="std"?"":"color:"+(sc.cas==="hors"?"var(--err)":"var(--warn)")+";font-weight:700"}">🎨 Couleur ${esc(sc.quoi)} « ${esc(sc.coul)} » → ${esc(SOFERMI_CAS_LIB[sc.cas])}</div>`:"")(fournVR(v)==="Sofermi"&&!vrUsine(l)?sofermiCasVolet(l,v):null)}
+    <div class="checks" style="margin-top:8px;flex-wrap:wrap">${VR_OPT_LIGNE.filter(x=>!x[2]||x[2]===fournVR(v)||(l.opts&&l.opts[x[0]])).map(([o,lab])=>F.chk(`${k}.opts.${o}`,o==="caches_alu"&&fournVR(v)==="Sofermi"&&sofermiCasVolet(l,v).cas==="liste"?lab+" (obligatoire : couleur avec forfait)":lab,l.opts&&l.opts[o])).join("")}</div>
     <label class="f" style="margin-top:6px">Autre option (texte libre)<input data-k="${k}.opt_autre" value="${esc(l.opt_autre||"")}" placeholder="ex. tablier seul agrafes comprises"></label></div>`; }
 /* 09/12/2026 : commandes et accessoires pour tout le chantier */
 function blocAccVR(v){ const f=frVR(v), sol=(v.lignes||[]).some(l=>vrSolaire(l,v));
@@ -4831,6 +4863,9 @@ function blocAccVR(v){ const f=frVR(v), sol=(v.lignes||[]).some(l=>vrSolaire(l,v
     ${sol?`<div class="checks">${F.chk("vr.chargeur",VR_CHARGEUR[f]+(f==="Sofermi"?" (conseillé en solaire)":""),v.chargeur)}</div>`:"<div></div>"}<div></div>
     ${F.numb("vr.emet_plus_qte","Émetteurs en plus (nombre)",v.emet_plus_qte)}${num(v.emet_plus_qte)?F.sel("vr.emet_plus_type","Modèle des émetteurs en plus",VR_EMETTEURS[f],v.emet_plus_type):"<div></div>"}<div></div><div></div>
   </div>
+  ${(SL=>SL&&(SL.enc||v.forf_laq_enc||v.forf_laq_tab)?`<div class="hint" style="margin:12px 0 4px"><b>🎨 Couleurs Sofermi – forfaits laquage (une seule fois pour tout le devis)</b></div>
+  <p class="hint" style="margin:0 0 6px">${SL.liste.length?`Liste avec forfait : ${esc(SL.liste.map(x=>`${x.l.repere||"sans repère"} (${x.coul})`).join(", "))}. `:""}${SL.hors.length?`<b style="color:var(--err)">Hors liste, À VÉRIFIER avec Sofermi : ${esc(SL.hors.map(x=>`${x.l.repere||"sans repère"} (${x.coul})`).join(", "))}.</b>`:""}</p>
+  <div class="checks">${F.chk("vr.forf_laq_enc","Forfait laquage encadrement Sofermi"+(SL.enc?" (obligatoire)":""),v.forf_laq_enc)}${SL.tab||v.forf_laq_tab?F.chk("vr.forf_laq_tab","Forfait laquage tablier Sofermi"+(SL.tab?" (obligatoire)":""),v.forf_laq_tab):""}</div>`:"")(sofermiLaq(v))}
   <div class="hint" style="margin:12px 0 4px"><b>Accès et garage</b></div>
   <div class="grid g4" style="align-items:end">
     ${F.numb("vr.tlc_garage_qte","Télécommande porte de garage / portail (nombre)",v.tlc_garage_qte)}${F.text("vr.tlc_garage_modele","Modèle / porte concernée",v.tlc_garage_modele)}
@@ -4905,7 +4940,8 @@ function renderVR(t){
   $$("[data-vrlpose]").forEach(b=>b.onclick=()=>{ const [i,id]=b.dataset.vrlpose.split(":"), l=v.lignes[+i]; l.type_pose = (id && id!==v.type_pose) ? id : ""; save(); reVR(); });
   $$('[data-k$=".ps_deporte"]').forEach(c=>c.addEventListener("change",()=>setTimeout(reVR,0)));
   /* 09/12/2026 : options des volets – réaffichage quand un choix change ce qui est proposé ; « Arrêts bas sur TOUS » coche / décoche chaque volet */
-  $$('[data-k="vr.fournisseur"],[data-k="vr.cde_generale"],[data-k="vr.motorisation"],[data-k="vr.lame"],[data-k="vr.coulisses_type"],[data-k="vr.box"],[data-k="vr.emet_plus_qte"],[data-k$=".moust"],[data-k*=".opts."],[data-k$=".opt_autre"],[data-k$=".emetteur"],[data-k$=".motorisation"],[data-k$=".arrets_bas"]').forEach(c=>c.addEventListener("change",()=>setTimeout(()=>{
+  $$('[data-k="vr.fournisseur"],[data-k="vr.cde_generale"],[data-k="vr.motorisation"],[data-k="vr.lame"],[data-k="vr.coulisses_type"],[data-k="vr.box"],[data-k="vr.emet_plus_qte"],[data-k$=".moust"],[data-k*=".opts."],[data-k$=".opt_autre"],[data-k$=".emetteur"],[data-k$=".motorisation"],[data-k$=".arrets_bas"],[data-k$="couleur_tablier"],[data-k$="couleur_coffre"],[data-k$="couleur_coulisses"],[data-k^="vr.forf_laq_"]').forEach(c=>c.addEventListener("change",()=>setTimeout(()=>{
+    try{ sofermiLaqAuto(S.dossier); }catch(e){}
     if(c.dataset.k==="vr.arrets_bas") v.lignes.forEach(l=>{ l.arrets_bas=!!v.arrets_bas; });
     v.lignes.forEach(l=>{ l.option=l._optc=optVR(l); recalcPlusVR(l,v); }); save(); reVR(); },0)));
   $$("[data-vrph]").forEach(inp=>inp.onchange=async()=>{ const l=v.lignes[+inp.dataset.vrph], fs=[...inp.files]; if(!fs.length) return; toast("Ajout de la photo…");

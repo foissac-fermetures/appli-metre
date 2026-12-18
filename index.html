@@ -12832,7 +12832,10 @@ async function synchroniserMetres(manuel=false){
       const L=locaux.get(R.id), tF=new Date(f.modifiedTime).getTime(); importes.add(R.id);
       if(L){
         if(L.drive && L.drive.le && new Date(L.drive.le).getTime() >= tF-5000) continue;     // c'est notre propre envoi (ou plus ancien)
-        const nonEnvoye = L.drive_attente || !L.drive || L.drive.sig!==empreinte(L);
+        /* 18/12/2026 (v395, Nicolas : « souvent un conflit, garder celle-ci ou prendre l'autre ») : un métré dont le .json est DÉJÀ parti
+           dans le Drive (sauvegarde des 15 s, json_sig) n'est plus compté comme « pas envoyé » parce que son PDF n'est pas encore refait :
+           c'était la cause de la plupart des conflits (modif sur l'iPad, puis sur le PC, puis retour sur l'iPad → fausse question). */
+        const nonEnvoye = !L.drive || !sauveDansDrive(L);   // drive_attente seul (PDF pas parti, réseau coupé) ne compte plus si le .json est déjà dans le Drive
         // modifié des deux côtés : la modification la plus récente gagne (celle de l'autre appareil si elle est postérieure à la dernière retouche ici)
         /* 20/11/2026 : des modifications pas encore envoyées depuis cet appareil ne sont JAMAIS écrasées toutes seules, même si l'autre version est plus récente
            (cas « Clémence » : photo + poteaux 150 faits sur l'iPad hors réseau, portail supprimé ensuite sur le PC). On garde les deux et Nicolas choisit. */

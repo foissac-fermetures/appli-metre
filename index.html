@@ -2220,6 +2220,20 @@ function g3Arbre(o){ const e=o.ens; if(!e.grille) return; const G=g3Norm(e.grill
   const rows=G.rows.map((r,ri)=>{ const n=r.cells.length===1?leaf(r.cells[0],k.W):{id:"g3r"+ri,dir:"h",c:r.cells.map((c,i)=>leaf(c,k.lars[ri][i]))}; n.s=String(k.hts[ri]); return n; });
   e.root=rows.length===1?Object.assign(rows[0],{s:String(k.H)}):{id:"g3root",dir:"v",c:rows}; }
 /* déplacer la case choisie */
+/* 18/12/2026 (v396, Nicolas : « mon dessin affiche toujours une seule porte, pas le fixe posé au-dessus ») : tant que les cotes du mode simple
+   ont une erreur (hauteur totale vide, hauteurs qui ne tombent pas juste, « il ne reste que … mm »), g3Arbre ne refaisait pas o.ens.root :
+   le dessin de la fiche et du PDF montraient l'ANCIEN dessin (la porte seule). Maintenant : dessin PROVISOIRE fait avec les cotes tapées
+   (cases sans cote = place raisonnable) + bandeau rouge qui dit ce qui manque. Les vraies cotes (e.W, e.H, rangées) ne sont pas touchées. */
+function g3Provisoire(o){ const e=o&&o.ens; if(!e||!e.actif||!e.grille||e.mode==="libre") return null; try{ const k=g3Calc(e); return k.err.length?k:null; }catch(_){ return null; } }
+function g3DessinProv(o,opt={}){ const k=g3Provisoire(o); if(!k) return null; const e2=JSON.parse(JSON.stringify(o.ens)), G=g3Norm(e2.grille); let f={}; try{ f=calcFab(o)||{}; }catch(_){}
+  const th=G.rows.map(r=>num(r.H)), lib=th.filter(x=>x==null).length, sh=th.reduce((a,x)=>a+(x||0),0);
+  let H=num(e2.H)||num(f.H)||(sh+lib*(lib>1?600:1800)); if(lib){ if((H-sh)/lib<200) H=sh+200*lib; } else H=sh;
+  const besoin=G.rows.map(r=>{ const tl=r.cells.map(c=>num(c.L)), l2=tl.filter(x=>x==null).length; return tl.reduce((a,x)=>a+(x||0),0)+(r.cells.length>1?l2*200:0); });
+  let W=num(e2.W)||num(f.L)||Math.max(1000,...besoin.map((b,i)=>b+G.rows[i].cells.filter(c=>num(c.L)==null).length*400)); W=Math.max(W,...besoin);
+  G.rows.forEach(r=>{ if(r.cells.length<2) return; const tl=r.cells.map(c=>num(c.L)); if(tl.some(x=>x==null)) return; const s2=tl.reduce((a,x)=>a+x,0); if(s2!==W){ const d=r.cells[r.cells.length-1]; d.L=String(Math.max(100,num(d.L)+W-s2)); } });
+  e2.W=String(Math.round(W)); e2.H=String(Math.round(H)); const o2={...o, ens:e2}; g3Arbre(o2); if(!e2.root) return null;
+  const svg=dessinEnsLibre(o2,opt); if(opt.mini) return svg;
+  return `<div style="margin:0 0 6px;padding:6px 10px;border:2px solid #d3232f;border-radius:8px;background:#fdecec;color:#7a1218;font-weight:700">⚠ Dessin PROVISOIRE de l'ensemble composé – ${esc(k.err.join(" · "))}</div>`+svg; }
 function g3Bouger(G,id,dir){ const p=g3Ou(G,id); if(!p) return "case introuvable"; const {r,i,row,c}=p, n=row.cells.length;
   if(dir==="left"||dir==="right"){ const j=dir==="left"?i-1:i+1; if(j<0||j>=n) return dir==="left"?"elle est déjà tout à gauche":"elle est déjà tout à droite"; row.cells.splice(i,1); row.cells.splice(j,0,c); return ""; }
   if(dir==="mid"){ if(n<3&&n>1){ return "il faut au moins 3 cases dans la rangée pour la mettre au milieu"; } if(n===1) return "elle est seule dans sa rangée"; const j=Math.floor(n/2); if(j===i) return "elle est déjà au milieu"; row.cells.splice(i,1); row.cells.splice(j,0,c); return ""; }
@@ -2266,7 +2280,7 @@ function carteEns3(o){ const e=o.ens; g3Init(o); const G=e.grille, k=g3Calc(e); 
       ${k.err.length?`<span class="badge b-err">${esc(k.err.join(" · "))}</span>`:ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${esc(e.H)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
     <p class="hint" style="margin:0 0 6px">Ajoute des cases avec les ＋, touche une case pour choisir son dessin, puis place-la avec les flèches. Tout est vu de l'intérieur.</p>
     ${grille}${reglage}
-    <div id="ensRes" style="margin-top:10px">${k.err.length?`<p class="hint">Le dessin apparaît dès que les cotes sont complètes.</p>`:dessinEnsLibre(o,{edit:true,sel:S.g3Sel})}</div>
+    <div id="ensRes" style="margin-top:10px">${k.err.length?(g3DessinProv(o,{edit:true,sel:S.g3Sel})||`<p class="hint">Le dessin apparaît dès que les cotes sont complètes.</p>`):dessinEnsLibre(o,{edit:true,sel:S.g3Sel})}</div>
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${F.numb("ens.soub_h","Soubassement : hauteur (mm, cases cochées)",e.soub_h)}<button class="btn small" id="g3Libre" title="Pour les montages compliqués (cases dans les cases)">Mode libre (avancé)…</button><button class="btn small danger" id="g3Raz">Tout effacer et recommencer</button></div>`; }
 function g3Maj(o){ g3Arbre(o); ens2SyncFab(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); }
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!o.ens.grille||o.ens.mode==="libre"||!ev.target.closest) return; const e=o.ens, G=g3Norm(e.grille);
@@ -5941,7 +5955,7 @@ function controleForme(o, E, W){ const F=formeDe(o); if(!F) return; const s=o.fo
   if(F.id==="trap" && n("Hg")!=null && n("Hg")===n("Hd")) W.push("Trapèze avec deux hauteurs égales : c'est un rectangle ?");
   if(F.ch.includes("Hg") && F.id!=="pignon" && F.id!=="trap" && n("Hg")!=null && n("Hd")!=null && n("Hg")===n("Hd")) W.push(`${F.nom} : hauteurs gauche et droite égales ?`); }
 
-{ const _dm=dessinMenuiserie; dessinMenuiserie=function(o,opt={}){ return ensActif(o) ? dessinEnsemble(o,opt) : _dm(o,opt); }; }
+{ const _dm=dessinMenuiserie; dessinMenuiserie=function(o,opt={}){ const pv=g3DessinProv(o,opt); if(pv) return pv; return ensActif(o) ? dessinEnsemble(o,opt) : _dm(o,opt); }; }
 /* ---------- Croquis au stylet ---------- */
 /* ---------- Outils de dessin façon iPad (18/11/2026) : couleurs, style de crayon, épaisseur, gomme, texte manuscrit → texte tapé ---------- */
 const SK_COULEURS = [["#1b2f5e","Bleu marine"],["#111111","Noir"],["#d3232f","Rouge"],["#1f7a3a","Vert"],["#e07b00","Orange"],["#7b2fbe","Violet"],["#0a84ff","Bleu"],["#8a5a2b","Marron"]];

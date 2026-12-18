@@ -4995,7 +4995,7 @@ function ficConcl(segs){ let base = null, nrp = [];
   return out.join(" · "); }
 async function ficApply(r, ops){
   if (ops.length && ops[0].k === "fix") return ficFix(r, ops[0]);
-  const fid = r.fid || ((!r.y || r.y === 2026) ? SOURCES.fic.id : null); if (!fid) throw new Error("tableau de l'année " + r.y + " introuvable");
+  const fid = ficIdOf(r); if (!fid) throw new Error("tableau des FIC " + (r.y || yOf(r)) + " pas encore trouvé : clique sur « Mettre à jour depuis le Drive »");
   const isNew = ops.some(o => o.k === "new"), mo = isNew ? +String(r.fic || iso(today())).slice(5, 7) : r.m, tab = (!isNew && r.tab) || FIC_TABS[(mo || 1) - 1];
   const res = await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" }); const V = res.values || [];
   const hi = V.findIndex(x => x && ficUp(x[0]) === "CLIENT"); if (hi < 0) throw new Error("onglet " + tab + " : ligne de titres introuvable");
@@ -5041,21 +5041,21 @@ function ficPanel(){ const el = $("#ficbox"); if (!el) return; const on = !!(fic
     const cur = suivi[q.rid]; if (cur && db) { const next = Object.assign({}, cur, q.mark); db.collection("suivi").doc(q.rid).set(next).then(() => { suivi[q.rid] = next; }).catch(() => {}); } ficPanel(); });
   try { ficCleanUI(); } catch(_){} }
 /* ---- 🧹 nettoyer les CONCLUSION déjà trop remplies (lignes NICO), avec sauvegarde pour annuler (meta/fic_clean) ---- */
-async function ficCleanScan(){ const fid = SOURCES.fic.id, out = [];
-  for (const tab of FIC_TABS) { let V; try { V = (await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" })).values || []; } catch(e){ continue; }
+async function ficCleanScan(){ const out = [];
+  for (const fid of [...new Set(Object.values(FIC_IDS))]) for (const tab of FIC_TABS) { let V; try { V = (await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" })).values || []; } catch(e){ continue; }
     let H = null, first = true, nb = 0;
     for (let i = 0; i < V.length; i++) { const row = V[i] || [], a = ficUp(row[0]);
       if (a === "CLIENT") { if (H) first = false; H = row.map(ficUp); nb++; continue; } if (!H || !a || a === "NRB" || a.includes("ANALYSE DES FIC")) continue;
       const cc = H.indexOf("COMMERCIAL"), nc = ["CONCLUSION", "INFORMATIONS", "INFORMATION"].map(n => H.indexOf(n)).find(c => c >= 0); if (nc == null || nc < 0) continue;
       const mine = cc >= 0 ? /NICO/i.test(String(row[cc] || "")) : nb === 1; if (!mine) continue;
       const cur = String(row[nc] ?? "").trim(); if (!cur) continue; const nv = ficConcl(ficSegs(cur));
-      if (nv && nv !== cur) out.push({ tab, row: i + 1, col: ficCol(nc), client: String(row[0] || ""), avant: cur, apres: nv }); } }
+      if (nv && nv !== cur) out.push({ fid, tab, row: i + 1, col: ficCol(nc), client: String(row[0] || ""), avant: cur, apres: nv }); } }
   return out; }
-async function ficCleanRun(L){ const fid = SOURCES.fic.id; if (!L.length) return;
-  try { await db.doc("meta/fic_clean").set({ at: new Date().toISOString(), cells: L.map(x => ({ tab: x.tab, row: x.row, col: x.col, client: x.client, avant: x.avant })) }); } catch(e){ throw new Error("sauvegarde impossible : rien n'a été modifié"); }
-  for (let i = 0; i < L.length; i += 50) await ficApi("update", { id: fid, data: L.slice(i, i + 50).map(x => ({ range: "'" + x.tab + "'!" + x.col + x.row, values: [[x.apres]] })) }); }
-async function ficCleanUndo(){ const fid = SOURCES.fic.id; const d = await db.doc("meta/fic_clean").get(); const v = d && (d.data ? d.data() : d); const C = (v && v.cells) || []; if (!C.length) throw new Error("rien à remettre");
-  for (let i = 0; i < C.length; i += 50) await ficApi("update", { id: fid, data: C.slice(i, i + 50).map(x => ({ range: "'" + x.tab + "'!" + x.col + x.row, values: [[x.avant]] })) });
+async function ficCleanRun(L){ if (!L.length) return;
+  try { await db.doc("meta/fic_clean").set({ at: new Date().toISOString(), cells: L.map(x => ({ fid: x.fid, tab: x.tab, row: x.row, col: x.col, client: x.client, avant: x.avant })) }); } catch(e){ throw new Error("sauvegarde impossible : rien n'a été modifié"); }
+  for (const fid of [...new Set(L.map(x => x.fid))]) { const M = L.filter(x => x.fid === fid); for (let i = 0; i < M.length; i += 50) await ficApi("update", { id: fid, data: M.slice(i, i + 50).map(x => ({ range: "'" + x.tab + "'!" + x.col + x.row, values: [[x.apres]] })) }); } }
+async function ficCleanUndo(){ const d = await db.doc("meta/fic_clean").get(); const v = d && (d.data ? d.data() : d); const C = (v && v.cells) || []; if (!C.length) throw new Error("rien à remettre");
+  for (const fid of [...new Set(C.map(x => x.fid || SOURCES.fic.id))]) { const M = C.filter(x => (x.fid || SOURCES.fic.id) === fid); for (let i = 0; i < M.length; i += 50) await ficApi("update", { id: fid, data: M.slice(i, i + 50).map(x => ({ range: "'" + x.tab + "'!" + x.col + x.row, values: [[x.avant]] })) }); }
   await db.doc("meta/fic_clean").set({ at: new Date().toISOString(), cells: [], annule: true }); return C.length; }
 function ficCleanUI(){ const host = $("#ficbox"); if (!host || !(ficMeta && ficMeta.since) || !(window.CRM_ONLINE && window.CRM_ONLINE.hasSheets && window.CRM_ONLINE.hasSheets())) return;
   if (!host.querySelector("#ficclean")) host.insertAdjacentHTML("beforeend", ` <button class="lnk sub" type="button" id="ficclean">🧹 Nettoyer les conclusions</button><div id="ficcleanbox"></div>`);
@@ -5077,7 +5077,7 @@ function ficFields(r, cpCol){ const cm = String(r.adr || "").match(/^(.*?)[,\s]*
   else { F.ADRESSE = cm ? cm[1] : (r.adr || ""); F.LIEU = cm ? cm[2] + " " + upAscii(cm[3]) : (r.lieu || ""); }
   return F; }
 const ficSame = (h, a, b) => h === "TELEPHONE" ? String(a ?? "").replace(/\D/g, "").slice(-9) === String(b ?? "").replace(/\D/g, "").slice(-9) : ficUp(a) === ficUp(b);
-async function ficFind(r, name){ const fid = r.fid || ((!r.y || r.y === 2026) ? SOURCES.fic.id : null); if (!fid) throw new Error("tableau de l'année " + r.y + " introuvable");
+async function ficFind(r, name){ const fid = ficIdOf(r); if (!fid) throw new Error("tableau des FIC " + (r.y || yOf(r)) + " pas encore trouvé : clique sur « Mettre à jour depuis le Drive »");
   const tab = r.tab || FIC_TABS[(r.m || +String(r.fic || "").slice(5, 7) || 1) - 1];
   const V = (await ficApi("get", { id: fid, range: "'" + tab + "'!A1:Z600" })).values || [];
   const hi = V.findIndex(x => x && ficUp(x[0]) === "CLIENT"); if (hi < 0) throw new Error("onglet " + tab + " : ligne de titres introuvable");
@@ -6102,12 +6102,12 @@ function agCompareHtml(y, m, sales){ agEnsure(); let open = false; try { open = 
   const km = y + "-" + String(m).padStart(2, "0"), ys = String(y), mo = MOIS[m].toLowerCase();
   const mine = { m: { ht: 0, n: 0 }, y: { ht: 0, n: 0 } }; sales.forEach(x => { const d = x.v.d || ""; if (d.slice(0, 4) === ys) { mine.y.ht += x.v.ht || 0; mine.y.n++; } if (d.slice(0, 7) === km) { mine.m.ht += x.v.ht || 0; mine.m.n++; } });
   const devis = rows.filter(r => ((r.mt || []).length || r.devis) && String(r.devis || ((r.mt || [])[0] || {}).d || r.fic || "").slice(0, 4) === ys).length;
-  const sum = M => { const o = { m: M[km] || { ht: 0, n: 0 }, y: { ht: 0, n: 0 } }; Object.keys(M).forEach(k => { if (k.slice(0, 4) === ys) { o.y.ht += M[k].ht; o.y.n += M[k].n; } }); return o; };
+  const sum = (M, yr) => { const Y = String(yr || y), K = Y + km.slice(4), o = { m: M[K] || { ht: 0, n: 0 }, y: { ht: 0, n: 0 } }; Object.keys(M).forEach(k => { if (k.slice(0, 4) === Y) { o.y.ht += M[k].ht; o.y.n += M[k].n; } }); return o; };
   const line = (nom, o, cls, dv) => `<tr class="${cls}"><td>${nom}</td><td>${eur(o.m.ht)}</td><td>${eur(o.y.ht)}</td><td>${o.y.n}</td><td>${o.y.n ? eur(o.y.ht / o.y.n) : "—"}</td><td>${dv != null ? dv : "—"}</td><td>${dv ? Math.round(o.y.n / dv * 100) + " %" : "—"}</td></tr>`;
   let body = line("<b>Gourdon (toi)</b>", mine, "ag-me", devis);
   const A = agData && agData.ag || {};
-  ["montgiscard", "sarlat"].forEach(k => { const a = A[k]; if (!a) return; body += line(esc(a.l), sum(a.m), "ag-ag", null);
-    Object.keys(a.com || {}).filter(c => c !== "?").forEach(c => { body += line("· " + esc(c.charAt(0) + c.slice(1).toLowerCase()), sum(a.com[c]), "ag-com", null); }); });
+  ["montgiscard", "sarlat"].forEach(k => { const a = A[k]; if (!a) return; body += line(esc(a.l), sum(a.m, a.y), "ag-ag", null);
+    Object.keys(a.com || {}).filter(c => c !== "?").forEach(c => { body += line("· " + esc(c.charAt(0) + c.slice(1).toLowerCase()), sum(a.com[c], a.y), "ag-com", null); }); });
   return `<div class="agc"><button class="lnk" type="button" id="agtog" aria-expanded="${open}">${open ? "▾" : "▸"} Comparer avec Montgiscard et Sarlat</button>
     ${open ? (agData ? `<div class="agw"><table class="agt"><thead><tr><th></th><th>Signé en ${esc(mo)}</th><th>Depuis janvier</th><th>Ventes</th><th>Panier moyen</th><th>Devis faits</th><th>Transfo</th></tr></thead><tbody>${body}</tbody></table></div>
       <p class="sub" style="margin:4px 0 0">HT, d'après les récaps des ventes de chaque agence (mis à jour le ${esc(fd(String(agData.at).slice(0, 10)))}). Devis faits et transformation : seulement pour toi (les autres agences n'ont pas de suivi des FIC sur le Drive).</p>`
@@ -7360,14 +7360,16 @@ function agParse(rowsX){
       const x = { d: d || sec + "-01", k: sec || d.slice(0, 7), ht: Math.round(ht * 100) / 100, com, nm: String(nm || "") }; sales.push(x); pend.push(x); if (!/^TOTAL\b/.test(c0)) client = null; } }
   return { sales, agT, comT }; }
 async function loadAgences(mcp){ const y = new Date().getFullYear(), out = { at: new Date().toISOString(), y, ag: {}, vend: {} };
-  for (const A of AGENCES) { try { const L = await driveSearch(mcp, { query: A.q + " and title contains '" + y + "' and trashed = false", pageSize: 10, excludeContentSnippets: true });
-      const f = L.filter(x => !/^~/.test(x.title || "")).sort((a, b) => (b.modifiedTime || "").localeCompare(a.modifiedTime || ""))[0]; if (!f) continue;
+  for (const A of AGENCES) { try { let f = null, yy = y;
+      for (const yt of [y, y - 1]) { const L = await driveSearch(mcp, { query: A.q + " and title contains '" + yt + "' and trashed = false", pageSize: 10, excludeContentSnippets: true });
+        f = L.filter(x => !/^~/.test(x.title || "")).sort((a, b) => (b.modifiedTime || "").localeCompare(a.modifiedTime || ""))[0]; if (f) { yy = yt; break; } }
+      if (!f) continue;
       const buf = await download(mcp, { id: f.id, exp: f.mimeType === "application/vnd.google-apps.spreadsheet" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : null, label: f.title });
-      const wb = await CRMSync.readWorkbook(buf.buffer); const sh = await wb.sheet(wb.names[0]); const P = agParse(sh), S = P.sales.filter(x => x.k.slice(0, 4) === String(y));
+      const wb = await CRMSync.readWorkbook(buf.buffer); const sh = await wb.sheet(wb.names[0]); const P = agParse(sh), S = P.sales.filter(x => x.k.slice(0, 4) === String(yy));
       const M = {}, C = {}; S.forEach(x => { const k = x.k; (M[k] = M[k] || { ht: 0, n: 0 }); M[k].ht += x.ht; M[k].n++; if (!x.com) return; const c = x.com; C[c] = C[c] || {}; (C[c][k] = C[c][k] || { ht: 0, n: 0 }); C[c][k].ht += x.ht; C[c][k].n++; });
-      Object.keys(P.agT).forEach(k => { if (k.slice(0, 4) === String(y)) { M[k] = M[k] || { ht: 0, n: 0 }; M[k].ht = P.agT[k]; } });   // montant du mois = TOTAL AGENCE de la feuille
-      Object.keys(P.comT).forEach(c => Object.keys(P.comT[c]).forEach(k => { if (k.slice(0, 4) === String(y)) { C[c] = C[c] || {}; C[c][k] = C[c][k] || { ht: 0, n: 0 }; C[c][k].ht = P.comT[c][k]; } }));
-      out.ag[A.k] = { l: A.l, file: f.title, m: M, com: C };
+      Object.keys(P.agT).forEach(k => { if (k.slice(0, 4) === String(yy)) { M[k] = M[k] || { ht: 0, n: 0 }; M[k].ht = P.agT[k]; } });   // montant du mois = TOTAL AGENCE de la feuille
+      Object.keys(P.comT).forEach(c => Object.keys(P.comT[c]).forEach(k => { if (k.slice(0, 4) === String(yy)) { C[c] = C[c] || {}; C[c][k] = C[c][k] || { ht: 0, n: 0 }; C[c][k].ht = P.comT[c][k]; } }));
+      out.ag[A.k] = { l: A.l + (yy !== y ? " (" + yy + ")" : ""), file: f.title, y: yy, m: M, com: C };
       if (A.k === "sarlat") S.forEach(x => { const k = CRMDevis.ckeys(x.nm)[0]; if (k && x.com) { (out.vend[x.com] = out.vend[x.com] || []); if (!out.vend[x.com].includes(k)) out.vend[x.com].push(k); } }); } catch(e){ console.warn("agence", A.l, e); } }
   if (!Object.keys(out.ag).length) throw new Error("récaps des agences introuvables");
   agData = out; try { if (db) await db.doc("meta/agences").set(out); } catch(_){} return out; }
@@ -7377,6 +7379,9 @@ function jobVendeur(j){ if (rowByJob(j)) return "moi"; const V = (agData && agDa
   for (const who of ["SIMON", "PIERRE"]) if ((V[who] || []).some(k => T.includes(k))) return who.toLowerCase(); return "autre"; }
 function poseLegende(){ return `<div class="plg"><span class="plg-i moi">mes chantiers</span><span class="plg-i simon">Simon</span><span class="plg-i pierre">Pierre</span><span class="plg-i autre">autres</span><span class="plg-i sav">SAV</span>${agData ? "" : `<span class="sub">Simon / Pierre : après « Mettre à jour depuis le Drive »</span>`}</div>`; }
 async function driveSearch(mcp, input){ const res = await mcp.callTool("Google Drive", "search_files", input, { cache: false }); let p = res.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch(_){} } return (p && p.files) || []; }
+/* tableau des FIC de chaque année (2026 connu ; 2027… retrouvés par leur nom à la mise à jour depuis le Drive) */
+const FIC_IDS = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem("crm-fic-ids") || "{}") || {}; } catch(_){} o[2026] = SOURCES.fic.id; return o; })();
+function ficIdOf(r){ return r.fid || FIC_IDS[(r && r.y) || yOf(r)] || null; }
 async function sourcesFor(mcp, y){
   if (y === 2026) return { fic: SOURCES.fic, ventes: SOURCES.ventes };
   const pick = (L, re) => L.filter(f => re.test(f.title || "") && !/copie|copy/i.test(f.title)).sort((a, b) => (b.modifiedTime || "").localeCompare(a.modifiedTime || ""))[0];
@@ -7384,7 +7389,7 @@ async function sourcesFor(mcp, y){
   try {
     const A = await driveSearch(mcp, { query: `title contains 'ANALYSE FIC' and title contains '${y}' and trashed = false`, pageSize: 20, excludeContentSnippets: true });
     const B = await driveSearch(mcp, { query: `title contains 'VENTES' and title contains '${y}' and trashed = false`, pageSize: 20, excludeContentSnippets: true });
-    return { fic: asSrc(pick(A, new RegExp("ANALYSE FIC.*" + y, "i")), "suivi des FIC"), ventes: asSrc(pick(B, new RegExp("RECAP.*VENTES.*" + y, "i")), "récap des ventes") };
+    return { fic: asSrc(pick(A, new RegExp("ANALYSE FIC.*" + y, "i")), "suivi des FIC"), ventes: asSrc(pick(B.filter(f => !/montgiscard|sarlat|souillac|cahors|figeac/i.test(f.title || "")), new RegExp("RECAP.*VENTES.*" + y, "i")), "récap des ventes") };
   } catch(_){ return {}; }
 }
 async function chantierDirs(callSearch){
@@ -7413,7 +7418,7 @@ async function runUpdate(){
     if (!mcp) { updMsg("La mise à jour n'est pas disponible dans cette vue. Connecte-toi à Google (bouton en haut).", "err"); return; }
     const sets = [];
     for (const y of yearsToLoad()) {
-      const src = await sourcesFor(mcp, y); if (!src.fic && !src.ventes) continue;
+      const src = await sourcesFor(mcp, y); if (src.fic) { FIC_IDS[y] = src.fic.id; try { localStorage.setItem("crm-fic-ids", JSON.stringify(FIC_IDS)); } catch(_){} } if (!src.fic && !src.ventes) continue;
       updMsg("Lecture du suivi des FIC " + y + " sur le Drive…");
       const fic = src.fic ? await download(mcp, src.fic) : null;
       updMsg("Lecture du récap des ventes " + y + " sur le Drive…");

@@ -293,7 +293,9 @@ tbody tr.sel{background:var(--accent-soft)}
 .pj.v-simon{background:color-mix(in srgb,#dc2626 14%,var(--panel));box-shadow:inset 3px 0 0 #dc2626}.pj.v-pierre{background:color-mix(in srgb,#2563eb 14%,var(--panel));box-shadow:inset 3px 0 0 #2563eb}
 .plg{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.78rem;margin:0 0 8px}.plg-i{display:inline-flex;align-items:center;gap:5px}.plg-i::before{content:"";width:12px;height:12px;border-radius:3px;border:1px solid transparent}
 .plg-i.moi::before{background:color-mix(in srgb,#16a34a 35%,var(--panel));border-color:#16a34a}.plg-i.simon::before{background:color-mix(in srgb,#dc2626 30%,var(--panel));border-color:#dc2626}.plg-i.pierre::before{background:color-mix(in srgb,#2563eb 30%,var(--panel));border-color:#2563eb}.plg-i.autre::before{background:color-mix(in srgb,#64748b 20%,var(--panel));border-color:#64748b}.plg-i.sav::before{background:color-mix(in srgb,#f97316 30%,var(--panel));border-color:#f97316}
-.agc{padding:0 16px 14px}.agw{overflow-x:auto;margin-top:6px}.agt{width:100%;border-collapse:collapse;font-size:.85rem}.agt th,.agt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.agt th:first-child,.agt td:first-child{text-align:left}.agt th{font-size:.72rem;color:var(--muted);font-weight:600}.agt .ag-me td{background:color-mix(in srgb,var(--accent) 9%,transparent)}.agt .ag-ag td{font-weight:600}.agt .ag-com td{font-size:.8rem;color:var(--muted)}
+.agc{padding:0 16px 14px;display:grid;gap:8px}.agtitre{font-weight:700;font-size:.9rem;border-top:1px solid var(--line);padding-top:10px}
+.agb{border:1px solid var(--line);border-radius:10px;overflow:hidden}.agh{all:unset;box-sizing:border-box;width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 12px;cursor:pointer;font-weight:600}.agh:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}.agh:focus-visible{outline:2px solid var(--accent)}
+.agck{padding:4px 12px 10px}.agb .ckm{padding:0 12px}.agcoms{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 12px 12px;font-size:.82rem;color:var(--muted)}.agcoms b{color:var(--ink)}.agb .agw{padding:0 12px}.agb>p{padding:0 12px}.agw{overflow-x:auto;margin-top:6px}.agt{width:100%;border-collapse:collapse;font-size:.85rem}.agt th,.agt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.agt th:first-child,.agt td:first-child{text-align:left}.agt th{font-size:.72rem;color:var(--muted);font-weight:600}.agt .ag-me td{background:color-mix(in srgb,var(--accent) 9%,transparent)}.agt .ag-ag td{font-weight:600}.agt .ag-com td{font-size:.8rem;color:var(--muted)}
 .pzs.sav{background:color-mix(in srgb,#f97316 28%,var(--panel));border-color:color-mix(in srgb,#f97316 70%,var(--panel))}.pzs.free{background:none;color:var(--muted);border:1px dashed var(--line)}
 .pzw{overflow-x:auto;padding:4px 16px 14px}.pzw table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem;min-width:560px}
 .pzw th{font-weight:600;color:var(--muted);text-align:left;padding:6px 4px}.pzw td{padding:3px;vertical-align:top}.pzw td:first-child{font-weight:600;width:80px}
@@ -6098,7 +6100,7 @@ function renderPoseurs(){ const el = $("#dposeurs"); if (!el) return;
   const sel = $("#pzteam"); if (sel) sel.onchange = () => { poseTeam = sel.value; renderPoseurs(); };
   el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => goView(b.dataset.go, "#" + b.dataset.go));
 }
-function agCompareHtml(y, m, sales){ agEnsure(); let open = false; try { open = localStorage.getItem("crm-ag-open") === "1"; } catch(_){}
+function agCompareHtml(y, m, sales){ agEnsure();
   const km = y + "-" + String(m).padStart(2, "0"), ys = String(y), mo = MOIS[m].toLowerCase();
   const mine = { m: { ht: 0, n: 0 }, y: { ht: 0, n: 0 } }; sales.forEach(x => { const d = x.v.d || ""; if (d.slice(0, 4) === ys) { mine.y.ht += x.v.ht || 0; mine.y.n++; } if (d.slice(0, 7) === km) { mine.m.ht += x.v.ht || 0; mine.m.n++; } });
   const devis = rows.filter(r => ((r.mt || []).length || r.devis) && String(r.devis || ((r.mt || [])[0] || {}).d || r.fic || "").slice(0, 4) === ys).length;
@@ -6106,13 +6108,29 @@ function agCompareHtml(y, m, sales){ agEnsure(); let open = false; try { open = 
   const line = (nom, o, cls, dv) => `<tr class="${cls}"><td>${nom}</td><td>${eur(o.m.ht)}</td><td>${eur(o.y.ht)}</td><td>${o.y.n}</td><td>${o.y.n ? eur(o.y.ht / o.y.n) : "—"}</td><td>${dv != null ? dv : "—"}</td><td>${dv ? Math.round(o.y.n / dv * 100) + " %" : "—"}</td></tr>`;
   let body = line("<b>Gourdon (toi)</b>", mine, "ag-me", devis);
   const A = agData && agData.ag || {};
-  ["montgiscard", "sarlat"].forEach(k => { const a = A[k]; if (!a) return; body += line(esc(a.l), sum(a.m, a.y), "ag-ag", null);
+  ["sarlat", "montgiscard"].forEach(k => { const a = A[k]; if (!a) return; body += line(esc(a.l), sum(a.m, a.y), "ag-ag", null);
     Object.keys(a.com || {}).filter(c => c !== "?").forEach(c => { body += line("· " + esc(c.charAt(0) + c.slice(1).toLowerCase()), sum(a.com[c], a.y), "ag-com", null); }); });
-  return `<div class="agc"><button class="lnk" type="button" id="agtog" aria-expanded="${open}">${open ? "▾" : "▸"} Comparer avec Montgiscard et Sarlat</button>
-    ${open ? (agData ? `<div class="agw"><table class="agt"><thead><tr><th></th><th>Signé en ${esc(mo)}</th><th>Depuis janvier</th><th>Ventes</th><th>Panier moyen</th><th>Devis faits</th><th>Transfo</th></tr></thead><tbody>${body}</tbody></table></div>
-      <p class="sub" style="margin:4px 0 0">HT, d'après les récaps des ventes de chaque agence (mis à jour le ${esc(fd(String(agData.at).slice(0, 10)))}). Devis faits et transformation : seulement pour toi (les autres agences n'ont pas de suivi des FIC sur le Drive).</p>`
-      : `<p class="sub">Clique sur « Mettre à jour depuis le Drive » pour lire les récaps de Montgiscard et de Sarlat.</p>`) : ""}</div>`; }
-function agWire(){ const b = $("#agtog"); if (b) b.onclick = () => { try { localStorage.setItem("crm-ag-open", b.getAttribute("aria-expanded") === "true" ? "0" : "1"); } catch(_){} renderCockpit(); }; }
+  // mini-cockpit d'une agence (comme le tien) : Sarlat d'abord, puis Montgiscard ; chacun s'ouvre / se ferme
+  const isOpen = k => { try { return localStorage.getItem("crm-ag-" + k) === "1"; } catch(_){ return false; } };
+  const mini = k => { const a = A[k]; if (!a) return ""; const yr = a.y || y, o = sum(a.m, yr), op = isOpen(k);
+    const bars = []; for (let i = 5; i >= 0; i--) { const dt = new Date(yr, m - 1 - i, 1); const kk = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0"); bars.push({ l: MOIS[dt.getMonth() + 1].slice(0, 3).toLowerCase(), v: (a.m[kk] || {}).ht || 0, cur: i === 0 }); }
+    const mx = Math.max(1, ...bars.map(b => b.v));
+    const coms = Object.keys(a.com || {}).filter(c => c !== "?").map(c => { const x = sum(a.com[c], yr); return `<span><b>${esc(c.charAt(0) + c.slice(1).toLowerCase())}</b> ${eur(x.m.ht)} en ${esc(mo)} · ${eur(x.y.ht)} depuis janvier</span>`; }).join("");
+    return `<div class="agb"><button class="agh" type="button" data-agtog="${k}" aria-expanded="${op}"><span>${op ? "▾" : "▸"} ${esc(a.l)}</span><span class="sub">${eur(o.m.ht)} en ${esc(mo)} · ${eur(o.y.ht)} depuis janvier</span></button>
+      ${op ? `<div class="ckt agck"><div class="ck" style="--ckc:#16a34a"><span class="l">Signé en ${esc(mo)}</span><span class="v">${eur(o.m.ht)}</span><span class="s">${o.m.n} vente${o.m.n > 1 ? "s" : ""} · toi : ${eur(mine.m.ht)}</span></div>
+        <div class="ck" style="--ckc:#2563eb"><span class="l">Depuis janvier</span><span class="v">${eur(o.y.ht)}</span><span class="s">toi : ${eur(mine.y.ht)}</span></div>
+        <div class="ck" style="--ckc:#7c3aed"><span class="l">Ventes depuis janvier</span><span class="v">${o.y.n}</span><span class="s">toi : ${mine.y.n}</span></div>
+        <div class="ck" style="--ckc:#ea580c"><span class="l">Panier moyen</span><span class="v">${o.y.n ? eur(o.y.ht / o.y.n) : "—"}</span><span class="s">toi : ${mine.y.n ? eur(mine.y.ht / mine.y.n) : "—"}</span></div></div>
+        <div class="ckm" role="img" aria-label="Signé par mois à ${esc(a.l)} sur 6 mois">${bars.map(b => `<div class="${b.cur ? "cur" : ""}" title="${esc(b.l)} : ${esc(eur(b.v))}"><span>${b.v ? Math.round(b.v / 1000) + " k" : ""}</span><span class="b" style="height:${Math.max(2, Math.round(b.v / mx * 60))}px"></span><span>${esc(b.l)}</span></div>`).join("")}</div>
+        ${coms ? `<div class="agcoms">${coms}</div>` : ""}` : ""}</div>`; };
+  const opT = isOpen("tab");
+  return `<div class="agc"><div class="agtitre">Les autres agences <span class="sub">· lecture seule des récaps des ventes</span></div>
+    ${agData ? mini("sarlat") + mini("montgiscard") + `<div class="agb"><button class="agh" type="button" data-agtog="tab" aria-expanded="${opT}"><span>${opT ? "▾" : "▸"} Tableau comparatif (toi, Sarlat, Montgiscard)</span></button>
+      ${opT ? `<div class="agw"><table class="agt"><thead><tr><th></th><th>Signé en ${esc(mo)}</th><th>Depuis janvier</th><th>Ventes</th><th>Panier moyen</th><th>Devis faits</th><th>Transfo</th></tr></thead><tbody>${body}</tbody></table></div>
+      <p class="sub" style="margin:4px 0 0">Devis faits et transformation : seulement pour toi (les autres agences n'ont pas de suivi des FIC sur le Drive).</p>` : ""}</div>
+      <p class="sub" style="margin:6px 0 0">HT, d'après les récaps des ventes de chaque agence (mis à jour le ${esc(fd(String(agData.at).slice(0, 10)))}).</p>`
+    : `<p class="sub">Clique sur « Mettre à jour depuis le Drive » pour lire les récaps de Sarlat et de Montgiscard.</p>`}</div>`; }
+function agWire(){ document.querySelectorAll("#dcock [data-agtog]").forEach(b => b.onclick = () => { try { localStorage.setItem("crm-ag-" + b.dataset.agtog, b.getAttribute("aria-expanded") === "true" ? "0" : "1"); } catch(_){} renderCockpit(); }); }
 function renderCockpit(){ const el = $("#dcock"); if (!el) return;
   if (!cockLoaded && db) { cockLoaded = true; db.doc("meta/cockpit").get().then(sn => { cockObj = sn && sn.exists ? (sn.data() || {}).obj || null : null; renderCockpit(); }).catch(() => {}); }
   const t = today(), y = t.getFullYear(), m = t.getMonth() + 1, key = (yy, mm) => yy + "-" + String(mm).padStart(2, "0");

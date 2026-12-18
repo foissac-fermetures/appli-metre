@@ -287,6 +287,13 @@ tbody tr.sel{background:var(--accent-soft)}
 .pzt.hd2{border-top:0;color:var(--muted);font-size:.78rem;padding-bottom:0}
 .pzs{border-radius:8px;padding:6px 9px;line-height:1.35;background:color-mix(in srgb,#2563eb 22%,var(--panel));border:1px solid color-mix(in srgb,#2563eb 55%,var(--panel));min-width:0}
 .pzs b{display:block}.pzs.mine{background:color-mix(in srgb,#16a34a 28%,var(--panel));border-color:color-mix(in srgb,#16a34a 70%,var(--panel));cursor:pointer}.pzs.mine:hover{background:color-mix(in srgb,#16a34a 40%,var(--panel))}
+.pzs.v-autre{background:color-mix(in srgb,#64748b 16%,var(--panel));border-color:color-mix(in srgb,#64748b 45%,var(--panel))}
+.pzs.v-simon{background:color-mix(in srgb,#dc2626 20%,var(--panel));border-color:color-mix(in srgb,#dc2626 65%,var(--panel))}
+.pzs.v-pierre{background:color-mix(in srgb,#2563eb 20%,var(--panel));border-color:color-mix(in srgb,#2563eb 65%,var(--panel))}
+.pj.v-simon{background:color-mix(in srgb,#dc2626 14%,var(--panel));box-shadow:inset 3px 0 0 #dc2626}.pj.v-pierre{background:color-mix(in srgb,#2563eb 14%,var(--panel));box-shadow:inset 3px 0 0 #2563eb}
+.plg{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.78rem;margin:0 0 8px}.plg-i{display:inline-flex;align-items:center;gap:5px}.plg-i::before{content:"";width:12px;height:12px;border-radius:3px;border:1px solid transparent}
+.plg-i.moi::before{background:color-mix(in srgb,#16a34a 35%,var(--panel));border-color:#16a34a}.plg-i.simon::before{background:color-mix(in srgb,#dc2626 30%,var(--panel));border-color:#dc2626}.plg-i.pierre::before{background:color-mix(in srgb,#2563eb 30%,var(--panel));border-color:#2563eb}.plg-i.autre::before{background:color-mix(in srgb,#64748b 20%,var(--panel));border-color:#64748b}.plg-i.sav::before{background:color-mix(in srgb,#f97316 30%,var(--panel));border-color:#f97316}
+.agc{padding:0 16px 14px}.agw{overflow-x:auto;margin-top:6px}.agt{width:100%;border-collapse:collapse;font-size:.85rem}.agt th,.agt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.agt th:first-child,.agt td:first-child{text-align:left}.agt th{font-size:.72rem;color:var(--muted);font-weight:600}.agt .ag-me td{background:color-mix(in srgb,var(--accent) 9%,transparent)}.agt .ag-ag td{font-weight:600}.agt .ag-com td{font-size:.8rem;color:var(--muted)}
 .pzs.sav{background:color-mix(in srgb,#f97316 28%,var(--panel));border-color:color-mix(in srgb,#f97316 70%,var(--panel))}.pzs.free{background:none;color:var(--muted);border:1px dashed var(--line)}
 .pzw{overflow-x:auto;padding:4px 16px 14px}.pzw table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem;min-width:560px}
 .pzw th{font-weight:600;color:var(--muted);text-align:left;padding:6px 4px}.pzw td{padding:3px;vertical-align:top}.pzw td:first-child{font-weight:600;width:80px}
@@ -1792,8 +1799,8 @@ function nextPose(r){ const t = iso(today()); return poseFor(r).filter(j => !j.s
 function lastPose(r){ const t = iso(today()), f = addDays(t, -21); return poseFor(r).filter(j => !j.sav && j.d < t && j.d >= f).sort((a, b) => hk(b).localeCompare(hk(a)))[0] || null; }
 function rowByJob(j){ const T = CRMDevis.toks(j.client); if (!T.length) return null; return rows.find(r => { const k = CRMDevis.ckeys(r.client); return k.length && T.includes(k[0]) && (r.vente || []).some(v => !v.ann); }) || null; }
 function jobHtml(j, small){
-  const r = rowByJob(j);
-  return `<div class="pj ${j.sav ? "sav" : ""} ${r ? "mine" : ""}" ${r ? `data-id="${esc(r.id)}" role="button" tabindex="0"` : ""} title="${esc(j.txt)}"><b>${j.sav ? "SAV " : ""}${esc(j.client.slice(0, 40))}</b>${j.lieu ? `<span>${esc(j.lieu)}</span>` : ""}${r && !small ? `<i>mon client</i>` : ""}</div>`;
+  const r = rowByJob(j), vd = j.sav ? "" : "v-" + jobVendeur(j);
+  return `<div class="pj ${j.sav ? "sav" : ""} ${r ? "mine" : ""} ${vd}" ${r ? `data-id="${esc(r.id)}" role="button" tabindex="0"` : ""} title="${esc(j.txt)}"><b>${j.sav ? "SAV " : ""}${esc(j.client.slice(0, 40))}</b>${j.lieu ? `<span>${esc(j.lieu)}</span>` : ""}${r && !small ? `<i>mon client</i>` : ""}</div>`;
 }
 function cellHtml(t){ const L = CRMDevis ? CRMPose.jobs(t) : []; return L.length ? L.map(j => jobHtml(j, true)).join("") : `<span class="pfree">—</span>`; }
 function renderPose(){
@@ -1820,7 +1827,8 @@ function renderPose(){
     return `<div class="pcard"><div class="pcn"><span class="pav">${esc(k.name.slice(0, 1).toUpperCase())}</span><b>${esc(k.name.charAt(0) + k.name.slice(1).toLowerCase())}</b>${lieu ? `<a class="btn sm" href="${esc(mapsUrl(lieu + ", France"))}" target="_blank" rel="noopener">${esc(lieu)}</a>` : `<span class="sub">${d.m || d.am ? "" : "rien de prévu"}</span>`}</div>
       <div class="ph"><span class="phl">Matin</span>${d.m ? cellHtml(d.m) : `<span class="pfree">—</span>`}</div><div class="ph"><span class="phl">Après-midi</span>${d.am && d.am !== d.m ? cellHtml(d.am) : (d.am ? `<span class="sub">même chantier</span>` : `<span class="pfree">—</span>`)}</div></div>`; })).join("") || `<div class="empty">Aucun poseur dans cette équipe.</div>`;
   // planning de la semaine
-  $("#pgrid").innerHTML = `<div class="pgw"><table class="pgt"><thead><tr><th>Poseur</th>${w.days.map(d => `<th class="${d === t ? "today" : ""}">${JOURS[pd(d).getDay()]} ${fd(d)}</th>`).join("")}</tr></thead><tbody>${groups.map(g => `<tr class="pgg"><td colspan="${w.days.length + 1}">${esc(g.name)}</td></tr>` + g.workers.map(k => `<tr><th>${esc(k.name)}</th>${k.days.map(d => `<td class="${d.d === t ? "today" : ""}"><div class="pm">${d.m ? cellHtml(d.m) : `<span class="pfree">—</span>`}</div>${d.am && d.am !== d.m ? `<div class="pa">${cellHtml(d.am)}</div>` : ""}</td>`).join("")}</tr>`).join("")).join("")}</tbody></table></div>`
+  agEnsure();
+  $("#pgrid").innerHTML = poseLegende() + `<div class="pgw"><table class="pgt"><thead><tr><th>Poseur</th>${w.days.map(d => `<th class="${d === t ? "today" : ""}">${JOURS[pd(d).getDay()]} ${fd(d)}</th>`).join("")}</tr></thead><tbody>${groups.map(g => `<tr class="pgg"><td colspan="${w.days.length + 1}">${esc(g.name)}</td></tr>` + g.workers.map(k => `<tr><th>${esc(k.name)}</th>${k.days.map(d => `<td class="${d.d === t ? "today" : ""}"><div class="pm">${d.m ? cellHtml(d.m) : `<span class="pfree">—</span>`}</div>${d.am && d.am !== d.m ? `<div class="pa">${cellHtml(d.am)}</div>` : ""}</td>`).join("")}</tr>`).join("")).join("")}</tbody></table></div>`
     + (w.notes.length ? `<div class="pnotes"><span class="eyebrow">Notes de la semaine</span>${w.notes.map(n => `<div>${esc(n)}</div>`).join("")}</div>` : "");
   // réception de marchandise
   const R = w.recep.filter(x => !poseTeam || !x.agence || x.agence === poseTeam || (poseTeam === "GOURDON" && x.agence !== "MONTGISCARD"));
@@ -6074,13 +6082,13 @@ function renderPoseurs(){ const el = $("#dposeurs"); if (!el) return;
   if (!wk) { el.innerHTML = `<div class="hd"><h2>Mes poseurs</h2></div><div class="empty">Pas de planning pour cette semaine.</div>`; return; }
   const teams = wk.groups.map(g => g.name), team = teams.includes(poseTeam) ? poseTeam : teams[0], G = wk.groups.find(g => g.name === team);
   const slot = (txt, small) => { const J = CRMPose.jobs(txt); if (!J.length) return `<div class="pzs free">${small ? "—" : "libre"}</div>`;
-    return J.map(j => { const r = j.sav ? null : rowByJob(j); return `<div class="pzs ${j.sav ? "sav" : ""} ${r ? "mine" : ""}" ${r ? `data-id="${esc(r.id)}" role="button" tabindex="0"` : ""} title="${esc(j.txt)}"><b>${j.sav ? "SAV " : ""}${esc(j.client.slice(0, 34))}</b>${!small && j.lieu ? esc(j.lieu) : ""}${!small && r ? " · ton client" : ""}</div>`; }).join(""); };
+    return J.map(j => { const r = j.sav ? null : rowByJob(j); return `<div class="pzs ${j.sav ? "sav" : ""} ${r ? "mine" : ""} ${j.sav ? "" : "v-" + jobVendeur(j)}" ${r ? `data-id="${esc(r.id)}" role="button" tabindex="0"` : ""} title="${esc(j.txt)}"><b>${j.sav ? "SAV " : ""}${esc(j.client.slice(0, 34))}</b>${!small && j.lieu ? esc(j.lieu) : ""}${!small && r ? " · ton client" : ""}</div>`; }).join(""); };
   // aujourd'hui : on regroupe les poseurs qui font exactement la même journée
   const day = G.workers.map(k => ({ n: k.name.charAt(0) + k.name.slice(1).toLowerCase(), x: k.days.find(z => z.d === d) || { m: "", am: "" } }));
   const grp = []; day.forEach(o => { const g = grp.find(z => z.m === o.x.m && z.am === o.x.am && (o.x.m || o.x.am)); if (g) g.n.push(o.n); else grp.push({ n: [o.n], m: o.x.m, am: o.x.am }); });
   const JN = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], dd = pd(d), isT = d === iso(today());
   el.innerHTML = `<div class="hd"><h2>Mes poseurs ${isT ? "aujourd'hui · " : ""}${JN[dd.getDay()]} ${dd.getDate()} ${MOIS[dd.getMonth() + 1].toLowerCase()}</h2>
-      <div class="filters">${teams.length > 1 ? `<select id="pzteam" aria-label="Équipe">${teams.map(n => `<option ${n === team ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}<button class="btn sm" type="button" data-go="pose">Planning complet</button></div></div>
+      <div class="filters">${poseLegende()}${teams.length > 1 ? `<select id="pzteam" aria-label="Équipe">${teams.map(n => `<option ${n === team ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}<button class="btn sm" type="button" data-go="pose">Planning complet</button></div></div>
     <div class="pzt hd2"><span></span><span>Matin</span><span>Après-midi</span></div>
     ${grp.map(g => `<div class="pzt"><b>${esc(g.n.join(" et "))}</b><div>${slot(g.m)}</div><div>${slot(g.am)}</div></div>`).join("")}
     <div class="pzw"><table><tr><th></th>${wk.days.map(x => { const z = pd(x); return `<th class="${x === d ? "today" : ""}">${JN[z.getDay()].slice(0, 3)} ${z.getDate()}</th>`; }).join("")}</tr>
@@ -6090,6 +6098,21 @@ function renderPoseurs(){ const el = $("#dposeurs"); if (!el) return;
   const sel = $("#pzteam"); if (sel) sel.onchange = () => { poseTeam = sel.value; renderPoseurs(); };
   el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => goView(b.dataset.go, "#" + b.dataset.go));
 }
+function agCompareHtml(y, m, sales){ agEnsure(); let open = false; try { open = localStorage.getItem("crm-ag-open") === "1"; } catch(_){}
+  const km = y + "-" + String(m).padStart(2, "0"), ys = String(y), mo = MOIS[m].toLowerCase();
+  const mine = { m: { ht: 0, n: 0 }, y: { ht: 0, n: 0 } }; sales.forEach(x => { const d = x.v.d || ""; if (d.slice(0, 4) === ys) { mine.y.ht += x.v.ht || 0; mine.y.n++; } if (d.slice(0, 7) === km) { mine.m.ht += x.v.ht || 0; mine.m.n++; } });
+  const devis = rows.filter(r => ((r.mt || []).length || r.devis) && String(r.devis || ((r.mt || [])[0] || {}).d || r.fic || "").slice(0, 4) === ys).length;
+  const sum = M => { const o = { m: M[km] || { ht: 0, n: 0 }, y: { ht: 0, n: 0 } }; Object.keys(M).forEach(k => { if (k.slice(0, 4) === ys) { o.y.ht += M[k].ht; o.y.n += M[k].n; } }); return o; };
+  const line = (nom, o, cls, dv) => `<tr class="${cls}"><td>${nom}</td><td>${eur(o.m.ht)}</td><td>${eur(o.y.ht)}</td><td>${o.y.n}</td><td>${o.y.n ? eur(o.y.ht / o.y.n) : "—"}</td><td>${dv != null ? dv : "—"}</td><td>${dv ? Math.round(o.y.n / dv * 100) + " %" : "—"}</td></tr>`;
+  let body = line("<b>Gourdon (toi)</b>", mine, "ag-me", devis);
+  const A = agData && agData.ag || {};
+  ["montgiscard", "sarlat"].forEach(k => { const a = A[k]; if (!a) return; body += line(esc(a.l), sum(a.m), "ag-ag", null);
+    Object.keys(a.com || {}).filter(c => c !== "?").forEach(c => { body += line("· " + esc(c.charAt(0) + c.slice(1).toLowerCase()), sum(a.com[c]), "ag-com", null); }); });
+  return `<div class="agc"><button class="lnk" type="button" id="agtog" aria-expanded="${open}">${open ? "▾" : "▸"} Comparer avec Montgiscard et Sarlat</button>
+    ${open ? (agData ? `<div class="agw"><table class="agt"><thead><tr><th></th><th>Signé en ${esc(mo)}</th><th>Depuis janvier</th><th>Ventes</th><th>Panier moyen</th><th>Devis faits</th><th>Transfo</th></tr></thead><tbody>${body}</tbody></table></div>
+      <p class="sub" style="margin:4px 0 0">HT, d'après les récaps des ventes de chaque agence (mis à jour le ${esc(fd(String(agData.at).slice(0, 10)))}). Devis faits et transformation : seulement pour toi (les autres agences n'ont pas de suivi des FIC sur le Drive).</p>`
+      : `<p class="sub">Clique sur « Mettre à jour depuis le Drive » pour lire les récaps de Montgiscard et de Sarlat.</p>`) : ""}</div>`; }
+function agWire(){ const b = $("#agtog"); if (b) b.onclick = () => { try { localStorage.setItem("crm-ag-open", b.getAttribute("aria-expanded") === "true" ? "0" : "1"); } catch(_){} renderCockpit(); }; }
 function renderCockpit(){ const el = $("#dcock"); if (!el) return;
   if (!cockLoaded && db) { cockLoaded = true; db.doc("meta/cockpit").get().then(sn => { cockObj = sn && sn.exists ? (sn.data() || {}).obj || null : null; renderCockpit(); }).catch(() => {}); }
   const t = today(), y = t.getFullYear(), m = t.getMonth() + 1, key = (yy, mm) => yy + "-" + String(mm).padStart(2, "0");
@@ -6111,7 +6134,8 @@ function renderCockpit(){ const el = $("#dcock"); if (!el) return;
       <div class="ck"><span class="l">Reste à encaisser (HT)</span><span class="v">${eur(reste)}</span><span class="s" style="${lateP ? "color:var(--late)" : ""}">${P.length} client${P.length > 1 ? "s" : ""}${lateP ? " · " + lateP + " à plus de 30 j" : ""}</span></div>
     </div>
     <div class="ckm" role="img" aria-label="Signé par mois sur 6 mois">${ms.map(o => `<div class="${o.cur ? "cur" : ""}" title="${esc(o.l)} : ${esc(eur(o.v))}"><span>${o.v ? Math.round(o.v / 1000) + " k" : ""}</span><span class="b" style="height:${Math.max(2, Math.round(o.v / mx * 60))}px"></span><span>${esc(o.l)}</span></div>`).join("")}</div>
-    <p class="sub" style="padding:6px 16px 14px;margin:0">Signé par mois, d'après le récap des ventes</p>`;
+    <p class="sub" style="padding:6px 16px 14px;margin:0">Signé par mois, d'après le récap des ventes</p>${agCompareHtml(y, m, sales)}`;
+  agWire();
   const b = $("#ckobj"); if (b) b.onclick = () => { const box = document.createElement("span"); box.innerHTML = `<input type="number" id="ckv" min="0" step="1000" style="width:110px" value="${obj || ""}" placeholder="60000"> <button class="btn sm" type="button" id="ckok">OK</button>`; b.replaceWith(box); $("#ckv").focus();
     $("#ckok").onclick = async () => { const v = Math.round(+$("#ckv").value || 0); if (!db || !canWrite) { toast("Enregistrement impossible dans cette vue"); return; } try { await db.doc("meta/cockpit").set({ obj: v || null, updated: new Date().toISOString() }); cockObj = v || null; toast("Objectif enregistré"); renderCockpit(); } catch(_){ toast("Pas enregistré"); } }; };
 }
@@ -7306,6 +7330,52 @@ function mcpMessage(e, what){
    2026 : fichiers connus ; à partir de 2027 : retrouvés sur le Drive par leur nom (« ANALYSE FIC ET SUIVI DOSSIER 2027 », « RECAP. des VENTES 2027 »). */
 const GOURDON_DIR = "11Y-XEAh7k_Ma5ktCO-AMXm9cFT-T7RRW";
 function yearsToLoad(){ const Y = new Date().getFullYear(), out = []; for (let y = Math.max(2026, Y - 1); y <= Y + 1; y++) out.push(y); return out; }
+/* ===== Autres agences (Nicolas, 18/12/2026) : récaps des ventes de Montgiscard et de Sarlat sur le Drive ===== */
+const AGENCES = [{ k: "montgiscard", l: "Montgiscard", q: "title contains 'RECAP' and title contains 'VENTES' and title contains 'Montgiscard'" }, { k: "sarlat", l: "Sarlat", q: "title contains 'ecap' and title contains 'ventes' and title contains 'Sarlat'" }];
+let agData = null, agLoaded = false;
+function agUp(x){ return String(x ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toUpperCase().replace(/\s+/g, " ").trim(); }
+function agDate(v){ if (v && typeof v === "object" && v.y && v.m) return v.y + "-" + String(v.m).padStart(2, "0") + "-" + String(v.d || 1).padStart(2, "0"); if (v instanceof Date) return iso(v);
+  const m = String(v ?? "").match(/^(20\d\d)-(\d\d)-(\d\d)/); return m ? m[0] : ""; }
+function agParse(rowsX){
+  /* récap d'une agence : sections par mois ; un commercial = un nom qui a une ligne « TOTAL <nom> » (sans date) dans au moins 3 mois ;
+     montants du mois = lignes « TOTAL AGENCE » et « TOTAL <commercial> » de la feuille (comme l'agence les compte), nombre de ventes = lignes de vente */
+  const vals = r0 => r0.map(c => c && typeof c === "object" && "v" in c ? c.v : c), MO = ["JANVIER","FEVRIER","MARS","AVRIL","MAI","JUIN","JUILLET","AOUT","SEPTEMBRE","OCTOBRE","NOVEMBRE","DECEMBRE"];
+  const R = rowsX.map(vals), secOf = (r, c0, rest) => { const mh = c0.match(/^(JANVIER|FEVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOUT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DECEMBRE)\s+(20\d\d)/);
+    if (mh) return mh[2] + "-" + String(MO.indexOf(mh[1]) + 1).padStart(2, "0"); const dh = !rest.length && agDate(r[0]); return dh ? dh.slice(0, 7) : null; };
+  const seen = {}; let sec = "";
+  R.forEach(r => { const c0 = agUp(r[0]), rest = r.slice(1, 10).filter(v => v != null && String(v).trim() !== ""), sh = secOf(r, c0, rest); if (sh) { sec = sh; return; }
+    if (/^TOTAL\b/.test(c0) && !agDate(r[4])) { const w = c0.replace(/^TOTAL\s+/, "").trim(); if (w && !/AGENCE|MOIS|GENERAL|GLOBAL/.test(w)) (seen[w] = seen[w] || new Set()).add(sec); } });
+  const COMS = new Set(Object.keys(seen).filter(w => seen[w].size >= 3));
+  const sales = [], agT = {}, comT = {}; let com = null, client = null, pend = []; sec = "";
+  for (const r of R) { const c0 = agUp(r[0]), rest = r.slice(1, 10).filter(v => v != null && String(v).trim() !== ""), sh = secOf(r, c0, rest);
+    if (sh) { sec = sh; com = null; pend = []; continue; } if (/^(CLIENT|NOM)$/.test(c0)) continue;
+    const d = agDate(r[4]), ht = typeof r[5] === "number" ? r[5] : null;
+    if (/^TOTAL\b/.test(c0) && !d) { const who = c0.replace(/^TOTAL\s+/, "").trim();
+      if (/AGENCE/.test(who)) { if (ht != null && sec) agT[sec] = (agT[sec] || 0) + ht; pend = []; com = null; continue; }
+      if (COMS.has(who)) { pend.forEach(x => { if (!x.com) x.com = who; }); if (ht != null && sec) { comT[who] = comT[who] || {}; comT[who][sec] = (comT[who][sec] || 0) + ht; } pend = []; com = null; continue; }
+      if (ht == null || ht <= 0 || /ATTENTE|ANNUL/i.test(String(r[4] || ""))) continue; }
+    if (c0 && !rest.length && COMS.has(c0)) { com = c0; pend = []; continue; }
+    if (c0 && !/^TOTAL\b/.test(c0) && ht == null) client = r[0];
+    if (ht != null && (d || (/^TOTAL\b/.test(c0) && sec))) { const nm = /^TOTAL\b/.test(c0) ? String(r[0]).replace(/^\s*TOTAL\s+/i, "") : (c0 ? r[0] : client);
+      const x = { d: d || sec + "-01", k: sec || d.slice(0, 7), ht: Math.round(ht * 100) / 100, com, nm: String(nm || "") }; sales.push(x); pend.push(x); if (!/^TOTAL\b/.test(c0)) client = null; } }
+  return { sales, agT, comT }; }
+async function loadAgences(mcp){ const y = new Date().getFullYear(), out = { at: new Date().toISOString(), y, ag: {}, vend: {} };
+  for (const A of AGENCES) { try { const L = await driveSearch(mcp, { query: A.q + " and title contains '" + y + "' and trashed = false", pageSize: 10, excludeContentSnippets: true });
+      const f = L.filter(x => !/^~/.test(x.title || "")).sort((a, b) => (b.modifiedTime || "").localeCompare(a.modifiedTime || ""))[0]; if (!f) continue;
+      const buf = await download(mcp, { id: f.id, exp: f.mimeType === "application/vnd.google-apps.spreadsheet" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : null, label: f.title });
+      const wb = await CRMSync.readWorkbook(buf.buffer); const sh = await wb.sheet(wb.names[0]); const P = agParse(sh), S = P.sales.filter(x => x.k.slice(0, 4) === String(y));
+      const M = {}, C = {}; S.forEach(x => { const k = x.k; (M[k] = M[k] || { ht: 0, n: 0 }); M[k].ht += x.ht; M[k].n++; if (!x.com) return; const c = x.com; C[c] = C[c] || {}; (C[c][k] = C[c][k] || { ht: 0, n: 0 }); C[c][k].ht += x.ht; C[c][k].n++; });
+      Object.keys(P.agT).forEach(k => { if (k.slice(0, 4) === String(y)) { M[k] = M[k] || { ht: 0, n: 0 }; M[k].ht = P.agT[k]; } });   // montant du mois = TOTAL AGENCE de la feuille
+      Object.keys(P.comT).forEach(c => Object.keys(P.comT[c]).forEach(k => { if (k.slice(0, 4) === String(y)) { C[c] = C[c] || {}; C[c][k] = C[c][k] || { ht: 0, n: 0 }; C[c][k].ht = P.comT[c][k]; } }));
+      out.ag[A.k] = { l: A.l, file: f.title, m: M, com: C };
+      if (A.k === "sarlat") S.forEach(x => { const k = CRMDevis.ckeys(x.nm)[0]; if (k && x.com) { (out.vend[x.com] = out.vend[x.com] || []); if (!out.vend[x.com].includes(k)) out.vend[x.com].push(k); } }); } catch(e){ console.warn("agence", A.l, e); } }
+  if (!Object.keys(out.ag).length) throw new Error("récaps des agences introuvables");
+  agData = out; try { if (db) await db.doc("meta/agences").set(out); } catch(_){} return out; }
+function agEnsure(){ if (agLoaded || !db) return; agLoaded = true; db.doc("meta/agences").get().then(sn => { const v = sn && (sn.exists ? (sn.data ? sn.data() : sn) : null); if (v && v.ag) { agData = v; try { renderCockpit(); renderPose(); renderPoseurs(); } catch(_){} } }).catch(() => {}); }
+/* vendeur d'un chantier du planning : moi / Simon / Pierre / autre (d'après le récap de Sarlat) */
+function jobVendeur(j){ if (rowByJob(j)) return "moi"; const V = (agData && agData.vend) || {}, T = CRMDevis.toks(j.client);
+  for (const who of ["SIMON", "PIERRE"]) if ((V[who] || []).some(k => T.includes(k))) return who.toLowerCase(); return "autre"; }
+function poseLegende(){ return `<div class="plg"><span class="plg-i moi">mes chantiers</span><span class="plg-i simon">Simon</span><span class="plg-i pierre">Pierre</span><span class="plg-i autre">autres</span><span class="plg-i sav">SAV</span>${agData ? "" : `<span class="sub">Simon / Pierre : après « Mettre à jour depuis le Drive »</span>`}</div>`; }
 async function driveSearch(mcp, input){ const res = await mcp.callTool("Google Drive", "search_files", input, { cache: false }); let p = res.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch(_){} } return (p && p.files) || []; }
 async function sourcesFor(mcp, y){
   if (y === 2026) return { fic: SOURCES.fic, ventes: SOURCES.ventes };
@@ -7404,6 +7474,7 @@ async function runUpdate(){
         const prevC = new Map(rows.map(r => [r.id, r])); all.forEach(r => { const o = prevC.get(r.id); if (o) { if (o.pdf_cde && !r.pdf_cde) r.pdf_cde = o.pdf_cde; if (o.chantier_dir && !r.chantier_dir) r.chantier_dir = o.chantier_dir; } }); }
       try { const left = await fillAddresses(mcp, all); if (left) pdfWarn += " " + left + " dossiers restent à lire pour les adresses et mails : ils seront lus à la prochaine mise à jour."; } catch (e) { pdfWarn += " Adresses des devis non lues : " + (e.message || e); }
       try { updMsg("Lecture du planning de pose…"); await loadPoseFromDrive(mcp, download); } catch (e) { pdfWarn += " Planning de pose non lu : " + (e.message || e); }
+      try { updMsg("Lecture des récaps de Montgiscard et de Sarlat…"); await loadAgences(mcp); } catch (e) { pdfWarn += " Récaps des autres agences non lus : " + (e.message || e); }
     } catch (e) {
       // on garde les liens PDF déjà connus plutôt que de les perdre
       const prev = new Map(rows.map(r => [r.id, r]));

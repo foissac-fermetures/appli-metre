@@ -7331,7 +7331,7 @@ function mcpMessage(e, what){
 const GOURDON_DIR = "11Y-XEAh7k_Ma5ktCO-AMXm9cFT-T7RRW";
 function yearsToLoad(){ const Y = new Date().getFullYear(), out = []; for (let y = Math.max(2026, Y - 1); y <= Y + 1; y++) out.push(y); return out; }
 /* ===== Autres agences (Nicolas, 18/12/2026) : récaps des ventes de Montgiscard et de Sarlat sur le Drive ===== */
-const AGENCES = [{ k: "montgiscard", l: "Montgiscard", q: "title contains 'RECAP' and title contains 'VENTES' and title contains 'Montgiscard'" }, { k: "sarlat", l: "Sarlat", q: "title contains 'ecap' and title contains 'ventes' and title contains 'Sarlat'" }];
+const AGENCES = [{ k: "montgiscard", l: "Montgiscard", q: "title contains 'RECAP' and title contains 'VENTES' and title contains 'Montgiscard'" }, { k: "sarlat", l: "Sarlat", q: "title contains 'Recap' and title contains 'Sarlat'" }];
 let agData = null, agLoaded = false;
 function agUp(x){ return String(x ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toUpperCase().replace(/\s+/g, " ").trim(); }
 function agDate(v){ if (v && typeof v === "object" && v.y && v.m) return v.y + "-" + String(v.m).padStart(2, "0") + "-" + String(v.d || 1).padStart(2, "0"); if (v instanceof Date) return iso(v);

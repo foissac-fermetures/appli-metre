@@ -13089,5 +13089,95 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 <!-- 12/12/2026 (v356) : pré-remplissage du référentiel de Claude Perso (données datées + moteur) -->
 <script src="ref-metre-2026-12-11.js"></script>
 <script src="ref-metre.js"></script>
+<!-- 19/12/2026 (Nicolas, Claude Perso) : ESSAI « fiche ouverture en pas à pas » – voir CLAUDE.md -->
+<style>
+#app.pap .pap-hide{display:none!important}
+.pap-bar{background:#fff;border-radius:var(--r);box-shadow:0 1px 2px rgba(20,30,60,.06),0 0 0 1px var(--line);padding:12px 14px;margin-bottom:14px}
+.pap-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pap-head b{font-size:20px;color:var(--navy)}
+.pap-head .pap-tag{font-size:13px;font-weight:700;color:#7a4100;background:#fff1dd;border-radius:8px;padding:3px 8px}
+.pap-steps{display:flex;flex-wrap:wrap;gap:6px}
+#app.pap > .pap-dessin .dessin-wrap svg{max-height:320px}
+.pap-st{flex:1 0 auto;min-height:46px;border:0;border-radius:10px;background:var(--soft);color:var(--navy);font-weight:600;font-size:14px;padding:0 10px;cursor:pointer;font-family:inherit}
+.pap-st.fait{background:#e7f3ec;color:#17583a}
+.pap-st.on{background:var(--navy);color:#fff}
+.pap-nav{display:flex;gap:10px;align-items:center;margin:4px 0 18px;flex-wrap:wrap}
+.pap-nav .btn{min-height:56px;font-size:18px}
+@media (min-width:1000px){
+  #app.pap{padding-right:366px}
+  #app.pap > .pap-dessin{position:fixed;top:76px;right:max(16px,calc((100vw - 1180px)/2 + 16px));width:334px;max-height:calc(100vh - 190px);overflow:auto;z-index:12;margin:0}
+  #app.pap > .pap-dessin h2 small{display:none}
+  #app.pap .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.pap > .pap-dessin .dessin-wrap{padding:8px}
+  #app.pap > .pap-dessin .dessin-wrap svg{max-height:calc(100vh - 290px)}
+}
+</style>
+<script>
+/* ---------- 19/12/2026 (Nicolas) : ESSAI « fiche ouverture en pas à pas » ----------
+   L'ancienne vue reste celle par défaut. localStorage pap_essai = "oui" : la fiche ouverture s'affiche étape par étape.
+   C'est LA MÊME fiche (renderOuverture) : on ne fait que montrer / cacher ses blocs existants, aucun champ n'est recréé,
+   donc mêmes données, même PDF, même contrôle, même saisie ProDevis. Un bloc inconnu suit l'étape du bloc d'avant (jamais perdu).
+   Retour arrière complet : branche sauvegarde-avant-essai-pas-a-pas (remettre index.html de cette branche + augmenter metre-vNN). */
+(function(){
+  if(typeof renderOuverture!=="function") return;
+  const ETAPES=["Produit","Pose et dormant","Cotes","Ouvrants","Vitrage","Quincaillerie","Volet / garde-corps","Finitions / chantier","Photos / croquis"];
+  const NUM2ET={"1":1,"2":2,"3":3,"4":4,"5":5,"6":5,"7":6,"ERP":6,"8":7,"9":8,"10":8,"11":9,"12":9};
+  const actif=()=>{ try{ return localStorage.getItem("pap_essai")==="oui"; }catch(e){ return false; } };
+  const etapes={};   // id de l'ouverture -> étape en cours (pour cette session)
+  const jrn=k=>{ try{ if(window.journalUsage) window.journalUsage.log(k); }catch(e){} };
+  window.papEssai=actif;
+  function etapeDe(el){
+    if(el.id==="vrInline") return 7; if(el.id==="blocResa") return 3; if(el.id==="ensCarte") return 4;
+    if(el.classList.contains("dv-det")) return 1;
+    const h=el.querySelector("h2"), n=h&&h.querySelector(".num");
+    return n ? (NUM2ET[n.textContent.trim()]||0) : 0;
+  }
+  function aller(n){ const o=S.ouv; if(!o) return; etapes[o.id]=Math.max(1,Math.min(ETAPES.length,n)); jrn("pap:etape"+etapes[o.id]); appliquer(); scrollTo(0,0); }
+  function appliquer(){
+    const app=document.getElementById("app"); if(!app||S.view!=="ouverture"||!S.ouv) return;
+    const o=S.ouv;
+    app.querySelectorAll(":scope > .pap-bar, :scope > .pap-nav").forEach(x=>x.remove());
+    const top=[...app.children].find(x=>x.classList.contains("row"));
+    if(!actif()){
+      app.classList.remove("pap"); [...app.children].forEach(x=>x.classList.remove("pap-hide","pap-dessin"));
+      if(top && !top.querySelector("#papOn")){
+        top.insertAdjacentHTML("afterbegin",`<button class="btn small" id="papOn" title="Essai : la même fiche, étape par étape (l'ancienne vue reste disponible)" style="background:#fff1dd;color:#7a4100">🧪 Essai pas à pas</button>`);
+        document.getElementById("papOn").onclick=()=>{ try{ localStorage.setItem("pap_essai","oui"); }catch(e){} jrn("pap:on"); etapes[o.id]=etapes[o.id]||1; appliquer(); scrollTo(0,0); };
+      }
+      return;
+    }
+    const pOn=document.getElementById("papOn"); if(pOn) pOn.remove();
+    const e=etapes[o.id]||(etapes[o.id]=1), N=ETAPES.length;
+    app.classList.add("pap");
+    let cur=0, apresCtl=false;
+    [...app.children].forEach(el=>{
+      if(el.classList.contains("controls")){ apresCtl=true; return; }
+      if(el.querySelector("#dessin")){ el.classList.add("pap-dessin"); el.classList.remove("pap-hide"); return; }
+      if(apresCtl){ el.classList.toggle("pap-hide", e!==N); return; }   // « Ouverture suivante comme celle-ci… » : à la dernière étape
+      let k=el.classList.contains("card")?etapeDe(el):0;
+      if(k) cur=k; else if(!cur){ el.classList.remove("pap-hide"); return; } else k=cur;
+      el.classList.toggle("pap-hide", k!==e);
+    });
+    const bar=`<div class="pap-bar"><div class="pap-head"><b>Étape ${e} sur ${N} · ${ETAPES[e-1]}</b><span class="pap-tag">🧪 essai</span><span class="spacer"></span>
+      <button class="btn small" id="papOff" title="Revenir à l'ancienne vue (tous les blocs sur une page)">Voir toute la fiche</button>
+      <button class="btn small" data-papgo="${e-1}"${e===1?" disabled":""} aria-label="Étape précédente">‹</button>${e<N?`<button class="btn small navy" data-papgo="${e+1}">Suivant ›</button>`:""}</div>
+      <div class="pap-steps">${ETAPES.map((t,i)=>`<button class="pap-st${i+1===e?" on":i+1<e?" fait":""}" data-papgo="${i+1}">${i+1}. ${t}</button>`).join("")}</div></div>`;
+    if(top) top.insertAdjacentHTML("afterend",bar); else app.insertAdjacentHTML("afterbegin",bar);
+    const nav=`<div class="pap-nav"><button class="btn" id="papPrev"${e===1?" disabled":""}>‹ Étape précédente</button><span class="spacer"></span>
+      ${e<N?`<button class="btn navy" id="papNext">Suivant : ${ETAPES[e]} ›</button>`:`<button class="btn navy" id="papFin">Terminer la fiche</button>`}</div>`;
+    const kids=[...app.children], ctl=app.querySelector(":scope > .controls"), lim=ctl?kids.indexOf(ctl):kids.length;
+    const der=kids.slice(0,lim).filter(x=>!x.classList.contains("pap-hide")&&!x.classList.contains("pap-dessin")&&!x.classList.contains("pap-bar")).pop();
+    if(der) der.insertAdjacentHTML("afterend",nav); else if(ctl) ctl.insertAdjacentHTML("beforebegin",nav); else app.insertAdjacentHTML("beforeend",nav);
+    app.querySelectorAll("[data-papgo]").forEach(b=>b.onclick=()=>aller(+b.dataset.papgo));
+    document.getElementById("papPrev").onclick=()=>aller(e-1);
+    const nx=document.getElementById("papNext"); if(nx) nx.onclick=()=>aller(e+1);
+    const fin=document.getElementById("papFin"); if(fin) fin.onclick=()=>{ const d=document.getElementById("oDone3")||document.getElementById("oDone"); if(d) d.click(); };
+    document.getElementById("papOff").onclick=()=>{ try{ localStorage.setItem("pap_essai","non"); }catch(e){} jrn("pap:off"); appliquer(); scrollTo(0,0); };
+  }
+  const _renderOuverture=renderOuverture;
+  renderOuverture=function(){ const r=_renderOuverture.apply(this,arguments); try{ appliquer(); }catch(e){ console.error("pas à pas",e); } return r; };
+  window.papAppliquer=appliquer;
+})();
+</script>
 </body>
 </html>

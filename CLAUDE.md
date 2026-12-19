@@ -59,6 +59,16 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 - `alerteFab()` : fabrication à plus de 150 mm du tableau (300 / 450 en applique pour les volets) → alerte rouge sous la case (`#fabAlL/H`, `#vral<i>L/H`) (n°3).
 - `embJuste()` / question `emb_juste` : embrasure trop juste pour 5 + 5 mm → « Je mets la fabrication à embrasure − 10 ? » ; « Oui » remplit `fab_force` et `o.emb_juste`, le recouvrement réduit passe en orange (`embJusteAccepte`) (n°4). `add()` des questions accepte une action `oui`.
 
+## ESSAI « fiche ouverture en pas à pas » (19/12/2026, métré v398, Claude Perso – en test, Nicolas décide de garder / retirer)
+
+- Bloc `<style>` + `<script>` « ESSAI fiche ouverture en pas à pas » juste avant `</body>` dans `index.html` : enveloppe `renderOuverture` (appelle l'original puis `appliquer()`).
+- **L'ancienne vue reste par défaut.** localStorage `pap_essai` = "oui" (bouton `#papOn` « 🧪 Essai pas à pas » dans la barre du haut de la fiche) ; « Voir toute la fiche » (`#papOff`) remet "non".
+- Rien n'est recréé : les blocs existants de la fiche sont seulement montrés / cachés (`.pap-hide`) selon 9 étapes (`NUM2ET` : n° de bloc → étape ; `#vrInline` = 7, `#blocResa` = 3, `#ensCarte` = 4, `.dv-det` = 1 ; un bloc inconnu suit l'étape du bloc précédent). Mêmes données, même PDF, même contrôle, même saisie ProDevis.
+- Dessin (`.pap-dessin`) toujours visible, fixé à droite au-delà de 1000 px ; barre d'étapes `.pap-bar` + navigation `.pap-nav` (dernière étape : « Terminer la fiche » = `#oDone3`). Étape retenue par ouverture pour la session (`etapes[o.id]`).
+- Si `renderOuverture` change de structure (nouveau bloc numéroté, nouvel id), mettre à jour `NUM2ET` / `etapeDe`.
+- Retour arrière complet : branche `sauvegarde-avant-essai-pas-a-pas` (= version d'avant l'essai) – remettre `index.html` de cette branche + augmenter `metre-vNN`.
+- Prochaines étapes prévues (si Nicolas valide) : saisie ProDevis pas à pas + nouvel écran du double contrôle, portail, pergola, puis les autres fiches.
+
 ## Nicolas
 
 Répondre en français, simplement. **TOUT en français, sans exception** : réponses, mais aussi les petits messages écrits pendant le travail entre deux actions (Nicolas les voit) et les descriptions d'actions. Il l'a redemandé plusieurs fois (09/12/2026). Avant une nouvelle fonction, lui proposer une liste d'options à cocher. Tester avant de dire que c'est fait.

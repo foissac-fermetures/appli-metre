@@ -13104,8 +13104,22 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 .pap-nav{display:flex;gap:10px;align-items:center;margin:4px 0 18px;flex-wrap:wrap}
 .pap-nav .btn{min-height:56px;font-size:18px}
 @media (min-width:1000px){
-  #app.pap{padding-right:366px}
-  #app.pap > .pap-dessin{position:fixed;top:76px;right:max(16px,calc((100vw - 1180px)/2 + 16px));width:334px;max-height:calc(100vh - 190px);overflow:auto;z-index:12;margin:0}
+  /* 19/12/2026 (v400) : étapes en COLONNE sur le côté gauche (Nicolas : « tout de marqué sur le côté, plus pro »), dessin à droite */
+  #app.pap{padding-left:244px;padding-right:292px}
+  #app.pap .cotes{grid-template-columns:1fr}
+  #app.pap > .pap-bar{position:fixed;top:76px;left:max(16px,calc((100vw - 1180px)/2 + 16px));width:216px;max-height:calc(100vh - 96px);overflow:auto;z-index:12;margin:0;padding:12px 10px}
+  #app.pap > .pap-bar .pap-head{flex-direction:column;align-items:stretch;gap:8px}
+  #app.pap > .pap-bar .pap-head b{font-size:17px;line-height:1.25}
+  #app.pap > .pap-bar .pap-head .spacer{display:none}
+  #app.pap > .pap-bar .pap-head .pap-tag{align-self:flex-start}
+  #app.pap > .pap-bar .pap-head .pap-btns{display:flex;gap:6px}
+  #app.pap > .pap-bar .pap-head .pap-btns .btn{flex:1}
+  #app.pap > .pap-bar .pap-steps{flex-direction:column;flex-wrap:nowrap;gap:4px}
+  #app.pap > .pap-bar .pap-st{flex:none;text-align:left;min-height:44px;font-size:14px;padding:0 8px 0 10px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+  #app.pap > .pap-bar .pap-st .pap-pt{width:22px;height:22px;border-radius:11px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:#fff;color:var(--navy);border:2px solid #cbd3e3}
+  #app.pap > .pap-bar .pap-st.fait .pap-pt{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+  #app.pap > .pap-bar .pap-st.on .pap-pt{background:#fff;border-color:#fff;color:var(--navy)}
+  #app.pap > .pap-dessin{position:fixed;top:76px;right:max(16px,calc((100vw - 1180px)/2 + 16px));width:262px;max-height:calc(100vh - 190px);overflow:auto;z-index:12;margin:0}
   #app.pap > .pap-dessin h2 small{display:none}
   #app.pap .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
   #app.pap > .pap-dessin .dessin-wrap{padding:8px}
@@ -13160,8 +13174,8 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     });
     const bar=`<div class="pap-bar"><div class="pap-head"><b>Étape ${e} sur ${N} · ${ETAPES[e-1]}</b><span class="pap-tag">🧪 essai</span><span class="spacer"></span>
       <button class="btn small" id="papOff" title="Revenir à l'ancienne vue (tous les blocs sur une page)">Voir toute la fiche</button>
-      <button class="btn small" data-papgo="${e-1}"${e===1?" disabled":""} aria-label="Étape précédente">‹</button>${e<N?`<button class="btn small navy" data-papgo="${e+1}">Suivant ›</button>`:""}</div>
-      <div class="pap-steps">${ETAPES.map((t,i)=>`<button class="pap-st${i+1===e?" on":i+1<e?" fait":""}" data-papgo="${i+1}">${i+1}. ${t}</button>`).join("")}</div></div>`;
+      <span class="pap-btns"><button class="btn small" data-papgo="${e-1}"${e===1?" disabled":""} aria-label="Étape précédente">‹</button>${e<N?`<button class="btn small navy" data-papgo="${e+1}">Suivant ›</button>`:""}</span></div>
+      <div class="pap-steps">${ETAPES.map((t,i)=>`<button class="pap-st${i+1===e?" on":i+1<e?" fait":""}" data-papgo="${i+1}"><span class="pap-pt">${i+1<e?"✓":i+1}</span>${t}</button>`).join("")}</div></div>`;
     if(top) top.insertAdjacentHTML("afterend",bar); else app.insertAdjacentHTML("afterbegin",bar);
     const nav=`<div class="pap-nav"><button class="btn" id="papPrev"${e===1?" disabled":""}>‹ Étape précédente</button><span class="spacer"></span>
       ${e<N?`<button class="btn navy" id="papNext">Suivant : ${ETAPES[e]} ›</button>`:`<button class="btn navy" id="papFin">Terminer la fiche</button>`}</div>`;

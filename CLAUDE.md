@@ -68,6 +68,7 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 - Si `renderOuverture` change de structure (nouveau bloc numéroté, nouvel id), mettre à jour `NUM2ET` / `etapeDe`.
 - Retour arrière complet : branche `sauvegarde-avant-essai-pas-a-pas` (= version d'avant l'essai) – remettre `index.html` de cette branche + augmenter `metre-vNN`.
 - 19/12/2026 (v399) : en quittant la fiche, `MutationObserver` sur `#app` enlève la classe `pap` (sinon la liste des ouvertures restait serrée à gauche, avec un grand vide à droite à la place du dessin).
+- 19/12/2026 (v400, Nicolas : « tout de marqué sur le côté, plus pro ») : au-delà de 1000 px, `.pap-bar` = COLONNE FIXE À GAUCHE (216 px : étape en cours, « Voir toute la fiche », ‹ / Suivant ›, les 9 étapes en liste avec pastille ✓ verte = déjà passée), dessin à droite (262 px), `#app.pap` padding 244 / 292 ; `.cotes` sur une colonne (largeur puis hauteur) pour garder des cases assez grandes. En dessous de 1000 px (iPad en portrait) : barre d'étapes en haut comme avant.
 - Prochaines étapes prévues (si Nicolas valide) : saisie ProDevis pas à pas + nouvel écran du double contrôle, portail, pergola, puis les autres fiches.
 
 ## Nicolas

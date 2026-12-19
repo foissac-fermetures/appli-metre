@@ -67,6 +67,7 @@ Et dans `sw.js` (racine) : l'événement `activate` ne supprime **que** les cach
 - Dessin (`.pap-dessin`) toujours visible, fixé à droite au-delà de 1000 px ; barre d'étapes `.pap-bar` + navigation `.pap-nav` (dernière étape : « Terminer la fiche » = `#oDone3`). Étape retenue par ouverture pour la session (`etapes[o.id]`).
 - Si `renderOuverture` change de structure (nouveau bloc numéroté, nouvel id), mettre à jour `NUM2ET` / `etapeDe`.
 - Retour arrière complet : branche `sauvegarde-avant-essai-pas-a-pas` (= version d'avant l'essai) – remettre `index.html` de cette branche + augmenter `metre-vNN`.
+- 19/12/2026 (v399) : en quittant la fiche, `MutationObserver` sur `#app` enlève la classe `pap` (sinon la liste des ouvertures restait serrée à gauche, avec un grand vide à droite à la place du dessin).
 - Prochaines étapes prévues (si Nicolas valide) : saisie ProDevis pas à pas + nouvel écran du double contrôle, portail, pergola, puis les autres fiches.
 
 ## Nicolas

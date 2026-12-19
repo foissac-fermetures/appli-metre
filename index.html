@@ -13177,6 +13177,8 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   const _renderOuverture=renderOuverture;
   renderOuverture=function(){ const r=_renderOuverture.apply(this,arguments); try{ appliquer(); }catch(e){ console.error("pas à pas",e); } return r; };
   window.papAppliquer=appliquer;
+  /* 19/12/2026 (v399) : en quittant la fiche (Terminer, Retour, liste…), on enlève la mise en page de l'essai, sinon la liste des ouvertures restait serrée et sans dessin */
+  try{ const app=document.getElementById("app"); if(app) new MutationObserver(()=>{ if(S.view!=="ouverture" && app.classList.contains("pap")) app.classList.remove("pap"); }).observe(app,{childList:true}); }catch(e){}
 })();
 </script>
 </body>

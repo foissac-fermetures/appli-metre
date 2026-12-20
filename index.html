@@ -3826,7 +3826,10 @@ function controleDossier(d){
   if(!d.client.nom) E.push("Nom du client manquant");
   if(!d.client.date_rdv) W.push("Date du RDV manquante");
   if(!d.adresse_chantier) W.push("Adresse du chantier manquante");
-  partiesPose(d).forEach(([k,l])=>{ const p=posePart(d,k); if(p.eq==="Sans pose") return; if(!p.eq) W.push(`Pose ${l.toLowerCase()} : nombre de personnes non choisi (en haut de l'onglet ${l})`); if(!p.duree) W.push(`Pose ${l.toLowerCase()} : temps de pose non choisi (en haut de l'onglet ${l})`); });
+  /* 20/12/2026 (v401, Nicolas) : temps de pose OBLIGATOIRE (devis et planning des chantiers) → erreur « à corriger », plus un simple conseil ; seulement pour une partie qui a quelque chose dedans */
+  const POSE_REMPLI={ouvertures:x=>x.ouvertures.length, vr:x=>x.vr&&x.vr.lignes.length, pt:aPT, vb:aVB, zip:aZIP, vit:aVIT, per:aPER, gar:aGAR, gca:aGCA, sb:aSB, pp:aPP, pi:aPI, rm:aRM, vt:aVT};
+  if(!aSAV(d)) partiesPose(d).forEach(([k,l])=>{ const p=posePart(d,k); if(p.eq==="Sans pose") return; let rempli=true; try{ rempli=!POSE_REMPLI[k]||!!POSE_REMPLI[k](d); }catch(e){} if(!rempli) return;
+    if(!p.eq) E.push(`Pose ${l.toLowerCase()} : nombre de personnes à choisir (en haut de l'onglet ${l}) – obligatoire pour le devis et le planning`); if(!p.duree) E.push(`Pose ${l.toLowerCase()} : temps de pose à choisir (en haut de l'onglet ${l}) – obligatoire pour le devis et le planning`); });
   if(!aFC(d) && !d.ouvertures.length && !(d.vr&&d.vr.lignes.length) && !aClim(d) && !aVB(d) && !aZIP(d) && !aVIT(d) && !aPER(d) && !aGAR(d) && !aGCA(d) && !aSB(d) && !aPT(d) && !aPP(d) && !aPI(d) && !aRM(d) && !aSAV(d) && !aVT(d)) E.push("Aucune ouverture, volet, portail ni climatisation saisi");
   if(aClim(d) && aAutreQueClim(d)) E.push("Clim et menuiseries / volets / portail dans le même devis : la clim doit être un devis à part (onglet Climatisation › « Sortir la clim »)");
   comparerDevisDossier(d, E, W);
@@ -4900,7 +4903,7 @@ function renderDossier0(){ PRIX_GAM=null;
     <div class="list">${d.ouvertures.map((o,i)=>{ const c=controleOuverture(o), f=calcFab(o);
       return `<div class="item${S.sepMode&&(S.sepSel||new Set()).has(o.id)?" sel":""}" data-o="${o.id}">
         <div class="row">${S.sepMode?`<input type="checkbox" class="hchk" ${(S.sepSel||new Set()).has(o.id)?"checked":""} aria-label="Choisir pour l'autre devis">`:""}<span class="badge b-err" style="font-size:15px">${esc(numP(o)||"N° ?")}</span><span class="t">${esc(o.repere||"Sans repère")}</span>${estVariante(o)?`<span class="badge" style="background:#fff4e5;color:#a35b00;border:1px solid #e8a33d">Variante ${esc(o.variante||"B")} – option</span>`:""}<span class="spacer"></span><span class="s">× ${esc(o.quantite)}</span></div>
-        ${o.photos&&o.photos.length?`<div class="s">📷 ${o.photos.length} photo(s)</div>`:""}
+        ${miniDessinOuv(o)}${o.photos&&o.photos.length?`<div class="s">📷 ${o.photos.length} photo(s)</div>`:""}
         <div class="s">${esc(libellePose(o))}${vrLie(d,o)?` <span class="badge b-n">+ Volet roulant</span>`:""}</div>
         <div class="s">${esc(o.gamme||"Gamme ?")}${modeleDe(o)?` · ${esc(modeleDe(o).nom)}`:""}</div>
         <div class="s">Tableau ${esc(coteTab(o,"L")||"?")} × ${esc(coteTab(o,"H")||"?")} · Fab <b>${f.L??"?"} × ${f.H??"?"}</b>${o.devis?` <span class="dv-cote">devis ${o.devis.L??"?"} × ${o.devis.H??"?"}</span>`:""}</div>
@@ -5561,6 +5564,11 @@ function grillePB(m,x,y,w,h,line,epais=true){ if(!m) return ""; let r=""; const 
 function miniPB(m){ const line=(a,b,c,d,w,col)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}"/>`;
   const mm = m.id==="perso" ? null : m;
   return `<svg viewBox="0 0 44 64" width="34" height="50"><rect x="2" y="2" width="40" height="60" fill="#fff" stroke="#1b2f5e" stroke-width="3"/>${mm&&mm.id?grillePB(mm,6,6,32,52,line,false):m.id==="perso"?`<text x="22" y="38" text-anchor="middle" font-size="20" font-weight="700" fill="#1b2f5e">?</text>`:""}</svg>`; }
+/* 20/12/2026 (v401, Nicolas) : petit dessin de la menuiserie sur chaque carte de la liste des ouvertures (même dessin que la fiche, en petit) */
+function miniDessinOuv(o){ try{ if(!o.gamme && !modeleDe(o) && !(typeof ensActif==="function"&&ensActif(o))) return ""; const h=dessinMenuiserie(o,{}); return h?`<div class="o-mini" aria-hidden="true">${h}</div>`:""; }catch(e){ return ""; } }
+(function(){ const st=document.createElement("style"); st.textContent=`.item .o-mini{background:#f4f6fa;border-radius:10px;padding:6px;margin:8px 0 6px;display:flex;justify-content:center;align-items:center;height:130px;overflow:hidden;pointer-events:none}
+.item .o-mini svg{max-height:118px;max-width:100%;width:auto;height:auto}
+.pose-part select:has(option[value=""]:checked),.pose-tab select:has(option[value=""]:checked){border:2px solid #d3232f;background:#fdecec}.item .o-mini .ens-prov,.item .o-mini .hint{display:none}`; document.head.appendChild(st); })();
 function dessinMenuiserie(o, opt={}){
   if(typeof formeDe==="function" && formeDe(o)) return dessinForme(o,{mode:opt.mini?"mini":"vue",cls:opt.cls});
   const NAVY="#1b2f5e", RED="#d3232f", GREY="#c9cfdb";

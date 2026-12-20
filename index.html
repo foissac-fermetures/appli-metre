@@ -13569,7 +13569,8 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 .mt-ch .n{font-weight:800;font-size:18px;color:#1B2A55}
 .mt-i{background:#fff;border:1px solid #E1E5EE;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
 .mt-i:hover{border-color:#1B2A55}
-.mt-i .nm{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-i{position:relative}.mt-del{position:absolute;top:6px;right:6px;background:none;border:0;cursor:pointer;font-size:15px;opacity:.45;padding:2px 4px;border-radius:6px}.mt-del:hover{opacity:1;background:#FCE8E9}
+.mt-i .nm{padding-right:26px;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mt-i .in{font-size:12.5px;color:#5A6787}
 .mt-i .in b.rel{color:#D3202F}.mt-i .in b.ok{color:#1F7A4D}.mt-i .in b.err{color:#C26A00}
 .mt-plus{background:none;border:0;color:#1B2A55;font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:2px 0}
@@ -13674,7 +13675,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
         else if(id==="dv_e"){ const t=dEnvoi(d), j=t?jours(t):0;
           info= !t?"envoyé": j>=7 && !aSAV(d) && !defs.has(nn(d.client.nom)) ? `${j} j · <b class="rel">à relancer</b>` : j===0?"envoyé aujourd'hui":`envoyé il y a ${j} j`; }
         else { const e=envoisClemence(d); info=e.length?`à Clémence le ${jj(e[e.length-1].le)}`:"envoyé hors appli"; }
-        return `<div class="mt-i" draggable="true" data-mto="${d.id}" data-mtde="${id}"><div class="nm">${esc(d.client.nom||"Sans nom")}${d.devis_nom?` <span class="hint">· ${esc(d.devis_nom)}</span>`:""}</div><div class="in">${info}</div></div>`; }).join("");
+        return `<div class="mt-i" draggable="true" data-mto="${d.id}" data-mtde="${id}"><button class="mt-del" data-mtdel="${d.id}" title="Supprimer ce métré (récupérable 30 jours)" aria-label="Supprimer ce métré">🗑</button><div class="nm">${esc(d.client.nom||"Sans nom")}${d.devis_nom?` <span class="hint">· ${esc(d.devis_nom)}</span>`:""}</div><div class="in">${info}</div></div>`; }).join("");
       return `<div class="mt-col${sel===id?" on":""}" data-mtcol="${id}"><button class="mt-ch" data-mtc="${id}" title="Voir toute la liste en dessous"><span class="dot" style="background:${COUL[id]}"></span><span class="t">${TITRE[id]}</span><span class="n">${L.length}</span></button>
         ${items||`<div class="mt-vide">Aucun</div>`}${L.length>5?`<button class="mt-plus" data-mtc="${id}">+ ${L.length-5} autre${L.length-5>1?"s":""} →</button>`:""}</div>`; }).join("");
     return `<div class="mt-tab" id="mtZone"><h2>Où en sont mes métrés</h2><div class="mt-cols">${cols}</div>
@@ -13710,6 +13711,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     const Z=app.querySelector("#mjZone"), T=app.querySelector("#mtZone");
     const q=(sel,f)=>[Z,T].forEach(z=>z.querySelectorAll(sel).forEach(f));
     q("[data-mjo],[data-mto]",b=>b.onclick=()=>ouvrirMetreAJour(b.dataset.mjo||b.dataset.mto));
+    q("[data-mtdel]",b=>b.onclick=e=>{ e.stopPropagation(); const d=ds.find(x=>x.id===b.dataset.mtdel); if(d) supprimerMetres([d]); });
     q("[data-mji]",b=>b.onclick=()=>itineraire(R[+b.dataset.mji].lieu));
     q("[data-mjn]",b=>b.onclick=async()=>{ const r=R[+b.dataset.mjn]; b.textContent="Création…";
       try{ const base=r.e?await metreDepuisRdv(r.e):null; const d=await nouveauRendezVous(base?{nom:base.client.nom, base, crm:false}:{nom:r.nom}); if(d) toast("Métré créé"); }catch(e){ toast(e.message); } b.textContent="+ Commencer le métré"; });

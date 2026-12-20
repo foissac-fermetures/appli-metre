@@ -13289,7 +13289,10 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     const E=[]; let cur=null, aide=[], outils=[], items=0, nSec=0, listeAvant=null;
     kids.forEach(el=>{
       if(el.classList.contains("gca-aide")){ aide.push(el); return; }
-      if(estItem(el)){ items++; cur={lab:libItem(el,k,items), els:[el], item:true}; E.push(cur); return; }
+      if(estItem(el)){ items++; const lb=libItem(el,k,items);
+        if(k==="pt" && window.PTST_ETAPES){ window.PTST_ETAPES.forEach((n,j)=>E.push({lab:n, head:lb+" · "+n, els:[el], item:true, sous:j+1})); cur=E[E.length-1]; }   /* v409 : fiche portail en 4 étapes dans la colonne */
+        else { cur={lab:lb, els:[el], item:true}; E.push(cur); }
+        return; }
       if(estOutil(el)){ outils.push(el); if(!listeAvant) listeAvant=E.length; return; }
       const tt=titre(el);
       if((el.classList.contains("card")||el.tagName==="DETAILS") && tt){ nSec++; cur={lab:libelle(el,nSec), els:[el]}; E.push(cur); if(cur.lab==="Général" && aide.length){ cur.els.unshift(...aide); aide=[]; } return; }
@@ -13303,7 +13306,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     if(!E.length) return;
     /* étape en cours : un élément ajouté → on va dessus */
     let e=etapes[cle]||1;
-    if(nbItems[cle]!=null && items>nbItems[cle]){ const idx=E.map((x,i)=>x.item?i+1:0).filter(Boolean); if(idx.length) e=idx[idx.length-1]; }
+    if(nbItems[cle]!=null && items>nbItems[cle]){ const idx=E.map((x,i)=>x.item&&(!x.sous||x.sous===1)?i+1:0).filter(Boolean); if(idx.length) e=idx[idx.length-1]; }
     nbItems[cle]=items; e=Math.max(1,Math.min(E.length,e)); etapes[cle]=e;
     const Ec=E[e-1];
     enCours=true;
@@ -13312,12 +13315,13 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
       kids.forEach(el=>el.classList.add("papt-hide"));
       Ec.els.forEach(el=>el.classList.remove("papt-hide"));
       if(Ec.item||Ec.liste) outils.forEach(el=>el.classList.remove("papt-hide"));
+      window.PTST_SOUS = Ec.sous||0; try{ window.ptstAppliquer&&window.ptstAppliquer(); }catch(x){}
       const btnAdd=outils.map(o=>o.tagName==="BUTTON"?o:o.querySelector("button")).find(b=>b&&/Ajouter/.test(b.textContent));
       const s=k+"|"+e+"|"+E.map(x=>x.lab).join("/")+"|"+(btnAdd?btnAdd.textContent:"");
       if(s!==sig || !app.querySelector(":scope > .papt-bar")){
         sig=s; app.querySelectorAll(":scope > .papt-bar").forEach(x=>x.remove());
         const N=E.length;
-        const bar=`<div class="papt-bar"><div class="pap-head"><b>Étape ${e} sur ${N} · ${esc(Ec.lab)}</b><span class="pap-tag">🧪 essai</span><span class="spacer"></span>
+        const bar=`<div class="papt-bar"><div class="pap-head"><b>Étape ${e} sur ${N} · ${esc(Ec.head||Ec.lab)}</b><span class="pap-tag">🧪 essai</span><span class="spacer"></span>
           <button class="btn small" data-paptoff title="Revenir à l'ancienne vue (tout l'onglet sur une page)">Voir tout l'onglet</button>
           <span class="pap-btns"><button class="btn small" data-paptgo="${e-1}"${e===1?" disabled":""} aria-label="Étape précédente">‹</button>${e<N?`<button class="btn small navy" data-paptgo="${e+1}">Suivant ›</button>`:""}</span></div>
           <div class="papt-steps">${E.map((x,i)=>`<button class="papt-st${i+1===e?" on":i+1<e?" fait":""}" data-paptgo="${i+1}" title="${esc(x.lab)}"><span class="pap-pt">${i+1<e?"✓":i+1}</span>${esc(x.lab)}</button>`).join("")}
@@ -13503,35 +13507,28 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     if(/plan est préparé|plan de réservation/i.test(t)) return 4;
     return t?2:-1;                                                             // -1 = case vide (espace)
   }
+  window.PTST_ETAPES=ETAPES;
   function appliquer(){
     if(enCours) return; enCours=true;
     try{
       const tab=document.getElementById("tab"); const card=tab&&tab.querySelector('.clim-l [data-k^="pt.elements."]')?tab.querySelector(".clim-l"):null;
-      document.querySelectorAll(".ptst-card").forEach(c=>{ if(c!==card||!actif()) nettoyer(c); });
-      if(!card||!actif()) return;
-      const k0=card.querySelector('[data-k^="pt.elements."]').dataset.k, idx=+k0.split(".")[2];
-      const et=ETP[idx]||1;
+      const et=window.PTST_SOUS||0;
+      document.querySelectorAll(".ptst-card").forEach(c=>{ if(c!==card||!actif()||!et) nettoyer(c); });
+      if(!card||!actif()||!et) return;
       card.classList.add("ptst-card");
-      let bar=card.querySelector(":scope > .ptst-bar");
-      if(!bar){ bar=document.createElement("div"); bar.className="ptst-bar"; const tete=card.querySelector(":scope > .row"); if(tete) tete.after(bar); else card.prepend(bar);
-        bar.addEventListener("click",ev=>{ const b=ev.target.closest("[data-ptst]"); if(!b) return; ETP[idx]=+b.dataset.ptst; appliquer(); card.scrollIntoView({block:"start",behavior:"smooth"}); try{ journalUsage&&journalUsage.log("dossier","pt:etape"+b.dataset.ptst); }catch(_){ } }); }
-      const hb=ETAPES.map((n,i)=>`<button type="button" data-ptst="${i+1}" class="${i+1===et?"on":i+1<et?"fait":""}"><i>${i+1<et?"✓":i+1}</i>${n}</button>`).join(""); if(bar.innerHTML!==hb) bar.innerHTML=hb;
       const range=(n,e)=>{ if(e===0||e===et) n.classList.remove("ptst-h"); else n.classList.add("ptst-h"); };
       [...card.children].forEach(ch=>{
-        if(ch===bar||ch.classList.contains("ptst-nav")||ch.classList.contains("row")) return;
+        if(ch.classList.contains("row")) return;
         if(ch.classList.contains("grid")||ch.classList.contains("checks")){
-          ch.classList.remove("ptst-h"); const kids=[...ch.children]; let vis=0;
-          kids.forEach(c=>{ const e=etapeNoeud(c); if(e===-1){ c.classList.add("ptst-h"); return; } range(c,e); if(e===et) vis++; });
+          ch.classList.remove("ptst-h"); let vis=0;
+          [...ch.children].forEach(c=>{ const e=etapeNoeud(c); if(e===-1){ c.classList.add("ptst-h"); return; } range(c,e); if(e===et) vis++; });
           if(!vis) ch.classList.add("ptst-h");
         } else range(ch,etapeNoeud(ch));
       });
-      let nav=card.querySelector(":scope > .ptst-nav");
-      if(!nav){ nav=document.createElement("div"); nav.className="ptst-nav"; card.appendChild(nav);
-        nav.addEventListener("click",ev=>{ const b=ev.target.closest("[data-ptsn]"); if(!b) return; const v=+b.dataset.ptsn; if(v<1||v>4) return; ETP[idx]=v; appliquer(); card.scrollIntoView({block:"start",behavior:"smooth"}); }); }
-      const hn=(et>1?`<button type="button" class="btn" data-ptsn="${et-1}">‹ ${ETAPES[et-2]}</button>`:"")+(et<4?`<button type="button" class="btn primary" data-ptsn="${et+1}">${ETAPES[et]} ›</button>`:`<span class="hint" style="align-self:center">Dernière étape ✓</span>`); if(nav.innerHTML!==hn) nav.innerHTML=hn;
     } finally { try{ MO&&MO.takeRecords(); }catch(_){ } enCours=false; }
   }
-  function nettoyer(c){ c.classList.remove("ptst-card"); c.querySelectorAll(".ptst-h").forEach(x=>x.classList.remove("ptst-h")); c.querySelectorAll(":scope > .ptst-bar, :scope > .ptst-nav").forEach(x=>x.remove()); }
+  window.ptstAppliquer=appliquer;
+  function nettoyer(c){ c.classList.remove("ptst-card"); c.querySelectorAll(".ptst-h").forEach(x=>x.classList.remove("ptst-h")); }
   let raf=0; MO=new MutationObserver(()=>{ if(enCours) return; cancelAnimationFrame(raf); raf=requestAnimationFrame(appliquer); }); MO.observe(document.body,{childList:true,subtree:true});
   window.addEventListener("storage",appliquer); document.addEventListener("click",ev=>{ if(ev.target.closest("[data-paptoff],.papt-on,#papOn,#papOff")) setTimeout(appliquer,60); });
   appliquer();

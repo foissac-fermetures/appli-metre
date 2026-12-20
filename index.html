@@ -2861,7 +2861,7 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
   const nPieces=d.ouvertures.filter(o=>!estVariante(o)).reduce((s,o)=>s+(num(o.quantite)||1),0), dep=d.ouvertures.filter(o=>!estVariante(o)&&(o.depose_totale||o.pose==="neuf_depose")).length;
   const tot={}; P.L.forEach(x=>{ const t=tvaTxt(x.tva); tot[t]=(tot[t]||0)+x.q*x.pu; });
   h+=`<div class="card"><h2><span class="num">+</span>Fin du devis</h2>
-    ${autres.map(([n,lib,k])=>`<label class="pd-l ${ok["z:"+k]?"fait":""}"><input type="checkbox" data-pdok="z:${k}" ${ok["z:"+k]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${n} ligne(s) – voir l'onglet de la fiche</span></label>`).join("")}
+    ${ptMultiPD(d,ok)}${autres.map(([n,lib,k])=>`<label class="pd-l ${ok["z:"+k]?"fait":""}"><input type="checkbox" data-pdok="z:${k}" ${ok["z:"+k]?"checked":""}><span class="pd-lib">${esc(lib)}</span><span class="pd-v">${n} ligne(s) – voir l'onglet de la fiche</span></label>`).join("")}
     ${pdEssaiLaloi()&&laloiForfaitLaquage(d)?`<label class="pd-l pd-alerte ${ok["z:laq"]?"fait":""}"><input type="checkbox" data-pdok="z:laq" ${ok["z:laq"]?"checked":""}><span class="pd-lib">Laloi – Forfait laquage</span><span class="pd-v">${esc(laloiForfaitLaquage(d))}</span></label>`:""}
     ${dep?`<label class="pd-l ${ok["z:dep"]?"fait":""}"><input type="checkbox" data-pdok="z:dep" ${ok["z:dep"]?"checked":""}><span class="pd-lib">Dépose totale</span><span class="pd-v">${dep} menuiserie(s)</span></label>`:""}
     <div class="pd-et">Pose (tarifs HT)</div>
@@ -3383,7 +3383,7 @@ function pdClient(d){ const c=d.client||{}; let nom0=String(c.nom||"").trim().re
 const PD_RETIRER = {laq:"Caches alu laqués : AUCUN (volet précédent en couleur Sofermi avec forfait)", ob:"Oscillo-battant : AUCUN", gv:"Ventilation : AUCUNE", all:"Hauteur d'allège : AUCUNE", sf:"Fermeture semi-fixe : AUCUNE", seu:"Seuil : AUCUN", cyl:"Barillet : AUCUN", fermc:"Fermeture : crémone simple (retirer « crémone barillet 5 points »)"};
 const PD_HORS_OPT = new Set(["bib","gam","pro","dim","vdim","qte","rep","tva","pos","obs","dep","ele"]);
 function pdFiche(d){ const av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
-  try{ const F={version_appli:APP_VERSION_PD(), cree_le:new Date().toISOString(), client:pdClient(d), ligne_manuelle_entete:pdLigneEclaz(d), lignes:[], pose:posesChiffrees(d)};
+  try{ const F={version_appli:APP_VERSION_PD(), cree_le:new Date().toISOString(), client:pdClient(d), ligne_manuelle_entete:pdLigneEclaz(d), lignes:[], pose:posesChiffrees(d), portails_un_devis_par_modele:ptMultiListe(d)};
     const ajout=(x,L,extra)=>{ const g=k=>(L.find(y=>y[0]===k)||[])[2]||"";
       const opts=L.filter(y=>y[3]===2&&!PD_HORS_OPT.has(y[0])).map(y=>({k:y[0],lib:y[1],val:y[2],defaut:y[4]==="def",alerte:y[4]==="alerte"}));
       const prev=[...F.lignes].reverse().find(p=>p.bibliotheque===g("bib"));
@@ -3426,6 +3426,7 @@ function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
     <p style="margin:0 0 6px;color:#555">Saisie exacte : texte des listes ProDevis, dans l'ordre de la fiche produit. Repère = pièce sans numéro. Lignes grises = déjà par défaut ; rouge = obligatoire / piège / à retirer.</p>
     <h2>Client ProDevis</h2><table>${tr("Titre",C.titre,/DEMANDER/.test(C.titre)?"al":"")}${tr("Nom",C.nom)}${tr("Prénom",C.prenom||"(vide)")}${tr("Adresse",C.adresse)}${tr("Code postal",C.cp)}${tr("Ville",C.ville)}${tr("Mobile",C.mobile||"—")}${tr("Fixe",C.fixe||"—")}${tr("Mail",C.mail||"—")}${tr("Origine client (Données commerciales)",C.origine)}${tr("Référence affaire proposée",C.reference_affaire)}</table>
     ${F.ligne_manuelle_entete?`<h2>Ligne manuelle en 1re position (Nouveau → Ajouter une ligne manuelle) – offre Eclaz One</h2><table>${tr("Nom du produit",F.ligne_manuelle_entete.nom_produit)}<tr><td class="c">☐</td><th>Observation document client</th><td><pre>${e(F.ligne_manuelle_entete.observation_client)}</pre></td></tr></table>`:""}
+    ${F.portails_un_devis_par_modele&&F.portails_un_devis_par_modele.length?`<h2>Portails : plusieurs modèles proposés → UN DEVIS PRODEVIS PAR MODÈLE</h2><table>${F.portails_un_devis_par_modele.map(x=>tr(x.element,x.modeles.map((m,i)=>`Devis ${i+1} : ${m}`).join("  ·  "),"al")).join("")}</table>`:""}
     ${F.lignes.map(carte).join("")}
     ${F.accessoires_volets?`<h2>${F.accessoires_volets.some(x=>/Forfait laquage/i.test(x.lib))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</h2><table>${F.accessoires_volets.map(x=>tr(x.lib,x.val,x.alerte?"al":"")).join("")}</table>`:""}
     <h2>Récapitulatif de la pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${e(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
@@ -10640,7 +10641,7 @@ function renderPT(t){
       + `<div class="row" style="justify-content:center;margin:18px 0 30px;gap:8px"><button class="btn primary" id="ptComme">⧉ Élément suivant, comme celui-ci</button><button class="btn" id="ptListe2">← Tous les éléments</button></div>`
     : (p.elements.length ? `<div class="pt-cards">${p.elements.map((e,i)=>{ const f=fabPT(e), Hh=num(e.H)??hauteurAutoPT(e);
         return `<button class="card pt-carte" data-ptopen="${i}"><div class="pt-vig">${dessinPT(e)}</div><div class="pt-ct"><b>${esc(libEl(e))} ${i+1}</b>
-          <span>${esc(e.modele||"Modèle à choisir")}${e.couleur?" · "+esc(e.couleur):""}</span>
+          <span>${esc(e.modele||"Modèle à choisir")}${ptModeles(e).length>1?` <b>+ ${ptModeles(e).length-1} autre${ptModeles(e).length>2?"s":""} modèle${ptModeles(e).length>2?"s":""}</b>`:""}${e.couleur?" · "+esc(e.couleur):""}</span>
           <span>${f!=null||num(e.L)!=null?`L ${f??e.L}`:"L ?"} × ${Hh!=null?`H ${Hh}`:"H ?"}${e.moto&&e.moto!=="Manuel"?" · "+esc(e.moto):""}</span></div></button>`; }).join("")}</div>`
       : `<p class="hint">Ajoute un portail battant, un coulissant ou un portillon.</p>`)}
   ${S.ptEl!=null?"":`<div class="card"><h2><span class="num">3</span>Photos <small style="font-weight:400;text-transform:none">– piliers, seuil, pente, emplacement du moteur…</small></h2>
@@ -11148,7 +11149,7 @@ function pagesPT2(d, head, row){
           ${e.gond_pente?`<tr><th>Pente longueur</th><td>${esc(e.pente_l)}</td></tr><tr><th>Pente hauteur</th><td>${esc(e.pente_h)}</td></tr>`:""}
           <tr class="pfabr"><th>FABRICATION</th><td>${Hp(e)??""}</td></tr></table></div>
       </div><div>
-      <table class="pt">${row([["Type",lib(e)],["Modèle",e.modele],["Couleur",e.couleur],["Finition",e.finition],["Lames",e.lames],["Poignée",e.poignee],["Motorisation",moto(e)],["Sens d'ouverture (vue extérieure)",coul?"":e.sens],["Portail inégaux",e.inegaux&&e.type==="BATTANT"?"Oui":""],["Gond de pente",e.gond_pente?"Oui":""],["Options",(e.options||[]).join(", ")],["Plan de réservation",e.plan_resa?"Oui (joint)":""],["Observation",e.obs]])}</table>
+      <table class="pt">${row([["Type",lib(e)],[ptModeles(e).length>1?"Modèles proposés":"Modèle",ptModTxt(e)],["Couleur",e.couleur],["Finition",e.finition],["Lames",e.lames],["Poignée",e.poignee],["Motorisation",moto(e)],["Sens d'ouverture (vue extérieure)",coul?"":e.sens],["Portail inégaux",e.inegaux&&e.type==="BATTANT"?"Oui":""],["Gond de pente",e.gond_pente?"Oui":""],["Options",(e.options||[]).join(", ")],["Plan de réservation",e.plan_resa?"Oui (joint)":""],["Observation",e.obs]])}</table>
       </div></div>
       <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'extérieur</small></div><div class="ptdes">${dessinPT(e)}</div></div>`; });
   const ph=(p.photos||[]).filter(x=>x.img);
@@ -11156,6 +11157,15 @@ function pagesPT2(d, head, row){
     <div class="pphotos">${ph.slice(i,i+4).map((x,j)=>`<figure><img src="${x.img}"><figcaption><b>Photo ${j+i+1}</b>${x.txt?" – "+esc(x.txt):""}</figcaption></figure>`).join("")}</div></div>`;
   return h;
 }
+/* 20/12/2026 (v414, Nicolas) : un client hésite souvent entre 2 ou 3 modèles de portail → e.modele (1er), e.modele2, e.modele3.
+   Seul le modèle change (mêmes cotes, couleur, moto). PDF : tous les modèles. ProDevis : UN DEVIS PAR MODÈLE (choix de Nicolas). */
+const ptModeles = e => [e&&e.modele, e&&e.modele2, e&&e.modele3].map(x=>String(x||"").trim()).filter(Boolean);
+const ptModTxt = e => { const M=ptModeles(e); return M.length>1?M.map((m,i)=>`Proposition ${i+1} : ${m}`).join(" · "):(M[0]||""); };
+const ptModHTML = e => { const M=ptModeles(e); return M.length>1?M.map((m,i)=>`<div>${i+1}. ${esc(m)}</div>`).join(""):esc(M[0]||""); };
+function ptMultiListe(d){ if(typeof aPT!=="function"||!aPT(d)) return []; const L=[];
+  d.pt.elements.forEach((e,i)=>{ const M=ptModeles(e); if(M.length>1) L.push({element:`${e.repere||({BATTANT:"Portail battant",COULISSANT:"Portail coulissant",PORTILLON:"Portillon"}[e.type]||"Portail")} ${i+1}`, modeles:M}); }); return L; }
+function ptMultiPD(d,ok){ const L=ptMultiListe(d); if(!L.length) return "";
+  return L.map((x,j)=>`<label class="pd-l pd-alerte ${ok["z:ptm"+j]?"fait":""}"><input type="checkbox" data-pdok="z:ptm${j}" ${ok["z:ptm"+j]?"checked":""}><span class="pd-lib">${esc(x.element)} : ${x.modeles.length} modèles proposés → un devis ProDevis par modèle</span><span class="pd-v">${x.modeles.map((m,i)=>`Devis ${i+1} : ${esc(m)}`).join(" · ")}</span></label>`).join(""); }
 function pagesPT(d){
   if(!aPT(d)) return ""; const p=d.pt; let h="";
   const cb=b=>`<span class="cbx">${b?"☑":"☐"}</span>`, f=fabPT;
@@ -11166,7 +11176,7 @@ function pagesPT(d){
       <div class="pt-haut"><table class="ct pt-id"><tr><td class="lb b">REF CHANTIER</td><td class="cv">${esc(d.client.nom||p.ref||"")}</td></tr><tr><td class="lb b">DATE</td><td class="cv c">${fmtDate(d.client.date_rdv)}</td></tr><tr><td class="lb b">METREUR</td><td class="cv c b">${esc((d.metreur||"").toUpperCase())}</td></tr></table>
         <table class="ct pt-jours"><tr><td class="b c">Pose</td></tr><tr><td class="cv c">${esc(textePose(d,"pt")||p.jours||"")}</td></tr><tr><td class="c">${p.elements.length>1?`Élément ${i+1} / ${p.elements.length}`:"&nbsp;"}</td></tr></table></div>
       <table class="ct pt-t"><tr><th>TYPE</th><th>MODEL</th><th>COULEUR</th><th>FINITION DE LA COULEUR</th><th colspan="2">LAMES</th><th colspan="2">POIGNEE</th><th colspan="2">MOTORISATION</th><th colspan="2">SENS D'OUVERTURE VUE EXTERIEUR</th></tr>
-        ${[0,1,2].map(r=>`<tr><td><span class="pt-l">${esc(PT_TYPES[r])}</span>${cb(e.type===PT_TYPES[r])}</td>${r===0?`<td rowspan="3" class="cv c">${esc(e.modele)}</td><td rowspan="3" class="cv c">${esc(e.couleur)}</td><td rowspan="3" class="cv c">${esc(e.finition)}</td>`:""}
+        ${[0,1,2].map(r=>`<tr><td><span class="pt-l">${esc(PT_TYPES[r])}</span>${cb(e.type===PT_TYPES[r])}</td>${r===0?`<td rowspan="3" class="cv c">${ptModHTML(e)}</td><td rowspan="3" class="cv c">${esc(e.couleur)}</td><td rowspan="3" class="cv c">${esc(e.finition)}</td>`:""}
           <td class="c">${esc(PT_LAMES[r])}</td><td class="c">${cb(e.lames===PT_LAMES[r])}</td><td>${esc(PT_POIGNEES[r])}</td><td class="c">${cb(e.poignee===PT_POIGNEES[r])}</td><td>${esc(PT_MOTO[r])}</td><td class="c">${cb(e.moto===PT_MOTO[r])}</td>
           ${r===1?`<td></td><td></td>`:`<td class="c">${esc(PT_SENS[r?1:0])}</td><td class="c">${cb(e.sens===PT_SENS[r?1:0])}</td>`}</tr>`).join("")}</table>
       <div class="pt-mil">
@@ -13269,7 +13279,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     if(/en-tête/i.test(t)) return "Général"; if(/commandes et accessoires/i.test(t)) return "Commandes / accessoires";
     if(n===1) return "Général"; return court(t)||"Autre"; }
   function libItem(el,k,i){ const rep=el.querySelector('input[data-k$="repere"],input[data-k*=".repere"],input[placeholder*="epère"]'); const r=rep&&rep.value.trim();
-    if(k==="pt"){ const l=(el.innerText||"").split("\n").map(x=>x.trim()).find(Boolean)||""; if(l&&l.length<30){ const c=l.toLowerCase(); return c.charAt(0).toUpperCase()+c.slice(1)+(r?" · "+r:""); } }
+    if(k==="pt"){ const l=((el.textContent||"").replace(/\s+/g," ").trim().match(/^(battant|coulissant|portillon|portail[a-zé ]*?)\s*\d+/i)||[""])[0]; if(l&&l.length<30){ const c=l.toLowerCase(); return c.charAt(0).toUpperCase()+c.slice(1)+(r?" · "+r:""); } }
     return `${NOM[k]||"Élément"} ${i}${r?" · "+r:""}`; }
   function nettoyer(app){ app.classList.remove("papt"); app.querySelectorAll(".papt-bar,.papt-nav,.papt-on").forEach(x=>x.remove()); document.querySelectorAll(".papt-hide").forEach(x=>x.classList.remove("papt-hide")); sig=""; }
   function appliquer(){
@@ -13424,15 +13434,32 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     ph.querySelector("[data-ptccat]").onclick=()=>ptcCatalogue(inp);
   }
   function brancher(root){
-    (root||document).querySelectorAll('input[data-k^="pt.elements."][data-k$=".modele"]').forEach(inp=>{
+    (root||document).querySelectorAll('input[data-k^="pt.elements."][data-k$=".modele"],input[data-k^="pt.elements."][data-k$=".modele2"],input[data-k^="pt.elements."][data-k$=".modele3"]').forEach(inp=>{
       if(inp.dataset.ptc) return; inp.dataset.ptc="1"; inp.removeAttribute("list"); inp.setAttribute("autocomplete","off"); inp.placeholder="Ex. CL44, AT01, DE12…";
       const w=document.createElement("span"); w.className="ptc-wrap"; w.style.display="block"; inp.parentNode.insertBefore(w,inp); w.appendChild(inp);
       inp.addEventListener("focus",()=>ouvrirPop(inp)); inp.addEventListener("input",ev=>{ if(ev.isTrusted!==false) ouvrirPop(inp); majPhoto(inp); });
       inp.addEventListener("blur",()=>setTimeout(fermerPop,150));
       inp.addEventListener("keydown",ev=>{ if(ev.key==="Escape") fermerPop(); if(ev.key==="Enter"){ const b=document.querySelector(".ptc-pop [data-ptc]"); if(b){ ev.preventDefault(); b.click(); } } });
       majPhoto(inp);
+      if(/\.modele$/.test(inp.dataset.k)) autresModeles(inp);
     });
   }
+  /* v414 (Nicolas) : 2e et 3e modèle proposé au client (seul le modèle change ; un devis ProDevis par modèle) */
+  function valK(k){ try{ return k.split(".").reduce((o,x)=>o==null?o:o[x], S.dossier)||""; }catch(e){ return ""; } }
+  function autresModeles(inp){ const lab=inp.closest("label")||inp.closest(".ptc-wrap").parentElement; if(!lab||lab.querySelector(".ptc-alts")) return;
+    const k=inp.dataset.k, z=document.createElement("div"); z.className="ptc-alts"; lab.appendChild(z);
+    const voir={2:!!valK(k+"2"), 3:!!valK(k+"3")};
+    const rendre=()=>{ const v2=valK(k+"2"), v3=valK(k+"3"); if(v2) voir[2]=true; if(v3) voir[3]=true;
+      z.innerHTML=[2,3].filter(n=>voir[n]).map(n=>`<div class="ptc-alt"><div class="ptc-alt-t">Modèle proposé ${n}<button type="button" class="ptc-altx" data-ptcx2="${n}" title="Retirer ce modèle">✕</button></div><input data-k="${k}${n}" value="${esc2(valK(k+n))}"></div>`).join("")
+        +(!voir[3]?`<button type="button" class="btn small ptc-altadd">＋ ${voir[2]?"3e":"Autre"} modèle proposé au client</button>`:"")
+        +(voir[2]?`<div class="hint" style="font-size:12px;margin-top:2px">Mêmes cotes, couleur et motorisation · un devis ProDevis par modèle</div>`:"");
+      brancher(z);
+      z.querySelectorAll("[data-ptcx2]").forEach(b=>b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); const n=+b.dataset.ptcx2, i=z.querySelector(`input[data-k="${k}${n}"]`);
+        if(n===2&&valK(k+"3")){ const i2=i; i2.value=valK(k+"3"); i2.dispatchEvent(new Event("input",{bubbles:true})); const i3=z.querySelector(`input[data-k="${k}3"]`); i3.value=""; i3.dispatchEvent(new Event("input",{bubbles:true})); voir[3]=false; }
+        else { i.value=""; i.dispatchEvent(new Event("input",{bubbles:true})); voir[n]=false; }
+        rendre(); });
+      const a=z.querySelector(".ptc-altadd"); if(a) a.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); voir[voir[2]?3:2]=true; rendre(); const ni=z.querySelector(`input[data-k="${k}${voir[3]?3:2}"]`); if(ni) ni.focus(); }; };
+    rendre(); }
   window.ptcCatalogue=function(inp){
     const ancien=document.getElementById("ptcCat"); if(ancien) ancien.remove();
     const cur=inp?codeDe(inp.value):null, G=CAT(); let gSel=(G.find(g=>g.m.some(m=>m.c===cur))||{}).g||"Toutes";
@@ -13462,6 +13489,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   new MutationObserver(()=>{ if(document.querySelector("#ptAddB:not([data-pta]),#ptAddP:not([data-pta]),#ptAddC:not([data-pta])")) cartesAjout(); }).observe(document.body,{childList:true,subtree:true});
   cartesAjout();
   const obs=new MutationObserver(()=>{ if(document.querySelector('input[data-k^="pt.elements."][data-k$=".modele"]:not([data-ptc])')) brancher(); });
+  const stA=document.createElement("style"); stA.textContent=`.ptc-alts{margin-top:8px;display:flex;flex-direction:column;gap:6px}.ptc-alt{border-left:3px solid #1b2f5e;padding-left:8px}.ptc-alt-t{font-size:12.5px;font-weight:700;color:#1b2f5e;display:flex;align-items:center;gap:6px}.ptc-altx{margin-left:auto;background:none;border:0;cursor:pointer;color:#a3121d;font-size:14px}.ptc-alt input{width:100%}`; document.head.appendChild(stA);
   obs.observe(document.body,{childList:true,subtree:true});
   brancher();
 })();
@@ -13490,7 +13518,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 <script>
 (function(){
   const ETAPES=["Modèle et couleur","Dimensions et piliers","Motorisation et sens","Options et plan"];
-  const S1=/^(modele|couleur|finition|lames|poignee)$/, S3=/^(moto|moto_marque|moto_type|moto_modele|sens)$/, S4=/^(options|plan_resa|resa_.*|obs)$/;
+  const S1=/^(modele[23]?|couleur|finition|lames|poignee)$/, S3=/^(moto|moto_marque|moto_type|moto_modele|sens)$/, S4=/^(options|plan_resa|resa_.*|obs)$/;
   const etapeCle=k=>{ const c=String(k||"").split(".").pop(); return S1.test(c)?1:S3.test(c)?3:S4.test(c)?4:2; };
   const ETP={}; let enCours=false, MO=null;
   const actif=()=>{ try{ return localStorage.getItem("pap_essai")==="oui"; }catch(_){ return false; } };

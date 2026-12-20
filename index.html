@@ -13360,7 +13360,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 @media (max-width:700px){.pta-c{min-width:0}.pta-c svg{width:92px;height:52px}}
 .ptc-wrap{position:relative}
 .grid.g4:has(.ptc-wrap){grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:900px){.grid.g4:has(.ptc-wrap){grid-template-columns:repeat(2,minmax(0,1fr))}.grid.g4:has(.ptc-wrap)>[style*="span 4"]{grid-column:span 2!important}}
+@media (max-width:900px){.grid.g4:has(.ptc-wrap){grid-template-columns:repeat(2,minmax(0,1fr))}.grid.g4:has(.ptc-wrap)>[style*="span 4"]{grid-column:1 / -1!important}}
 .ptc-pop{position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:1px solid #cfd6e4;border-radius:12px;box-shadow:0 10px 30px rgba(20,30,70,.18);max-height:340px;overflow:auto;padding:6px;margin-top:4px;min-width:280px}
 .ptc-g{font-size:12px;font-weight:800;color:#5b6684;text-transform:uppercase;padding:6px 6px 2px}
 .ptc-it{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:6px;border-radius:9px;text-align:left;font:inherit;color:#1b2f5e;cursor:pointer}
@@ -13460,6 +13460,81 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   const obs=new MutationObserver(()=>{ if(document.querySelector('input[data-k^="pt.elements."][data-k$=".modele"]:not([data-ptc])')) brancher(); });
   obs.observe(document.body,{childList:true,subtree:true});
   brancher();
+})();
+</script>
+
+<!-- ===== 20/12/2026 (v408, Nicolas) : FICHE PORTAIL EN 4 ÉTAPES (avec l'essai pas à pas, pap_essai = "oui") =====
+     Rien n'est recréé : les cases de la fiche d'un élément (.clim-l de l'onglet Portail) sont montrées / cachées (.ptst-h) selon leur clé :
+     1 Modèle et couleur · 2 Dimensions et piliers · 3 Motorisation et sens · 4 Options et plan. Dessin (#ptDesN) toujours visible (à droite si la place).
+     Étape retenue par élément pour la session (ETP). Clé inconnue → étape 2. -->
+<style>
+.ptst-bar{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.ptst-bar button{display:flex;align-items:center;gap:8px;border:2px solid #dfe4ef;background:#fff;border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;color:#1b2f5e;cursor:pointer}
+.ptst-bar button i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#eef2fa;display:grid;place-items:center;font-size:12px}
+.ptst-bar button.on{background:#1b2f5e;color:#fff;border-color:#1b2f5e}.ptst-bar button.on i{background:#fff;color:#1b2f5e}
+.ptst-bar button.fait i{background:#2e9b55;color:#fff}
+.ptst-h{display:none!important}
+.ptst-nav{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+@media (min-width:1100px){
+  .ptst-card{display:grid!important;grid-template-columns:minmax(0,1fr) 290px;column-gap:20px;align-items:start}
+  .ptst-card>*{grid-column:1}
+  .ptst-card .grid.g4{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .ptst-card .grid.g4>[style*="span 4"]{grid-column:1 / -1!important}
+  .ptst-card>[id^="ptDes"]{grid-column:2;grid-row:1 / span 40;position:sticky;top:76px;margin-top:0!important;background:#f6f8fc;border-radius:12px;padding:8px}
+}
+</style>
+<script>
+(function(){
+  const ETAPES=["Modèle et couleur","Dimensions et piliers","Motorisation et sens","Options et plan"];
+  const S1=/^(modele|couleur|finition|lames|poignee)$/, S3=/^(moto|moto_marque|moto_type|moto_modele|sens)$/, S4=/^(options|plan_resa|resa_.*|obs)$/;
+  const etapeCle=k=>{ const c=String(k||"").split(".").pop(); return S1.test(c)?1:S3.test(c)?3:S4.test(c)?4:2; };
+  const ETP={}; let enCours=false, MO=null;
+  const actif=()=>{ try{ return localStorage.getItem("pap_essai")==="oui"; }catch(_){ return false; } };
+  function etapeNoeud(n){
+    if(n.matches&&n.matches('[id^="ptDes"]')) return 0;                       // dessin : toujours
+    if(n.classList&&n.classList.contains("seg")) return 1;
+    if(n.classList&&n.classList.contains("pt-moto")) return 3;
+    if(n.querySelector&&n.querySelector('[id^="ptFab"],[id^="ptH"]')||(n.id&&/^pt(Fab|H)\d/.test(n.id))) return 2;
+    const ks=[...(n.querySelectorAll?n.querySelectorAll("[data-k],[data-m]"):[])].map(x=>x.dataset.k||x.dataset.m);
+    if(n.dataset&&(n.dataset.k||n.dataset.m)) ks.push(n.dataset.k||n.dataset.m);
+    if(ks.length) return etapeCle(ks[0]);
+    const t=(n.textContent||"").trim();
+    if(/options portail|envoyer au client|réservation/i.test(t)) return 4;
+    if(/plan est préparé|plan de réservation/i.test(t)) return 4;
+    return t?2:-1;                                                             // -1 = case vide (espace)
+  }
+  function appliquer(){
+    if(enCours) return; enCours=true;
+    try{
+      const tab=document.getElementById("tab"); const card=tab&&tab.querySelector('.clim-l [data-k^="pt.elements."]')?tab.querySelector(".clim-l"):null;
+      document.querySelectorAll(".ptst-card").forEach(c=>{ if(c!==card||!actif()) nettoyer(c); });
+      if(!card||!actif()) return;
+      const k0=card.querySelector('[data-k^="pt.elements."]').dataset.k, idx=+k0.split(".")[2];
+      const et=ETP[idx]||1;
+      card.classList.add("ptst-card");
+      let bar=card.querySelector(":scope > .ptst-bar");
+      if(!bar){ bar=document.createElement("div"); bar.className="ptst-bar"; const tete=card.querySelector(":scope > .row"); if(tete) tete.after(bar); else card.prepend(bar);
+        bar.addEventListener("click",ev=>{ const b=ev.target.closest("[data-ptst]"); if(!b) return; ETP[idx]=+b.dataset.ptst; appliquer(); card.scrollIntoView({block:"start",behavior:"smooth"}); try{ journalUsage&&journalUsage.log("dossier","pt:etape"+b.dataset.ptst); }catch(_){ } }); }
+      const hb=ETAPES.map((n,i)=>`<button type="button" data-ptst="${i+1}" class="${i+1===et?"on":i+1<et?"fait":""}"><i>${i+1<et?"✓":i+1}</i>${n}</button>`).join(""); if(bar.innerHTML!==hb) bar.innerHTML=hb;
+      const range=(n,e)=>{ if(e===0||e===et) n.classList.remove("ptst-h"); else n.classList.add("ptst-h"); };
+      [...card.children].forEach(ch=>{
+        if(ch===bar||ch.classList.contains("ptst-nav")||ch.classList.contains("row")) return;
+        if(ch.classList.contains("grid")||ch.classList.contains("checks")){
+          ch.classList.remove("ptst-h"); const kids=[...ch.children]; let vis=0;
+          kids.forEach(c=>{ const e=etapeNoeud(c); if(e===-1){ c.classList.add("ptst-h"); return; } range(c,e); if(e===et) vis++; });
+          if(!vis) ch.classList.add("ptst-h");
+        } else range(ch,etapeNoeud(ch));
+      });
+      let nav=card.querySelector(":scope > .ptst-nav");
+      if(!nav){ nav=document.createElement("div"); nav.className="ptst-nav"; card.appendChild(nav);
+        nav.addEventListener("click",ev=>{ const b=ev.target.closest("[data-ptsn]"); if(!b) return; const v=+b.dataset.ptsn; if(v<1||v>4) return; ETP[idx]=v; appliquer(); card.scrollIntoView({block:"start",behavior:"smooth"}); }); }
+      const hn=(et>1?`<button type="button" class="btn" data-ptsn="${et-1}">‹ ${ETAPES[et-2]}</button>`:"")+(et<4?`<button type="button" class="btn primary" data-ptsn="${et+1}">${ETAPES[et]} ›</button>`:`<span class="hint" style="align-self:center">Dernière étape ✓</span>`); if(nav.innerHTML!==hn) nav.innerHTML=hn;
+    } finally { try{ MO&&MO.takeRecords(); }catch(_){ } enCours=false; }
+  }
+  function nettoyer(c){ c.classList.remove("ptst-card"); c.querySelectorAll(".ptst-h").forEach(x=>x.classList.remove("ptst-h")); c.querySelectorAll(":scope > .ptst-bar, :scope > .ptst-nav").forEach(x=>x.remove()); }
+  let raf=0; MO=new MutationObserver(()=>{ if(enCours) return; cancelAnimationFrame(raf); raf=requestAnimationFrame(appliquer); }); MO.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener("storage",appliquer); document.addEventListener("click",ev=>{ if(ev.target.closest("[data-paptoff],.papt-on,#papOn,#papOff")) setTimeout(appliquer,60); });
+  appliquer();
 })();
 </script>
 

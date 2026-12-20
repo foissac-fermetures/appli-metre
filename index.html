@@ -10161,6 +10161,8 @@ function padSignature(obj, key){
   cv.onpointerup=fin; cv.onpointercancel=fin; cv.onpointerleave=fin;
   const b=$(`[data-sigclr="${key}"]`); if(b) b.onclick=()=>{ obj[key]=""; obj[key+"_le"]=""; save(); taille(); const z=$(`[data-sigle="${key}"]`); if(z) z.textContent=""; };
   taille();
+  /* 20/12/2026 (v402) : case cachée au départ (essai pas à pas) → on la dimensionne quand elle devient visible */
+  if(!cv.getBoundingClientRect().width){ try{ const ro=new ResizeObserver(()=>{ if(cv.getBoundingClientRect().width>0){ ro.disconnect(); taille(); } }); ro.observe(cv); }catch(e){} }
 }
 const caseSignature = (obj,key,titre,sous) => `<div class="sig-box"><div class="row" style="margin-bottom:4px"><b>${titre}</b><span class="spacer"></span><button class="btn small" data-sigclr="${key}">Effacer</button></div>
   ${sous?`<div class="hint" style="margin:-2px 0 4px">${sous}</div>`:""}<canvas id="sig_${key}" class="sig-cv"></canvas><div class="hint" data-sigle="${key}">${obj[key+"_le"]?"Signé le "+new Date(obj[key+"_le"]).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):""}</div></div>`;
@@ -13201,6 +13203,137 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   window.papAppliquer=appliquer;
   /* 19/12/2026 (v399) : en quittant la fiche (Terminer, Retour, liste…), on enlève la mise en page de l'essai, sinon la liste des ouvertures restait serrée et sans dessin */
   try{ const app=document.getElementById("app"); if(app) new MutationObserver(()=>{ if(S.view!=="ouverture" && app.classList.contains("pap")) app.classList.remove("pap"); }).observe(app,{childList:true}); }catch(e){}
+})();
+</script>
+<!-- 20/12/2026 (Nicolas, Claude Perso) : ESSAI « pas à pas » pour les AUTRES PRODUITS (portail, pergola, garage, volets…) – voir CLAUDE.md -->
+<style>
+.papt-hide{display:none!important}
+.papt-on{margin:0 0 12px}
+.papt-bar{background:#fff;border-radius:var(--r);box-shadow:0 1px 2px rgba(20,30,60,.06),0 0 0 1px var(--line);padding:12px 14px;margin-bottom:14px}
+.papt-bar .pap-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.papt-bar .pap-head b{font-size:18px;color:var(--navy);line-height:1.25}
+.papt-bar .pap-tag{font-size:13px;font-weight:700;color:#7a4100;background:#fff1dd;border-radius:8px;padding:3px 8px}
+.papt-bar .pap-btns{display:flex;gap:6px}
+.papt-steps{display:flex;flex-wrap:wrap;gap:6px}
+.papt-st{min-height:44px;border:0;border-radius:10px;background:var(--soft);color:var(--navy);font-weight:600;font-size:14px;padding:0 10px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:8px;text-align:left}
+.papt-st .pap-pt{width:22px;height:22px;border-radius:11px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:#fff;color:var(--navy);border:2px solid #cbd3e3}
+.papt-st.fait{background:#e7f3ec;color:#17583a}.papt-st.fait .pap-pt{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.papt-st.on{background:var(--navy);color:#fff}.papt-st.on .pap-pt{border-color:#fff}
+.papt-st.add{background:#fff;border:2px dashed #9aa3b8;justify-content:center}
+.papt-nav{display:flex;gap:10px;align-items:center;margin:4px 0 18px;flex-wrap:wrap}
+.papt-nav .btn{min-height:56px;font-size:18px}
+@media (min-width:1000px){
+  #app.papt{padding-left:244px}
+  #app.papt > .papt-bar{position:fixed;top:76px;left:max(16px,calc((100vw - 1180px)/2 + 16px));width:216px;max-height:calc(100vh - 96px);overflow:auto;z-index:12;margin:0;padding:12px 10px}
+  #app.papt > .papt-bar .pap-head{flex-direction:column;align-items:stretch;gap:8px}
+  #app.papt > .papt-bar .pap-head b{font-size:17px}
+  #app.papt > .papt-bar .pap-head .spacer{display:none}
+  #app.papt > .papt-bar .pap-head .pap-tag{align-self:flex-start}
+  #app.papt > .papt-bar .pap-btns .btn{flex:1}
+  #app.papt > .papt-bar .papt-steps{flex-direction:column;flex-wrap:nowrap;gap:4px}
+  #app.papt > .papt-bar .papt-st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+<script>
+/* ---------- 20/12/2026 (Nicolas) : ESSAI « pas à pas » pour les autres produits ----------
+   Même interrupteur que la fiche ouverture (localStorage pap_essai = "oui"), ancienne vue par défaut.
+   Onglets : PAPT_TABS. Rien n'est recréé : les blocs existants de l'onglet (#tab) sont seulement montrés / cachés (.papt-hide).
+   Étapes : « Général » (section 1 + aide), une étape PAR ÉLÉMENT (porte, store, volet… = carte .clim-l / .zip-l / .vit-l / .vrl),
+   puis chaque autre section numérotée (Photos, Schémas…) et « Plans du chantier ». La ligne « 2 … + Ajouter » reste au-dessus de chaque élément.
+   Un bloc inconnu suit l'étape d'avant (jamais perdu). MutationObserver sur #app : réappliqué après chaque réaffichage. */
+(function(){
+  const PAPT_TABS=["vr","pt","vb","zip","vit","per","gar","gca","sb","pp","pi","rm","vt","sav"];
+  const NOM={vr:"Volet",pt:"Élément",vb:"Volet",zip:"Store",vit:"Vitrage",per:"Ouvrage",gar:"Porte",gca:"Côté",sb:"Store",pp:"Porte",pi:"Porte",rm:"Rideau",vt:"Vitrage",sav:"Désordre"};
+  const actif=()=>{ try{ return localStorage.getItem("pap_essai")==="oui"; }catch(e){ return false; } };
+  const etapes={}, nbItems={};
+  let enCours=false, obs=null, sig="";
+  const jrn=k=>{ try{ if(window.journalUsage) window.journalUsage.log(k); }catch(e){} };
+  const estItem=el=>/(^|\s)(clim-l|zip-l|vit-l|vrl)(\s|$)/.test(el.className||"") || (el.classList.contains("card") && [...el.querySelectorAll(":scope > .row button, :scope > div > button")].some(b=>/Dupliquer/.test(b.textContent)) && !el.querySelector("h2"));
+  const estOutil=el=>{ const c=el.className||""; if(el.tagName==="BUTTON") return true; if(/pt-cards|pt-nav/.test(c)) return true;
+    if(el.classList.contains("row")) return true; return false; };
+  function titre(el){ const h=el.querySelector("h2,h3,summary"); if(!h) return ""; const c=h.cloneNode(true); c.querySelectorAll(".num,small,.hint").forEach(x=>x.remove()); return c.textContent.replace(/\s+/g," ").trim(); }
+  function court(t){ t=t.replace(/^\d+\s*/,""); const p=t.split(/\s+[–-]\s+/)[0].trim(); if(p!==p.toUpperCase()) return p.charAt(0).toUpperCase()+p.slice(1); const s=p.toLowerCase(); return s.charAt(0).toUpperCase()+s.slice(1); }
+  function libelle(el, n){ const t=titre(el);
+    if(/plans du chantier/i.test(t)) return "Plans du chantier"; if(/photos/i.test(t)) return "Photos";
+    if(/en-tête/i.test(t)) return "Général"; if(/commandes et accessoires/i.test(t)) return "Commandes / accessoires";
+    if(n===1) return "Général"; return court(t)||"Autre"; }
+  function libItem(el,k,i){ const rep=el.querySelector('input[data-k$="repere"],input[data-k*=".repere"],input[placeholder*="epère"]'); const r=rep&&rep.value.trim();
+    if(k==="pt"){ const l=(el.innerText||"").split("\n").map(x=>x.trim()).find(Boolean)||""; if(l&&l.length<30){ const c=l.toLowerCase(); return c.charAt(0).toUpperCase()+c.slice(1)+(r?" · "+r:""); } }
+    return `${NOM[k]||"Élément"} ${i}${r?" · "+r:""}`; }
+  function nettoyer(app){ app.classList.remove("papt"); app.querySelectorAll(".papt-bar,.papt-nav,.papt-on").forEach(x=>x.remove()); document.querySelectorAll(".papt-hide").forEach(x=>x.classList.remove("papt-hide")); sig=""; }
+  function appliquer(){
+    const app=document.getElementById("app"); if(!app) return;
+    const t=document.getElementById("tab"), d=S.dossier;
+    if(S.view!=="dossier" || !t || !d || !PAPT_TABS.includes(S.tab)){ if(app.classList.contains("papt")||app.querySelector(".papt-bar,.papt-on")) nettoyer(app); return; }
+    const k=S.tab, cle=d.id+":"+k;
+    if(!actif()){
+      if(app.classList.contains("papt")) nettoyer(app);
+      if(!t.querySelector(":scope > .papt-on")){ t.insertAdjacentHTML("afterbegin",`<div class="papt-on row"><button class="btn small" style="background:#fff1dd;color:#7a4100" title="Essai : le même onglet, étape par étape (l'ancienne vue reste disponible)">🧪 Essai pas à pas</button></div>`);
+        t.querySelector(":scope > .papt-on button").onclick=()=>{ try{ localStorage.setItem("pap_essai","oui"); }catch(e){} jrn("papt:on:"+k); appliquer(); scrollTo(0,0); }; }
+      return;
+    }
+    const kids=[...t.children].filter(x=>!x.classList.contains("papt-on")&&!x.classList.contains("papt-nav")&&x.tagName!=="DATALIST"&&x.tagName!=="SCRIPT"&&x.tagName!=="STYLE");
+    t.querySelectorAll(":scope > .papt-on").forEach(x=>x.remove());
+    /* construire les étapes */
+    const E=[]; let cur=null, aide=[], outils=[], items=0, nSec=0, listeAvant=null;
+    kids.forEach(el=>{
+      if(el.classList.contains("gca-aide")){ aide.push(el); return; }
+      if(estItem(el)){ items++; cur={lab:libItem(el,k,items), els:[el], item:true}; E.push(cur); return; }
+      if(estOutil(el)){ outils.push(el); if(!listeAvant) listeAvant=E.length; return; }
+      const tt=titre(el);
+      if((el.classList.contains("card")||el.tagName==="DETAILS") && tt){ nSec++; cur={lab:libelle(el,nSec), els:[el]}; E.push(cur); if(cur.lab==="Général" && aide.length){ cur.els.unshift(...aide); aide=[]; } return; }
+      if(cur) cur.els.push(el); else { cur={lab:"Général", els:[el]}; E.push(cur); }
+    });
+    if(aide.length){ if(E.length) E[0].els.unshift(...aide); else E.push({lab:"Général",els:aide}); }
+    if(!items && outils.length){ const pc=outils.find(o=>/pt-cards/.test(o.className||"")); const plein=pc&&pc.children.length;
+      E.splice(listeAvant==null?E.length:listeAvant,0,{lab:plein?`${NOM[k]||"Élément"}s (${pc.children.length})`:`${NOM[k]||"Élément"}s : aucun`, els:[], liste:true}); }
+    /* fusion des étapes de même nom à la suite (ex. deux cartes « Général ») */
+    for(let i=E.length-1;i>0;i--) if(!E[i].item&&!E[i].liste&&E[i].lab===E[i-1].lab){ E[i-1].els.push(...E[i].els); E.splice(i,1); }
+    if(!E.length) return;
+    /* étape en cours : un élément ajouté → on va dessus */
+    let e=etapes[cle]||1;
+    if(nbItems[cle]!=null && items>nbItems[cle]){ const idx=E.map((x,i)=>x.item?i+1:0).filter(Boolean); if(idx.length) e=idx[idx.length-1]; }
+    nbItems[cle]=items; e=Math.max(1,Math.min(E.length,e)); etapes[cle]=e;
+    const Ec=E[e-1];
+    enCours=true;
+    try{
+      app.classList.add("papt");
+      kids.forEach(el=>el.classList.add("papt-hide"));
+      Ec.els.forEach(el=>el.classList.remove("papt-hide"));
+      if(Ec.item||Ec.liste) outils.forEach(el=>el.classList.remove("papt-hide"));
+      const btnAdd=outils.map(o=>o.tagName==="BUTTON"?o:o.querySelector("button")).find(b=>b&&/Ajouter/.test(b.textContent));
+      const s=k+"|"+e+"|"+E.map(x=>x.lab).join("/")+"|"+(btnAdd?btnAdd.textContent:"");
+      if(s!==sig || !app.querySelector(":scope > .papt-bar")){
+        sig=s; app.querySelectorAll(":scope > .papt-bar").forEach(x=>x.remove());
+        const N=E.length;
+        const bar=`<div class="papt-bar"><div class="pap-head"><b>Étape ${e} sur ${N} · ${esc(Ec.lab)}</b><span class="pap-tag">🧪 essai</span><span class="spacer"></span>
+          <button class="btn small" data-paptoff title="Revenir à l'ancienne vue (tout l'onglet sur une page)">Voir tout l'onglet</button>
+          <span class="pap-btns"><button class="btn small" data-paptgo="${e-1}"${e===1?" disabled":""} aria-label="Étape précédente">‹</button>${e<N?`<button class="btn small navy" data-paptgo="${e+1}">Suivant ›</button>`:""}</span></div>
+          <div class="papt-steps">${E.map((x,i)=>`<button class="papt-st${i+1===e?" on":i+1<e?" fait":""}" data-paptgo="${i+1}" title="${esc(x.lab)}"><span class="pap-pt">${i+1<e?"✓":i+1}</span>${esc(x.lab)}</button>`).join("")}
+          ${btnAdd?`<button class="papt-st add" data-paptadd>${esc(btnAdd.textContent.trim())}</button>`:""}</div></div>`;
+        t.insertAdjacentHTML("beforebegin",bar);
+        const B=app.querySelector(":scope > .papt-bar");
+        if(B){ B.querySelectorAll("[data-paptgo]").forEach(b=>b.onclick=()=>aller(cle,+b.dataset.paptgo));
+          const off=B.querySelector("[data-paptoff]"); if(off) off.onclick=()=>{ try{ localStorage.setItem("pap_essai","non"); }catch(x){} jrn("papt:off:"+k); appliquer(); scrollTo(0,0); };
+          const ad=B.querySelector("[data-paptadd]"); if(ad&&btnAdd) ad.onclick=()=>btnAdd.click(); }
+      }
+      t.querySelectorAll(":scope > .papt-nav").forEach(x=>x.remove());
+      const vis=[...t.children].filter(x=>!x.classList.contains("papt-hide")&&x.tagName!=="DATALIST");
+      const der=vis[vis.length-1], N=E.length;
+      const nav=`<div class="papt-nav"><button class="btn" data-paptgo="${e-1}"${e===1?" disabled":""}>‹ Étape précédente</button><span class="spacer"></span>${e<N?`<button class="btn navy" data-paptgo="${e+1}">Suivant : ${esc(E[e].lab)} ›</button>`:`<button class="btn navy" data-paptfin>Fin de l'onglet ✓</button>`}</div>`;
+      if(der) der.insertAdjacentHTML("afterend",nav); else t.insertAdjacentHTML("beforeend",nav);
+      const nv=t.querySelector(":scope > .papt-nav"); if(nv){ nv.querySelectorAll("[data-paptgo]").forEach(b=>b.onclick=()=>aller(cle,+b.dataset.paptgo)); const f=nv.querySelector("[data-paptfin]"); if(f) f.onclick=()=>{ etapes[cle]=1; sig=""; appliquer(); allerHaut(); }; }
+    } finally { if(obs) obs.takeRecords(); enCours=false; }
+  }
+  function aller(cle,n){ etapes[cle]=n; sig=""; jrn("papt:etape"); appliquer(); allerHaut(); }
+  /* on descend directement au bloc « Pose » + l'étape (l'en-tête du métré reste au-dessus) */
+  function allerHaut(){ const c=document.getElementById("posePart"), t=document.getElementById("tab"), r=(c&&c.offsetHeight?c:t); if(!r){ scrollTo(0,0); return; } scrollTo(0, Math.max(0, r.getBoundingClientRect().top + scrollY - 70)); }
+  window.paptAppliquer=appliquer;
+  let prevu=false;
+  function brancher(){ const app=document.getElementById("app"); if(!app||obs) return;
+    obs=new MutationObserver(()=>{ if(enCours||prevu) return; prevu=true; requestAnimationFrame(()=>{ prevu=false; try{ appliquer(); }catch(e){ console.error("pas à pas produits",e); } }); });
+    obs.observe(app,{childList:true,subtree:true}); try{ appliquer(); }catch(e){} }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",brancher); else brancher();
 })();
 </script>
 </body>

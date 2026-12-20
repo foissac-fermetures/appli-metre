@@ -13353,6 +13353,11 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
      valeur gardée = « <code> <Gamme> » (ex. « CL44 Classic »), comme les anciens « TR07 Tubes ». Photo du modèle choisi sous la case (.ptc-ph).
      Bouton « 📖 Catalogue » : toutes les gammes en photos (ptcCatalogue), pour montrer au client ; toucher un modèle le choisit. -->
 <style>
+.pta-c{display:inline-flex!important;flex-direction:column;align-items:center;gap:4px;padding:8px 12px!important;min-width:150px;background:#fff!important;border:2px solid #dfe4ef!important;color:#1b2f5e!important;border-radius:14px!important;font-weight:700}
+.pta-c:hover,.pta-c:active{border-color:#d3232f!important;box-shadow:0 0 0 3px #fbd9dc}
+.pta-c svg{width:130px;height:70px;display:block}
+.pta-c span{font-size:14px;white-space:nowrap}
+@media (max-width:700px){.pta-c{min-width:0}.pta-c svg{width:92px;height:52px}}
 .ptc-wrap{position:relative}
 .grid.g4:has(.ptc-wrap){grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:900px){.grid.g4:has(.ptc-wrap){grid-template-columns:repeat(2,minmax(0,1fr))}.grid.g4:has(.ptc-wrap)>[style*="span 4"]{grid-column:span 2!important}}
@@ -13438,6 +13443,20 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
       const m=ev.target.closest("[data-ptcm]"); if(m&&inp){ const x=tous().find(y=>y.c===m.dataset.ptcm); if(x) ecrire(inp,x); box.remove(); } });
     try{ window.journalUsage&&journalUsage.log("dossier","pt:catalogue"); }catch(_){ }
   };
+
+  /* v406 : boutons « + Portillon / + Coulissant / + Portail battant » remplacés par des cartes dessinées (mêmes boutons, mêmes ids) */
+  const N="#1b2f5e", R="#d3232f", F="#e8edf6";
+  const poteau=(x)=>`<rect x="${x}" y="8" width="7" height="58" rx="1" fill="${N}"/>`;
+  const lames=(x,y,w,h)=>{ let r=""; for(let i=1;i<6;i++) r+=`<line x1="${x+3}" y1="${y+i*h/6}" x2="${x+w-3}" y2="${y+i*h/6}" stroke="#9aa6c2" stroke-width="1.2"/>`; return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${F}" stroke="${N}" stroke-width="2"/>`+r; };
+  const SVG={
+    ptAddP:`<svg viewBox="0 0 130 70">${poteau(38)}${poteau(85)}${lames(46,14,38,48)}<circle cx="79" cy="38" r="2.2" fill="${N}"/><line x1="10" y1="67" x2="120" y2="67" stroke="#b9c1d3" stroke-width="2"/></svg>`,
+    ptAddC:`<svg viewBox="0 0 130 70">${poteau(8)}${poteau(115)}${lames(18,16,80,44)}<line x1="8" y1="64" x2="122" y2="64" stroke="${N}" stroke-width="2"/><circle cx="32" cy="63" r="3" fill="#fff" stroke="${N}" stroke-width="1.5"/><circle cx="84" cy="63" r="3" fill="#fff" stroke="${N}" stroke-width="1.5"/><path d="M70 10 H104 M98 5 L104 10 L98 15" fill="none" stroke="${R}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    ptAddB:`<svg viewBox="0 0 130 70">${poteau(6)}${poteau(117)}${lames(14,14,51,48)}${lames(65,14,51,48)}<circle cx="61" cy="38" r="2.2" fill="${N}"/><circle cx="69" cy="38" r="2.2" fill="${N}"/><path d="M22 66 A40 40 0 0 1 50 50 M108 66 A40 40 0 0 0 80 50" fill="none" stroke="${R}" stroke-width="1.6" stroke-dasharray="3 3"/></svg>`};
+  const LIB={ptAddP:"Portillon",ptAddC:"Portail coulissant",ptAddB:"Portail battant"};
+  function cartesAjout(){ Object.keys(SVG).forEach(id=>{ const b=document.getElementById(id); if(!b||b.dataset.pta) return; b.dataset.pta="1";
+    b.classList.remove("primary"); b.classList.add("pta-c"); b.title="Ajouter : "+LIB[id]; b.innerHTML=SVG[id]+`<span>+ ${LIB[id]}</span>`; }); }
+  new MutationObserver(()=>{ if(document.querySelector("#ptAddB:not([data-pta]),#ptAddP:not([data-pta]),#ptAddC:not([data-pta])")) cartesAjout(); }).observe(document.body,{childList:true,subtree:true});
+  cartesAjout();
   const obs=new MutationObserver(()=>{ if(document.querySelector('input[data-k^="pt.elements."][data-k$=".modele"]:not([data-ptc])')) brancher(); });
   obs.observe(document.body,{childList:true,subtree:true});
   brancher();

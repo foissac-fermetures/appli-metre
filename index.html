@@ -13109,6 +13109,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 <!-- 12/12/2026 (v356) : pré-remplissage du référentiel de Claude Perso (données datées + moteur) -->
 <script src="ref-metre-2026-12-11.js"></script>
 <script src="ref-metre.js"></script>
+<script src="portails-gardengate-2026-11.js"></script>
 <!-- 19/12/2026 (Nicolas, Claude Perso) : ESSAI « fiche ouverture en pas à pas » – voir CLAUDE.md -->
 <style>
 #app.pap .pap-hide{display:none!important}
@@ -13346,5 +13347,102 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",brancher); else brancher();
 })();
 </script>
+<!-- ===== 20/12/2026 (v405, Nicolas) : MODÈLES DE PORTAILS GARDENGATE AVEC PHOTOS (relevé ProDevis) =====
+     Données : portails-gardengate-2026-11.js (window.PT_CAT : 8 gammes, 155 modèles, vignettes ProDevis).
+     Case « Modèle » d'un portail : on tape « CL », « 44 », « classic »… → liste de propositions avec photo sous la case (ptcPop) ;
+     valeur gardée = « <code> <Gamme> » (ex. « CL44 Classic »), comme les anciens « TR07 Tubes ». Photo du modèle choisi sous la case (.ptc-ph).
+     Bouton « 📖 Catalogue » : toutes les gammes en photos (ptcCatalogue), pour montrer au client ; toucher un modèle le choisit. -->
+<style>
+.ptc-wrap{position:relative}
+.grid.g4:has(.ptc-wrap){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.grid.g4:has(.ptc-wrap){grid-template-columns:repeat(2,minmax(0,1fr))}.grid.g4:has(.ptc-wrap)>[style*="span 4"]{grid-column:span 2!important}}
+.ptc-pop{position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:1px solid #cfd6e4;border-radius:12px;box-shadow:0 10px 30px rgba(20,30,70,.18);max-height:340px;overflow:auto;padding:6px;margin-top:4px;min-width:280px}
+.ptc-g{font-size:12px;font-weight:800;color:#5b6684;text-transform:uppercase;padding:6px 6px 2px}
+.ptc-it{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:6px;border-radius:9px;text-align:left;font:inherit;color:#1b2f5e;cursor:pointer}
+.ptc-it:hover,.ptc-it.on{background:#eef2fa}
+.ptc-it img{width:78px;height:46px;object-fit:contain;background:#f6f8fc;border-radius:6px;flex:none}
+.ptc-it b{font-size:15px}.ptc-it small{color:#6b7591;font-size:12px;display:block}
+.ptc-vide{padding:10px;color:#6b7591;font-size:13px}
+.ptc-ph{display:flex;align-items:center;gap:10px;margin-top:6px}
+.ptc-ph img{width:120px;height:70px;object-fit:contain;background:#f6f8fc;border-radius:8px;border:1px solid #e2e7f0}
+.ptc-tx{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}.ptc-tx b{font-size:16px;color:#1b2f5e}.ptc-tx small{font-size:12px;color:#6b7591}.ptc-ph button{font-size:13px;white-space:nowrap;margin-top:2px}
+#ptcCat{position:fixed;inset:0;z-index:200;background:rgba(15,25,55,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#ptcCat .box{background:#fff;border-radius:16px;width:min(1100px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+#ptcCat .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #e5e9f2;flex-wrap:wrap}
+#ptcCat .hd h2{margin:0;font-size:19px;color:#1b2f5e}
+#ptcCat .tabs{display:flex;gap:6px;flex-wrap:wrap}
+#ptcCat .tabs button{border:1px solid #d5dbe8;background:#f6f8fc;border-radius:20px;padding:6px 12px;font:inherit;font-size:14px;color:#1b2f5e;cursor:pointer}
+#ptcCat .tabs button.on{background:#1b2f5e;color:#fff;border-color:#1b2f5e}
+#ptcCat .bd{overflow:auto;padding:14px 18px}
+#ptcCat .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#ptcCat .carte{border:2px solid #e2e7f0;border-radius:12px;padding:8px;background:#fff;text-align:center;cursor:pointer;font:inherit;color:#1b2f5e}
+#ptcCat .carte:hover{border-color:#d3232f}
+#ptcCat .carte.sel{border-color:#2e9b55;box-shadow:0 0 0 3px #d6f0de}
+#ptcCat .carte img{width:100%;height:84px;object-fit:contain}
+#ptcCat .carte b{display:block;font-size:15px;margin-top:4px}
+#ptcCat .gt{font-size:14px;font-weight:800;color:#5b6684;text-transform:uppercase;margin:14px 0 8px}
+#ptcCat .gt:first-child{margin-top:0}
+</style>
+<script>
+(function(){
+  const CAT=()=>window.PT_CAT||[];
+  const tous=()=>CAT().flatMap(g=>g.m.map(m=>({c:m.c,i:m.i,g:g.g,pd:g.pd})));
+  const norm=s=>String(s||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s\-]/g,"");
+  const codeDe=v=>{ const t=String(v||"").toUpperCase(); const L=tous().map(x=>x.c).sort((a,b)=>b.length-a.length); return L.find(c=>new RegExp("(^|[^A-Z0-9])"+c+"([^A-Z0-9_]|$)").test(t))||null; };
+  const trouve=v=>{ const c=codeDe(v); return c?tous().find(x=>x.c===c):null; };
+  window.ptcModele=trouve;   // utilisable ailleurs (PDF…)
+  const valeur=x=>`${x.c} ${x.g}`;
+  const esc2=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  function cherche(q){ const n=norm(q); if(!n) return tous();
+    return tous().filter(x=>norm(x.c).startsWith(n)||norm(x.c).includes(n)||norm(x.g).startsWith(n)||norm(valeur(x))===n); }
+  function ecrire(inp,x){ inp.value=valeur(x); inp.dispatchEvent(new Event("input",{bubbles:true})); inp.dispatchEvent(new Event("change",{bubbles:true}));
+    majPhoto(inp); try{ window.journalUsage&&journalUsage.log("dossier","pt:modele-photo"); }catch(_){ } }
+  function fermerPop(){ document.querySelectorAll(".ptc-pop").forEach(p=>p.remove()); }
+  function ouvrirPop(inp){
+    fermerPop(); const L=cherche(inp.value); const pop=document.createElement("div"); pop.className="ptc-pop";
+    if(!L.length) pop.innerHTML=`<div class="ptc-vide">Aucun modèle GardenGate ne commence par « ${esc2(inp.value)} ». Tu peux garder ce que tu as tapé.</div>`;
+    else { let g=""; pop.innerHTML=L.slice(0,80).map(x=>{ const h=x.g!==g?`<div class="ptc-g">Gamme ${esc2(x.g)}</div>`:""; g=x.g;
+      return h+`<button type="button" class="ptc-it" data-ptc="${x.c}"><img src="${x.i}" alt=""><span><b>${x.c}</b><small>${esc2(x.pd)}</small></span></button>`; }).join(""); }
+    pop.addEventListener("pointerdown",ev=>ev.preventDefault());
+    pop.addEventListener("click",ev=>{ const b=ev.target.closest("[data-ptc]"); if(!b) return; const x=tous().find(y=>y.c===b.dataset.ptc); if(x){ ecrire(inp,x); fermerPop(); inp.blur(); } });
+    inp.closest(".ptc-wrap").appendChild(pop);
+    requestAnimationFrame(()=>{ const r=pop.getBoundingClientRect(); if(r.bottom>innerHeight-8) scrollBy({top:Math.min(r.bottom-innerHeight+16, r.top-90),behavior:"smooth"}); });
+  }
+  function majPhoto(inp){ const w=inp.closest(".ptc-wrap"); if(!w) return; let ph=w.parentElement.querySelector(":scope > .ptc-ph");
+    const x=trouve(inp.value);
+    if(!ph){ ph=document.createElement("div"); ph.className="ptc-ph"; w.after(ph); }
+    ph.innerHTML=(x?`<img src="${x.i}" alt="${x.c}">`:"")+`<span class="ptc-tx">${x?`<b>${x.c}</b><small>Gamme ${esc2(x.g)}</small>`:`<small>${inp.value?"Modèle hors catalogue GardenGate":"Tape le début du code : CL, AT, DE…"}</small>`}<button type="button" class="btn small" data-ptccat>📖 Catalogue</button></span>`;
+    ph.querySelector("[data-ptccat]").onclick=()=>ptcCatalogue(inp);
+  }
+  function brancher(root){
+    (root||document).querySelectorAll('input[data-k^="pt.elements."][data-k$=".modele"]').forEach(inp=>{
+      if(inp.dataset.ptc) return; inp.dataset.ptc="1"; inp.removeAttribute("list"); inp.setAttribute("autocomplete","off"); inp.placeholder="Ex. CL44, AT01, DE12…";
+      const w=document.createElement("span"); w.className="ptc-wrap"; w.style.display="block"; inp.parentNode.insertBefore(w,inp); w.appendChild(inp);
+      inp.addEventListener("focus",()=>ouvrirPop(inp)); inp.addEventListener("input",ev=>{ if(ev.isTrusted!==false) ouvrirPop(inp); majPhoto(inp); });
+      inp.addEventListener("blur",()=>setTimeout(fermerPop,150));
+      inp.addEventListener("keydown",ev=>{ if(ev.key==="Escape") fermerPop(); if(ev.key==="Enter"){ const b=document.querySelector(".ptc-pop [data-ptc]"); if(b){ ev.preventDefault(); b.click(); } } });
+      majPhoto(inp);
+    });
+  }
+  window.ptcCatalogue=function(inp){
+    const ancien=document.getElementById("ptcCat"); if(ancien) ancien.remove();
+    const cur=inp?codeDe(inp.value):null, G=CAT(); let gSel=(G.find(g=>g.m.some(m=>m.c===cur))||{}).g||"Toutes";
+    const box=document.createElement("div"); box.id="ptcCat";
+    const rendre=()=>{ const LG=gSel==="Toutes"?G:G.filter(g=>g.g===gSel);
+      box.innerHTML=`<div class="box"><div class="hd"><h2>Portails GardenGate</h2><div class="tabs">${["Toutes",...G.map(g=>g.g)].map(n=>`<button data-ptg="${n}" class="${n===gSel?"on":""}">${n}</button>`).join("")}</div><span class="spacer" style="flex:1"></span><button class="btn" data-ptcx>Fermer</button></div>
+        <div class="bd">${inp?`<p class="hint" style="margin:0 0 10px">Touche un modèle pour le choisir.</p>`:""}${LG.map(g=>`<div class="gt">Gamme ${g.g} · ${g.m.length} modèles</div><div class="grille">${g.m.map(m=>`<button class="carte${m.c===cur?" sel":""}" data-ptcm="${m.c}"><img src="${m.i}" alt=""><b>${m.c}</b></button>`).join("")}</div>`).join("")}</div></div>`;
+    };
+    rendre(); document.body.appendChild(box);
+    box.addEventListener("click",ev=>{ if(ev.target===box||ev.target.closest("[data-ptcx]")){ box.remove(); return; }
+      const t=ev.target.closest("[data-ptg]"); if(t){ gSel=t.dataset.ptg; rendre(); return; }
+      const m=ev.target.closest("[data-ptcm]"); if(m&&inp){ const x=tous().find(y=>y.c===m.dataset.ptcm); if(x) ecrire(inp,x); box.remove(); } });
+    try{ window.journalUsage&&journalUsage.log("dossier","pt:catalogue"); }catch(_){ }
+  };
+  const obs=new MutationObserver(()=>{ if(document.querySelector('input[data-k^="pt.elements."][data-k$=".modele"]:not([data-ptc])')) brancher(); });
+  obs.observe(document.body,{childList:true,subtree:true});
+  brancher();
+})();
+</script>
+
 </body>
 </html>

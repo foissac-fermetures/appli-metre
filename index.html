@@ -253,6 +253,14 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 .modal .box{background:#fff;border-radius:16px;max-width:520px;width:100%;padding:20px;max-height:90vh;overflow:auto}
 .pose-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
 .pose-pick button{min-height:72px;border-radius:12px;border:1px solid var(--line);background:#fbfcfe;font-weight:700;color:var(--navy);text-align:left;padding:10px 14px}
+/* v404 : cartes avec schéma */
+.pose-pick{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.pose-pick button{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px;border:2px solid var(--line);background:#fff;font-size:15px;line-height:1.25}
+.pose-pick button:hover,.pose-pick button:active{border-color:var(--red);box-shadow:0 0 0 3px #fbd9dc}
+.pose-pick .pp-im{height:88px;display:grid;place-items:center;background:#f6f8fc;border-radius:9px;overflow:hidden}
+.pose-pick .pp-im img{max-width:100%;max-height:80px;display:block}
+.pose-pick .pp-im i{font-style:normal;font-size:30px;color:#b5bccd}
+#mPose .box{max-width:760px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:12px 18px;z-index:60;opacity:0;transition:.25s;pointer-events:none}
 .toast.show{opacity:1}
 .hint{color:var(--muted);font-size:13px}
@@ -11258,7 +11266,9 @@ async function nouveauMetreClimClient(copie){
 }
 
 /* ---------- Nouvelle ouverture ---------- */
-$("#posePick").innerHTML=Object.entries(CAT.poses).map(([k,p])=>`<button data-pose="${k}">${esc(p.nom)}</button>`).join("");
+/* 20/12/2026 (v404, Nicolas) : chaque pose avec son petit schéma (vue en plan, le même que pour les cotes) – nom + schéma, sans phrase */
+$("#posePick").innerHTML=Object.entries(CAT.poses).sort((x,y)=>(x[0]==="libre")-(y[0]==="libre")).map(([k,p])=>{ const im=p.schemaL&&SCHEMAS[p.schemaL];
+  return `<button data-pose="${k}"><span class="pp-im">${im?`<img src="${im}" alt="">`:`<i>✎</i>`}</span><span class="pp-nom">${esc(p.nom)}</span></button>`; }).join("");
 $$("[data-pose]").forEach(b=>b.onclick=()=>{ const o=nouvelleOuverture(b.dataset.pose,S.dossier); S.dossier.ouvertures.push(o); save(); $("#mPose").classList.remove("open"); S.ouv=o; renderOuverture(); scrollTo(0,0); });
 $$("[data-close]").forEach(b=>b.onclick=()=>b.closest(".modal").classList.remove("open"));
 $("#crmQ").oninput=()=>afficherCRM(); $("#crmTous").onchange=()=>afficherCRM();

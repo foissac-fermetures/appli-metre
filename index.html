@@ -14010,5 +14010,67 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 })();
 </script>
 
+<!-- ============ « ✔ TERMINÉ » SUR LES FICHES + « 🏠 ACCUEIL » EN HAUT (20/12/2026, v415, Nicolas : tous les produits ; bouton dans la barre bleue) ============
+     Terminé : bouton dans la ligne de titre de chaque fiche de produit (.clim-l, .zip-l, .vit-l, .vrl de #tab) et en bas.
+       - portail ouvert (S.ptEl) → revient à la liste des éléments ;
+       - essai pas à pas (#app.papt) → étape suivante (sinon on replie) ;
+       - autres → la fiche se replie (titre seul + « ✏️ Modifier »), retenu pour la session (S.fmFermes : métré|onglet|n°).
+     Accueil : #btnAccueil après le titre de la barre, visible comme « ‹ Retour » ; enregistre comme « Retour » puis renderHome. -->
+<style>
+.fm-ok{white-space:nowrap}
+.fm-ferme > *:not(:first-child){display:none!important}
+.fm-ferme{padding-bottom:10px;opacity:.92;border-left:4px solid #1F7A4D}
+.fm-ferme > :first-child{margin-bottom:0!important}
+.fm-bas{display:flex;justify-content:flex-end;margin-top:10px}
+#btnAccueil{white-space:nowrap}
+</style>
+<script>
+(function(){
+  /* ---------- 🏠 Accueil ---------- */
+  const bar=document.querySelector("header.bar"), titre=document.getElementById("barTitle");
+  if(bar&&titre&&!document.getElementById("btnAccueil")){
+    const b=document.createElement("button"); b.id="btnAccueil"; b.className="btn ghost small hide"; b.textContent="🏠 Accueil"; b.title="Revenir à l'écran d'accueil (le métré est enregistré)";
+    titre.before(b);
+    b.onclick=()=>{ const d=S.dossier; clearTimeout(S.saveT); if(d){ DB.put(d); enregistrerAuto(d).then(()=>{ if(S.view==="home") renderHome(); }); }
+      S.chronoVu=null; S.ptEl=null; renderHome(); scrollTo(0,0); try{ journalUsage.log("barre/accueil"); }catch(e){} };
+    const sb0=setBar; setBar=function(t,back){ const r=sb0.apply(this,arguments); b.classList.toggle("hide",!back); return r; };
+  }
+
+  /* ---------- ✔ Terminé ---------- */
+  S.fmFermes=S.fmFermes||new Set();
+  const SEL="#tab .clim-l, #tab .zip-l, #tab .vit-l, #tab .vrl";
+  const cle=(i)=>`${S.dossier&&S.dossier.id}|${S.tab}|${i}`;
+  function suivantPap(){ const n=[...document.querySelectorAll(".papt-nav button, .papt-bar button")].find(x=>/Suivant/.test(x.textContent)&&!x.disabled&&x.offsetParent);
+    if(n){ n.click(); return true; } return false; }
+  function terminer(card,i){
+    if(S.tab==="pt" && S.ptEl!=null){ S.ptEl=null; renderDossier(); scrollTo(0,0); return; }
+    if(document.getElementById("app").classList.contains("papt") && suivantPap()) return;
+    S.fmFermes.add(cle(i)); appliquer(); const y=card.getBoundingClientRect().top; if(y<0) card.scrollIntoView({block:"start",behavior:"smooth"}); }
+  function rouvrir(i){ S.fmFermes.delete(cle(i)); appliquer(); }
+  function appliquer(){ if(S.view!=="dossier") return;
+    const C=[...document.querySelectorAll(SEL)];
+    C.forEach((card,i)=>{ const h=card.firstElementChild; if(!h) return;
+      const ferme=S.fmFermes.has(cle(i)) && !(S.tab==="pt");
+      card.classList.toggle("fm-ferme",ferme);
+      let b=h.querySelector(":scope > .fm-ok");
+      if(!b){ b=document.createElement("button"); b.type="button"; b.className="btn small fm-ok"; h.appendChild(b); }
+      const lib=ferme?"✏️ Modifier":"✔ Terminé";
+      if(b.textContent!==lib) b.textContent=lib;
+      b.classList.toggle("primary",!ferme);
+      b.title=ferme?"Rouvrir cette fiche":S.tab==="pt"?"Fermer ce portail et revenir à la liste":"Fermer cette fiche (elle reste dans le métré)";
+      b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); ferme?rouvrir(i):terminer(card,i); };
+      let bas=card.querySelector(":scope > .fm-bas");
+      if(!bas){ bas=document.createElement("div"); bas.className="fm-bas"; bas.innerHTML=`<button type="button" class="btn primary">✔ Terminé</button>`; card.appendChild(bas); }
+      bas.firstElementChild.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); terminer(card,i); };
+    }); }
+  let enCours=false;
+  const MO=new MutationObserver(()=>{ if(enCours) return; if(!document.querySelector(SEL)) return;
+    const manque=[...document.querySelectorAll(SEL)].some(c=>!c.firstElementChild||!c.firstElementChild.querySelector(":scope > .fm-ok")||!c.querySelector(":scope > .fm-bas"));
+    if(!manque) return; enCours=true; try{ appliquer(); }catch(e){ console.warn("terminé",e); } MO.takeRecords(); enCours=false; });
+  MO.observe(document.body,{childList:true,subtree:true});
+  window.fmAppliquer=appliquer;
+})();
+</script>
+
 </body>
 </html>

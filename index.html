@@ -13737,5 +13737,248 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 })();
 </script>
 
+<!-- ============ SAISIE PRODEVIS PAS À PAS + NOUVEL ÉCRAN DU DOUBLE CONTRÔLE (20/12/2026, v412, Nicolas : choix A, B, C, D, E ; pas F = pas d'ancienne vue) ============
+     Enveloppe initSaisiePD (et dc2Afficher). Rien n'est recréé : les cartes de l'onglet Saisie ProDevis sont montrées une à une (.pdp-h),
+     colonne d'étapes à gauche (.pdp-bar) : Fiche client · une étape par carte (menuiserie, « identique au n° », volet, accessoires) · Fin du devis · Double contrôle.
+     A : ligne en cours (.pd-cur) en grand, Espace = cocher + suivante, étape finie → étape suivante (toast « Toutes les lignes… » caché entre deux étapes).
+     B : cartes .pd-idem (« Identique au n° … ») = étape à part, consigne en grand.
+     C : « ✔ Tout est tapé » (fin du devis) → étape Double contrôle, attente du NOUVEAU PDF (Drive, toutes les 15 s, 15 min) puis contrôle tout seul.
+     D : #pdCtlZone déplacée dans l'étape Double contrôle ; écran : colonne des groupes (lignes du devis) à gauche, un groupe à la fois, ProDevis / métré côte à côte.
+     E : après un contrôle avec des différences, re-contrôle tout seul dès qu'un PDF plus récent arrive (toutes les 20 s, tant que l'étape est ouverte). -->
+<style>
+#app.pdp{padding-left:244px}
+.pdp-bar{position:fixed;left:12px;top:70px;bottom:12px;width:216px;overflow:auto;background:#fff;border:1px solid var(--line,#e1e5ee);border-radius:14px;padding:10px;z-index:20;box-sizing:border-box}
+.pdp-bar .t{font-weight:800;color:#1B2A55;font-size:15px;margin:2px 4px 2px}
+.pdp-bar .av{font-size:12.5px;color:#5A6787;margin:0 4px 8px}
+.pdp-bar .pr{height:6px;background:#E3E8F1;border-radius:3px;margin:0 4px 10px;overflow:hidden}.pdp-bar .pr i{display:block;height:100%;background:#1F7A4D}
+.pdp-st{display:flex;align-items:center;gap:7px;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:6px 8px;font:inherit;font-size:13.5px;color:#4A5672;cursor:pointer}
+.pdp-st:hover{background:#F3F5F9}
+.pdp-st .p{width:18px;height:18px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;background:#E3E8F1;color:#5A6787}
+.pdp-st.ok .p{background:#1F7A4D;color:#fff}.pdp-st.ok{color:#17583A}
+.pdp-st.bad .p{background:#D3202F;color:#fff}.pdp-st.bad{color:#A3121D;font-weight:700}
+.pdp-st.on{background:#1B2A55;color:#fff;font-weight:700}.pdp-st.on .p{background:#fff;color:#1B2A55}
+.pdp-st .l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdp-sep{font-size:11.5px;color:#8A93A8;text-transform:uppercase;letter-spacing:.05em;margin:10px 8px 2px}
+.pdp-h{display:none!important}
+.pdp-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:14px 0 30px;flex-wrap:wrap}
+.pdp-nav .btn{padding:10px 18px}
+#app.pdp .pd-l.pd-cur{padding:10px 12px;border:2px solid #1B2A55;border-radius:10px;background:#EEF1F7}
+#app.pdp .pd-l.pd-cur .pd-v{font-size:22px;font-weight:800;color:#1B2A55}
+#app.pdp .pd-l.pd-cur .pd-lib{font-weight:700}
+#app.pdp .pd-idem .pd-grp{font-size:17px;padding:10px 12px;background:#FFF1DD;border-radius:10px;color:#7A4100}
+.pdp-fin{margin-top:14px;padding:14px;border:2px solid #1F7A4D;border-radius:12px;background:#EAF6EF}
+.pdp-fin .btn{font-size:16px;padding:12px 18px}
+.pdp-att{padding:16px;border-radius:12px;background:#EEF1F7;border:2px solid #1B2A55;margin:8px 0}
+.pdp-att b.g{font-size:20px;color:#1B2A55}
+.pdp-auto{font-size:13px;color:#1F7A4D;margin:6px 0}
+.dc3{display:flex;gap:14px;align-items:flex-start}
+.dc3-col{width:230px;flex:none;background:#F3F5F9;border-radius:12px;padding:8px;position:sticky;top:80px}
+.dc3-col .t{font-weight:800;font-size:13.5px;color:#1B2A55;margin:2px 6px 6px}
+.dc3-g{display:flex;align-items:center;gap:7px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:6px 8px;font:inherit;font-size:13.5px;color:#A3121D;cursor:pointer}
+.dc3-g.fini{color:#17583A}.dc3-g.on{background:#1B2A55;color:#fff}
+.dc3-g .n{margin-left:auto;font-weight:800}
+.dc3-main{flex:1;min-width:0}
+.dc3-ok{font-size:22px;font-weight:800;color:#1F7A4D;padding:14px;background:#EAF6EF;border-radius:12px;margin:6px 0}
+@media (max-width:999px){#app.pdp{padding-left:12px}.pdp-bar{position:static;width:auto;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.pdp-bar .t,.pdp-bar .av,.pdp-bar .pr,.pdp-sep{width:100%}.pdp-st{width:auto}.dc3{flex-direction:column}.dc3-col{width:auto;position:static}}
+</style>
+<script>
+(function(){
+  if(typeof initSaisiePD!=="function") return;
+  S.pdPas=S.pdPas||{}; S.pdVu=S.pdVu||{};
+  const app=()=>document.getElementById("app");
+  const txt=e=>(e&&e.textContent||"").replace(/\s+/g," ").trim();
+  let ETAPES=[], CTX=null, attente=null, veille=null;
+
+  /* ---------- les étapes : construites à partir des cartes déjà affichées ---------- */
+  function construire(d,t){
+    const E=[], wrap=t.querySelector("#pdWrap"), kids=[...t.children];
+    const iW=kids.indexOf(wrap);
+    const avant=kids.slice(0,iW<0?1:iW), apres=iW<0?[]:kids.slice(iW+1);
+    E.push({id:"client", lab:"Fiche client", sec:"Début", els:avant});
+    if(wrap){ let h3=null;
+      [...wrap.querySelectorAll(".pd-cards > *")].forEach(el=>{
+        if(el.matches("h3")){ h3=el; return; }
+        if(!el.matches(".pd-card")) return;
+        const b=txt(el.querySelector(".badge")), r=txt(el.querySelector(".row b"));
+        let lab, sec;
+        if(/^\d+ \/ \d+$/.test(b)){ lab=`${b.split(" ")[0]}. ${r||"Sans repère"}`; sec="Menuiseries"; }
+        else if(/^VR /.test(b)){ lab=`Volet ${b.replace(/^VR\s*/,"").split(" ")[0]} · ${r}`; sec="Volets roulants"; }
+        else { lab=b||"Carte"; sec="Volets roulants"; }
+        if(el.matches(".pd-idem")) lab="🔁 "+lab;
+        E.push({id:"c"+E.length, lab, sec, els:[el], h3}); }); }
+    const fin=apres.find(el=>/Fin du devis/.test(txt(el.querySelector("h2"))));
+    if(fin){ E.push({id:"fin", lab:"Fin du devis", sec:"Fin", els:[fin, ...apres.filter(x=>x!==fin)]});
+      /* le double contrôle sort de la carte « Fin du devis » et devient une étape à part */
+      const zone=fin.querySelector("#pdCtlZone"), et=[...fin.querySelectorAll(".pd-et")].find(x=>/Contrôler le devis ProDevis/.test(txt(x)));
+      const dc=document.createElement("div"); dc.className="card"; dc.id="pdpDC";
+      dc.innerHTML=`<h2><span class="num">🔎</span>Double contrôle ProDevis ↔ métré</h2>
+        <div id="pdpDCtete"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><button class="btn primary" id="pdpDCgo">🔎 Contrôler le dernier PDF du Drive</button>
+        <label class="btn" style="display:inline-block">📄 Choisir le PDF sur l'appareil<input type="file" id="pdpPdf" accept="application/pdf,.pdf" hidden></label></div>`;
+      if(et){ let n=et; const cacher=[]; while(n){ cacher.push(n); n=n.nextElementSibling; } cacher.forEach(x=>{ if(x!==zone) x.classList.add("pdp-dcold"); }); }
+      if(zone) dc.appendChild(zone);
+      fin.after(dc);
+      E.push({id:"dc", lab:"Double contrôle", sec:"Fin", els:[dc]}); }
+    return E; }
+  function etat(E){ const cs=E.els.flatMap(el=>[...el.querySelectorAll("[data-pdok]")]);
+    const ok=cs.length?cs.every(c=>c.checked):!!(CTX&&S.pdVu[CTX.d.id]&&S.pdVu[CTX.d.id][E.id]);
+    const bad=E.els.some(el=>[...el.querySelectorAll(".pd-alerte [data-pdok]")].some(c=>!c.checked));
+    if(E.id==="dc"){ const d=CTX&&CTX.d, st=d&&d.pd_dc2; const reste=st&&st.res?Object.values(st.res).filter(v=>v.etat==="pd"&&!v.corrige).length:0;
+      return {ok:!!(st&&st.dernier&&st.dernier.n===0), bad:reste>0, n:cs.length}; }
+    return {ok, bad:false, n:cs.length}; }
+  function cur(d){ let i=S.pdPas[d.id]; if(i==null||i>=ETAPES.length){ i=ETAPES.findIndex(E=>E.id!=="client"&&!etat(E).ok); if(i<0) i=0; S.pdPas[d.id]=i; } return i; }
+
+  function barre(d,t){ let b=document.getElementById("pdpBar"); if(!b){ b=document.createElement("div"); b.id="pdpBar"; b.className="pdp-bar"; t.before(b); }
+    const i=cur(d), all=[...t.querySelectorAll("[data-pdok]")], f=all.filter(c=>c.checked).length;
+    let sec="", h=`<div class="t">Saisie ProDevis</div><div class="av">${f} / ${all.length} lignes tapées</div><div class="pr"><i style="width:${all.length?Math.round(f*100/all.length):0}%"></i></div>`;
+    ETAPES.forEach((E,k)=>{ if(E.sec!==sec){ sec=E.sec; if(k) h+=`<div class="pdp-sep">${esc(sec)}</div>`; }
+      const e=etat(E); h+=`<button class="pdp-st${k===i?" on":""}${e.ok?" ok":e.bad?" bad":""}" data-pdpgo="${k}" title="${esc(E.lab)}"><span class="p">${e.ok?"✓":e.bad?"!":""}</span><span class="l">${esc(E.lab)}</span></button>`; });
+    b.innerHTML=h;
+    b.querySelectorAll("[data-pdpgo]").forEach(x=>x.onclick=()=>aller(+x.dataset.pdpgo)); }
+  function nav(d,t){ let n=document.getElementById("pdpNav"); if(!n){ n=document.createElement("div"); n.id="pdpNav"; n.className="pdp-nav"; t.appendChild(n); }
+    const i=cur(d), E=ETAPES[i];
+    n.innerHTML=`<button class="btn" data-pdpgo="${i-1}" ${i?"":"disabled"}>‹ Précédent</button>
+      <span class="hint">${esc(E.lab)} · étape ${i+1} / ${ETAPES.length}${pdSurPC()&&E.id!=="dc"?" · <b>Espace</b> = ligne tapée, suivante":""}</span>
+      ${i<ETAPES.length-1?`<button class="btn primary" data-pdpgo="${i+1}">Suivant : ${esc(ETAPES[i+1].lab)} ›</button>`:"<span></span>"}`;
+    n.querySelectorAll("[data-pdpgo]").forEach(x=>x.onclick=()=>aller(+x.dataset.pdpgo)); }
+  function montrer(d,t){ const i=cur(d), E=ETAPES[i];
+    [...t.children].forEach(el=>{ if(el.id!=="pdpNav") el.classList.add("pdp-h"); });
+    const wrap=t.querySelector("#pdWrap"); if(wrap) wrap.querySelectorAll(".pd-cards > *").forEach(el=>el.classList.add("pdp-h"));
+    E.els.forEach(el=>{ el.classList.remove("pdp-h"); let p=el.parentElement; while(p&&p!==t){ p.classList.remove("pdp-h"); p=p.parentElement; } });
+    if(E.h3) E.h3.classList.remove("pdp-h");
+    t.querySelectorAll(".pdp-dcold").forEach(x=>x.classList.add("pdp-h"));
+    (S.pdVu[d.id]=S.pdVu[d.id]||{})[E.id]=true;
+    /* ligne en cours = la première non cochée de l'étape */
+    if(E.id!=="dc"){ const c=pdSuivante(t,null); pdMarquer(t,c); }
+    barre(d,t); nav(d,t);
+    if(E.id==="fin") finBouton(d,E.els[0]);
+    if(E.id==="dc") dcEtape(d); }
+  function aller(i){ if(!CTX||i<0||i>=ETAPES.length) return; S.pdPas[CTX.d.id]=i; montrer(CTX.d,CTX.t); scrollTo({top:0,behavior:"smooth"});
+    try{ journalUsage.log("dossier/pd:etape-"+(ETAPES[i].id.replace(/^c\d+$/,"carte"))); }catch(e){} }
+
+  /* ---------- C : fin du devis → attendre le nouveau PDF ---------- */
+  function finBouton(d,fin){ if(!fin||fin.querySelector(".pdp-fin")) return;
+    const z=document.createElement("div"); z.className="pdp-fin";
+    z.innerHTML=`<div style="font-weight:800;margin-bottom:8px">Tout est tapé dans ProDevis ?</div>
+      <button class="btn primary" id="pdpFini">✔ Tout est tapé → j'enregistre le PDF dans ProDevis</button>
+      <p class="hint" style="margin:8px 0 0">Enregistre ensuite le devis en PDF dans ProDevis : il se range tout seul dans le Drive, et l'appli lance le double contrôle dès qu'il arrive.</p>`;
+    fin.appendChild(z);
+    z.querySelector("#pdpFini").onclick=async()=>{ attente={id:d.id, depuis:Date.now(), fin:Date.now()+15*60e3}; aller(ETAPES.findIndex(E=>E.id==="dc"));
+      try{ await demanderJeton(); }catch(e){} chercher(d); }; }
+  const motsClient=d=>dcNorm(d.client&&d.client.nom).split(" ").filter(w=>w.length>2);
+  async function pdfDuClient(d,F){ const mots=motsClient(d); if(!mots.length) return F[0]||null;
+    for(const f of F){ const n=" "+dcNorm(f.name)+" "; if(mots.some(w=>n.includes(w))) return f;
+      try{ const r=await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+G_JETON}}); if(!r.ok) continue;
+        const t=" "+dcNorm((await lignesPDF(await r.arrayBuffer())).map(l=>l.t).join(" "))+" ", tc=t.replace(/ /g,""); if(mots.every(w=>t.includes(" "+w+" ")||tc.includes(w))) return f; }catch(_){} }
+    return null; }
+  async function nouveauPDF(d, depuis){ if(!(window.PDP_TEST||(driveDispo()&&jetonValide()))) return {err:"co"};
+    const T=await dcTrouverPDF(d); const N=T.tous.filter(f=>new Date(f.modifiedTime).getTime()>depuis).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)));
+    return {f:N.length?await pdfDuClient(d,N.slice(0,5)):null}; }
+  function ecranAttente(d,msg){ const z=document.getElementById("pdCtlZone"); if(!z) return;
+    z.innerHTML=`<div class="pdp-att"><b class="g">⏳ J'attends le nouveau PDF de ${esc(d.client.nom||"ce client")}…</b>
+      <p style="margin:8px 0">Enregistre le devis en PDF dans ProDevis. Le Drive met parfois une minute à l'envoyer : je regarde toutes les 15 secondes et je lance le contrôle dès qu'il arrive.</p>
+      <p class="hint" style="margin:0 0 8px">${esc(msg||"")}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="pdpQuand">Contrôler le dernier PDF quand même</button><button class="btn small" id="pdpStop">Arrêter d'attendre</button></div></div>`;
+    z.querySelector("#pdpQuand").onclick=()=>{ attente=null; doubleControleProDevis(d); };
+    z.querySelector("#pdpStop").onclick=()=>{ attente=null; z.innerHTML=`<p class="hint">Attente arrêtée. Touche « Contrôler le dernier PDF du Drive » quand le devis est enregistré.</p>`; }; }
+  async function chercher(d){ if(!attente||attente.id!==d.id) return;
+    if(S.view!=="dossier"||S.tab!=="pd"||!S.dossier||S.dossier.id!==d.id){ attente=null; return; }
+    if(Date.now()>attente.fin){ attente=null; const z=document.getElementById("pdCtlZone"); if(z) z.innerHTML=`<p class="hint">Pas de nouveau PDF en 15 minutes. Touche « Contrôler le dernier PDF du Drive » quand il est enregistré.</p>`; return; }
+    ecranAttente(d,"Dernier coup d'œil : "+new Date().toLocaleTimeString("fr-FR"));
+    let r={}; try{ r=await nouveauPDF(d, attente.depuis-120e3); }catch(e){ r={err:e.message}; }
+    if(!attente||attente.id!==d.id) return;
+    if(r.err==="co"){ attente=null; const z=document.getElementById("pdCtlZone"); if(z) z.innerHTML=`<p style="color:var(--err)">Pas connecté au Drive : touche « Contrôler le dernier PDF du Drive » pour te connecter.</p>`; return; }
+    if(r.f){ attente=null; toast("Nouveau PDF trouvé : je lance le double contrôle"); dcLire(d,r.f); return; }
+    setTimeout(()=>chercher(d),15000); }
+
+  /* ---------- étape Double contrôle ---------- */
+  function dcEtape(d){ const go=document.getElementById("pdpDCgo"), f=document.getElementById("pdpPdf"), te=document.getElementById("pdpDCtete");
+    if(go) go.onclick=()=>{ attente=null; doubleControleProDevis(d); };
+    if(f) f.onchange=e=>{ const x=e.target.files[0]; if(x){ attente=null; controlerPDFProDevis(d,x); } e.target.value=""; };
+    if(te) te.innerHTML=d.pd_dc2&&d.pd_dc2.dernier?`<p class="hint" style="margin:0">Dernier contrôle : « ${esc(d.pd_dc2.dernier.fichier)} » le ${new Date(d.pd_dc2.dernier.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} – ${d.pd_dc2.dernier.n?d.pd_dc2.dernier.n+" différence(s)":"aucune différence"}</p>`:"";
+    const z=document.getElementById("pdCtlZone");
+    if(attente&&attente.id===d.id) ecranAttente(d,"");
+    else if(z&&!z.innerHTML.trim()) z.innerHTML=`<p class="hint">Touche « Contrôler le dernier PDF du Drive » : l'appli compare le devis au métré, ligne par ligne.</p>`; }
+
+  /* ---------- D : nouvel écran du double contrôle (sur ce que dc2Afficher a affiché) ---------- */
+  function dc3(d,R,fic){ const z=document.getElementById("pdCtlZone"); if(!z) return; const ctl=z.querySelector(".pd-ctl"); if(!ctl) return;
+    const H=[...ctl.children].filter(x=>x.matches("h3")&&x.nextElementSibling&&x.nextElementSibling.matches("table.dc2t"));
+    const P=R.P||[];
+    if(!P.length){ const ok=document.createElement("div"); ok.className="dc3-ok"; ok.textContent="✔ Tout est bon : le métré et ProDevis disent la même chose. Prêt à envoyer."; ctl.prepend(ok); }
+    if(!H.length) return;
+    const G=H.map(h=>{ const tb=h.nextElementSibling, rows=[...tb.querySelectorAll("tr[data-dc2r]")];
+      const reste=rows.filter(r=>!r.classList.contains("dc2-ok")&&!r.classList.contains("dc2-pd")&&!/✔ Vu/.test(txt(r.querySelector(".dc2-et")))).length;
+      return {n:txt(h), h, tb, reste, tot:rows.length}; });
+    S.dc3Sel=S.dc3Sel||{}; let sel=S.dc3Sel[d.id];
+    const gi=G.findIndex(g=>g.n===sel); let k=gi<0?G.findIndex(g=>g.reste):gi;
+    if(gi>=0&&G[gi].reste===0&&S.dc3Avance){ const nx=G.findIndex((g,j)=>j>gi&&g.reste)>=0?G.findIndex((g,j)=>j>gi&&g.reste):G.findIndex(g=>g.reste); if(nx>=0) k=nx; }
+    S.dc3Avance=false; if(k<0) k=0; S.dc3Sel[d.id]=G[k].n;
+    const box=document.createElement("div"); box.className="dc3";
+    const col=document.createElement("div"); col.className="dc3-col";
+    const nRest=G.reduce((s,g)=>s+g.reste,0);
+    col.innerHTML=`<div class="t">Lignes du devis avec des écarts</div>${G.map((g,j)=>`<button class="dc3-g${j===k?" on":""}${g.reste?"":" fini"}" data-dc3="${j}"><span>${g.reste?"✗":"✓"}</span><span>${esc(g.n)}</span><span class="n">${g.reste||""}</span></button>`).join("")}
+      <div class="hint" style="margin:8px 6px 2px">${nRest?nRest+" écart(s) à trancher":"Tous les écarts sont tranchés ✓"}</div>`;
+    const main=document.createElement("div"); main.className="dc3-main";
+    const g=G[k]; main.appendChild(g.h); main.appendChild(g.tb);
+    const nx=G.findIndex((x,j)=>j>k&&x.reste);
+    const nv=document.createElement("div"); nv.className="row"; nv.style.cssText="gap:8px;margin:10px 0;justify-content:flex-end";
+    nv.innerHTML=nx>=0?`<button class="btn primary" data-dc3="${nx}">Ligne suivante avec des écarts : ${esc(G[nx].n)} ›</button>`:"";
+    main.appendChild(nv);
+    G.forEach((x,j)=>{ if(j!==k){ x.h.remove(); x.tb.remove(); } });
+    box.appendChild(col); box.appendChild(main);
+    const avant=ctl.querySelector(".card"); ctl.insertBefore(box, avant||null);
+    box.querySelectorAll("[data-dc3]").forEach(b=>b.onclick=()=>{ S.dc3Sel[d.id]=G[+b.dataset.dc3].n; dc2Afficher(d,R,fic); });
+    /* après un choix, si la ligne est finie, on passe à la suivante */
+    ctl.querySelectorAll("[data-dc2a],[data-dc2p],[data-dc2v]").forEach(b=>b.addEventListener("pointerdown",()=>{ S.dc3Avance=true; })); }
+
+  /* ---------- E : re-contrôle tout seul dès qu'un PDF plus récent arrive ---------- */
+  function veiller(d,fic,P){ if(veille){ clearTimeout(veille.t); veille=null; }
+    const z=document.getElementById("pdCtlZone"); if(!z||!fic||!fic.id) return;
+    const reste=Object.values((d.pd_dc2&&d.pd_dc2.res)||{}).filter(v=>v.etat==="pd"&&!v.corrige).length;
+    if(!P.length&&!reste) return;
+    const depuis=fic.modifiedTime?new Date(fic.modifiedTime).getTime():Date.now();
+    const info=document.createElement("div"); info.className="pdp-auto"; info.id="pdpAuto";
+    info.textContent="🔄 Le re-contrôle se lancera tout seul dès que tu ré-enregistres le PDF dans ProDevis.";
+    const re=z.querySelector("#dc2Re"); if(re) re.closest(".card").appendChild(info);
+    veille={id:d.id, depuis};
+    const tour=async()=>{ if(!veille||veille.id!==d.id) return;
+      if(S.view!=="dossier"||S.tab!=="pd"||!S.dossier||S.dossier.id!==d.id||!document.getElementById("pdpAuto")){ veille=null; return; }
+      if(ETAPES[cur(d)]&&ETAPES[cur(d)].id!=="dc"){ veille.t=setTimeout(tour,20000); return; }
+      let r={}; try{ r=await nouveauPDF(d, depuis+1000); }catch(e){}
+      if(!veille||veille.id!==d.id) return;
+      if(r.f){ veille=null; toast("Nouveau PDF : je re-contrôle"); dcLire(d,r.f); return; }
+      veille.t=setTimeout(tour,20000); };
+    veille.t=setTimeout(tour,20000); }
+
+  const origDC=dc2Afficher;
+  dc2Afficher=function(d,R,fic){ const r=origDC.apply(this,arguments);
+    try{ if(document.getElementById("pdpDC")){ dc3(d,R,fic); veiller(d,fic,R.P||[]); if(CTX) barre(CTX.d,CTX.t); } }catch(e){ console.warn("double contrôle",e); }
+    return r; };
+
+  /* ---------- branchement ---------- */
+  const orig=initSaisiePD;
+  initSaisiePD=function(d,t){ const r=orig.apply(this,arguments);
+    try{ CTX={d,t}; ETAPES=construire(d,t); app().classList.add("pdp");
+      const h=document.getElementById("pdDCHaut"); if(h) h.onclick=()=>{ aller(ETAPES.findIndex(E=>E.id==="dc")); attente=null; doubleControleProDevis(d); };
+      montrer(d,t);
+      t.querySelectorAll("[data-pdok]").forEach(c=>c.addEventListener("change",()=>barre(d,t)));
+      t.querySelectorAll("[data-pdcarte]").forEach(b=>b.addEventListener("click",()=>setTimeout(finiEtape,250)));
+    }catch(e){ console.warn("saisie pas à pas",e); }
+    return r; };
+  function finiEtape(){ if(!CTX) return; const i=cur(CTX.d), E=ETAPES[i]; if(!E||E.id==="dc"||E.id==="fin") return;
+    if(!E.els.some(el=>el.querySelector("[data-pdok]"))) return;
+    if(etat(E).ok && i<ETAPES.length-1){ aller(i+1); toast("Étape suivante : "+ETAPES[i+1].lab); } else barre(CTX.d,CTX.t); }
+  /* Espace : une fois l'étape finie, on passe à la suivante (après le raccourci d'origine) */
+  document.addEventListener("keydown",e=>{ if(typeof pdEspace!=="function"||!pdEspace(e)||e.shiftKey||e.repeat||!CTX) return; setTimeout(finiEtape,120); },true);
+  const toast0=toast;
+  toast=function(m){ if(m==="Toutes les lignes sont cochées ✓"&&CTX&&S.tab==="pd"&&document.getElementById("pdpBar")){ const i=cur(CTX.d); if(i<ETAPES.length-1&&ETAPES[i+1].id!=="dc") return; }
+    return toast0.apply(this,arguments); };
+  /* en quittant l'onglet Saisie ProDevis : on enlève la colonne */
+  new MutationObserver(()=>{ const b=document.getElementById("pdpBar"), A=app(); if(!b&&!(A&&A.classList.contains("pdp"))) return;
+    if(S.view!=="dossier"||S.tab!=="pd"||!document.getElementById("pdpNav")){ if(b) b.remove(); if(A) A.classList.remove("pdp"); CTX=null; } }).observe(document.body,{childList:true,subtree:true});
+  window.pdpAller=aller; window.pdpEtapes=()=>ETAPES;
+})();
+</script>
+
 </body>
 </html>

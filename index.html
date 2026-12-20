@@ -13535,5 +13535,149 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 })();
 </script>
 
+<!-- ============ ACCUEIL « MA JOURNÉE » + TABLEAU « OÙ EN SONT MES MÉTRÉS » (20/12/2026, v410, Nicolas – maquette Idée 5) ============
+     Enveloppe renderHome : carte « Ma journée » (rendez-vous du jour de l'agenda Google + métrés dont la date de RDV est aujourd'hui)
+     puis tableau à 4 colonnes (HOME_CATS) qui remplace les compteurs .hb-cpt (titre de colonne = choisir la liste du dessous).
+     Rien d'autre ne change. Masquer : localStorage « home_journee » = "non". -->
+<style>
+.mj{margin:6px 0 14px}
+.mj-date{font-size:13px;color:#5A6787;text-transform:capitalize}
+.mj-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.mj-h h2{margin:0;font-size:24px;font-weight:800;color:#1B2A55}
+.mj-x{margin-left:auto;background:none;border:0;color:#5A6787;font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+.mj-rdv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:8px}
+.mj-c{background:#fff;border:1px solid #E1E5EE;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.mj-c.prochain{border:2px solid #1B2A55}
+.mj-c.fini{opacity:.6}
+.mj-c .hh{font-size:20px;font-weight:800;color:#1B2A55}
+.mj-c .nn{font-size:17px;font-weight:800}
+.mj-c .ll{font-size:13px;color:#5A6787}
+.mj-c .aa{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.mj-c .aa .btn{flex:1 1 auto}
+.mj-c .go{background:#1B2A55;color:#fff;border-color:#1B2A55;font-weight:700}
+.mj-c .go.def{background:#D3202F;border-color:#D3202F}
+.mj-vide{background:#fff;border:1px dashed #C9CFDB;border-radius:12px;padding:12px 14px;color:#5A6787;margin-top:8px}
+.mt-tab{margin:4px 0 14px}
+.mt-tab h2{margin:0 0 8px;font-size:20px;font-weight:800;color:#1B2A55}
+.mt-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mt-col{background:#F3F5F9;border:2px solid transparent;border-radius:14px;padding:10px;min-width:0}
+.mt-col.on{border-color:#1B2A55;background:#EEF1F7}
+.mt-ch{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;background:none;border:0;font:inherit;color:inherit;width:100%;padding:0;text-align:left}
+.mt-ch .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.mt-ch .t{font-weight:700;font-size:14px;flex:1;min-width:0}
+.mt-ch .n{font-weight:800;font-size:18px;color:#1B2A55}
+.mt-i{background:#fff;border:1px solid #E1E5EE;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
+.mt-i:hover{border-color:#1B2A55}
+.mt-i .nm{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-i .in{font-size:12.5px;color:#5A6787}
+.mt-i .in b.rel{color:#D3202F}.mt-i .in b.ok{color:#1F7A4D}.mt-i .in b.err{color:#C26A00}
+.mt-plus{background:none;border:0;color:#1B2A55;font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:2px 0}
+.mt-vide{font-size:13px;color:#8A93A8;padding:4px 2px}
+.mt-aide{font-size:12.5px;color:#5A6787;margin-top:6px}
+@media (max-width:760px){.mt-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#app.mj-on .hb-cpt{display:none}
+</style>
+<script>
+(function(){
+  if(typeof renderHome!=="function") return;
+  const LS="home_journee", NAVY="#1B2A55";
+  const COUL={dv_a:"#C26A00",dv_e:"#5A6787",df_a:"#D3202F",df_e:"#1F7A4D"};
+  const TITRE={dv_a:"Devis à envoyer",dv_e:"Devis envoyés",df_a:"Définitifs à faire",df_e:"Définitifs envoyés"};
+  const actif=()=>{ try{ return localStorage.getItem(LS)!=="non"; }catch(e){ return true; } };
+  const nn=s=>{ try{ return normNom(s||""); }catch(e){ return String(s||"").toLowerCase().trim(); } };
+  const dEnvoi=d=>{ const e=envoisClemence(d); return e.length?e[e.length-1].le:(d.envoye_main||""); };
+  const jours=t=>Math.max(0,Math.floor((Date.now()-new Date(t).getTime())/86400e3));
+  const jj=t=>new Date(t).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
+  const heure=t=>{ const x=new Date(t); return x.getHours()+" h"+(x.getMinutes()?" "+String(x.getMinutes()).padStart(2,"0"):""); };
+  const typeMetre=d=>aSAV(d)?"SAV":estDefinitif(d)?"métré définitif":"métré de devis";
+  const commune=l=>{ const p=String(l||"").split(",").map(s=>s.trim()).filter(Boolean); const v=(p.length>1?p[p.length-1]:p[0]||"").replace(/^\d{5}\s*/,""); return /france/i.test(v)&&p.length>2?p[p.length-2].replace(/^\d{5}\s*/,""):v; };
+
+  /* ---------- Ma journée ---------- */
+  function rdvDuJour(ds){
+    let data=null; try{ data=JSON.parse(localStorage.getItem("agenda_rdv")||"null"); }catch(e){}
+    let sans=[], rep=[]; try{ sans=JSON.parse(localStorage.getItem("rdv_sans_metre")||"[]"); rep=JSON.parse(localStorage.getItem("rdv_a_reporter")||"[]").map(r=>r.id); }catch(e){}
+    const auj=jourLocal(), L=[], pris=new Set();
+    (data&&data.rdv||[]).forEach(e=>{ if(!e.debut || jourLocal(e.debut)!==auj || sans.includes(e.id) || rep.includes(e.id)) return;
+      let i={}; try{ i=infosRdv(e); }catch(_){ i={nom:e.titre}; }
+      const d=ds.find(x=>(x.agenda&&x.agenda.id===e.id) || (nn(x.client.nom)===nn(i.nom) && x.client.date_rdv===auj));
+      if(d) pris.add(d.id);
+      L.push({t:e.journee?"":e.debut, nom:i.nom||e.titre||"Client", lieu:e.lieu||"", projet:i.projet||"", d, e}); });
+    ds.filter(d=>d.client.date_rdv===auj && !pris.has(d.id)).forEach(d=>L.push({t:"", nom:d.client.nom||"Sans nom", lieu:d.adresse_chantier||"", d}));
+    L.sort((a,b)=>(a.t||"9").localeCompare(b.t||"9"));
+    let proch=null;
+    if(!L.length && data) proch=(data.rdv||[]).filter(e=>e.debut && new Date(e.debut)>new Date() && !sans.includes(e.id)).sort((a,b)=>a.debut.localeCompare(b.debut))[0]||null;
+    return {L, proch, lu:!!data};
+  }
+  function htmlJournee(ds){
+    const {L, proch, lu}=rdvDuJour(ds), now=new Date();
+    const iProch=L.findIndex(r=>!r.t || new Date(r.t).getTime()+60*60e3>now.getTime());
+    const date=now.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+    const cartes=L.map((r,k)=>{ const d=r.d, lieu=[commune(r.lieu), d?typeMetre(d):r.projet].filter(Boolean).join(" · ");
+      const nOuv=d?d.ouvertures.filter(o=>!estVariante(o)).length:0;
+      const act=d?(estDefinitif(d)&&!nOuv?`<button class="btn small go def" data-mjo="${d.id}">Partir du devis signé</button>`
+                 :`<button class="btn small go" data-mjo="${d.id}">${nOuv?`Reprendre (${nOuv} ouv.)`:"Ouvrir le métré"}</button>`)
+                 :`<button class="btn small go" data-mjn="${k}">+ Commencer le métré</button>`;
+      const fini=r.t && k!==iProch && new Date(r.t)<now && d && estEnvoye(d);
+      return `<div class="mj-c${k===iProch?" prochain":""}${fini?" fini":""}"><div class="hh">${r.t?heure(r.t):"Journée"}</div><div class="nn">${esc(r.nom)}</div>
+        <div class="ll">${esc(lieu)||"&nbsp;"}</div><div class="aa">${act}${r.lieu?`<button class="btn small" data-mji="${k}" title="Itinéraire">📍 Itinéraire</button>`:""}</div></div>`; }).join("");
+    let vide="";
+    if(!L.length){ let p=""; if(proch){ let i={}; try{ i=infosRdv(proch); }catch(_){}
+        const x=new Date(proch.debut), dem=jourLocal(new Date(now.getTime()+86400e3))===jourLocal(proch.debut);
+        p=` Prochain : <b>${dem?"demain":x.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric"})}${proch.journee?"":" à "+heure(proch.debut)}</b> – ${esc(i.nom||proch.titre||"")}.`; }
+      vide=`<div class="mj-vide">Pas de rendez-vous aujourd'hui.${p}${lu?"":" (Agenda pas encore lu : touche « Afficher mes rendez-vous » plus bas.)"}</div>`; }
+    return `<div class="mj" id="mjZone"><div class="mj-date">${esc(date)}</div><div class="mj-h"><h2>Ma journée</h2><span class="hint">${L.length?L.length+" rendez-vous":""}</span>
+      <button class="mj-x" id="mjMasq">Masquer Ma journée et le tableau</button></div>${L.length?`<div class="mj-rdv">${cartes}</div>`:vide}</div>`;
+  }
+
+  /* ---------- Tableau « Où en sont mes métrés » ---------- */
+  function htmlTableau(ds){
+    const sel=lireLS("home_cat_sel","dv_a"), defs=new Set(ds.filter(estDefinitif).map(d=>nn(d.client.nom)));
+    const cols=HOME_CATS.map(([id,,test])=>{
+      let L=ds.filter(test);
+      if(/_e$/.test(id)) L.sort((a,b)=>String(dEnvoi(b)).localeCompare(String(dEnvoi(a))));
+      else L.sort((a,b)=>(b.modifie||"").localeCompare(a.modifie||""));
+      const items=L.slice(0,5).map(d=>{ let info="";
+        if(id==="dv_a"||id==="df_a"){ const n=nbErreurs(d), no=d.ouvertures.filter(o=>!estVariante(o)).length;
+          info=`${no?no+" ouv. · ":""}${n?`<b class="err">${n} à corriger</b>`:`<b class="ok">prêt</b>`}${d.client.date_rdv?" · RDV "+jj(d.client.date_rdv):""}`; }
+        else if(id==="dv_e"){ const t=dEnvoi(d), j=t?jours(t):0;
+          info= !t?"envoyé": j>=7 && !aSAV(d) && !defs.has(nn(d.client.nom)) ? `${j} j · <b class="rel">à relancer</b>` : j===0?"envoyé aujourd'hui":`envoyé il y a ${j} j`; }
+        else { const e=envoisClemence(d); info=e.length?`à Clémence le ${jj(e[e.length-1].le)}`:"envoyé hors appli"; }
+        return `<div class="mt-i" data-mto="${d.id}"><div class="nm">${esc(d.client.nom||"Sans nom")}${d.devis_nom?` <span class="hint">· ${esc(d.devis_nom)}</span>`:""}</div><div class="in">${info}</div></div>`; }).join("");
+      return `<div class="mt-col${sel===id?" on":""}"><button class="mt-ch" data-mtc="${id}" title="Voir toute la liste en dessous"><span class="dot" style="background:${COUL[id]}"></span><span class="t">${TITRE[id]}</span><span class="n">${L.length}</span></button>
+        ${items||`<div class="mt-vide">Aucun</div>`}${L.length>5?`<button class="mt-plus" data-mtc="${id}">+ ${L.length-5} autre${L.length-5>1?"s":""} →</button>`:""}</div>`; }).join("");
+    return `<div class="mt-tab" id="mtZone"><h2>Où en sont mes métrés</h2><div class="mt-cols">${cols}</div>
+      <div class="mt-aide">Touche un nom pour ouvrir le métré · touche le titre d'une colonne pour voir toute la liste en dessous · « à relancer » = devis envoyé depuis 7 jours ou plus, sans métré définitif pour ce client.</div></div>`;
+  }
+
+  async function poser(){
+    const app=$("#app"); if(S.view!=="home" || !app || !app.querySelector(".hb-cpt")) return;
+    ["#mjZone","#mtZone","#mjRemet"].forEach(s=>{ const z=app.querySelector(s); if(z) z.remove(); });
+    if(S.homeRech){ app.classList.remove("mj-on"); return; }
+    const cpt=app.querySelector(".hb-cpt");
+    if(!actif()){ app.classList.remove("mj-on");
+      const b=document.createElement("button"); b.id="mjRemet"; b.className="btn small"; b.style.cssText="margin:4px 0 8px"; b.textContent="📅 Afficher Ma journée et le tableau";
+      b.onclick=()=>{ try{ localStorage.setItem(LS,"oui"); }catch(e){} poser(); }; cpt.before(b); return; }
+    const ds=await DB.all(); if(S.view!=="home" || !app.querySelector(".hb-cpt")) return;
+    ds.forEach(d=>{ try{ normaliser(d); }catch(e){} });
+    ["#mjZone","#mtZone"].forEach(s=>{ const z=app.querySelector(s); if(z) z.remove(); });
+    const w=document.createElement("div"); w.innerHTML=htmlJournee(ds)+htmlTableau(ds);
+    const cpt2=app.querySelector(".hb-cpt"); [...w.children].forEach(c=>cpt2.before(c)); app.classList.add("mj-on");
+    const R=rdvDuJour(ds).L;
+    app.querySelectorAll("[data-mjo],[data-mto]").forEach(b=>b.onclick=()=>ouvrirMetreAJour(b.dataset.mjo||b.dataset.mto));
+    app.querySelectorAll("[data-mji]").forEach(b=>b.onclick=()=>itineraire(R[+b.dataset.mji].lieu));
+    app.querySelectorAll("[data-mjn]").forEach(b=>b.onclick=async()=>{ const r=R[+b.dataset.mjn]; b.textContent="Création…";
+      try{ const base=r.e?await metreDepuisRdv(r.e):null; const d=await nouveauRendezVous(base?{nom:base.client.nom, base, crm:false}:{nom:r.nom}); if(d) toast("Métré créé"); }catch(e){ toast(e.message); } b.textContent="+ Commencer le métré"; });
+    app.querySelectorAll("[data-mtc]").forEach(b=>b.onclick=()=>{ ecrireLS("home_cat_sel",b.dataset.mtc); S.homeRech=""; renderHome().then(()=>{ const l=$("#app .list"); if(l) l.scrollIntoView({behavior:"smooth",block:"start"}); }); });
+    const m=$("#mjMasq"); if(m) m.onclick=()=>{ try{ localStorage.setItem(LS,"non"); }catch(e){} poser(); };
+    try{ journalUsage.log("accueil/ma-journee"); }catch(e){}
+  }
+  const orig=renderHome;
+  renderHome=async function(){ const r=await orig.apply(this,arguments); try{ await poser(); }catch(e){ console.warn("Ma journée",e); } return r; };
+  if(typeof afficherAgenda==="function"){ const oa=afficherAgenda;
+    afficherAgenda=async function(){ const r=await oa.apply(this,arguments); try{ if(S.view==="home") await poser(); }catch(e){} return r; }; }
+  window.mjPoser=poser;
+})();
+</script>
+
 </body>
 </html>

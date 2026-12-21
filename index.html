@@ -14743,5 +14743,35 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
   return h; }
 </script>
 
+<script>
+/* ======================= PORTES GARDENGATE – MODÈLE HORS CONFIGURATEUR (21/12/2026, Nicolas) =======================
+   Choix « ✎ Autre modèle (je l'écris) » dans la liste des modèles GardenGate alu / acier → case o.gg.modele_libre
+   (dans la carte « GG – Options GardenGate »). Le texte écrit remplace le modèle sur le PDF, la saisie ProDevis et le dessin. */
+(function(){
+  const GG_AUTRE="✎ Autre modèle (je l'écris)"; window.GG_AUTRE=GG_AUTRE;
+  const ajoute=g=>{ const F=CAT.fournisseurs[g]; if(!F||!Array.isArray(F.modeles_porte)) return;
+    if(!F.modeles_porte.some(x=>x&&x.items&&x.items.includes(GG_AUTRE))) F.modeles_porte.push({groupe:"Hors configurateur", items:[GG_AUTRE]}); };
+  try{ Object.keys(CAT.fournisseurs).filter(g=>/GARDENGATE/i.test(g)&&!/PVC/i.test(g)).forEach(ajoute); }catch(e){}
+  const libre=o=>o&&o.modele_porte===GG_AUTRE;
+  window.ggModeleLibre=o=>libre(o)?((o.gg&&o.gg.modele_libre)||"").trim():null;
+  const mpt=modelePorteTexte;
+  modelePorteTexte=function(o){ const t=mpt(o); if(t!==GG_AUTRE) return t; const v=ggModeleLibre(o); return v?`${v} (hors configurateur)`:"Modèle hors configurateur – À ÉCRIRE"; };
+  const carte=window.ggCarte;
+  window.ggCarte=function(o){ let h=carte(o); if(!h||!libre(o)) return h; o.gg=o.gg||{}; const v=o.gg.modele_libre||"";
+    const champ=`<div class="grid g2" style="margin-bottom:10px"><label class="f"${v?"":` style="color:var(--red,#c62828)"`}>✎ Modèle hors configurateur (écris-le comme sur le catalogue / ProDevis)
+      <input data-k="gg.modele_libre" value="${esc(v)}" placeholder="ex. Arpège 3 vitrée, ancien modèle…"${v?"":` style="border-color:#c62828"`}></label>
+      <div class="hint" style="align-self:end">Les cotes mini / maxi ne sont pas contrôlées : à vérifier avec GardenGate.</div></div>`;
+    return h.replace(/(<h2>[\s\S]*?<\/h2>)/, "$1"+champ); };
+  const ctl=controleOuverture;
+  controleOuverture=function(o,...a){ const r=ctl(o,...a); if(!libre(o)) return r;
+    const enl=x=>!(/GardenGate/.test(x)&&x.includes(GG_AUTRE)); if(r&&r.W) r.W=r.W.filter(enl); if(r&&r.E) r.E=r.E.filter(enl);
+    if(!ggModeleLibre(o)) (r.E||(r.E=[])).push("Porte GardenGate : « Autre modèle » choisi → écris le nom du modèle dans la carte Options GardenGate");
+    else (r.W||(r.W=[])).push(`GardenGate : modèle « ${ggModeleLibre(o)} » hors configurateur – cotes et options à vérifier avec GardenGate`);
+    return r; };
+  document.addEventListener("change", e=>{ const k=e.target&&e.target.dataset&&e.target.dataset.k; if(k!=="modele_porte"||!S.ouv) return;
+    setTimeout(()=>{ if(typeof renderOuverture==="function"&&S.ouv){ const y=scrollY; renderOuverture(); scrollTo(0,y); } },0); });
+})();
+</script>
+
 </body>
 </html>

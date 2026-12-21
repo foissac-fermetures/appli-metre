@@ -287,6 +287,7 @@ canvas.sketch{display:block;width:100%;height:420px;touch-action:none;background
 @media (max-width:700px){ .sk-rel-c{grid-template-columns:1fr} }
 .cl-config{flex-wrap:wrap} .cl-config button{display:inline-flex;flex-direction:column;align-items:center;line-height:1.1;min-height:48px} .cl-config small{font-size:11px;opacity:.7}
 .ctl-q{margin-top:6px;display:flex;flex-direction:column;gap:6px} .ctl-qi{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff6d6;border:1px solid #f0c94a;border-radius:10px;padding:6px 10px} .ctl-qi span{flex:1;min-width:200px;font-weight:600;color:#6b4e00} .ctl-qi .btn{min-height:40px}
+#app input.pave-neuf{background:#cfe0ff!important;color:#0b2a6b}
 #pave{position:fixed;right:10px;bottom:70px;z-index:80;width:228px;background:#fff;border:1px solid #c9d1e3;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #pave .pv-h{display:flex;align-items:center;gap:6px;margin-bottom:6px} #pave .pv-h b{flex:1;font-size:12px;color:var(--navy);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #pave .pv-h button{width:36px;height:32px;border:1px solid #c9d1e3;border-radius:8px;background:#f4f6fb;font-size:16px}
@@ -1232,9 +1233,20 @@ const tactile=()=>{ try{ return matchMedia("(pointer:coarse)").matches; }catch(e
 const paveActif=()=>{ try{ return localStorage.getItem("pave_off")!=="1"; }catch(e){ return true; } };
 document.addEventListener("pointerdown", e=>{ const el=e.target; if(!tactile()||!paveActif()||!estCaseCote(el)||el.dataset.clavier==="1") return; if(!el.dataset.pave){ el.dataset.pave="1"; el.readOnly=true; } }, true);
 document.addEventListener("focusin", e=>{ const el=e.target; if(el && el.dataset && el.dataset.pave==="1") ouvrirPave(el); else if(PAVE.el && !e.target.closest?.("#pave")) fermerPave(); });
-function lacherCase(el){ if(el&&el.dataset.pave){ el.readOnly=false; delete el.dataset.pave; el.classList.remove("pave-cible"); } }
+/* Clavier normal (PC, ou ⌨ sur l'iPad) – 21/12/2026 : on clique dans une cote déjà remplie → la cote est sélectionnée et le 1er chiffre tapé la REMPLACE.
+   Re-cliquer dans la case (déjà active), ou flèches / Début / Fin = modifier la cote en place. */
+document.addEventListener("pointerdown", e=>{ const el=e.target; if(el && el._neuf && document.activeElement===el) el._neuf=false; }, true);
+document.addEventListener("focusin", e=>{ const el=e.target; if(!estCaseCote(el) || el.readOnly) return; el._neuf=String(el.value||"")!==""; setTimeout(()=>{ try{ if(el._neuf && document.activeElement===el) el.select(); }catch(_){} },0); });
+document.addEventListener("focusout", e=>{ if(e.target) e.target._neuf=false; });
+document.addEventListener("keydown", e=>{ const el=e.target; if(!el || !el._neuf || el.readOnly || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(/^(Arrow|Home|End|Tab|Enter|Escape|Shift|Control|Alt|Meta|CapsLock)/.test(e.key)){ if(!/^(Tab|Enter|Escape|Shift|Control|Alt|Meta|CapsLock)/.test(e.key)) el._neuf=false; return; }
+  el._neuf=false; if(e.key==="Backspace"||e.key==="Delete"){ e.preventDefault(); el.value=""; el.dispatchEvent(new Event("input",{bubbles:true})); return; }
+  if(e.key.length===1){ el.value=""; } }, true);
+function lacherCase(el){ if(el&&el.dataset.pave){ el.readOnly=false; delete el.dataset.pave; el.classList.remove("pave-cible","pave-neuf"); } }
 function fermerPave(){ lacherCase(PAVE.el); PAVE.el=null; $("#pave")?.remove(); }
 function ouvrirPave(el){ if(PAVE.el&&PAVE.el!==el) lacherCase(PAVE.el); PAVE.el=el; el.classList.add("pave-cible");
+  /* 21/12/2026 (Nicolas) : case déjà remplie (ex. ouverture dupliquée) → le 1er chiffre tapé REMPLACE l'ancienne cote au lieu de s'écrire derrière */
+  PAVE.neuf=String(el.value||"").trim()!==""; el.classList.toggle("pave-neuf",PAVE.neuf);
   let p=$("#pave"); if(!p){ p=document.createElement("div"); p.id="pave"; document.body.appendChild(p);
     p.innerHTML=`<div class="pv-h"><b id="pvLib"></b><button data-pv="kb" title="Clavier normal pour cette case">⌨</button><button data-pv="x" title="Fermer">✕</button></div>
       <div class="pv-g">${["7","8","9","4","5","6","1","2","3",",","0","⌫"].map(t=>`<button data-pv="${t}">${t}</button>`).join("")}</div>
@@ -1245,7 +1257,8 @@ function ouvrirPave(el){ if(PAVE.el&&PAVE.el!==el) lacherCase(PAVE.el); PAVE.el=
   $("[data-pv=',']",p).style.visibility=el.getAttribute("inputmode")==="numeric"?"hidden":""; }
 document.addEventListener("focusout", e=>{ if(e.target===PAVE.el) setTimeout(()=>{ if(PAVE.el && document.activeElement!==PAVE.el) fermerPave(); },120); });
 function toucheePave(t){ const el=PAVE.el; if(!el) return; if(!el.isConnected){ fermerPave(); return; } if(t==="kb") return; if(t==="x"){ el.blur(); fermerPave(); return; }
-  let v=el.value; if(t==="⌫") v=v.slice(0,-1); else if(t==="clr") v=""; else if(t==="next"){ allerSuivantPave(el); return; } else { if(t===","&&/[,.]/.test(v)) return; v+=t; }
+  let v=el.value; if(PAVE.neuf && t!=="next"){ PAVE.neuf=false; el.classList.remove("pave-neuf"); if(t==="⌫"||/^[0-9,]$/.test(t)) v=""; if(t==="⌫"){ el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); return; } }
+  if(t==="⌫") v=v.slice(0,-1); else if(t==="clr") v=""; else if(t==="next"){ allerSuivantPave(el); return; } else { if(t===","&&/[,.]/.test(v)) return; v+=t; }
   el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); }
 function allerSuivantPave(el){ const L=ordreCotes([...document.querySelectorAll('#app input[inputmode="decimal"],#app input[inputmode="numeric"]')].filter(x=>x.offsetParent&&!x.disabled));
   const n=L[L.indexOf(el)+1]; el.dispatchEvent(new Event("change",{bubbles:true})); if(!n){ el.blur(); fermerPave(); return; }
@@ -2461,7 +2474,7 @@ function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui,tv)=>{ q=Math.max(1,
   d.ouvertures.filter(o=>!estVariante(o)).forEach(o=>{ const md=modeleDe(o), f=md&&md.famille, v=md?md.vantaux||1:0, qui=o.repere||numP(o)||"?";
     const k = f==="of" ? (v<=1?"f1":v===2?"f2":"f3") : f==="pf" ? (v<=2?"pf12":"pf3") : f==="coulissant"?"cs" : f==="galandage"?"ga" : f==="porte"?"pe" : null;
     if(k) add(k,o.quantite,qui,tvaMenuiserie(d,o)); else aC.push(`${qui} (${md?md.nom:"modèle non choisi"})`);
-    const t=[o.accessoires,o.obs_libre,...(o.options||[])].join(" "); if(/insectifix/i.test(t)) add("ins",o.quantite,qui); else if(/moustiquaire/i.test(t)) add("mou",o.quantite,qui); });
+    const t=[o.accessoires,...(o.options||[])].join(" "); if(/insectifix/i.test(t)) add("ins",o.quantite,qui); else if(/moustiquaire/i.test(t)) add("mou",o.quantite,qui); });
   (d.vr&&d.vr.lignes||[]).forEach(l=>add("vr",l.qte||l.quantite,l.repere||"VR"));
   if(aVB(d)) d.vb.lignes.forEach(l=>add(/persienn/i.test([d.vb.type,l.obs,(l.options||[]).join(" ")].join(" "))?"per":"vb",l.qte,l.repere||"VB"));
   if(aGAR(d)) d.gar.lignes.forEach(l=>{ const k=/enroul/i.test(l.type)?"gare":/section/i.test(l.type)?"gars":null; if(k) add(k,l.qte,l.repere||"Garage"); else aC.push(`${l.repere||"Porte de garage"} (${l.type||"type non choisi"})`); });
@@ -2480,7 +2493,7 @@ function pdLignesOuv(d,o){ if(o.gamme==="ALU - LALOI" && pdEssaiLaloi()) return 
     ["seu","Seuil",T([o.seuil_std&&"Seuil standard",o.seuil_plat&&"Seuil plat",seuilEncastre(o)&&"Seuil encastré",o.seuil_type]),2], ["ela","Élargisseurs",texteElarg(o),2], ["cmp","Compensateur (onglet Observations)",texteComp(o),2],
     ["vit","Vitrage",T([o.vitrage,o.teinte,o.intercalaire&&"intercalaire "+o.intercalaire]),2], ["pb","Petits bois",textePB(o),2], ["mt","Meneaux / traverses",texteMT(o),2], ["sb","Soubassement",texteSB(o),2], ["af","Allège fixe (bas)",texteAF(o),2],
     ["poi","Poignée / fermeture",T([o.poignee,o.poignee_modele,o.poignee_note,o.fermeture,o.serrure,o.cylindre]),2], ["ob","Oscillo-battant",sansOB(o)?"":o.ob_type,2], ["gv","Grille de ventilation",sansGV(o)?"":o.gv,2],
-    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",T([ouvTravaux(o),o.obs_libre,...consignesNeuf(o)]),2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]
+    ["vr","Volet roulant",vr?T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.couleur_tablier]):"",2], ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["nd","Note devis",T([ouvTravaux(o),...consignesNeuf(o)]),2], ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]
   ].filter(x=>String(x[2]||"").trim()); }
 /* ---------- 08/12/2026 (Nicolas) : ESSAI « saisie Laloi » – interrupteur 🧪 dans l'onglet Saisie ProDevis (localStorage pd_essai_laloi = "non" pour revenir à l'ancien affichage).
    Lignes dans l'ordre exact de l'écran ProDevis « LALOI MENUISERIES 2026-03 » (relevé du 08/12/2026, voir le projet : guide-saisie-prodevis-laloi.md).
@@ -2498,7 +2511,7 @@ function laloiSens(o){ const f=laloiFamille(o);
 /* 08/12/2026 (Nicolas) : montant de la pose à la fin de chaque carte (tarifs TARIFS_POSE, onglet Prestations de ProDevis) */
 function poseCarte(d,o){ const md=modeleDe(o), f=md&&md.famille, v=md?md.vantaux||1:0;
   const k = f==="of" ? (v<=1?"f1":v===2?"f2":"f3") : f==="pf" ? (v<=2?"pf12":"pf3") : f==="coulissant"?"cs" : f==="galandage"?"ga" : f==="porte"?"pe" : null;
-  const t=[o.accessoires,o.obs_libre,...(o.options||[])].join(" "), P=[];
+  const t=[o.accessoires,...(o.options||[])].join(" "), P=[];
   if(k) P.push(`${TARIFS_POSE[k].pu} € HT (${TARIFS_POSE[k].lib.toLowerCase()})`); else P.push("pas de tarif : à chiffrer");
   if(vrLie(d,o)) P.push(`+ ${TARIFS_POSE.vr.pu} € HT volet roulant (TVA 10 %)`);
   if(/insectifix/i.test(t)) P.push(`+ ${TARIFS_POSE.ins.pu} € HT Insectifix (TVA 10 %)`); else if(/moustiquaire/i.test(t)) P.push(`+ ${TARIFS_POSE.mou.pu} € HT moustiquaire (TVA 10 %)`);
@@ -2535,7 +2548,7 @@ function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiF
     ["ela","Élargisseurs (pas dans la bibliothèque Laloi de ProDevis : à écrire dans les observations)",texteElarg(o),2], ["cmp","Compensateur (onglet Observations)",texteComp(o),2], ["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["app","Pièce d'appui / bavette",T([o.appui_bas&&o.appui_bas!==DORMANT_PERI&&o.appui_bas,o.bavette_9070&&BAV_LALOI,!o.appui_bas&&(laloiIsol(o)||isolDormant(o))&&"Pas de profil d'appui : l'usine le calcule (tapées d'isolation)"]),2],   /* 15/12/2026 */
     ["acc","Accessoires / options",T([...(o.accessoires||[]).filter(a=>!erp||!/g[âa]che|ventouse|moleté|maréchal|aileron/i.test(a)),...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
-    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur de fabrication + ${SEUIL_ENC} mm comprise`,o.obs_libre,ouvTravaux(o),...consignesNeuf(o)]),2,seuilEncastre(o)||ouvTravaux(o)||consignesNeuf(o).length?"alerte":""],
+    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur de fabrication + ${SEUIL_ENC} mm comprise`,ouvTravaux(o),...consignesNeuf(o)]),2,seuilEncastre(o)||ouvTravaux(o)||consignesNeuf(o).length?"alerte":""],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
 /* ---------- 08/12/2026 (Nicolas) : ESSAI saisie exacte PORTEO (PVC) et SOFERMI (volets roulants à part) – même interrupteur 🧪 que Laloi.
@@ -2578,7 +2591,7 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
   if(vr) L.push(["vr","Volet roulant (Porteo)",T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.coffre_hauteur,vr.couleur_tablier&&"Tablier "+vr.couleur_tablier]),2,"alerte"]);
   L.push(["dep","Dépose (ligne à part)",T([o.pas_depose&&"Pas de dépose",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil / appui"]),2],
     ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
-    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,o.obs_libre,ouvTravaux(o),...consignesNeuf(o)]),2,seuilEncastre(o)||ouvTravaux(o)||consignesNeuf(o).length?"alerte":""],
+    ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,ouvTravaux(o),...consignesNeuf(o)]),2,seuilEncastre(o)||ouvTravaux(o)||consignesNeuf(o).length?"alerte":""],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]);
   return L.filter(x=>String(x[2]||"").trim()); }
 /* libellés exacts Porteo constatés dans ProDevis le 13/12/2026 (devis LEROI NB00057) – les autres valeurs restent celles du métré */
@@ -3013,7 +3026,7 @@ function dc2Analyse(d, dv){
     dcValeursOuv(co,co.devis).forEach(v=>add({grp:ou, ou, cle:`o${o.id}|${v.cle}`, lib:v.lib, dev:v.dev, met:v.met, appl:v.appl?()=>v.appl(o,v.dev):null, pd:pdTxt(ou,v.lib,v.met), grave:/Largeur|Hauteur|Quantit/.test(v.lib)?1:0}));
     const li=dv.lignes[co.devis.i]; if(!li) return;
     try{ dc2Faits(add, ou, `o${o.id}`, co, [li.texte, ...(li.opts||[])].join("   "), li.texte||""); }catch(e){ console.warn("dc2Faits",e); }
-    dc2Ligne(add, ou, li, {phrases:[], mention:[o.obs_libre,o.observations].filter(Boolean).join(" "),
+    dc2Ligne(add, ou, li, {phrases:[], mention:[o.observations].filter(Boolean).join(" "),
       pose:(()=>{ try{ return pdPoseHT(co); }catch(e){ return null; } })(), tva:(()=>{ try{ return tvaMenuiserie(c,co).t; }catch(e){ return null; } })(), cle:`o${o.id}`, txtDv}); });
   /* 3. volets roulants posés à part : tout */
   const vs=vrSeparees(c.vr).lignes, av=window.PD_FORCE_EXACT; window.PD_FORCE_EXACT=true;
@@ -3676,7 +3689,8 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   controleGC(o, E, W);
   controleERP(o, E, W);
   if(aileRecouvrement(o)){ if(o.pose!=="tunnel" && !deposeTot(o)) W.push("Ailes de recouvrement : prévues pour la pose en tunnel ou avec dépose totale"); if(!o.delignage) W.push("Ailes de recouvrement : préciser le délignage (ou « sans délignage »)"); }
-  if(o.comp&&o.comp.type){ if(compH(o)==null) E.push("Compensateur : hauteur (mm) manquante"); if(!o.comp.compris) W.push("Compensateur : préciser s'il est compris ou non dans la hauteur de fabrication"); if(o.comp.type.startsWith("Autre") && !/compensateur/i.test(o.obs_libre||"")) W.push("Compensateur « autre » : préciser la section dans les observations"); if(seuilEncastre(o)) W.push("Compensateur ET seuil encastré : vérifier"); }
+  if(String(o.obs_libre||"").trim()) W.push(`📝 Note à compléter : « ${String(o.obs_libre).trim().slice(0,140)} » – vide la note quand c'est fait`);   /* 21/12/2026 : note pour Nicolas, plus pour Clémence */
+  if(o.comp&&o.comp.type){ if(compH(o)==null) E.push("Compensateur : hauteur (mm) manquante"); if(!o.comp.compris) W.push("Compensateur : préciser s'il est compris ou non dans la hauteur de fabrication"); if(o.comp.type.startsWith("Autre") && !/compensateur/i.test((o.obs_libre||"")+" "+(o.obs_pose||""))) W.push("Compensateur « autre » : préciser la section dans les consignes pour les poseurs"); if(seuilEncastre(o)) W.push("Compensateur ET seuil encastré : vérifier"); }
   if(seuilEncastre(o) && num(o.fab_force.H)!=null) W.push(`Seuil encastré : hauteur saisie à la main, vérifier que les ${SEUIL_ENC} mm sont compris`);
   if(!porte && fam!=="fixe" && fam!=="of" && tH!=null && tH>=1950 && !o.appui_bas && !aSeuil(o)) W.push("Hauteur ≥ 1950 sans seuil (porte-fenêtre ?)");
   if(sdbClair(o) && !o.clair_voulu) E.push("Salle de bain / WC en vitrage clair ? (G200, dépoli… ou coche « Vitrage clair à la demande du client » si c'est voulu)");   // 07/12/2026 (Nicolas) : souvent du G200, pas forcément du dépoli
@@ -5337,7 +5351,7 @@ function renderOuverture(){
     <details class="obs-det"${S.obsOuvert===o.id?" open":""}><summary><b>Accès, maçonnerie, menuiserie, démarches, à la charge du client</b> <span class="hint">${(o.observations||[]).length?esc(`${o.observations.length} coché(s) : ${o.observations.join(", ")}`):"rien de coché – touche pour ouvrir"}</span></summary>
     <div class="obs-gr" style="margin-top:8px">${(CAT.observations_groupes||[]).map(g=>`<div><div class="obs-t">${esc(g.groupe)}</div>${F.multi("observations",g.items,o.observations)}</div>`).join("")}</div></details>
     <div class="grid g2" style="margin-top:12px"><div>${F.sel("support","Support / mur",CAT.supports||[],o.support)}</div><div></div>
-      ${F.area("obs_libre","Note pour le devis (Clémence)",o.obs_libre)}<div class="f" style="grid-column:1/-1"><span>Consignes pour les poseurs <small class="hint">– une par ligne, ⚠ = importante (en rouge sur le PDF)</small></span>
+      ${F.area("obs_libre","📝 Note pour moi – à compléter (ce que le client m'a dit, ce qui n'est pas encore prêt). Elle n'est ni sur le PDF ni dans ProDevis : rappel au contrôle tant qu'elle n'est pas vidée",o.obs_libre)}<div class="f" style="grid-column:1/-1"><span>Consignes pour les poseurs <small class="hint">– une par ligne, ⚠ = importante (en rouge sur le PDF)</small></span>
         ${poseLignes(o).map((x,i)=>`<div class="consrow"><input data-k="pose_lignes.${i}.t" value="${esc(x.t||"")}" placeholder="ex. Garder le rail du bas, ne pas déposer"${x.imp?' style="color:#d3232f;font-weight:700"':""}>
           <button class="btn small ${x.imp?"danger":""}" data-consimp="${i}" title="Consigne importante">⚠</button><button class="btn small" data-consdel="${i}" title="Retirer">✕</button></div>`).join("")}
         <button class="btn small" data-consadd>+ Ajouter une consigne</button></div></div>
@@ -6659,6 +6673,15 @@ function initGC(){
     save(); renderOuverture(); scrollTo(0,y); toast(tL==null?"Saisis d'abord la largeur tableau":"Cotes proposées – à vérifier"); };
 }
 
+/* Bouton photo plus solide (21/12/2026, DECERGY : sur l'iPad, l'appareil photo ne s'ouvrait plus du tout) : chaque toucher d'un bouton
+   « 📷 » ouvre un choix de fichier TOUT NEUF (au lieu de réutiliser la même case cachée, qui peut rester bloquée sur l'iPad après
+   plusieurs photos ou un menu fermé sans choisir) ; les photos sont ensuite données à la case d'origine, qui fait le travail habituel. */
+document.addEventListener("click", e=>{ const lab=e.target.closest&&e.target.closest("label"); if(!lab) return; const orig=lab.querySelector('input[type="file"]'); if(!orig || e.target===orig || orig.disabled) return;
+  e.preventDefault(); const nv=document.createElement("input"); nv.type="file"; if(orig.accept) nv.accept=orig.accept; if(orig.multiple) nv.multiple=true; if(orig.getAttribute("capture")) nv.setAttribute("capture",orig.getAttribute("capture"));
+  nv.style.cssText="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0"; document.body.appendChild(nv);
+  nv.addEventListener("change",()=>{ try{ orig.files=nv.files; orig.dispatchEvent(new Event("change",{bubbles:true})); }catch(err){ toast("La photo n'a pas pu être lue : réessaie"); } setTimeout(()=>nv.remove(),1000); });
+  setTimeout(()=>{ if(!nv.files||!nv.files.length) nv.remove(); },10*60*1000);
+  try{ nv.click(); }catch(err){ nv.remove(); orig.click(); } }, true);
 /* ---------- Photos pour les poseurs ---------- */
 /* 27/11/2026 : photos HEIC/HEIF (iPhone) illisibles sur PC (Chrome/Edge) → conversion en JPEG avec lib/heic2any (chargée seulement si besoin) */
 const estHEIC = f => /hei[cf]$/i.test(f.type||"") || /\.hei[cf]$/i.test(f.name||"");
@@ -11637,11 +11660,11 @@ function construireImpression0(d){
         ["Appui bas",[o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas,o.bavette_9070&&/LALOI/i.test(o.gamme||"")&&"+ "+BAV_LALOI].filter(Boolean).join(" ")],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Compensateur",texteComp(o)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
-        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support],["Note devis",o.obs_libre]])}</table>${consignesPosePDF(o)}
+        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support]])}</table>${consignesPosePDF(o)}
       <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'intérieur</small></div>${dessinMenuiserie(o,{cls:"pdessin"+(o.croquis?" pdpetit":"")})}
       ${o.croquis?`<div class="pst" style="margin-top:6px">CROQUIS</div><img class="pimg pcroq" src="${o.croquis}">`:""}
       </div><div class="pbas">
-      ${c.E.length||c.W.length?`<div class="pwarn">À vérifier : ${esc([...c.E,...c.W].join(" · "))}</div>`:""}
+      ${(W2=>c.E.length||W2.length?`<div class="pwarn">À vérifier : ${esc([...c.E,...W2].join(" · "))}</div>`:"")(c.W.filter(x=>!/^📝 Note à compléter/.test(x)))}
 </div></div></div>`+pagesPhotos(d,o,head); });
   h=h.slice(0,h0)+avecPose(h.slice(h0),"ouvertures"); const h1=h.length;
   const v=vrSeparees(d.vr);   // les monoblocs posés sur la menuiserie sont sur la fiche de l'ouverture

@@ -2007,20 +2007,94 @@ function ens2TexteMT(p,r){ const {m,t}=ens2MT(p); if(!m&&!t) return ""; const nv
   return [m&&(nvt>1?(m===1?"1 meneau au milieu de chaque vantail":m+" meneaux dans chaque vantail"):(m===1?"1 meneau central":m+" meneaux")), t&&(t===1?"1 traverse au milieu":t+" traverses")].filter(Boolean).join(" + ")+(r&&!/Fenêtre|Porte/.test(p.type)?` (${nv} vitrages${/Panneau/.test(p.type)?"/panneaux":""} d'env. ${Math.round(r.w/nvt/(m+1))} × ${Math.round(r.h/(t+1))})`:""); }
 function ens2Det(p,R0,e){ const Hs=num(e.soub_h)||0, enc=!!p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type);
   return [/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?"2 vantaux tiercés":p.vantaux==="1"?"1 vantail":p.vantaux+" vantaux"):"", /Fixe|Soufflet|Panneau|Tube|Élargisseur|À définir/.test(p.type)?"":p.type==="Coulissant"?ensSens(p):ensTirant(p).toLowerCase()+" (vue int.)", p.ob&&"oscillo-battant", ens2AVitrage(p.type)&&p.vit&&"vitrage "+p.vit, ens2GVok(p)&&p.gv&&String(p.gv).replace(/ sur menuiserie$/,"").toLowerCase()+(p.vr&&ens2VRok(p)?" (sur le coffre)":""), p.vr&&ens2VRok(p)&&`volet roulant monobloc (coffre ${p.vr_coffre||"?"} compris dans la hauteur${p.vr_cde?" · "+p.vr_cde.toLowerCase():""}${p.vr_coul?" · "+p.vr_coul:""})`, ens2AVitrage(p.type)&&p.verre&&"verre "+String(p.verre).toLowerCase(),
-    p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?"soubassement "+Hs+" (à l'axe de la traverse)":"", ens2TexteMT(p,R0), enc&&`seuil encastré : +${SEUIL_ENC} mm compris dans la hauteur`].filter(Boolean).join(" · "); }
+    p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?"soubassement "+Hs+" (à l'axe de la traverse)":"", ens2TexteMT(p,R0), ensCinDet(e,R0), enc&&`seuil encastré : +${SEUIL_ENC} mm compris dans la hauteur`].filter(Boolean).join(" · "); }
 const ens2Nom = (p,r) => ens2Profil(p.type) ? (r?ens2Barre(p,r):p.type) : ens2Vide(p.type) ? "À définir" : p.type==="Panneau plein" ? "Panneau plein" : ensNom(p);
 const ens2HFab = (p,h) => Math.round(h)+(p.seuil_enc&&/Coulissant|Porte-fenêtre/.test(p.type)?SEUIL_ENC:0);
+/* 21/12/2026 (v425, Nicolas : « un ensemble composé avec un plein cintre… ou un cintre surbaissé, ou une anse de panier » ; choix 1 C, 2 A, 3 A)
+   o.ens.cintre = {type:"" | "plein" | "surb" | "anse", sur:"tout" | "case", cell (id de la case cintrée), Hm (départ du cintre, depuis le bas),
+   Hs (sommet, case seule), T (traverse sous l'imposte, depuis le bas ; vide = départ du cintre)}.
+   « tout » : le cintre coiffe tout l'ensemble, e.H = SOMMET, les cases du haut sont découpées par le cintre (elles peuvent monter dedans).
+   « case » : une case de la rangée du haut monte au-dessus de l'ensemble, e.H = DÉPART du cintre (hauteur des parties droites).
+   Mêmes calculs que les menuiseries cintrées (flèche, rayon), anse de panier = construction à 3 centres (skAnse). */
+const ENS_CIN=[["","Droit"],["plein","Plein cintre"],["surb","Cintre surbaissé"],["anse","Anse de panier"]];
+function ensCinRise(t,L,f){ if(!(L>0)||!(f>0)) return ()=>0;
+  if(t==="anse"){ const P=skAnse(0,L,0,Math.min(f,L/2*0.999)).map(([x,y])=>[x,-y]); return x=>{ if(x<=0||x>=L) return 0; for(let i=1;i<P.length;i++){ const [x1,y1]=P[i-1],[x2,y2]=P[i]; if(x>=Math.min(x1,x2)&&x<=Math.max(x1,x2)) return x2===x1?y2:y1+(y2-y1)*(x-x1)/(x2-x1); } return 0; }; }
+  const ff=Math.min(f,L/2), R=(L*L/4+ff*ff)/(2*ff); return x=>{ const d=x-L/2; return Math.max(0,Math.sqrt(Math.max(0,R*R-d*d))-(R-ff)); }; }
+function ensCinInfo(e){ const c=e&&e.cintre; if(!c||!c.type) return null; const t=c.type, W=num(e.W), H=num(e.H), nom=(ENS_CIN.find(x=>x[0]===t)||[])[1]||t;
+  const fin=o=>{ o.t=t; o.nom=nom; const {L,f}=o; if(o.err) return o; if(!(L>0)||f==null){ o.err=o.sur==="case"?"tape le sommet du cintre":"tape le départ du cintre"+(t==="plein"?"":" et le sommet (hauteur totale)"); return o; }
+    if(f<=0){ o.err="le sommet doit être plus haut que le départ du cintre"; return o; }
+    if(t!=="anse"&&f>L/2+1) o.err=`flèche ${Math.round(f)} plus grande que la demi-largeur (${Math.round(L/2)})`;
+    if(t==="anse"&&f>=L/2) o.err=`anse de panier : la flèche (${Math.round(f)}) doit être plus petite que la demi-largeur (${Math.round(L/2)})`;
+    o.R=t!=="anse"?(L*L/4+f*f)/(2*f):null; o.rise=ensCinRise(t,L,f); return o; };
+  if(c.sur==="case"){ const r=ens2Elements(e).find(x=>x.n.id===c.cell);
+    if(!r) return {t,nom,sur:"case",err:"touche la case à cintrer, puis « Mettre le cintre sur la case sélectionnée »"};
+    if(r.y>0.5) return {t,nom,sur:"case",r,err:"la case cintrée doit être dans la rangée du haut"};
+    const L=r.w, Hm=H, Hs=t==="plein"&&L&&Hm!=null?Hm+L/2:num(c.Hs), f=Hs!=null&&Hm!=null?Hs-Hm:null;
+    return fin({sur:"case",cell:c.cell,r,x0:r.x,x1:r.x+r.w,L,Hm,Hs,f,oy:f>0?f:0,yd:0}); }
+  const Hm=num(c.Hm), f=H!=null&&Hm!=null?H-Hm:null;
+  return fin({sur:"tout",x0:0,x1:W,L:W,Hm,Hs:H,f,T:num(c.T)??Hm,oy:0,yd:f}); }
+const ensCinOk = e => { const ci=ensCinInfo(e); return ci&&!ci.err?ci:null; };
+const ensCinTop = (ci,x) => (x<ci.x0-0.01||x>ci.x1+0.01) ? 0 : ci.yd-ci.rise(x-ci.x0);
+const ensHTot = e => { const ci=ensCinOk(e), H=num(e.H); return ci&&ci.sur==="case"&&H!=null ? Math.round(H+ci.f) : H; };
+function ensCinH(ci,r){ if(!ci) return null; const B=ci.sur==="case"&&r.n&&r.n.id===ci.cell, hAt=x=>{ const tp=ensCinTop(ci,x); return B? r.y+r.h-tp : r.y+r.h-Math.max(r.y,tp); };
+  let hMax=0; for(let i=0;i<=40;i++) hMax=Math.max(hMax,hAt(r.x+r.w*i/40)); const xs=ci.x0+ci.L/2; if(xs>=r.x&&xs<=r.x+r.w) hMax=Math.max(hMax,hAt(xs));
+  const hG=hAt(r.x), hD=hAt(r.x+r.w); if(Math.abs(hMax-r.h)<1&&Math.abs(hG-r.h)<1&&Math.abs(hD-r.h)<1) return null;
+  return {hG:Math.max(0,Math.round(hG)),hD:Math.max(0,Math.round(hD)),hMax:Math.round(hMax)}; }
+const ens2HFabC = (e,r) => { const h=ensCinH(ensCinOk(e),r); return ens2HFab(r.n, h?h.hMax:r.h); };
+function ensCinDet(e,r){ if(!r||r.x==null) return ""; const h=ensCinH(ensCinOk(e),r); if(!h) return "";
+  return `cintré : ${h.hG<1&&h.hD<1?"le cintre part de la traverse":"montants "+(h.hG===h.hD?h.hG:h.hG+" (gauche) / "+h.hD+" (droite)")}, ${h.hMax} au plus haut`; }
+function ensCinTexte(e){ const ci=ensCinInfo(e); if(!ci) return ""; const R=x=>x==null||isNaN(x)?"?":Math.round(x);
+  const ou=ci.sur==="case"?(ci.r?`sur l'élément ${ci.r.num} (${ens2Nom(ci.r.n,ci.r).toLowerCase()})`:"sur une case"):"sur tout l'ensemble";
+  let s=`Haut cintré – ${ci.nom.toLowerCase()} ${ou} : largeur ${R(ci.L)}, départ du cintre ${R(ci.Hm)}, sommet ${R(ci.Hs)}, flèche ${R(ci.f)}${ci.R?`, rayon ${R(ci.R)}`:""}`;
+  if(ci.sur==="tout"&&ens2Elements(e).some(r=>r.y>0.5)){ const Tb=ens2Elements(e).filter(r=>r.y<0.5).map(r=>r.h); if(Tb.length) s+=`, traverse à ${R(num(e.H)-Math.min(...Tb))} du bas`; }
+  if(ci.t==="anse") s+=" · GABARIT conseillé"; if(ci.err) s+=" · ⚠ "+ci.err; return s; }
+function ensCinPath(ci,Wt,Ht,X,Y){ const P=[[0,Ht],[0,ensCinTop(ci,0)]]; if(ci.x0>0.5) P.push([ci.x0,0]);
+  for(let i=0;i<=72;i++){ const x=ci.x0+ci.L*i/72; P.push([x,ci.yd-ci.rise(x-ci.x0)]); } if(ci.x1<Wt-0.5) P.push([ci.x1,0],[Wt,0]); P.push([Wt,ensCinTop(ci,Wt)],[Wt,Ht]);
+  return "M"+P.map(([x,y])=>X(x).toFixed(1)+" "+Y(y).toFixed(1)).join("L")+"Z"; }
+function ensCinTh(e,G,H){ const th=G.rows.map(r=>num(r.H)), c=e.cintre; if(c&&c.type&&c.sur!=="case"&&G.rows.length>1&&th[0]==null&&H){ const T=num(c.T)??num(c.Hm); if(T!=null&&T>0&&T<H) th[0]=H-T; } return th; }
+function ensCinSync(o){ const e=o&&o.ens, c=e&&e.cintre; if(!c||!c.type||c.sur==="case") return; const W=num(e.W), Hm=num(c.Hm); if(c.type==="plein"&&W&&Hm!=null) e.H=String(Math.round(Hm+W/2)); }
+function carteEnsCintre(o){ const e=o.ens, c=e.cintre||{}, t=c.type||"", G=g3Norm(e.grille);
+  const chips=ENS_CIN.map(([v,l])=>`<button class="chip${t===v?" on":""}" data-g3cit="${v}">${v?"⌒ ":""}${l}</button>`).join("");
+  if(!t) return `<div class="card" style="margin:8px 0;padding:8px 10px;max-width:780px"><b>⌒ Haut de l'ensemble</b><div class="chips" style="margin-top:6px">${chips}</div></div>`;
+  const ci=ensCinInfo(e), sur=c.sur==="case"?"case":"tout", R=x=>x==null||isNaN(x)?"–":Math.round(x), pSel=g3Ou(G,S.g3Sel), pCin=c.cell&&g3Ou(G,c.cell);
+  const inp=(attr,lab,val,ph)=>`<label class="f" style="max-width:210px">${lab}<input ${attr} inputmode="decimal" value="${esc(val??"")}"${ph?` placeholder="${esc(ph)}"`:""}></label>`, info=x=>`<span class="hint" style="align-self:center;max-width:220px">${x}</span>`;
+  let ch="";
+  if(sur==="tout") ch=info(`Largeur du cintre : <b>${R(num(e.W))}</b> (largeur totale)`)+inp('data-g3ci="Hm"',"Départ du cintre (mm, depuis le bas)",c.Hm)
+      +(t==="plein"?info(`Sommet : <b>${R(ci&&ci.Hs)}</b> (= départ + largeur / 2)`):inp('data-g3n="H"',"Sommet du cintre (mm) = hauteur totale",e.H))
+      +(G.rows.length>1?(num(G.rows[0].H)==null?inp('data-g3ci="T"',"Traverse sous l'imposte (mm, depuis le bas)",c.T,num(c.Hm)!=null?"vide = "+R(num(c.Hm)):"vide = départ"):info(`Traverse : la hauteur de la rangée du haut est tapée (${esc(G.rows[0].H)}) – vide-la pour la régler ici`)):"");
+  else ch=(pCin?info(`Case cintrée : <b>${esc(g3NomModele(pCin.c))}</b> · largeur <b>${R(ci&&ci.L)}</b>`):"")+inp('data-g3n="H"',"Départ du cintre (mm) = hauteur des parties droites",e.H)
+      +(t==="plein"?info(`Sommet : <b>${R(ci&&ci.Hs)}</b> (= départ + largeur / 2)`):inp('data-g3ci="Hs"',"Sommet du cintre (mm, depuis le bas)",c.Hs))
+      +(pSel&&S.g3Sel!==c.cell?`<button class="btn small" data-g3cis="case" style="align-self:center">⌒ Mettre le cintre sur la case sélectionnée (${esc(g3NomModele(pSel.c))})</button>`:"");
+  const res=ci&&!ci.err?`<div class="ci-res" style="max-width:520px"><div><span>Flèche</span><b>${R(ci.f)}</b></div>${ci.R?`<div><span>Rayon</span><b>${R(ci.R)}</b></div>`:`<div><span>Rayon</span><b>3 centres</b></div>`}<div><span>Hauteur totale</span><b>${R(ensHTot(e))}</b></div></div>`:"";
+  return `<div class="card" style="margin:8px 0;padding:8px 10px;max-width:780px;border:2px solid #1f6fb2;background:#f3f8fd"><b>⌒ Haut de l'ensemble</b><div class="chips" style="margin:6px 0">${chips}</div>
+    <div class="chips" style="margin:0 0 6px;align-items:center"><span class="hint" style="margin-right:4px">Le cintre est sur :</span><button class="chip${sur==="tout"?" on":""}" data-g3cis="tout">Tout l'ensemble</button><button class="chip${sur==="case"?" on":""}" data-g3cis="case">Une seule case (celle sélectionnée)</button></div>
+    <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">${ch}</div>
+    ${ci&&ci.err?`<div class="ci-al ko" style="margin-top:6px">${esc(ci.err)}</div>`:res}
+    ${t==="anse"?`<div class="ci-al ko" style="margin-top:6px">Anse de panier : gabarit conseillé (photo + gabarit carton envoyé au fournisseur).</div>`:""}
+    <p class="hint" style="margin:6px 0 0">Hauteurs mesurées depuis le bas, comme pour une menuiserie cintrée.${sur==="tout"?" Les cases du haut sont découpées par le cintre ; une rangée en haut = imposte cintrée (traverse au départ du cintre si tu ne tapes rien).":" Les autres cases restent droites."}</p></div>`; }
+document.addEventListener("click", ev=>{ const o=S.ouv; if(!o||!o.ens||!o.ens.grille||!ev.target.closest) return; const b=ev.target.closest("[data-g3cit],[data-g3cis]"); if(!b) return; ev.preventDefault();
+  const e=o.ens, G=g3Norm(e.grille), c=e.cintre=e.cintre||{}, avant=c.sur==="case"?"case":"tout", ciA=ensCinInfo(e);
+  if(b.dataset.g3cit!=null){ const t=b.dataset.g3cit; if(t&&!c.type&&!c.sur) c.sur="tout";
+    if(t==="plein"&&(c.sur||"tout")==="tout"&&num(c.Hm)==null&&num(e.W)&&num(e.H)&&num(e.H)-num(e.W)/2>300) c.Hm=String(Math.round(num(e.H)-num(e.W)/2));
+    c.type=t; }
+  else { const sur=b.dataset.g3cis;
+    if(sur==="case"){ const p=g3Ou(G,S.g3Sel)||{r:0,c:G.rows[0].cells[0]}; if(p.r!==0){ toast("La case cintrée doit être dans la rangée du haut : touche une case du haut"); return; } c.cell=p.c.id;
+      if(avant==="tout"&&num(c.Hm)!=null){ c.Hs=String(e.H||""); e.H=c.Hm; } }
+    else if(avant==="case"){ const Hs=ciA&&ciA.Hs!=null?ciA.Hs:num(c.Hs); c.Hm=String(e.H||""); if(Hs!=null) e.H=String(Math.round(Hs)); }
+    c.sur=sur; }
+  g3Maj(o); });
+document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.closest("[data-g3ci]"); if(!x||!S.ouv||!S.ouv.ens) return; const e=S.ouv.ens; e.cintre=e.cintre||{}; e.cintre[x.dataset.g3ci]=String(num(x.value)??""); g3Maj(S.ouv); });
 function dessinEnsLibre(o, opt={}){
-  const NAVY="#1b2f5e", RED="#d3232f", GREY="#d9dee8", e=o.ens, R=ens2Elements(e), Wt=num(e.W)||1, Ht=num(e.H)||1;
-  const W=opt.mini?120:440, sc=W/Math.max(Wt,Ht*0.8), H=Ht*sc, M=opt.mini?4:46, MB=opt.mini?4:70;
-  const X=v=>M+v*sc, Y=v=>M+v*sc, l=(a,b,c2,d,w=1.4,col=NAVY,dash)=>`<line x1="${a}" y1="${b}" x2="${c2}" y2="${d}" stroke="${col}" stroke-width="${w}"${dash?` stroke-dasharray="${dash}"`:""}/>`;
+  const NAVY="#1b2f5e", RED="#d3232f", GREY="#d9dee8", e=o.ens, R=ens2Elements(e), Wt=num(e.W)||1, Ht=num(e.H)||1, ci=ensCinOk(e), oy=ci?ci.oy:0;
+  const W=opt.mini?120:440, sc=W/Math.max(Wt,(Ht+oy)*0.8), H=(Ht+oy)*sc, M=opt.mini?4:46, MB=opt.mini?4:70;
+  const X=v=>M+v*sc, Y=v=>M+(v+oy)*sc, yHP=xp=>ci?Y(ensCinTop(ci,(xp-M)/sc)):-1e9, l=(a,b,c2,d,w=1.4,col=NAVY,dash)=>`<line x1="${a}" y1="${b}" x2="${c2}" y2="${d}" stroke="${col}" stroke-width="${w}"${dash?` stroke-dasharray="${dash}"`:""}/>`;
   const t=(x,y,s2,sz=12,col=NAVY,rot=0)=>`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-size="${sz}" font-weight="700" fill="${col}"${rot?` transform="rotate(${rot} ${x} ${y})"`:""}>${s2}</text>`;
   const pill=(x,y,v,rot=0)=>opt.mini?"":`<g${rot?` transform="rotate(${rot} ${x} ${y})"`:""}><rect x="${x-22}" y="${y-9}" width="44" height="18" rx="9" fill="#fff" stroke="${RED}"/>${t(x,y+1,v,11,RED)}</g>`;
   const fleche=(x1,x2,y)=>{ const d=x2>x1?1:-1, h=Math.min(7,Math.abs(x2-x1)/3); return l(x1,y,x2,y,1.8,RED)+`<path d="M${x2} ${y} l${-d*h} ${-h*0.7} M${x2} ${y} l${-d*h} ${h*0.7}" stroke="${RED}" stroke-width="1.8" fill="none"/>`; };
   const t2=(x,y,s2,ep,vert)=>t(x,y+0.5,s2,Math.max(6,Math.min(9,ep*0.8)),NAVY,vert?-90:0);
-  let g=`<rect x="${X(0)}" y="${Y(0)}" width="${Wt*sc}" height="${H}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`, zones="";
+  let g=ci?"":`<rect x="${X(0)}" y="${Y(0)}" width="${Wt*sc}" height="${H}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`, zones="";
   const Hs=num(e.soub_h)||0, mot=motifPB(o);
-  R.forEach(r=>{ const p=r.n, xa=X(r.x), xb=X(r.x+r.w), ya0=Y(r.y), chV=p.vr&&ens2VRok(p)?Math.max(opt.mini?3:14,(num(p.vr_coffre)||195)*sc):0, ya=ya0+chV, yb=Y(r.y+r.h), cx=(xa+xb)/2, dr=/droite/i.test(p.poignee||""), fs=Math.max(7,Math.min(14,(xb-xa)/6,(yb-ya)/4));
+  R.forEach(r=>{ const p=r.n, xa=X(r.x), xb=X(r.x+r.w), ya0=Y(r.y)-(ci&&ci.sur==="case"&&p.id===ci.cell?ci.f*sc:0), chV=p.vr&&ens2VRok(p)?Math.max(opt.mini?3:14,(num(p.vr_coffre)||195)*sc):0, ya=ya0+chV, yb=Y(r.y+r.h), cx=(xa+xb)/2, yTV=Math.max(ya,yHP(cx-50),yHP(cx+50)), dr=/droite/i.test(p.poignee||""), fs=Math.max(7,Math.min(14,(xb-xa)/6,(yb-ya)/4));
     g+=`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="${opt.sel===p.id?"#fff3d6":"none"}" stroke="${NAVY}" stroke-width="2.4"/>`;
     if(chV) g+=`<rect x="${xa}" y="${ya0}" width="${xb-xa}" height="${chV}" fill="#eef1f6" stroke="${NAVY}" stroke-width="2.4"/>`+(opt.mini?"":t((()=>{ const nV=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1, aG=p.gv&&!GV_SANS.includes(p.gv); return !aG?xa+(xb-xa)/2:nV===1?xa+(xb-xa)*0.22:(dr?xa+(xb-xa)*0.75:xa+(xb-xa)*0.25); })(),ya0+chV/2,`Coffre VR ${p.vr_coffre||""}`,Math.max(7,Math.min(10,chV*0.6)),"#5b6478"));
     const sb=p.soub&&Hs&&/Fenêtre|Porte/.test(p.type)?Math.min(Hs*sc,(yb-ya)*0.6):0, yv=yb-sb;
@@ -2060,7 +2134,7 @@ function dessinEnsLibre(o, opt={}){
       dirs.forEach((dd,q)=>{ const va=xa+vw*q, vb=va+vw; if(!dd){ if(!opt.mini) g+=t((va+vb)/2,ym,"SEMI-FIXE",Math.max(6,Math.min(10,vw/8)),"#5b6478"); return; }
         g+=fleche(dd>0?va+vw*0.2:vb-vw*0.2, dd>0?vb-vw*0.2:va+vw*0.2, ym+(opt.mini?0:12));
         if(q===prin && !opt.mini) g+=`<rect x="${dd>0?va+4:vb-10}" y="${ym-28}" width="6" height="28" rx="2" fill="${RED}"/>`; });
-      if(!opt.mini) g+=t(cx,ya+14,"COULISSANT "+ensRails(p).toUpperCase(),Math.max(7,Math.min(11,(xb-xa)/16))); }
+      if(!opt.mini) g+=t(cx,yTV+14,"COULISSANT "+ensRails(p).toUpperCase(),Math.max(7,Math.min(11,(xb-xa)/16))); }
     else { const n=p.vantaux==="Tiercés"?2:(+p.vantaux||1), parts=p.vantaux==="Tiercés"?(dr?[1/3,2/3]:[2/3,1/3]):Array(n).fill(1/n);
       if(n===2) g+=l(xa,ya,xb,yb)+l(xa,yb,xb,ya);
       for(let q=0;q<n;q++){ const va=xa+(xb-xa)*parts.slice(0,q).reduce((a,x)=>a+x,0), vb=va+(xb-xa)*parts[q], charn=n===2?(q===0?"G":"D"):(dr?"G":"D");
@@ -2069,8 +2143,8 @@ function dessinEnsLibre(o, opt={}){
         const principal=n===1||(dr?q===1:q===0);
         if(principal && p.ob) g+=l(va,yb,(va+vb)/2,ya,1.2,NAVY,"5 4")+l(vb,yb,(va+vb)/2,ya,1.2,NAVY,"5 4");
         if(principal && !opt.mini) g+=`<rect x="${charn==="G"?vb-9:va+3}" y="${(ya+yv)/2-14}" width="6" height="28" rx="2" fill="${RED}"/>`; }
-      if(/Porte /.test(p.type) && !opt.mini) g+=t(cx,ya+16,p.type==="Porte lourde"?"PORTE LOURDE":"PORTE",Math.min(11,fs));
-      const yTir=ya+(/Porte /.test(p.type)?30:16)+(p.gv&&!GV_SANS.includes(p.gv)&&!chV&&ens2Un(p)?10:0); if(!opt.mini) g+=`<rect x="${cx-46}" y="${yTir-8}" width="92" height="16" rx="8" fill="#fff" stroke="#1f6fb2"/>`+t(cx,yTir+0.5,ensTirant(p).toUpperCase(),Math.max(7,Math.min(9.5,(xb-xa)/12)),"#1f6fb2");
+      if(/Porte /.test(p.type) && !opt.mini) g+=t(cx,yTV+16,p.type==="Porte lourde"?"PORTE LOURDE":"PORTE",Math.min(11,fs));
+      const yTir=yTV+(/Porte /.test(p.type)?30:16)+(p.gv&&!GV_SANS.includes(p.gv)&&!chV&&ens2Un(p)?10:0); if(!opt.mini) g+=`<rect x="${cx-46}" y="${yTir-8}" width="92" height="16" rx="8" fill="#fff" stroke="#1f6fb2"/>`+t(cx,yTir+0.5,ensTirant(p).toUpperCase(),Math.max(7,Math.min(9.5,(xb-xa)/12)),"#1f6fb2");
       if(p.ob && !opt.mini) g+=t(cx,yTir+18,"OB",10,"#1f6fb2"); }
     if(p.gv && ens2GVok(p) && !GV_SANS.includes(p.gv)){   /* comme les fiches des ouvertures : barre bleu foncé en haut du vantail opposé à la poignée, ou sur le coffre */
       const nV=p.type==="Coulissant"||/Fenêtre|Porte/.test(p.type)?(p.vantaux==="Tiercés"?2:(+p.vantaux||1)):1, vw=(xb-xa)/nV, qG=nV===1?0:(dr?0:nV-1), gx=xa+vw*(qG+0.5), gw=Math.min(56,vw*0.6);
@@ -2078,11 +2152,13 @@ function dessinEnsLibre(o, opt={}){
     if(!opt.mini && p.verre && !/^clair$/i.test(p.verre) && ens2AVitrage(p.type)) g+=t(cx,(ya+yv)/2+(p.type==="Fixe"?18:22),"VERRE "+p.verre.toUpperCase(),Math.max(7,Math.min(10,(xb-xa)/16)),"#1f6fb2");
     if(p.seuil_enc && /Coulissant|Porte-fenêtre/.test(p.type) && !opt.mini) g+=t(cx,yb-8,"SEUIL ENCASTRÉ",9,"#1f6fb2");
     if(!opt.mini){ /* numéro + dimensions de chaque élément, dans l'élément */
-      g+=`<circle cx="${xa+12}" cy="${ya+12}" r="9" fill="${RED}"/>`+t(xa+12,ya+12.5,String(r.num),10,"#fff");
-      const lab=`${Math.round(r.w)} × ${ens2HFab(p,r.h)}`; if(bas) g+=`<rect x="${xa+(xb-xa)*0.68-lab.length*3.4-6}" y="${(ya+yb)/2-8}" width="${lab.length*6.8+12}" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(xa+(xb-xa)*0.68,(ya+yb)/2,lab,10,RED);
+      const cc=ci&&yHP(xa+12)>ya+2?(()=>{ const xc=Math.max(xa+12,cx-66); return [xc,Math.max(ya,yHP(xc-10),yHP(xc+10))+(/Porte|Fenêtre|Coulissant/i.test(p.type)?40:14)]; })():[xa+12,ya+12]; g+=`<circle cx="${cc[0]}" cy="${cc[1]}" r="9" fill="${RED}"/>`+t(cc[0],cc[1]+0.5,String(r.num),10,"#fff");
+      const lab=`${Math.round(r.w)} × ${ens2HFabC(e,r)}`; if(bas) g+=`<rect x="${xa+(xb-xa)*0.68-lab.length*3.4-6}" y="${(ya+yb)/2-8}" width="${lab.length*6.8+12}" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(xa+(xb-xa)*0.68,(ya+yb)/2,lab,10,RED);
       else if(xb-xa>70) g+=`<rect x="${cx-lab.length*3.4-6}" y="${yb-(p.seuil_enc?34:22)}" width="${lab.length*6.8+12}" height="16" rx="8" fill="#fff" stroke="${RED}"/>`+t(cx,yb-(p.seuil_enc?26:14),lab,10,RED);
       else g+=t(cx,yb-12,lab,8,RED);
       if(opt.edit) zones+=`<rect data-enspart="${p.id}" x="${xa}" y="${ya0}" width="${xb-xa}" height="${yb-ya0}" fill="transparent" style="cursor:pointer"><title>Élément ${r.num} : toucher pour le sélectionner</title></rect>`; } });
+  if(ci){ const d=ensCinPath(ci,Wt,Ht,X,Y), cid="ecc"+Math.random().toString(36).slice(2,8);
+    g=`<defs><clipPath id="${cid}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="#fff"/><g clip-path="url(#${cid})">${g}</g><path d="${d}" fill="none" stroke="${NAVY}" stroke-width="4" stroke-linejoin="round"/>`; }
   if(!opt.mini){ /* cotes : chaîne du bas (éléments posés en bas) et de droite (éléments à droite) + totaux */
     /* 17/12/2026 (v394, Nicolas : « la hauteur ne se dessine pas sur mon schéma ») : chaînes de cotes sur les 4 côtés
        (bas / haut = largeurs, droite / gauche = hauteurs), plus de cote sautée sur les petites cases (pastille à plat ou décalée),
@@ -2097,17 +2173,27 @@ function dessinEnsLibre(o, opt={}){
     const bas=seg(R.filter(r=>Math.abs(r.y+r.h-Ht)<1),"x","w"), haut=seg(R.filter(r=>r.y<1),"x","w");
     const dro=seg(R.filter(r=>Math.abs(r.x+r.w-Wt)<1),"y","h"), gau=seg(R.filter(r=>r.x<1),"y","h");
     if(bas.length>1) chaineL(bas,Y(Ht)+20,false);
-    if(haut.length>1 && !meme(haut,bas)) chaineL(haut,Y(0)-22,true);
+    if(haut.length>1 && !meme(haut,bas) && !ci) chaineL(haut,Y(0)-22,true);
     if(dro.length>1) chaineH(dro,X(Wt)+24,1);
-    if(gau.length>1 && !meme(gau,dro)) chaineH(gau,X(0)-24,-1);
+    if(gau.length>1 && !meme(gau,dro) && !ci) chaineH(gau,X(0)-24,-1);
     g+=l(X(0),Y(Ht)+44,X(Wt),Y(Ht)+44,1,RED)+pill(X(Wt/2),Y(Ht)+44,String(Math.round(Wt)));
-    g+=l(X(Wt)+50,Y(0),X(Wt)+50,Y(Ht),1,RED)+pill(X(Wt)+50,Y(Ht/2),String(Math.round(Ht)),-90);
+    g+=l(X(Wt)+50,Y(-oy),X(Wt)+50,Y(Ht),1,RED)+pill(X(Wt)+50,Y((Ht-oy)/2),String(Math.round(Ht+oy)),-90);
+    if(ci){ /* cintre : ligne du départ, cote du départ à gauche, flèche au milieu */
+      const xd=X(ci.x0), xf=X(ci.x1), yd=Y(ci.yd), xm=X(ci.x0+ci.L/2), ys=Y(ci.yd-ci.f), xc=X(0)-26;
+      g+=l(xd,yd,xf,yd,1.2,RED,"6 4")+l(xc,Y(Ht),xc,yd,1,RED)+l(xc-7,yd,xc+7,yd,1,RED)+l(xc-7,Y(Ht),xc+7,Y(Ht),1,RED)+pill(xc,(Y(Ht)+yd)/2,String(Math.round(ci.Hm)),-90);
+      g+=l(xm,yd,xm,ys,1.4,RED)+`<path d="M${xm} ${ys} l-4 7 M${xm} ${ys} l4 7" stroke="${RED}" stroke-width="1.4" fill="none"/>`;
+      const fl="flèche "+Math.round(ci.f), fw=fl.length*6.6+12; g+=`<rect x="${xm-fw/2}" y="${ys-29}" width="${fw}" height="18" rx="9" fill="#fff" stroke="${RED}"/>`+t(xm,ys-19,fl,11,RED);
+      g+=t(xc-14,(Y(Ht)+yd)/2,"départ du cintre",8.5,RED,-90); }
     g+=t(X(Wt/2),Y(Ht)+62,"Ensemble composé – vue de l'intérieur"+(opt.edit?" · touche un élément pour le sélectionner":""),10,"#5b6478"); }
   const svg=`<svg ${opt.mini?'class="mini" ':''}viewBox="${opt.mini?0:-44} 0 ${Wt*sc+2*M+(opt.mini?0:74)} ${H+M+MB}" xmlns="http://www.w3.org/2000/svg" ${opt.cls?`class="${opt.cls}"`:""} style="max-width:100%;height:auto">${g}${zones}</svg>`;
   if(opt.mini) return svg;
-  const tab=`<table class="pt" style="margin-top:6px"><tr><th>N°</th><th>Élément</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Place</th><th>Détail</th></tr>${R.map(r=>`<tr><td><b>${r.num}</b></td><td>${esc(ens2Nom(r.n,r))}</td><td>${Math.round(r.w)}</td><td>${ens2HFab(r.n,r.h)}</td><td>${esc(ens2Pos(r,R,e))}</td><td>${esc(ens2Det(r.n,r,e))}</td></tr>`).join("")}</table>`;
-  return svg+tab; }
-function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W), Ht=num(e.H), f=calcFab(o), fL=num(f.L), fH=num(f.H);
+  const tab=`<table class="pt" style="margin-top:6px"><tr><th>N°</th><th>Élément</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Place</th><th>Détail</th></tr>${R.map(r=>`<tr><td><b>${r.num}</b></td><td>${esc(ens2Nom(r.n,r))}</td><td>${Math.round(r.w)}</td><td>${ens2HFabC(e,r)}</td><td>${esc(ens2Pos(r,R,e))}</td><td>${esc(ens2Det(r.n,r,e))}</td></tr>`).join("")}</table>`;
+  const ctx=ensCinTexte(e); return svg+tab+(ctx?`<p style="margin:6px 0 0;font-weight:700;color:#1f6fb2">⌒ ${esc(ctx)}</p>`:""); }
+function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W), Ht=ensHTot(e), f=calcFab(o), fL=num(f.L), fH=num(f.H);
+  { const ci=ensCinInfo(e); if(ci){ if(ci.err) E.push(`Ensemble composé cintré (${ci.nom.toLowerCase()}) : ${ci.err}`);
+      else { if(ci.t==="anse") W.push("Ensemble composé en anse de panier : gabarit conseillé (photo + gabarit carton envoyé au fournisseur)");
+        if(ci.R) W.push(`Ensemble composé cintré : rayon ${Math.round(ci.R)} mm – rayon mini à vérifier chez le fournisseur`);
+        if(ci.sur==="tout"){ const c=e.cintre; if(num(c.T)!=null&&num(c.T)>=ci.Hs) E.push(`Ensemble composé cintré : traverse (${c.T}) au-dessus du sommet (${ci.Hs})`); } } } }
   if(fL!=null && Wt!=null && Math.abs(fL-Wt)>2) E.push(`Ensemble composé : il fait ${Wt} de large, la fabrication du bloc 3 dit ${fL} (bouton « Prendre ces cotes » dans l'ensemble)`);
   if(fH!=null && Ht!=null && Math.abs(fH-Ht)>2) E.push(`Ensemble composé : il fait ${Ht} de haut, la fabrication du bloc 3 dit ${fH}`);
   R.forEach(r=>{ const p=r.n, n=`Ensemble composé, élément ${r.num} (${ens2Nom(p).toLowerCase()})`;
@@ -2120,8 +2206,9 @@ function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W),
     if(p.ob && p.type==="Porte-fenêtre" && r.w>1600) W.push(`${n} : porte-fenêtre oscillo-battante de ${Math.round(r.w)} mm – vérifier le maxi OB du fournisseur`);
     if(/Porte /.test(p.type) && p.soub && num(e.soub_h)) W.push(`${n} : soubassement sur une porte – voulu ?`); }); }
 function pdLignesEnsLibre(o){ const e=o.ens, R=ens2Elements(e);
-  const L=[["ensg","Ensemble composé",`Larg ${e.W} × Haut ${e.H} – ${R.length} élément(s) (numéros du dessin, vue intérieure)`,2,"alerte"]];
-  R.forEach(r=>L.push(["ens"+r.num,`Élément ${r.num}`,`${ens2Nom(r.n,r)} : Larg ${Math.round(r.w)} × Haut ${ens2HFab(r.n,r.h)}`+[ens2Pos(r,R,e),ens2Det(r.n,r,e)].filter(Boolean).map(x=>" · "+x).join(""),2]));
+  const L=[["ensg","Ensemble composé",`Larg ${e.W} × Haut ${ensHTot(e)} – ${R.length} élément(s) (numéros du dessin, vue intérieure)`,2,"alerte"]];
+  { const ct=ensCinTexte(e); if(ct){ const c2=ct.replace(/^Haut cintré – /,""); L.push(["ensci","Haut cintré",c2.charAt(0).toUpperCase()+c2.slice(1),2,"alerte"]); } }
+  R.forEach(r=>L.push(["ens"+r.num,`Élément ${r.num}`,`${ens2Nom(r.n,r)} : Larg ${Math.round(r.w)} × Haut ${ens2HFabC(e,r)}`+[ens2Pos(r,R,e),ens2Det(r.n,r,e)].filter(Boolean).map(x=>" · "+x).join(""),2]));
   return L; }
 function carteEnsLibre(o){ const e=o.ens;
   ens2Elements(e).forEach(({n:p})=>{ const g=/gauche/i.test(p.poignee||""); p.poignee = p.type==="Coulissant" ? (g?ENS_PRINCIPAL[1]:ENS_PRINCIPAL[0]) : (g?ENS_POIGNEE[1]:ENS_POIGNEE[0]);
@@ -2149,7 +2236,7 @@ function carteEnsLibre(o){ const e=o.ens;
       <button class="btn small danger" data-ens2del="${p.id}" aria-label="Supprimer l'élément">✕</button></div></div>`; };
   const ecart=(num(f.L)!=null&&Math.abs(num(f.L)-num(e.W))>2)||(num(f.H)!=null&&Math.abs(num(f.H)-num(e.H))>2);
   return `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0"><b style="font-size:17px">Ensemble : ${esc(e.W)} × ${esc(e.H)}</b>
-      ${ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${esc(e.H)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
+      ${ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${ensHTot(e)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
     <div id="ensRes">${dessinEnsLibre(o,{edit:true,sel})}</div>
     ${rs&&ens2Vide(rs.n.type)?`<div class="card" style="background:#fff3d6;border:2px solid #f0a500;margin-top:8px"><b>Espace ${rs.num} à définir : ${Math.round(rs.w)} × ${Math.round(rs.h)}</b> <span class="hint">– qu'est-ce qu'on met dedans ? (toute la place)</span>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${ENS2_TYPES.filter(t=>!ens2Profil(t)).map(t=>ico(t,`data-ens2fill="${esc(t)}"`,false)).join("")}</div>
@@ -2236,7 +2323,7 @@ function g3Init(o){ const e=o.ens; if(e.grille){ g3Norm(e.grille); return; } con
 function g3Ou(G,id){ for(let r=0;r<G.rows.length;r++){ const i=G.rows[r].cells.findIndex(c=>c.id===id); if(i>=0) return {r,i,row:G.rows[r],c:G.rows[r].cells[i]}; } return null; }
 function g3Calc(e){ const G=g3Norm(e.grille), W=num(e.W), H=num(e.H), err=[];
   if(!W) err.push("tape la largeur totale"); if(!H) err.push("tape la hauteur totale");
-  const th=G.rows.map(r=>num(r.H)), lib=th.filter(x=>x==null).length, sh=th.reduce((a,x)=>a+(x||0),0), resteH=lib&&H?(H-sh)/lib:0;
+  const th=ensCinTh(e,G,H), lib=th.filter(x=>x==null).length, sh=th.reduce((a,x)=>a+(x||0),0), resteH=lib&&H?(H-sh)/lib:0;
   const hts=th.map(x=>x??Math.round(resteH)); if(H&&lib&&resteH<200) err.push(`il ne reste que ${Math.round(resteH)} mm de haut pour ${lib>1?"chaque rangée sans hauteur":"la rangée sans hauteur"}`);
   if(H&&!lib&&Math.abs(sh-H)>1) err.push(`les hauteurs des rangées font ${sh} au lieu de ${H} – laisse une hauteur vide`);
   const lars=G.rows.map((r,ri)=>{ if(r.cells.length===1) return [W]; const tl=r.cells.map(c=>num(c.L)), l2=tl.filter(x=>x==null).length, s2=tl.reduce((a,x)=>a+(x||0),0), rl=l2&&W?(W-s2)/l2:0;
@@ -2301,16 +2388,16 @@ function carteEns3(o){ const e=o.ens; g3Init(o); const G=e.grille, k=g3Calc(e); 
       <div class="checks">${/Coulissant|Porte-fenêtre/.test(cs.type)?F.chk(kp+".seuil_enc",`Seuil encastré (+${SEUIL_ENC})`,cs.seuil_enc):""}${/Fenêtre|Porte/.test(cs.type)?F.chk(kp+".soub","Soubassement",cs.soub):""}${!/Porte lourde|Panneau plein/.test(cs.type)?F.chk(kp+".pb","Petits bois",cs.pb!==false):""}</div>
       ${!ens2Profil(cs.type)&&!ens2Vide(cs.type)?F.sel(kp+".montants","Meneaux",["0","1","2","3"],cs.montants||"0"):""}${F.sel(kp+".traverses","Traverses",["0","1","2","3"],cs.traverses||"0")}
       <button class="btn danger" data-g3del="1">🗑 Retirer cette case</button></div></div>`;
-  const ecart=(num(f.L)!=null&&k.W&&Math.abs(num(f.L)-k.W)>2)||(num(f.H)!=null&&k.H&&Math.abs(num(f.H)-k.H)>2);
+  const ecart=(num(f.L)!=null&&k.W&&Math.abs(num(f.L)-k.W)>2)||(num(f.H)!=null&&k.H&&Math.abs(num(f.H)-ensHTot(e))>2);
   return `<div class="row" style="gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0">
       <label class="f" style="max-width:170px">Largeur totale (mm)<input data-g3n="W" inputmode="decimal" value="${esc(e.W||"")}"></label>
-      <label class="f" style="max-width:170px">Hauteur totale (mm)<input data-g3n="H" inputmode="decimal" value="${esc(e.H||"")}"></label>
-      ${k.err.length?`<span class="badge b-err">${esc(k.err.join(" · "))}</span>`:ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${esc(e.H)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
+      <label class="f" style="max-width:200px">${e.cintre&&e.cintre.type?(e.cintre.sur==="case"?"Hauteur des parties droites (mm)":"Hauteur totale = sommet (mm)"):"Hauteur totale (mm)"}<input data-g3n="H" inputmode="decimal" value="${esc(e.H||"")}"${e.cintre&&e.cintre.type==="plein"&&e.cintre.sur!=="case"&&num(e.cintre.Hm)!=null?' readonly style="background:#eef1f6" title="Plein cintre : sommet = départ + largeur / 2"':""}></label>
+      ${k.err.length?`<span class="badge b-err">${esc(k.err.join(" · "))}</span>`:ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${ensHTot(e)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
     <p class="hint" style="margin:0 0 6px">Ajoute des cases avec les ＋, touche une case pour choisir son dessin, puis place-la avec les flèches. Tout est vu de l'intérieur.</p>
-    ${grille}${reglage}
+    ${carteEnsCintre(o)}${grille}${reglage}
     <div id="ensRes" style="margin-top:10px">${k.err.length?(g3DessinProv(o,{edit:true,sel:S.g3Sel})||`<p class="hint">Le dessin apparaît dès que les cotes sont complètes.</p>`):dessinEnsLibre(o,{edit:true,sel:S.g3Sel})}</div>
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${F.numb("ens.soub_h","Soubassement : hauteur (mm, cases cochées)",e.soub_h)}<button class="btn small" id="g3Libre" title="Pour les montages compliqués (cases dans les cases)">Mode libre (avancé)…</button><button class="btn small danger" id="g3Raz">Tout effacer et recommencer</button></div>`; }
-function g3Maj(o){ g3Arbre(o); ens2SyncFab(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); }
+function g3Maj(o){ ensCinSync(o); g3Arbre(o); ens2SyncFab(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); }
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!o.ens.grille||o.ens.mode==="libre"||!ev.target.closest) return; const e=o.ens, G=g3Norm(e.grille);
   const b=ev.target.closest("[data-g3sel],[data-g3add],[data-g3mod],[data-g3del],[data-g3move],#g3Libre,#g3Raz"); if(!b) return; ev.preventDefault();
   if(b.dataset.g3sel){ S.g3Sel=b.dataset.g3sel; return g3Maj(o); }
@@ -2330,7 +2417,7 @@ document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.c
 
 /* le total remplit les cotes de fabrication du bloc 3 si elles sont vides, et les suit tant qu'on ne les change pas à la main */
 function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(o), ff=o.fab_force||{}, cur=String(ff.L||"")+"x"+String(ff.H||"");
-  if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(e.W), H:String(e.H)}; e.fab_sync=String(e.W)+"x"+String(e.H); } }
+  if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(e.W), H:String(ensHTot(e))}; e.fab_sync=String(e.W)+"x"+String(ensHTot(e)); } }
 /* actions du constructeur */
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev.target.closest) return; const e=o.ens;
   const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],[data-ens2mt],[data-ens2cale],[data-ens2fill],#g3Simple,#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
@@ -2359,7 +2446,7 @@ document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev
     else if(r.rempli) toast("Espace rempli");
     else toast(dans?`Ajouté – l'élément d'à côté fait maintenant ${r.reste} mm`:"Ajouté – l'ensemble a grandi"); return re(); }
   if(b.dataset.ens2mode){ S.ens2Mode=b.dataset.ens2mode; return re(); }
-  if(b.id==="ens2Fab"){ o.fab_force={...(o.fab_force||{}), L:String(e.W), H:String(e.H)}; e.fab_sync=String(e.W)+"x"+String(e.H); toast("Cotes de fabrication mises à jour"); return re(); }
+  if(b.id==="ens2Fab"){ o.fab_force={...(o.fab_force||{}), L:String(e.W), H:String(ensHTot(e))}; e.fab_sync=String(e.W)+"x"+String(ensHTot(e)); toast("Cotes de fabrication mises à jour"); return re(); }
   if(b.id==="ens2Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.root=null; e.W=""; e.H=""; S.ens2Sel="root"; return re(); } });
 document.addEventListener("change", ev=>{ const s2=ev.target.closest&&ev.target.closest("[data-ens2tir]"); if(!s2||!S.ouv||!ensLibre(S.ouv)) return; const r=ens2Elements(S.ouv.ens).find(x=>x.n.id===s2.dataset.ens2tir); if(!r) return;
   r.n.tirant=s2.value; r.n.poignee=ens2PoigneeDe(r.n); const y=scrollY; save(); renderOuverture(); scrollTo(0,y); });

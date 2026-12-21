@@ -2624,7 +2624,9 @@ function vrPanDeporte(l,v){ return !!l.ps_deporte || /d[ée]port/i.test(String(l
 function vrPanTexte(l){ return `Panneau solaire DÉPORTÉ${l.ps_cote?" – "+String(l.ps_cote).toLowerCase()+" (vue int.)":""}${num(l.ps_dist)?" – câble "+num(l.ps_dist)+" m":""}${l.ps_empl?" – "+l.ps_empl:""}${l.ps_prec?" – "+l.ps_prec:""}`; }
 function sofermiSolMot(l,v){ const e=String(emetVR(l,v)||""), m=String(motVR(l,v)||"");
   if(/oosoo/i.test(m)) return "Manoeuvre électrique : Moteur RADIO Solaire Somfy Oosoo";   // 17/12/2026 (LERETEUX) : 3e moteur solaire de ProDevis
-  return /neosol/i.test(e+" "+m) ? "Manoeuvre électrique : Moteur RADIO Solaire Néosol" : "Manoeuvre électrique : Moteur RADIO Solaire Somfy IO"; }
+  if(/neosol/i.test(e+" "+m)) return "Manoeuvre électrique : Moteur RADIO Solaire Néosol";
+  if(!/\bio\b/i.test(m) && l && l.moust) return "Manoeuvre électrique : Moteur RADIO Solaire Somfy Oosoo";   // 21/12/2026 : moustiquaire → Oosoo par défaut
+  return "Manoeuvre électrique : Moteur RADIO Solaire Somfy IO"; }
 function sofermiSolEmet(l,v){ const e=String(emetVR(l,v)||"");
   return /neosol/i.test(e)?"Emetteur NeosoL One":/amy/i.test(e)?"Emetteur mural Amy IO":/situo/i.test(e)?"Emetteur Situo 1 IO (à trouver dans la liste)":/sans/i.test(e)?"Sans émetteur (à trouver dans la liste)":`${e} (à trouver dans la liste)`; }
 /* 08/12/2026 (Nicolas) : volets roulants posés à part (applique, rénovation…) = autre fournisseur que la menuiserie (souvent Sofermi, GK Fermetures, Futurol) ;
@@ -2688,7 +2690,16 @@ function sofermiCasVolet(l,v){ const R={std:0,liste:1,hors:2}; let best={cas:"st
 function sofermiLaq(v){ if(!v || fournVR(v)!=="Sofermi") return null; const L=vrSeparees(v).lignes.map(l=>({l, ...sofermiCasVolet(l,v)}));
   const liste=L.filter(x=>x.cas==="liste"), hors=L.filter(x=>x.cas==="hors"); return {L, liste, hors, enc:liste.length+hors.length>0, tab:hors.length>0}; }
 /* remplissage d'office : caches cochés quand un volet PASSE en « liste avec forfait », forfaits cochés quand le besoin change (décocher à la main = alerte) */
-function sofermiLaqAuto(d){ const v=d&&d.vr, S2=sofermiLaq(v); if(!S2) return;
+/* 21/12/2026 (règle apprise, Nicolas) : volet SOLAIRE Sofermi → moteur Somfy Oosoo par défaut s'il y a une MOUSTIQUAIRE, sinon Somfy IO
+   (LERETEUX : 3 volets solaires + moustiquaire corrigés IO → Oosoo au double contrôle). Seulement si le moteur est « générique »
+   (Solaire, Solaire Somfy…) ou mis d'office : un moteur choisi à la main (IO, Oosoo, Néosol) ou un panneau encastré / déporté n'est jamais touché. */
+function sofermiMotDef(l){ return l&&l.moust ? "Solaire Somfy Oosoo" : "Solaire Somfy IO"; }
+function sofermiMotGenerique(m){ m=String(m||""); return /solaire/i.test(m) && !/n[ée]osol|oosoo|\bio\b|panneau|d[ée]port|encastr|futurol|simu|sun/i.test(m); }
+function sofermiMotAuto(d){ const v=d&&d.vr; if(!v || fournVR(v)!=="Sofermi") return;
+  (v.lignes||[]).forEach(l=>{ if(vrUsine(l) || !vrSolaire(l,v)) return; if(/n[ée]osol/i.test(String(l.emetteur||""))) return;
+    const m=motVR(l,v); if(!(sofermiMotGenerique(m) || (l._auto&&l._auto.motorisation===l.motorisation))) return;
+    autoSet(l,"motorisation",sofermiMotDef(l),sofermiMotGenerique(m)); }); }
+function sofermiLaqAuto(d){ try{ sofermiMotAuto(d); }catch(e){} const v=d&&d.vr, S2=sofermiLaq(v); if(!S2) return;
   S2.L.forEach(x=>{ const l=x.l; if(x.cas==="liste" && l._laqVu!=="liste"){ if(!l.opts||typeof l.opts!=="object") l.opts={}; l.opts.caches_alu=true; l.option=l._optc=optVR(l); } l._laqVu=x.cas; });
   const sig=(S2.enc?"e":"")+(S2.tab?"t":""); if(v._forfVu!==sig){ v.forf_laq_enc=S2.enc; v.forf_laq_tab=S2.tab; v._forfVu=sig; } }
 function optVR(l){ return [l.moust, ...VR_OPT_LIGNE.filter(([k])=>l.opts&&l.opts[k]).map(x=>x[1]), l.opt_autre].filter(Boolean).join(" · "); }
@@ -3611,6 +3622,8 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
     if(r.t!=="anse" && r.t!=="faux" && r.f!=null && r.L!=null && r.f>r.L/2+5) Wpb.push(`Cintre : la flèche (${Math.round(r.f)}) dépasse la demi-largeur (${Math.round(r.L/2)}) → cintre surhaussé (elliptique ou outrepassé) : vérifier les hauteurs, sinon gabarit`);
     if(r.t==="plein" && r.L!=null && r.Hm!=null && r.H!=null && Math.abs(r.H-(r.Hm+r.L/2))>5) Wpb.push(`Cintre : fin du cintre ${Math.round(r.H)} au lieu de ${Math.round(r.Hm+r.L/2)} pour un plein cintre → c'est plutôt un cintre surbaissé ?`); }
   const E=[], W=[...Wpb], tL=num(coteTab(o,"L")), tH=num(coteTab(o,"H")), f=calcFab(o);
+  /* 21/12/2026 (règle apprise, Nicolas) : PVC REHAU Porteo = 450 mm de haut MINIMUM (LERETEUX : 2 fenêtres 400 corrigées 450 au double contrôle). Alerte seulement, la cote ne change pas. */
+  try{ if(/porteo/i.test(o.gamme||"")){ const hh=num(f.H)??tH; if(hh!=null && hh>0 && hh<450) W.push(`Hauteur ${hh} mm : Porteo = 450 mm minimum dans ProDevis – mettre 450 ou changer de produit`); } }catch(e){}
   const vt=[o.vantaux.G,o.vantaux.M,o.vantaux.D].filter(Boolean);
   if(!o.repere) W.push("Repère / pièce non renseigné");
   if(!o.num_poseur) W.push("N° poseur non renseigné");
@@ -3990,6 +4003,8 @@ function controleLigneVR(l, v){
     if(inc.marques.length>1 && ma && ma!==inc.marques[0]) W.push(`Motorisation « ${motVR(l,v)} » : marque différente des autres volets (${inc.marques[0]}) – à vérifier (demande du client ?)`);
     else if(inc.protos.length>1 && pr && pr!==inc.protos[0]) W.push(`Motorisation « ${motVR(l,v)} » : radio ${pr} alors que les autres sont en ${inc.protos[0]} (télécommandes pas compatibles) – à vérifier`); }catch(e){}
   if(tL==null||tH==null) E.push("Cote tableau manquante");
+  if(!vrUsine(l) && fournVR(v)==="Sofermi" && vrSolaire(l,v) && l.moust && /\bio\b/i.test(motVR(l,v)) && !/oosoo/i.test(motVR(l,v)))
+    W.push("Volet solaire Sofermi AVEC moustiquaire : ProDevis met le moteur Somfy Oosoo (ici Somfy IO choisi à la main) – à vérifier");   // 21/12/2026, règle apprise
   if(!vrUsine(l) && fournVR(v)==="Sofermi"){ const sc=sofermiCasVolet(l,v);   /* 17/12/2026 : couleurs Sofermi (COMPLÉMENT 3) */
     if(sc.cas==="liste" && !(l.opts&&l.opts.caches_alu)) E.push(`Couleur ${sc.quoi} « ${sc.coul} » (liste Sofermi avec forfait) : caches alu laqués obligatoires – à cocher`);
     if(sc.cas==="hors") W.push(`À VÉRIFIER avec Sofermi : couleur ${sc.quoi} « ${sc.coul} » hors liste Sofermi (forfaits tablier + encadrement)`); }

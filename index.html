@@ -5390,6 +5390,7 @@ function renderOuverture(){
         <span class="hint">${m.length?`Même clé que : <b>${m.map(x=>esc(x.repere||"n° "+x.num_poseur)).join(", ")}</b>`:`<span style="color:var(--red,#c00)">Aucune autre porte dans le groupe ${c.groupe||"A"} pour l'instant</span>`}</span></div>`:""}</div>`; })():""}
     <details class="acc-det" ${S.accOuvert===o.id?"open":""}><summary><b>Accessoires porte</b> <span class="hint">${(o.accessoires||[]).length?`${o.accessoires.length} choisi(s) : ${esc(o.accessoires.join(", "))}`:"aucun – touche pour choisir"}</span></summary>
       <div style="margin-top:8px">${F.multi("accessoires",listeAccessoires(o.gamme),o.accessoires)}</div></details></div></div>
+  ${typeof ggCarte==="function"?ggCarte(o):""}
 
   ${d.erp||porteERP(o)||["porte","pf"].includes(modeleDe(o)?.famille)?`<div class="card erp-card" id="erpBloc"><h2><span class="num">ERP</span>Accès du public <small style="font-weight:400;text-transform:none">– mairie, restaurant, commerce, salle… (sécurité incendie et accessibilité)</small></h2>
     <div class="checks">${F.chk("erp.actif","Porte d'un établissement recevant du public (ERP)",o.erp.actif)}</div>
@@ -11744,7 +11745,7 @@ function construireImpression0(d){
         ["Travaux d'ouverture",!creationOuv(o)&&ouvTravaux(o)?ouvTravaux(o).toUpperCase():""],
         ["Ouverture",creationOuv(o)?`${planTitre(o,d)} – cotes de fabrication seules${planAFournir(o)?` · plan de réservation ${String((o.plan_resa||{}).statut||"à faire").toLowerCase()}${(o.plan_resa&&o.plan_resa.pour||[]).length?" ("+o.plan_resa.pour.join(", ").toLowerCase()+")":""}`:""}`:""],["Dépose",[o.pas_depose&&"PAS DE DÉPOSE (aucune menuiserie à déposer)",o.deligner&&"Déligner les cochonnets",o.depose_totale&&"Dépose totale",o.depose_seuil&&"Dépose seuil/appui"].filter(Boolean)],
         ["Vantaux G·M·D",[o.vantaux.G,o.vantaux.M,o.vantaux.D].some(Boolean)?[o.vantaux.G,o.vantaux.M,o.vantaux.D].map(x=>x||"–").join(" · "):""],["Sens vue intérieure",sensInterieur(o)],["Oculus vitré",texteOculus(o)],["Cintre",texteCintre(o)],["Vitrage",[o.vitrage,o.teinte,o.clair_voulu&&"clair à la demande du client",o.intercalaire&&"intercalaire "+o.intercalaire].filter(Boolean).join(" – ")],["Petits bois",textePB(o)],["Meneaux / traverses",texteMT(o)],
-        ["Appui bas",[o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas,o.bavette_9070&&/LALOI/i.test(o.gamme||"")&&"+ "+BAV_LALOI].filter(Boolean).join(" ")],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Compensateur",texteComp(o)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
+        ["Appui bas",[o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas,o.bavette_9070&&/LALOI/i.test(o.gamme||"")&&"+ "+BAV_LALOI].filter(Boolean).join(" ")],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Compensateur",texteComp(o)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Options GardenGate",typeof ggTexte==="function"?ggTexte(o):""],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
         ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support]])}</table>${consignesPosePDF(o)}
@@ -14388,6 +14389,170 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
     if(!manque) return; enCours=true; try{ appliquer(); }catch(e){ console.warn("terminé",e); } MO.takeRecords(); enCours=false; });
   MO.observe(document.body,{childList:true,subtree:true});
   window.fmAppliquer=appliquer;
+})();
+</script>
+
+<script>
+/* ======================= PORTES D'ENTRÉE GARDENGATE – CONFIGURATEUR (21/12/2026, Nicolas) =======================
+   Relevé du configurateur gardengate.config-product.com (lecture seule, projet : claude/releve-gardengate-configurateur-2026-12-21.md).
+   Choix de Nicolas : séries 75 Alu et 63 Alu Panneau (alu) et 65 Acier, avec les 7 types de pose ; TOUS les modèles avec leurs cotes
+   tableau mini / maxi (contrôle) ; toutes les options ; toutes les couleurs ; latéraux 150–500 et imposte 150–600 avec leur composition.
+   Données : o.gg = { poignee_int, profil_int, profil_ext, tapee, coul_tirant, coul_pe, led, lat_g, lat_d, imp_h, lat_compo, imp_compo }. */
+(function(){
+const ALU="ALU - GARDENGATE (portes d'entrée)", ACIER="ACIER - GARDENGATE (portes d'entrée)";
+/* cotes TABLEAU : [L mini, L maxi, H mini, H maxi] pose applique / applique tapées / feuillure / feuillure affleurant, puis tunnel / tunnel affleurant / rénovation */
+const L_ = (a,b)=>({a,b});
+const GA = {};   // alu
+const put=(T,codes,a,b)=>codes.split(",").map(s=>s.trim()).filter(Boolean).forEach(c=>T[c]=L_(a,b));
+put(GA,"EA2",[770,1190,1870,2470],[830,1200,1905,2505]);
+put(GA,"EC1",[760,1190,1870,2470],[820,1260,1905,2505]);
+put(GA,"EG4",[810,1130,1865,2265],[880,1200,1900,2300]);
+put(GA,"EJ2,EOC2,XA1,XE1,XR1,XW1,XZ1,GP1,GR1,XC3,EOD2,GL14,GN34",[730,1130,1865,2265],[800,1200,1900,2300]);
+put(GA,"EK2",[780,1130,1865,2265],[850,1200,1900,2300]);
+put(GA,"EL2",[730,1130,1825,2265],[800,1200,1960,2300]);
+put(GA,"EOB2",[750,1130,1865,2265],[820,1200,1900,2300]);
+put(GA,"EOF2,XM2",[810,1130,1865,2265],[880,1200,1900,2300]);
+put(GA,"EOL2",[880,1130,1865,2265],[950,1200,1900,2300]);
+put(GA,"EON2",[850,1130,1865,2265],[920,1200,1900,2300]);
+put(GA,"KD4,NW1,GE1",[820,1130,1865,2265],[890,1200,1900,2300]);
+put(GA,"XK1",[730,1130,1875,2265],[800,1200,1910,2300]);
+put(GA,"XS2",[890,1130,1865,2265],[960,1200,1900,2300]);
+put(GA,"GA1",[880,1130,1985,2265],[950,1200,2020,2300]);
+put(GA,"GLM4",[890,1180,2145,2465],[960,1250,2180,2500]);
+put(GA,"GP2",[760,1130,1865,2265],[830,1200,1900,2300]);
+put(GA,"GP7",[790,1130,1865,2265],[860,1200,1900,2300]);
+put(GA,"LISO,LISO-PE3,GL33-PE3",[730,1180,1865,2465],[800,1250,1900,2500]);
+put(GA,"PL1,PL23",[730,1055,1885,2265],[800,1125,1920,2300]);
+put(GA,"PM1,PM2A,PM15,PM27,PN1,PN2A,PN7,PN10,PN27,QU1,QU2A,QU3A,QU27",[890,930,1995,2145],[960,1000,2030,2180]);
+put(GA,"QA1,QA2A,QA7,QA26",[790,930,1895,2145],[860,1000,1930,2180]);
+put(GA,"QB2A,QB16",[790,930,1865,2145],[860,1000,1900,2180]);
+put(GA,"QG2A,QG15",[860,930,1895,2145],[930,1000,1930,2180]);
+put(GA,"QH2A,QH15",[840,930,1895,2145],[930,1000,1930,2180]);
+put(GA,"QI2A,QI16,QL2A,QL30,QM1A,QM3A,QM7A,VC14,VC15",[730,930,1865,2145],[800,1000,1900,2180]);
+put(GA,"QO1,QO2A,QO23A,QO27",[820,930,1975,2145],[890,1000,2010,2180]);
+put(GA,"QR1A,QR3A,QR7A",[730,930,1975,2145],[800,1000,2010,2180]);
+put(GA,"RC2A,RC16",[890,930,1875,2145],[960,1000,1910,2180]);
+put(GA,"VC12",[840,930,1865,2145],[910,1000,1900,2180]);
+put(GA,"VC16",[780,930,1865,2145],[850,1000,1900,2180]);
+put(GA,"VC17F",[860,930,1865,2145],[930,1000,1900,2180]);
+const PEC="GL19 PEC600,GL19 PEC610,GL19 PEC660,GL19 PEC1000,GL19 PEC1260,GL19 PEC1600,GL45 PEC136,GL45 PEC380,GL40 PEC1200,GL50 PEC176,LISO PEC600,LISO PEC610,LISO PEC660,LISO PEC1000,LISO PEC1200,LISO PEC1260,LISO PEC1600,LISO PEC136,LISO PEC176,LISO PEC380";
+const PE="LISO-PE3,GL33-PE3,LISO-PE6,GL33 PE6,LISO-PEV,GL33 PEV";
+put(GA,PEC+",LISO-PE6,GL33 PE6,LISO-PEV,GL33 PEV",[730,930,1865,2265],[800,1000,1900,2300]);
+const GS = {};   // acier
+put(GS,"EOD4,EOD2,EOX2,XJ3,XV3,XZ3",[740,1140,1870,2270],[810,1210,1905,2305]);
+put(GS,"VC13",[780,1000,1870,2150],[850,1070,1905,2185]);
+put(GS,"VC14,VC15,VC16,VC17,VC18",[740,1000,1870,2150],[810,1070,1905,2185]);
+window.GG_LIMITES = {alu:GA, acier:GS};
+
+const sp=s=>s.split(",").map(x=>x.trim());
+const ALU_MOD=[
+  {groupe:"Contemporaines (E, K, N, X)", items:sp("EA2,EC1,EG4,EJ2,EK2,EL2,EOB2,EOC2,EOD2,EOF2,EOL2,EON2,KD4,NW1,XA1,XC3,XE1,XK1,XM2,XR1,XS2,XW1,XZ1")},
+  {groupe:"Gamme G et LISO", items:sp("GA1,GE1,GL14,GLM4,GN34,GP1,GP2,GP7,GR1,LISO")},
+  {groupe:"Tirant intégré (PEC)", items:sp(PEC)},
+  {groupe:"Poignée encastrée (PE3, PE6, PEV) – pas en 63 Panneau", items:sp(PE)},
+  {groupe:"Classiques (P, Q, R)", items:sp("PM1,PM2A,PM15,PM27,PN1,PN2A,PN7,PN10,PN27,QA1,QA2A,QA7,QA26,QB2A,QB16,QG2A,QG15,QH2A,QH15,QI2A,QI16,QL2A,QL30,QM1A,QM3A,QM7A,QO1,QO2A,QO23A,QO27,QR1A,QR3A,QR7A,QU1,QU2A,QU3A,QU27,RC2A,RC16")},
+  {groupe:"Vitrées (VC)", items:sp("VC12,VC14,VC15,VC16,VC17F")},
+  {groupe:"Panneau seul – 63 Alu Panneau (PL)", items:sp("PL1,PL23")} ];
+const ACIER_MOD=[
+  {groupe:"Décor vitrage et emboutissage", items:sp("VC13,VC14,VC15,VC16")},
+  {groupe:"Décor alunox et emboutissage", items:sp("VC17,VC18")},
+  {groupe:"Décor alunox", items:sp("EOD2,EOD4")},
+  {groupe:"Décor vitrage et alunox", items:sp("EOX2")},
+  {groupe:"Décor vitrage", items:sp("XJ3,XV3,XZ3")} ];
+const STR20=sp("RAL 9016 STR,RAL 7016 STR,RAL 9005 STR,RAL 9006 STR,RAL 9007 STR,RAL 1015 STR,RAL 3004 STR,RAL 5003 STR,RAL 5014 STR,RAL 6005 STR,RAL 6021 STR,RAL 7031 STR,RAL 7035 STR,RAL 7039 STR,RAL 7044 STR,RAL 8014 STR,RAL 8019 STR,RAL 8016 STR");
+const ALU_COUL=[
+  {groupe:"GARDENGATE – Structurés (STR)", items:[...STR20,"RAL 9016/70 SAT"]},
+  {groupe:"GARDENGATE – Sablés et spéciales", items:sp("NOIR 2100 SABLÉ,GRIS 2900 SABLÉ,MARS 2525,NOIR 2200 SABLÉ,NOIR 900 SABLÉ,NOIR 200 SABLÉ,NOIR 100 SABLÉ,GRIS 900 SABLÉ,GRIS 400 SABLÉ,BRUN 650 SABLÉ,BLEU 700 SABLÉ,BLEU 600 SABLÉ")},
+  {groupe:"GARDENGATE – Satinés (SAT)", items:sp("RAL 7016 SAT,RAL 9010 SAT,RAL 9007 SAT,RAL 9006 SAT,RAL 9005 SAT,RAL 7037 SAT,RAL 7035 SAT,RAL 7015 SAT,RAL 7001 SAT,RAL 6021 SAT,RAL 6009 SAT,RAL 6005 SAT,RAL 6001 SAT,RAL 5023 SAT,RAL 5014 SAT,RAL 5010 SAT,RAL 5003 SAT,RAL 3011 SAT,RAL 3005 SAT,RAL 3004 SAT,RAL 3003 SAT,RAL 3000 SAT,RAL 1015 SAT")},
+  {groupe:"GARDENGATE – Mats (MAT)", items:sp("RAL 9016 MAT,RAL 9010 MAT,RAL 9006 MAT,RAL 8019 MAT,RAL 8014 MAT,RAL 7037 MAT")} ];
+const ACIER_COUL=sp("RAL 9016 STR,RAL 7016 STR,RAL 9005 STR,RAL 9006 STR,RAL 9007 STR,RAL 1015 STR,RAL 3004 STR,RAL 5003 STR,RAL 5014 STR,RAL 6005 STR,RAL 6021 STR,RAL 7031 STR,RAL 7035 STR,RAL 7039 STR,RAL 7044 STR,RAL 8014 STR,RAL 8019 STR,NOIR 2100 SABLÉ,GRIS 2900 SABLÉ,MARS 2525");
+const TIRANTS=[
+  {groupe:"Inclus", items:["Poignée Standard (inclus)","Design 5 (inclus)","Design 6 (inclus)","Design 10 (inclus)"]},
+  {groupe:"Poignées design", items:["Design 1","Design 2","Design 3","Design 4","Design 7","Design 8 (couleur assortie à la porte)"]},
+  {groupe:"Tirants (bâtons de maréchal)", items:["PX01","PX02","PX03","PQ01","PQ02","PC01"]},
+  {groupe:"Tirants PE (avec ou sans LED)", items:["PE3","PE6","PEV"].flatMap(t=>["9005 STR","9005 STR avec LED","Satiné Naturel","Satiné Naturel avec LED","Couleur identique à la porte","Couleur identique à la porte avec LED"].map(c=>`${t} - ${c}`))},
+  {groupe:"Autre", items:["Pas de perçage pour la poignée (pour appliquer un autre tirant)"]} ];
+const SERRURES=["Serrure manuelle à rouleaux - 6 points","Serrure à relevage manuelle à rouleaux - 6 points","Serrure semi-automatique à rouleaux - 6 points","Serrure manuelle à crochets - 6 points","Serrure semi-automatique à crochets - 6 points","Serrure électrique - 6 points à crochets"];
+const CYL=["Cylindre de base (inclus)","Cylindre double débrayage","Cylindre à bouton moleté à l'intérieur","Cylindre sécurité avec carte propriété"];
+const ACC_ALU=["Gâche débrayable (tirant extérieur obligatoire)","Gâche électrique (avec tirant ou sans poignée extérieure)","Digicode + serrure électrique","Serrure intelligente Yale Linus L2 gris","Visionneuse de porte","Visionneuse iViewer 10 WiFi iTEC","Boîte aux lettres noire","Boîte aux lettres blanche","Boîte aux lettres argent","Paumelles tridimensionnelles","Paumelles invisibles","Paumelles multidimensionnelles","Anti-dégondage","Verre double feuilleté","Verre triple feuilleté","TaHoma switch Somfy","Clé supplémentaire"];
+const ACC_ACIER=["Gâche débrayable (tirant extérieur obligatoire)","Gâche électrique (avec tirant ou sans poignée extérieure)","Digicode + serrure électrique","Serrure intelligente Yale Linus L2 gris (EOD4)","Visionneuse de porte (EOD4)","Visionneuse iViewer 10 WiFi iTEC (EOD4)","Boîte aux lettres noire (EOD4)","Boîte aux lettres blanche (EOD4)","Boîte aux lettres argent (EOD4)","Clé supplémentaire (EOD4)","Couleurs intérieure / extérieure différentes (option)"];
+window.GG_P = {
+  poignee_int:["Design 10 (inclus)","Design 9 (inclus)","Design 6 (inclus)","Design 5 (inclus)","Design 1","Design 2","Design 3","Design 4","Design 7","Design 8 (couleur assortie à la porte)"],
+  profil_int:["40 mm (inclus)","30 mm","40 mm - rénovation","60 mm - rénovation","70 mm - rénovation","40 mm - mouluré","60 mm - mouluré","85 mm - mouluré"],
+  profil_ext:[...["30","40","50","60","80","100"].flatMap(a=>["10","20","30"].map(b=>`${a}x${b}mm`)),"100x60mm","50mm"],
+  tapee:["Tapée 100mm","Tapée 120mm","Tapée 140mm","Tapée 160mm","Tapée 180mm"],
+  coul_tirant:["Couleur de la porte","RAL 7016 STR","RAL 7039 STR","RAL 9005 STR","RAL 9006 STR","RAL 9016 STR"],
+  coul_pe:["Couleur de la porte","RAL 9005 STR","Finition Anodisé naturel"],
+  compo_alu:["Verre sablé","Verre transparent","Vitrage granité","Panneau"], compo_acier:["Verre sablé","Verre transparent"] };
+const SERIE_ALU=["75 Alu – dormant 63, ouvrant 75, triple vitrage, Ud ≤ 1,20","63 Alu Panneau – dormant 63, panneau 28, double vitrage, Ud ≤ 1,76"];
+const SERIE_ACIER=["65 Acier – dormant alu 63, ouvrant 65, triple vitrage, Ud ≤ 1,00"];
+/* mise à jour des listes du fournisseur (les anciennes valeurs restent lisibles) */
+try{
+  const A=CAT.fournisseurs[ALU], S2=CAT.fournisseurs[ACIER];
+  if(A){ const anc=(A.modeles_porte||[]).flatMap(g=>g.items||[]).filter(c=>!GA[c]);
+    Object.assign(A,{ source:"GARDENGATE – configurateur (relevé du 21/12/2026)", profils:SERIE_ALU, lib_profil:"Série", couleurs:ALU_COUL,
+      modeles_porte:[...ALU_MOD, ...(anc.length?[{groupe:"Anciens modèles (plus dans le configurateur)", items:anc}]:[])],
+      poignees:TIRANTS, fermeture:SERRURES, barillets:CYL, accessoires:ACC_ALU }); }
+  if(S2){ Object.assign(S2,{ profils:SERIE_ACIER, lib_profil:"Série", couleurs_ext:[{groupe:"GARDENGATE acier (configurateur)", items:ACIER_COUL}],
+      couleurs_int:[{groupe:"Intérieur", items:["Identique à l'extérieur",...ACIER_COUL]}], modeles_porte:ACIER_MOD, poignees:TIRANTS, fermeture:SERRURES, barillets:CYL, accessoires:ACC_ACIER }); }
+}catch(e){ console.warn("GG portes",e); }
+
+const estGG = o => o && (o.gamme===ALU || o.gamme===ACIER);
+const ggAcier = o => o.gamme===ACIER;
+const md_ = o => (typeof modeleDe==="function" && modeleDe(o)) || {};
+const aImposte = o => /imposte/i.test(md_(o).nom||"");
+const nbLat = o => { const n=md_(o).nom||""; return /2 (tierc|latéra)/i.test(n)?2:/(1 )?(tiercé|latéral)/i.test(n)?1:0; };
+const estPEC = o => /PEC/.test(o.modele_porte||""), estPE = o => /-PE\d|PEV| PE\d/.test(o.modele_porte||"") && !estPEC(o);
+const poseGG = o => { if(o.renovation) return "t"; const p=o.pose||""; return /tunnel|embrasure/.test(p) ? "t" : "a"; };
+const libPoseGG = o => poseGG(o)==="t" ? (o.renovation?"rénovation":"tunnel") : (o.pose==="feuillure"?"feuillure":"applique");
+const ggLim = o => { const T=(ggAcier(o)?GS:GA)[o.modele_porte]; if(!T) return null; return poseGG(o)==="t"?T.b:T.a; };
+window.ggLim = ggLim;
+const nb = v => { const x=parseFloat(String(v==null?"":v).replace(",",".")); return isFinite(x)?x:null; };
+function cotesTab(o){ try{ return {L:nb(coteTab(o,"L")), H:nb(coteTab(o,"H"))}; }catch(e){ return {L:null,H:null}; } }
+window.ggTexte = function(o){ if(!estGG(o)) return ""; const g=o.gg||{}, t=[];
+  if(g.poignee_int) t.push("poignée int. "+g.poignee_int);
+  if(estPEC(o)&&g.coul_tirant) t.push("tirant "+g.coul_tirant);
+  if(estPE(o)) t.push(["poignée encastrée"+(g.coul_pe?" "+g.coul_pe:""), g.led&&"LED (détecteur de mouvement)"].filter(Boolean).join(" + "));
+  if(g.profil_int) t.push("profil int. "+g.profil_int); if(g.profil_ext) t.push("profil ext. "+g.profil_ext); if(g.tapee) t.push(g.tapee);
+  const nl=nbLat(o); if(nl) t.push(nl===2?`latéraux G ${g.lat_g||"?"} / D ${g.lat_d||"?"} mm`:`latéral ${g.lat_g||"?"} mm`+(g.lat_compo?" ("+g.lat_compo.toLowerCase()+")":""));
+  if(aImposte(o)) t.push(`imposte ${g.imp_h||"?"} mm`+(g.imp_compo?" ("+g.imp_compo.toLowerCase()+")":""));
+  if(nl===2&&g.lat_compo) t[t.length-(aImposte(o)?2:1)]+=" ("+g.lat_compo.toLowerCase()+")";
+  return t.join(" · "); };
+window.ggCarte = function(o){ if(!estGG(o) || !(typeof porteEntree==="function" && porteEntree(o))) return "";
+  o.gg=o.gg||{}; const g=o.gg, P=GG_P, ac=ggAcier(o), lim=ggLim(o), nl=nbLat(o);
+  const sel=(k,lab,L)=>F.sel("gg."+k,lab,L,g[k]||""), num=(k,lab)=>F.numb("gg."+k,lab,g[k]||"");
+  return `<div class="card" id="ggCarte"><h2><span class="num">GG</span>Options GardenGate <small style="font-weight:400;text-transform:none">– comme le configurateur GardenGate</small></h2>
+    <div class="hint" style="margin-bottom:8px">${o.modele_porte&&lim?`Modèle <b>${esc(o.modele_porte)}</b>, pose ${libPoseGG(o)} : cotes TABLEAU possibles pour la porte <b>L ${lim[0]} à ${lim[1]} × H ${lim[2]} à ${lim[3]} mm</b>${nl||aImposte(o)?" (sans les latéraux / l'imposte)":""}. Hors-tout : tableau ${poseGG(o)==="t"?"− 10 en largeur, − 5 en hauteur":"+ 60 en largeur, + 30 en hauteur"}.`:"Choisis le modèle de porte (bloc 7) : l'appli vérifie les cotes tableau mini / maxi du modèle."}</div>
+    <div class="grid g4">${sel("poignee_int","Poignée intérieure",P.poignee_int)}${sel("profil_int","Profil intérieur (habillage)",P.profil_int)}${sel("profil_ext","Profil extérieur",P.profil_ext)}${sel("tapee","Tapée",P.tapee)}
+      ${estPEC(o)?sel("coul_tirant","Couleur du tirant extérieur",P.coul_tirant):""}${estPE(o)?sel("coul_pe","Couleur de la poignée encastrée",P.coul_pe):""}</div>
+    ${estPE(o)?`<div class="checks" style="margin-top:8px">${F.chk("gg.led","LED (détecteur de mouvement intégré)",!!g.led)}</div>`:""}
+    ${nl||aImposte(o)?`<div class="grid g4" style="margin-top:10px">${nl?num("lat_g",nl===2?"Latéral gauche (mm) – 150 à 500":"Largeur du latéral (mm) – 150 à 500"):""}${nl===2?num("lat_d","Latéral droit (mm) – 150 à 500"):""}${nl?sel("lat_compo","Composition du latéral",ac?P.compo_acier:P.compo_alu):""}
+      ${aImposte(o)?num("imp_h","Hauteur de l'imposte (mm) – 150 à 600")+sel("imp_compo","Composition de l'imposte",ac?P.compo_acier:P.compo_alu):""}</div>
+      <div class="hint" style="margin-top:6px">Latéral : de l'extrémité à l'axe du profil intermédiaire (2 latéraux : entre axes). Imposte : du haut de la traverse supérieure à l'axe de la traverse intermédiaire.</div>`:""}</div>`; };
+/* contrôle */
+if(typeof controleOuverture==="function"){ const avant=controleOuverture;
+  controleOuverture = function(o,d){ const r=avant.apply(this,arguments); try{ if(estGG(o) && porteEntree(o)){ const E=r.E||(r.E=[]), W=r.W||(r.W=[]), g=o.gg||{}, lim=ggLim(o), c=cotesTab(o);
+    if(lim){ /* avec latéraux / imposte : on retire leur largeur / hauteur pour comparer la PORTE seule */
+      const nl0=nbLat(o), lat=(nl0?(nb(g.lat_g)||0)+(nl0===2?(nb(g.lat_d)||0):0):0), imp=aImposte(o)?(nb(g.imp_h)||0):0, pL=c.L!=null?c.L-lat:null, pH=c.H!=null?c.H-imp:null, sL=lat?` (porte seule : ${c.L} − ${lat} de latéral${nl0===2?"x":""} = ${pL})`:"", sH=imp?` (porte seule : ${c.H} − ${imp} d'imposte = ${pH})`:"";
+      if(pL!=null&&(pL<lim[0]||pL>lim[1])) E.push(`GardenGate ${o.modele_porte} (pose ${libPoseGG(o)}) : largeur tableau ${pL} hors limites (${lim[0]} à ${lim[1]} mm)${sL}`);
+      if(pH!=null&&(pH<lim[2]||pH>lim[3])) E.push(`GardenGate ${o.modele_porte} (pose ${libPoseGG(o)}) : hauteur tableau ${pH} hors limites (${lim[2]} à ${lim[3]} mm)${sH}`); }
+    else if(o.modele_porte && o.modele_porte!==PORTE_ATTENTE) W.push(`GardenGate : modèle ${o.modele_porte} pas dans le configurateur du 21/12/2026 – cotes à vérifier`);
+    if(!ggAcier(o)){ if(/63 Alu Panneau/.test(o.profil||"") && estPE(o)) E.push(`GardenGate ${o.modele_porte} (poignée encastrée) : pas possible en 63 Alu Panneau – prendre 75 Alu`);
+      if(/^PL/.test(o.modele_porte||"") && o.profil && !/63 Alu Panneau/.test(o.profil)) E.push(`GardenGate ${o.modele_porte} : seulement en 63 Alu Panneau`); }
+    const nl=nbLat(o), chk=(v,a,b,lab)=>{ const x=nb(v); if(x==null) W.push(`GardenGate : ${lab} à remplir`); else if(x<a||x>b) E.push(`GardenGate : ${lab} ${x} mm hors limites (${a} à ${b})`); };
+    if(nl){ chk(g.lat_g,150,500,nl===2?"latéral gauche":"largeur du latéral"); if(nl===2) chk(g.lat_d,150,500,"latéral droit"); }
+    if(aImposte(o)) chk(g.imp_h,150,600,"hauteur de l'imposte");
+    if(/débrayable/.test((o.accessoires||[]).join(" ")) && /Pas de perçage/.test(o.poignee_modele||"")) W.push("GardenGate : gâche débrayable = tirant extérieur obligatoire"); } }catch(e){ console.warn(e); } return r; }; }
+/* saisie ProDevis : ligne des options GardenGate */
+if(typeof pdLignesOuv==="function"){ const avant=pdLignesOuv;
+  pdLignesOuv = function(d,o){ const L=avant.apply(this,arguments); try{ const t=ggTexte(o); if(t){ const i=L.findIndex(x=>x[0]==="acc"); const lg=["gg","Options GardenGate",t,2]; if(i>=0) L.splice(i,0,lg); else L.push(lg); } }catch(e){} return L; }; }
+/* anciens métrés : séries et couleurs renommées */
+if(typeof normaliser==="function"){ const avant=normaliser;
+  const COUL_ANC={"Blanc 9016/70":"RAL 9016/70 SAT","Beige 1015 STR":"RAL 1015 STR","Rouge 3004 STR":"RAL 3004 STR","Vert 6005 STR":"RAL 6005 STR","Bleu 5014 STR":"RAL 5014 STR","Gris 7016 STR":"RAL 7016 STR","Gris 900 sablé":"GRIS 900 SABLÉ","Noir 900 sablé":"NOIR 900 SABLÉ","Noir 200 sablé":"NOIR 200 SABLÉ"};
+  normaliser = function(d){ const r=avant.apply(this,arguments); try{ (d.ouvertures||[]).forEach(o=>{ if(!estGG(o)) return;
+    if(o.gamme===ALU){ if(/^Panneau G63/.test(o.profil||"")) o.profil=SERIE_ALU[1]; if(/^Monobloc G75/.test(o.profil||"")) o.profil=SERIE_ALU[0];
+      ["couleur_int","couleur_ext","couleur_dormant"].forEach(k=>{ if(COUL_ANC[o[k]]) o[k]=COUL_ANC[o[k]]; }); }
+    else if(/^Ouvrant monobloc acier 65/.test(o.profil||"")) o.profil=SERIE_ACIER[0]; }); }catch(e){} return r; }; }
 })();
 </script>
 

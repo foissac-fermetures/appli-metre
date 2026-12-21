@@ -149,6 +149,8 @@ input.tlm-cible{outline:3px solid #0a84ff!important;outline-offset:1px} input.tl
 .sk-ep{width:34px;height:30px;border:1px solid #c9d1e3;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;padding:0 6px} .sk-ep i{display:block;width:100%;background:#1b2f5e;border-radius:3px} .sk-ep.on{outline:2px solid #1b2f5e}
 #skTexteMain.on{background:#1b2f5e;color:#fff}
 .sk-txtmain{position:absolute;z-index:5;width:260px;font-size:22px;padding:8px 10px;border:2px solid #0a84ff;border-radius:10px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.sk-mods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;margin-top:6px}.sk-mods .sk-lbl{width:100%}.sk-mod{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;min-height:46px;font-size:13px;font-weight:700}
+.sk-cotein{width:280px;border-color:#d3232f;font-weight:700}
 .sk-accp{display:flex;flex-wrap:wrap;gap:4px 14px;width:100%;padding:8px 10px;border:1px solid #12a150;border-radius:10px;background:#f2fbf5;margin-top:4px}.sk-accp label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:32px}.sk-accp input{width:20px;height:20px}.sk-accic{color:#12a150;width:16px;text-align:center}.sk-accp .hint{width:100%}
 #skAcc.on{background:#12a150;border-color:#12a150;color:#fff}
 .sketch-wrap{position:relative;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;touch-action:none}
@@ -5352,7 +5354,7 @@ function renderOuverture(){
   </div>
 
   <details class="card skdet" id="skDet" ${o.croquis?"open":""}><summary><h2 style="display:inline"><span class="num">12</span>Croquis à main levée <small style="font-weight:400;text-transform:none">– pour les cas particuliers</small></h2></summary>
-    ${barreOutils(true,{vec:true, formes:`<span class="hint">Outil :</span>${[["","✎ Main levée"],["ligne","╱ Trait droit"],["rect","▭ Rectangle"],["cercle","◯ Cercle"],["pcintre","◠ Plein cintre"],["scintre","⌒ Cintre surbaissé"],["edit","✥ Modifier"]].map(([f,l])=>`<button class="btn small${(S.skForme||"")===f?" on":""}" data-forme="${f}">${l}</button>`).join("")}<span class="hint sk-fhint">Cercle : du centre vers le bord · Plein cintre : d'un départ à l'autre · Cintre surbaissé : d'un départ à l'autre, monte le stylet pour la flèche (✥ Modifier : rond orange du haut)</span>`})}
+    ${barreOutils(true,{vec:true, formes:`<span class="hint">Outil :</span>${[["","✎ Main levée"],["ligne","╱ Trait droit"],["rect","▭ Rectangle"],["cercle","◯ Cercle"],["pcintre","◠ Plein cintre"],["scintre","⌒ Cintre surbaissé"],["edit","✥ Modifier"]].map(([f,l])=>`<button class="btn small${(S.skForme||"")===f?" on":""}" data-forme="${f}">${l}</button>`).join("")}<span class="hint sk-fhint">Cercle : du centre vers le bord · Plein cintre : d'un départ à l'autre · Cintre surbaissé : d'un départ à l'autre, monte le stylet pour la flèche (✥ Modifier : rond orange du haut)</span><div class="sk-mods"><span class="sk-lbl">📐 Dessins tout prêts <small style="text-transform:none;font-weight:400">– cotes tableau ; touche une cote pour taper la mesure</small></span>${SK_MODELES.map(m=>`<button class="btn sk-mod" data-skmod="${m.id}" title="${m.nom}">${skModIcone(m)}<span>${m.court}</span></button>`).join("")}</div>`})}
     <div class="sketch-wrap"><canvas class="sketch" id="sketch"></canvas></div>
     <div class="hint" style="margin-top:6px">Dessine au stylet (Apple Pencil), au doigt ou à la souris. Avec l'Apple Pencil, « Stylet seulement » s'active tout seul : tu peux poser la main. « ✍︎ Texte au stylet » : touche le dessin et écris, l'iPad le transforme en texte.</div></details>
 
@@ -6080,6 +6082,24 @@ function redresserTrait(pts, k){   // k = échelle écran → toile
   return {pts:simp}; }
 /* iPad + Apple Pencil : sans ceci, Safari (« Griffonner ») prend le stylet pour du défilement / de l'écriture et les traits s'arrêtent */
 function bloquerGestesTactiles(cv){ if(cv._tb) return; cv._tb=1; const stop=e=>{ if(e.cancelable) e.preventDefault(); }; ["touchstart","touchmove","touchend"].forEach(t=>cv.addEventListener(t,stop,{passive:false})); }
+/* Dessins tout prêts du croquis (21/12/2026, Nicolas) : menuiseries cintrées en COTES TABLEAU, avec les cotes Largeur / Départ du cintre / Hauteur totale / Flèche à toucher pour taper la mesure ; le dessin suit les cotes */
+const SK_MODELES=[[1,0,"plein"],[1,0,"surb"],[2,0,"plein"],[2,0,"surb"],[1,1,"plein"],[1,1,"surb"],[2,1,"plein"],[2,1,"surb"]].map(([v,pf,cin])=>({id:`${v}|${pf}|${cin}`, v, pf:!!pf, cin,
+  nom:`${pf?"Porte-fenêtre":"Fenêtre"} ${v} vantail${v>1?"x":""} – ${cin==="plein"?"plein cintre":"cintre surbaissé"}`.replace("vantailx","vantaux"),
+  court:`${pf?"PF":"Fen."} ${v} vtl${v>1?"x":""} · ${cin==="plein"?"plein cintre":"surbaissé"}`}));
+const SK_MOD_DEF={"1|0":[800,1000],"2|0":[1200,1100],"1|1":[900,2000],"2|1":[1400,2000]};
+function skModIcone(m){ const W=m.v>1?30:22, H=m.pf?40:30, F=m.cin==="plein"?W/2:W*0.2, x0=(36-W)/2, yb=42, ys=yb-H+F, yt=yb-H;
+  const arc=m.cin==="plein"?`A${W/2} ${W/2} 0 0 1 ${x0+W} ${ys}`:`Q${x0+W/2} ${yt-F*0.98} ${x0+W} ${ys}`;
+  return `<svg viewBox="0 0 36 46" width="30" height="38"><path d="M${x0} ${yb}V${ys}${arc}V${yb}Z" fill="#eaf1fb" stroke="#1b2f5e" stroke-width="2"/>${m.v>1?`<path d="M18 ${yb}V${yt}" stroke="#1b2f5e" stroke-width="1.6"/>`:""}<path d="M${x0-2} ${ys}H${x0+W+2}" stroke="#d3232f" stroke-width="1" stroke-dasharray="2 2"/></svg>`; }
+/* valeurs d'un modèle : L, Hn (départ du cintre), F (flèche), Ht (totale) – tapées ou déduites */
+function skModVals(s){ const plein=s.cin==="plein", L=s.L??null, F=plein?(L!=null?L/2:null):(s.F??(s.Ht!=null&&s.Hn!=null?s.Ht-s.Hn:null)),
+    Hn=s.Hn??(s.Ht!=null&&F!=null?s.Ht-F:null), Ht=(Hn!=null&&F!=null)?Hn+F:(s.Ht??null); return {L,F,Hn,Ht}; }
+function skModSet(s,k,v){ const plein=s.cin==="plein";
+  if(v==null){ if(k==="F"&&plein) delete s.L; else delete s[k]; }
+  else if(k==="L") s.L=v;
+  else if(k==="F"){ if(plein) s.L=v*2; else { s.F=v; if(s.Hn!=null) delete s.Ht; } }
+  else if(k==="Hn"){ s.Hn=v; if(!plein && s.F==null && s.Ht!=null){} else delete s.Ht; }
+  else if(k==="Ht"){ const F=skModVals({...s,Ht:null}).F; if(F!=null){ s.Hn=v-F; delete s.Ht; } else { s.Ht=v; } }
+  return skModVals(s); }
 /* Accrochage du croquis façon AutoCAD (21/12/2026, Nicolas : « comme la Mini DAO ») – réglages retenus sur l'appareil */
 const SK_ACC_TYPES=[["end","▢","Extrémité"],["mid","△","Milieu"],["cen","○","Centre"],["quad","◇","Quadrant (haut / bas / côtés d'un cercle)"],["inter","✕","Intersection"],["perp","⊥","Perpendiculaire"],["near","⧗","Proche (n'importe où sur un trait)"]];
 const SK_ACC=(()=>{ const d={on:true,end:true,mid:true,cen:true,quad:true,inter:true,perp:true,near:false}; try{ return Object.assign(d,JSON.parse(localStorage.getItem("sk_acc")||"{}")); }catch(_){ return d; } })();
@@ -6107,6 +6127,7 @@ function initSketch(o=S.ouv, cle="croquis"){
     if(s.sy){ const sc=(s.z||1)*ratio/1.2*1.1; ctx.save(); ctx.translate(s.x,s.y); ctx.rotate((s.r||0)*Math.PI/2); ctx.scale(sc*(s.m||1),sc);
       const Wm=SK_MEN_W[s.sy]; if(s.ep&&Wm){ const hh=s.ep*ratio/1.2/sc+3; ctx.fillStyle="#fff"; ctx.fillRect(-Wm/2,-hh/2,Wm,hh); }   // ouverture collée : on « coupe » le mur
       dessinSymbole(ctx,s.sy); ctx.restore(); return; }
+    if(s.f==="men"){ drawMen(s); return; }
     if(s.f==="mur"){ ctx.strokeStyle=s.c||"#1b2f5e"; ctx.lineWidth=(s.e||16)*ratio/1.2; ctx.lineCap="square"; ctx.beginPath(); ctx.moveTo(s.a[0],s.a[1]); ctx.lineTo(s.b[0],s.b[1]); ctx.stroke(); ctx.lineCap="round"; return; }
     if(s.f==="pieceTmp"){ ctx.strokeStyle="#1b2f5e"; ctx.lineWidth=16*ratio/1.2; ctx.lineJoin="miter"; ctx.beginPath(); ctx.rect(Math.min(s.a[0],s.b[0]),Math.min(s.a[1],s.b[1]),Math.abs(s.b[0]-s.a[0]),Math.abs(s.b[1]-s.a[1])); ctx.stroke(); ctx.lineJoin="round"; return; }
     if(s.f==="esc"){ const k=ratio/1.2, x1=Math.min(s.a[0],s.b[0]), x2=Math.max(s.a[0],s.b[0]), y1=Math.min(s.a[1],s.b[1]), y2=Math.max(s.a[1],s.b[1]), w=x2-x1, h=y2-y1, hz=w>=h, L=hz?w:h, n=Math.max(3,Math.round(L/(26*k)));
@@ -6132,13 +6153,67 @@ function initSketch(o=S.ouv, cle="croquis"){
     else for(let i=1;i<s.pts.length;i++){ const a=s.pts[i-1], b=s.pts[i]; ctx.lineWidth=(s.c==="erase"?(s.w||30):s.w?s.w*(0.55+(b[2]||0.5)*0.9):(1.5+b[2]*4))*k; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
     ctx.globalCompositeOperation="source-over"; }
   /* poignées de la forme sélectionnée */
-  function poignees(s){ if(s.t||s.sy) return []; if(s.pts) return (s.pts.length<=8&&s.c!=="erase")?s.pts.map(p=>[p[0],p[1]]):[]; const [x1,y1]=s.a,[x2,y2]=s.b; if(s.f==="cercle"||s.f==="pcintre") return [[x1,y1],[x2,y2]]; if(s.f==="scintre") return [[x1,y1],[x2,y2],skCintre(s).apex]; return (s.f==="ligne"||s.f==="fleche"||s.f==="mur") ? [[x1,y1],[x2,y2]] : [[x1,y1],[x2,y1],[x1,y2],[x2,y2]]; }
+  function poignees(s){ if(s.t||s.sy) return []; if(s.pts) return (s.pts.length<=8&&s.c!=="erase")?s.pts.map(p=>[p[0],p[1]]):[]; const [x1,y1]=s.a,[x2,y2]=s.b; if(s.f==="men") return []; if(s.f==="cercle"||s.f==="pcintre") return [[x1,y1],[x2,y2]]; if(s.f==="scintre") return [[x1,y1],[x2,y2],skCintre(s).apex]; return (s.f==="ligne"||s.f==="fleche"||s.f==="mur") ? [[x1,y1],[x2,y2]] : [[x1,y1],[x2,y1],[x1,y2],[x2,y2]]; }
   function bbox(s){ if(s.sy){ const e=58*(s.z||1)*ratio/1.2*1.1; return [s.x-e,s.y-e,s.x+e,s.y+e]; }
     if(s.t){ const fs=txtFs(s), w=Math.max(60,s.t.length*fs*0.6); return [s.x-w/2,s.y-fs/2,s.x+w/2,s.y+fs/2]; }
     if(s.pts){ const xs=s.pts.map(p=>p[0]), ys=s.pts.map(p=>p[1]); return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]; }
+    if(s.f==="men") return bboxMen(s);
     if(s.f==="cercle"){ const R=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]); return [s.a[0]-R,s.a[1]-R,s.a[0]+R,s.a[1]+R]; }
     if(s.f==="pcintre"||s.f==="scintre"){ const P=skCintre(s).pts, xs=P.map(p=>p[0]), ys=P.map(p=>p[1]); return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]; }
     return [Math.min(s.a[0],s.b[0]),Math.min(s.a[1],s.b[1]),Math.max(s.a[0],s.b[0]),Math.max(s.a[1],s.b[1])]; }
+  /* ---- Dessins tout prêts (21/12/2026) ---- */
+  function menGeo(s){ const k=ratio/1.2, val=skModVals(s), [dL,dHn]=SK_MOD_DEF[`${s.v}|${s.pf?1:0}`]||[1000,1000], L=val.L||dL, F=val.F??(s.cin==="plein"?L/2:Math.round(L*0.18)), Hn=val.Hn??dHn, Ht=Hn+F;
+    const sc=Math.min((s.z||330*k)/Ht, 0.55*cv.width/L), x0=s.a[0], yt=s.a[1], x1=x0+L*sc, ys=yt+F*sc, yb=ys+Hn*sc, arc=skCintre({f:"scintre",a:[x0,ys],b:[x1,ys],h:F*sc});
+    const fmt=v=>v==null?"?":String(Math.round(v)), co=[];   // cotes : [clé, libellé, p1, p2, côté]
+    co.push({k:"L", lib:`Largeur tableau ${fmt(val.L)}`, a:[x0,yb+46*k], b:[x1,yb+46*k], ok:val.L!=null});
+    co.push({k:"Hn", lib:`Départ cintre ${fmt(val.Hn)}`, a:[x0-48*k,yb], b:[x0-48*k,ys], ok:val.Hn!=null});
+    co.push({k:"Ht", lib:`Hauteur totale ${fmt(val.Ht)}`, a:[x0-112*k,yb], b:[x0-112*k,yt], ok:val.Ht!=null});
+    co.push({k:"F", lib:`Flèche ${fmt(val.F)}`, a:[x1+48*k,ys], b:[x1+48*k,yt], ok:val.F!=null});
+    const fs=Math.round(19*k); ctx.save(); ctx.font=`700 ${fs}px Arial,sans-serif`;
+    co.forEach(c=>{ const tw=ctx.measureText(c.lib).width+12*k, th=fs+10*k, cx=(c.a[0]+c.b[0])/2, cy=(c.a[1]+c.b[1])/2; c.vert=c.k!=="L";   // cotes verticales : texte dans le sens de la flèche
+      const w=c.vert?th:tw, h=c.vert?tw:th; let X=cx, Y=cy;
+      if(c.k==="L") Y=c.a[1]+6*k+h/2;          // sous la flèche : la flèche reste entière
+      if(c.k==="F") X=c.a[0]+8*k+w/2;          // à droite de la flèche (souvent plus courte que le texte)
+      c.box=[X-w/2,Y-h/2,X+w/2,Y+h/2]; c.fs=fs; });
+    ctx.restore();
+    return {x0,x1,yt,ys,yb,arc,co,k,L,F,Hn,sc, titre:SK_MODELES.find(m=>m.id===`${s.v}|${s.pf?1:0}|${s.cin}`)?.nom||"Menuiserie"}; }
+  function fleche(a,b,k){ const an=Math.atan2(b[1]-a[1],b[0]-a[0]), T=11*k; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]);
+    [[a,an+Math.PI],[b,an]].forEach(([p,t])=>{ ctx.moveTo(p[0],p[1]); ctx.lineTo(p[0]-T*Math.cos(t-0.42),p[1]-T*Math.sin(t-0.42)); ctx.moveTo(p[0],p[1]); ctx.lineTo(p[0]-T*Math.cos(t+0.42),p[1]-T*Math.sin(t+0.42)); }); ctx.stroke(); }
+  function drawMen(s){ const g=menGeo(s), k=g.k, {x0,x1,yt,ys,yb}=g, C=s.c||"#1b2f5e"; ctx.save(); ctx.lineCap=ctx.lineJoin="round";
+    // tableau
+    ctx.beginPath(); ctx.moveTo(x0,yb); ctx.lineTo(x0,ys); g.arc.pts.forEach(q=>ctx.lineTo(q[0],q[1])); ctx.lineTo(x1,yb); ctx.closePath(); ctx.fillStyle="rgba(234,241,251,.6)"; ctx.fill(); ctx.strokeStyle=C; ctx.lineWidth=4*k; ctx.stroke();
+    // vantaux
+    ctx.lineWidth=2.2*k; if(s.v>1){ ctx.beginPath(); ctx.moveTo((x0+x1)/2,yb); ctx.lineTo((x0+x1)/2,yt); ctx.stroke(); ctx.fillStyle=C; ctx.fillRect((x0+x1)/2+4*k,(ys+yb)/2-14*k,5*k,28*k); }
+    else { ctx.fillStyle=C; ctx.fillRect(x1-12*k,(ys+yb)/2-14*k,5*k,28*k); }
+    // sol (porte-fenêtre) / appui (fenêtre)
+    ctx.beginPath(); if(s.pf){ ctx.moveTo(x0-20*k,yb); ctx.lineTo(x1+20*k,yb); ctx.stroke(); ctx.lineWidth=1.2*k; for(let x=x0-16*k;x<x1+20*k;x+=14*k){ ctx.moveTo(x,yb); ctx.lineTo(x-8*k,yb+8*k); } ctx.stroke(); }
+    else { ctx.moveTo(x0-10*k,yb+5*k); ctx.lineTo(x1+10*k,yb+5*k); ctx.lineWidth=3*k; ctx.stroke(); }
+    // ligne du départ de cintre
+    ctx.setLineDash([9*k,7*k]); ctx.strokeStyle="#d3232f"; ctx.lineWidth=1.6*k; ctx.beginPath(); ctx.moveTo(x0-60*k,ys); ctx.lineTo(g.co.find(c=>c.k==="F").box[2]+120*k,ys); ctx.stroke(); ctx.setLineDash([]);
+    const cF=g.co.find(c=>c.k==="F"); ctx.font=`600 ${Math.round(13*k)}px Arial,sans-serif`; ctx.fillStyle="#d3232f"; ctx.textAlign="left"; ctx.textBaseline="bottom"; ctx.fillText("départ du cintre",cF.box[2]+6*k,ys-3*k);
+    // traits de rappel + cotes
+    ctx.strokeStyle="#d3232f"; ctx.lineWidth=1*k; ctx.beginPath(); ctx.moveTo(x0,yb+6*k); ctx.lineTo(x0,yb+54*k); ctx.moveTo(x1,yb+6*k); ctx.lineTo(x1,yb+54*k);
+    ctx.moveTo(x0-6*k,yb); ctx.lineTo(x0-120*k,yb); ctx.moveTo((x0+x1)/2-4*k,yt); ctx.lineTo(x0-120*k,yt); ctx.moveTo((x0+x1)/2+4*k,yt); ctx.lineTo(x1+56*k,yt); ctx.stroke();
+    ctx.lineWidth=2*k; g.co.forEach(c=>{ ctx.strokeStyle="#d3232f"; fleche(c.a,c.b,k); const [bx1,by1,bx2,by2]=c.box; ctx.fillStyle="#fff"; ctx.fillRect(bx1,by1,bx2-bx1,by2-by1); ctx.strokeStyle=c.ok?"#d3232f":"#e07b00"; ctx.lineWidth=1.6*k; ctx.strokeRect(bx1,by1,bx2-bx1,by2-by1); ctx.lineWidth=2*k;
+      ctx.font=`700 ${c.fs}px Arial,sans-serif`; ctx.fillStyle=c.ok?"#d3232f":"#e07b00"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      if(c.vert){ ctx.save(); ctx.translate((bx1+bx2)/2+1,(by1+by2)/2); ctx.rotate(-Math.PI/2); ctx.fillText(c.lib,0,0); ctx.restore(); } else ctx.fillText(c.lib,(bx1+bx2)/2,(by1+by2)/2+1); });
+    ctx.font=`700 ${Math.round(16*k)}px Arial,sans-serif`; ctx.fillStyle=C; ctx.textAlign="center"; ctx.textBaseline="top"; ctx.fillText(g.titre+" – cotes tableau",(x0+x1)/2,g.co.find(c=>c.k==="L").box[3]+10*k);
+    ctx.restore(); }
+  function bboxMen(s){ const g=menGeo(s), xs=g.co.flatMap(c=>[c.box[0],c.box[2]]), ys=g.co.flatMap(c=>[c.box[1],c.box[3]]); return [Math.min(g.x0-120*g.k,...xs), g.yt-14*g.k, Math.max(g.x1+60*g.k,...xs)+124*g.k, Math.max(g.yb+20*g.k,...ys)+34*g.k]; }
+  S.skMenCotes=()=>strokes.filter(s=>s.f==="men").map(s=>menGeo(s).co.map(c=>({k:c.k,box:c.box,lib:c.lib})));   // aide aux essais
+  function coteTouchee(x,y){ for(const s of strokes.slice().reverse()){ if(s.f!=="men") continue; const g=menGeo(s), m=6*g.k; const c=g.co.find(c=>x>c.box[0]-m&&x<c.box[2]+m&&y>c.box[1]-m&&y<c.box[3]+m); if(c) return {s,c}; } return null; }
+  function saisirCote(e, s, c){ const wrap=cv.parentElement; if(getComputedStyle(wrap).position==="static") wrap.style.position="relative";
+    const r=cv.getBoundingClientRect(), wr=wrap.getBoundingClientRect(), inp=document.createElement("input"), noms={L:"Largeur tableau",Hn:"Hauteur au départ du cintre",Ht:"Hauteur totale (sommet du cintre)",F:"Flèche du cintre"};
+    inp.className="sk-txtmain sk-cotein"; inp.type="text"; inp.inputMode="decimal"; inp.placeholder=noms[c.k]+" (mm)"; inp.setAttribute("autocomplete","off"); const v0=skModVals(s)[c.k]; inp.value=v0!=null?Math.round(v0):"";
+    inp.style.left=Math.max(0,Math.min(r.width-280,(e.clientX-r.left)-130)+(r.left-wr.left))+"px"; inp.style.top=Math.max(0,(e.clientY-r.top)-58+(r.top-wr.top))+"px";
+    wrap.appendChild(inp); setTimeout(()=>{ inp.focus(); inp.select(); },30);
+    let fait=false; const fin=ok=>{ if(fait) return; fait=true; const t=inp.value.trim().replace(",","."); inp.remove(); if(!ok) return;
+      let v=t===""?null:parseFloat(t); if(t!==""&&!(v>0)){ toast("Tape un nombre en mm (ex. 1250)"); return; } if(v!=null && v<50) v=Math.round(v*1000); else if(v!=null) v=Math.round(v);
+      const R=skModSet(s,c.k,v); refaire=[]; commit();
+      if(s.cin!=="plein" && R.F!=null && R.L!=null && R.F>R.L/2) toast("⚠ Flèche plus grande que la moitié de la largeur : c'est plus qu'un plein cintre");
+      if(R.Hn!=null && R.Hn<=0) toast("⚠ La hauteur totale est plus petite que la flèche"); };
+    inp.onkeydown=ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); fin(true); } if(ev.key==="Escape") fin(false); ev.stopPropagation(); };
+    inp.onblur=()=>setTimeout(()=>fin(true),150); }
   /* ---- Accrochage (21/12/2026) ---- */
   let snapVis=null; const ACC_LIB={end:"Extrémité",mid:"Milieu",cen:"Centre",quad:"Quadrant",inter:"Intersection",perp:"Perpendiculaire",near:"Proche"};
   function geoS(s){ const P=[], G=[], C=[]; if(!s||s.t||s.sy||s.c==="erase"||s.f==="pieceTmp") return {P,G,C};
@@ -6148,6 +6223,7 @@ function initSketch(o=S.ouv, cle="croquis"){
       K.forEach((k,i)=>{ const n=K[(i+1)%4]; P.push([...k,"end"],[...mil(k,n),"mid"]); G.push([k,n]); }); P.push([(x1+x2)/2,(y1+y2)/2,"cen"]); }
     else if(s.f==="cercle"){ const R=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]); P.push([...s.a,"cen"],[s.a[0]+R,s.a[1],"quad"],[s.a[0]-R,s.a[1],"quad"],[s.a[0],s.a[1]-R,"quad"],[s.a[0],s.a[1]+R,"quad"]); C.push([s.a[0],s.a[1],R]); }
     else if(s.f==="pcintre"||s.f==="scintre"){ const g=skCintre(s); P.push([...s.a,"end"],[...s.b,"end"],[...g.apex,"mid"],[...g.c,"cen"]); g.pts.forEach((q,i)=>{ if(i) G.push([g.pts[i-1],q]); }); }
+    else if(s.f==="men"){ const m=menGeo(s); P.push([m.x0,m.yb,"end"],[m.x1,m.yb,"end"],[m.x0,m.ys,"end"],[m.x1,m.ys,"end"],[(m.x0+m.x1)/2,m.yt,"mid"],[(m.x0+m.x1)/2,m.yb,"mid"]); G.push([[m.x0,m.yb],[m.x1,m.yb]],[[m.x0,m.yb],[m.x0,m.ys]],[[m.x1,m.yb],[m.x1,m.ys]]); m.arc.pts.forEach((q,i)=>{ if(i) G.push([m.arc.pts[i-1],q]); }); }
     else if(s.f==="rond"){ const x1=Math.min(s.a[0],s.b[0]), x2=Math.max(s.a[0],s.b[0]), y1=Math.min(s.a[1],s.b[1]), y2=Math.max(s.a[1],s.b[1]), cx=(x1+x2)/2, cy=(y1+y2)/2; P.push([cx,cy,"cen"],[x1,cy,"quad"],[x2,cy,"quad"],[cx,y1,"quad"],[cx,y2,"quad"]); }
     else if(s.pts&&s.pts.length>1){ const L=s.pts; if(L.length<=8){ L.forEach((q,i)=>{ P.push([q[0],q[1],"end"]); if(i){ P.push([...mil(L[i-1],q),"mid"]); G.push([L[i-1],q]); } }); } else P.push([L[0][0],L[0][1],"end"],[L[L.length-1][0],L[L.length-1][1],"end"]); }
     return {P,G,C}; }
@@ -6210,6 +6286,7 @@ function initSketch(o=S.ouv, cle="croquis"){
     const bord=s=>{ if(s.t){ const k=TXT_K[s.fs]||1; return Math.abs(x-s.x)<Math.max(50,s.t.length*14*k)*ratio/1.2 && Math.abs(y-s.y)<26*k*ratio/1.2; }
       if(s.f==="mur") return dSeg(s)<tol+(s.e||16)*ratio/2.4;
       if(s.f==="ligne"||s.f==="fleche") return dSeg(s)<tol;
+      if(s.f==="men"){ const [a,b,c,d]=bboxMen(s); return x>a&&x<c&&y>b&&y<d; }
       if(s.f==="cercle") return Math.abs(Math.hypot(x-s.a[0],y-s.a[1])-Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]))<tol;
       if(s.f==="pcintre"||s.f==="scintre"){ const P=skCintre(s).pts; return P.some((q,i)=>i&&dSeg({a:P[i-1],b:q})<tol); }
       const x1=Math.min(s.a[0],s.b[0]), x2=Math.max(s.a[0],s.b[0]), y1=Math.min(s.a[1],s.b[1]), y2=Math.max(s.a[1],s.b[1]);
@@ -6246,8 +6323,13 @@ function initSketch(o=S.ouv, cle="croquis"){
   const ac=$("#skAcc"); if(ac){ const i=ac.querySelector("input"); i.onchange=()=>{ SK_ACC.on=i.checked; ac.classList.toggle("on",i.checked); skAccSauve(); if(!SK_ACC.on){ snapVis=null; redraw(); } }; }
   const am=$("#skAccM"), ap=$("#skAccP"); if(am&&ap) am.onclick=()=>ap.classList.toggle("hide");
   $$("[data-skacc]").forEach(i=>i.onchange=()=>{ SK_ACC[i.dataset.skacc]=i.checked; skAccSauve(); });
+  $$("[data-skmod]").forEach(b=>b.onclick=()=>{ const m=SK_MODELES.find(x=>x.id===b.dataset.skmod); if(!m) return; const k=ratio/1.2, [dL,dHn]=SK_MOD_DEF[`${m.v}|${m.pf?1:0}`];
+    const obj={f:"men", v:m.v, pf:m.pf, cin:m.cin, c:"#1b2f5e", z:Math.round(Math.min(0.52*cv.height/Z, 340*k)), a:[0,0], b:[0,0]};
+    const g=menGeo(obj), w=g.x1-g.x0, h=g.yb-g.yt, cx=(cv.width/2-OX)/Z, cy=(cv.height/2-OY)/Z; obj.a=[Math.round(cx-w/2+30*k), Math.round(cy-h/2-10*k)]; obj.b=obj.a.slice();
+    strokes.push(obj); refaire=[]; commit(); toast("Touche une cote (en rouge / orange) pour taper la mesure en mm"); });
   const zf=$("#skFit"); if(zf) zf.onclick=()=>{ [Z,OX,OY]=cadreTout(); redraw(); majZv(); if(Z===1) toast("Tout le dessin est sur la feuille"); };
   cv.onpointerdown=e=>{ if(pince) return; if(penOnly && e.pointerType==="touch") return;
+    if(!pen.startsWith("erase") && !S.skPose && !texte){ const [hx,hy]=pt(e), hit=coteTouchee(hx,hy); if(hit){ e.preventDefault(); saisirCote(e,hit.s,hit.c); return; } }
     if(S.skPose){ const [x,y]=pt(e); const sObj={sy:S.skPose, x, y, r:0, z:1};
       if(SK_MEN_W[S.skPose]){ const w=murProche(x,y,48*ratio/1.2/Z); if(w){ sObj.x=w.p[0]; sObj.y=w.p[1]; sObj.r=Math.round(w.ang/(Math.PI/2)*1000)/1000; sObj.ep=w.s.e||16; } } strokes.push(sObj); S.skDernier=sObj; refaire=[]; commit(); if(!S.skPoseGarde){ S.skPose=null; $$("[data-sksym]").forEach(b=>b.classList.remove("on")); } e.preventDefault(); return; }
     if(texte){ const [x,y]=pt(e); strokes.push({t:texte.t, c:texte.lib?texte.c:(S.skTxtC||texte.c), x, y, ...styleTxt()}); if($("#skTxtLibre")&&$("#skTxtLibre").value.trim()===texte.t) $("#skTxtLibre").value=""; texte=null; $$("[data-sktxt]").forEach(b=>b.classList.remove("on")); commit(); e.preventDefault(); return; }

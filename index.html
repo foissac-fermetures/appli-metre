@@ -14504,7 +14504,8 @@ const estGG = o => o && (o.gamme===ALU || o.gamme===ACIER);
 const ggAcier = o => o.gamme===ACIER;
 const md_ = o => (typeof modeleDe==="function" && modeleDe(o)) || {};
 const aImposte = o => /imposte/i.test(md_(o).nom||"");
-const nbLat = o => { const n=md_(o).nom||""; return /2 (tierc|latéra)/i.test(n)?2:/(1 )?(tiercé|latéral)/i.test(n)?1:0; };
+const aTO = o => /tiercé ouvrant/i.test(md_(o).nom||"");
+const nbLat = o => { const n=md_(o).nom||""; if(/tiercé ouvrant/i.test(n)) return /latéral fixe/i.test(n)?1:0; return /2 (tierc|latéra)/i.test(n)?2:/(1 )?(tiercé|latéral)/i.test(n)?1:0; };
 const estPEC = o => /PEC/.test(o.modele_porte||""), estPE = o => /-PE\d|PEV| PE\d/.test(o.modele_porte||"") && !estPEC(o);
 const poseGG = o => { if(o.renovation) return "t"; const p=o.pose||""; return /tunnel|embrasure/.test(p) ? "t" : "a"; };
 const libPoseGG = o => poseGG(o)==="t" ? (o.renovation?"rénovation":"tunnel") : (o.pose==="feuillure"?"feuillure":"applique");
@@ -14512,6 +14513,7 @@ const ggLim = o => { const T=(ggAcier(o)?GS:GA)[o.modele_porte]; if(!T) return n
 window.ggLim = ggLim;
 const nb = v => { const x=parseFloat(String(v==null?"":v).replace(",",".")); return isFinite(x)?x:null; };
 function cotesTab(o){ try{ return {L:nb(coteTab(o,"L")), H:nb(coteTab(o,"H"))}; }catch(e){ return {L:null,H:null}; } }
+window.GGI = {estGG, ggAcier, nbLat, aImposte, aTO, cotesTab, nb};
 window.ggTexte = function(o){ if(!estGG(o)) return ""; const g=o.gg||{}, t=[];
   if(g.poignee_int) t.push("poignée int. "+g.poignee_int);
   if(estPEC(o)&&g.coul_tirant) t.push("tirant "+g.coul_tirant);
@@ -14536,7 +14538,7 @@ window.ggCarte = function(o){ if(!estGG(o) || !(typeof porteEntree==="function" 
 if(typeof controleOuverture==="function"){ const avant=controleOuverture;
   controleOuverture = function(o,d){ const r=avant.apply(this,arguments); try{ if(estGG(o) && porteEntree(o)){ const E=r.E||(r.E=[]), W=r.W||(r.W=[]), g=o.gg||{}, lim=ggLim(o), c=cotesTab(o);
     if(lim){ /* avec latéraux / imposte : on retire leur largeur / hauteur pour comparer la PORTE seule */
-      const nl0=nbLat(o), lat=(nl0?(nb(g.lat_g)||0)+(nl0===2?(nb(g.lat_d)||0):0):0), imp=aImposte(o)?(nb(g.imp_h)||0):0, pL=c.L!=null?c.L-lat:null, pH=c.H!=null?c.H-imp:null, sL=lat?` (porte seule : ${c.L} − ${lat} de latéral${nl0===2?"x":""} = ${pL})`:"", sH=imp?` (porte seule : ${c.H} − ${imp} d'imposte = ${pH})`:"";
+      const nl0=nbLat(o), lat=(nl0?(nb(g.lat_g)||0)+(nl0===2?(nb(g.lat_d)||0):0):0)+(aTO(o)?(nb(g.to_L)||0):0), imp=aImposte(o)?(nb(g.imp_h)||0):0, pL=c.L!=null?c.L-lat:null, pH=c.H!=null?c.H-imp:null, sL=lat?` (porte seule : ${c.L} − ${lat} de ${aTO(o)?"tiercé"+(nl0?" + latéral":""):"latéral"+(nl0===2?"x":"")} = ${pL})`:"", sH=imp?` (porte seule : ${c.H} − ${imp} d'imposte = ${pH})`:"";
       if(pL!=null&&(pL<lim[0]||pL>lim[1])) E.push(`GardenGate ${o.modele_porte} (pose ${libPoseGG(o)}) : largeur tableau ${pL} hors limites (${lim[0]} à ${lim[1]} mm)${sL}`);
       if(pH!=null&&(pH<lim[2]||pH>lim[3])) E.push(`GardenGate ${o.modele_porte} (pose ${libPoseGG(o)}) : hauteur tableau ${pH} hors limites (${lim[2]} à ${lim[3]} mm)${sH}`); }
     else if(o.modele_porte && o.modele_porte!==PORTE_ATTENTE) W.push(`GardenGate : modèle ${o.modele_porte} pas dans le configurateur du 21/12/2026 – cotes à vérifier`);
@@ -14545,6 +14547,7 @@ if(typeof controleOuverture==="function"){ const avant=controleOuverture;
     const nl=nbLat(o), chk=(v,a,b,lab)=>{ const x=nb(v); if(x==null) W.push(`GardenGate : ${lab} à remplir`); else if(x<a||x>b) E.push(`GardenGate : ${lab} ${x} mm hors limites (${a} à ${b})`); };
     if(nl){ chk(g.lat_g,150,500,nl===2?"latéral gauche":"largeur du latéral"); if(nl===2) chk(g.lat_d,150,500,"latéral droit"); }
     if(aImposte(o)) chk(g.imp_h,150,600,"hauteur de l'imposte");
+    if(aTO(o)){ chk(g.to_L,250,700,"largeur du tiercé ouvrant"); W.push("GardenGate : tiercé OUVRANT pas dans le configurateur – à faire valider par GardenGate"); }
     if(/débrayable/.test((o.accessoires||[]).join(" ")) && /Pas de perçage/.test(o.poignee_modele||"")) W.push("GardenGate : gâche débrayable = tirant extérieur obligatoire"); } }catch(e){ console.warn(e); } return r; }; }
 /* saisie ProDevis : ligne des options GardenGate */
 if(typeof pdLignesOuv==="function"){ const avant=pdLignesOuv;
@@ -14770,6 +14773,112 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     return r; };
   document.addEventListener("change", e=>{ const k=e.target&&e.target.dataset&&e.target.dataset.k; if(k!=="modele_porte"||!S.ouv) return;
     setTimeout(()=>{ if(typeof renderOuverture==="function"&&S.ouv){ const y=scrollY; renderOuverture(); scrollTo(0,y); } },0); });
+})();
+</script>
+
+<script>
+/* ======================= PORTES GARDENGATE – DESSIN LATÉRAUX / IMPOSTE / TIERCÉ OUVRANT (21/12/2026, Nicolas) =======================
+   Choix de Nicolas : latéral fixe + imposte comme le configurateur, + tiercé OUVRANT (seul, ou avec un latéral fixe) ;
+   cotes de chaque partie, remplissage écrit ET dessiné, côté du latéral au choix. Dessin en VUE EXTÉRIEURE (comme GardenGate).
+   o.gg : lat_cote (« À gauche » / « À droite », 1 latéral), to_L, to_compo, to_cote (tiercé ; vide = côté serrure). */
+(function(){
+  const G=window.GGI; if(!G) return;
+  const ALU="ALU - GARDENGATE (portes d'entrée)", ACIER="ACIER - GARDENGATE (portes d'entrée)";
+  /* nouveaux modèles : tiercé ouvrant (hors configurateur) */
+  const TO=[["gto","Porte 1 vantail + tiercé ouvrant"],["gtoi","Porte 1 vantail + tiercé ouvrant + imposte"],["gtof","Porte 1 vantail + tiercé ouvrant + latéral fixe"],["gtofi","Porte 1 vantail + tiercé ouvrant + latéral fixe + imposte"]];
+  [ALU,ACIER].forEach(g=>{ const F=CAT.fournisseurs[g]; if(!F||!Array.isArray(F.modeles)) return; if(F.modeles.some(x=>/Tiercé ouvrant/.test(x.groupe||""))) return;
+    F.modeles.push({groupe:"Tiercé ouvrant (hors configurateur GardenGate)", items:TO.map(([id,nom])=>({id, nom:(g===ACIER?nom.replace("Porte ","Porte acier "):nom), vantaux:1, famille:"porte"}))}); });
+  const COMPO_TO=["Comme la porte (même panneau)","Verre sablé","Verre transparent","Vitrage granité","Panneau"];
+  const nb=G.nb;
+  const configGG=o=>G.estGG(o) && typeof porteEntree==="function" && porteEntree(o) && (G.nbLat(o)||G.aImposte(o)||G.aTO(o));
+  const cintre=o=>{ const m=modeleDe(o); return !!(m&&m.cintre); };
+  /* côté des paumelles VUE EXTÉRIEURE */
+  const paumG=o=>{ const s=o.sens_porte||""; if(/gauche/i.test(s)) return true; if(/droit/i.test(s)) return false; const c=o.vantaux||{}; return (c.D&&!c.G); };
+  const toCote=o=>{ const g=o.gg||{}; if(/gauche/i.test(g.to_cote||"")) return "g"; if(/droit/i.test(g.to_cote||"")) return "d"; return paumG(o)?"d":"g"; };
+  const latCote=o=>{ const g=o.gg||{}; if(/gauche/i.test(g.lat_cote||"")) return "g"; if(/droit/i.test(g.lat_cote||"")) return "d"; return G.aTO(o)?toCote(o):(paumG(o)?"d":"g"); };
+  window.ggLatCote=latCote; window.ggToCote=toCote;
+  /* colonnes de gauche à droite (vue ext.) */
+  function colonnes(o){ const g=o.gg||{}, nl=G.nbLat(o), to=G.aTO(o); let C=[{t:"porte"}];
+    if(to){ const T={t:"to",L:nb(g.to_L),compo:g.to_compo}; toCote(o)==="d"?C.push(T):C.unshift(T); }
+    if(nl===2){ C.unshift({t:"fixe",L:nb(g.lat_g),compo:g.lat_compo}); C.push({t:"fixe",L:nb(g.lat_d),compo:g.lat_compo}); }
+    else if(nl===1){ const F={t:"fixe",L:nb(g.lat_g),compo:g.lat_compo}; latCote(o)==="d"?C.push(F):C.unshift(F); }
+    return C; }
+  function dessinGG(o,opt){ const NAVY="#1b2f5e", RED="#d3232f", OR="#e07b00", g=o.gg||{};
+    const c=G.cotesTab(o); let f={}; try{ f=calcFab(o)||{}; }catch(e){}
+    const Lt=c.L??num(f.L), Ht=c.H??num(f.H), C=colonnes(o), imp=G.aImposte(o), hImp=imp?nb(g.imp_h):null;
+    const DEF={porte:950,to:400,fixe:400}; const autres=C.filter(x=>x.t!=="porte").reduce((a,x)=>a+(x.L??DEF[x.t]),0);
+    const porte=C.find(x=>x.t==="porte"); porte.L = Lt!=null ? Lt-autres : null; porte.calc=true;
+    C.forEach(x=>{ x.d = x.L!=null && x.L>0 ? x.L : DEF[x.t]; });
+    const Ltot=C.reduce((a,x)=>a+x.d,0), hI=imp?(hImp??400):0, hP=Ht!=null?Ht-(imp?hI:0):null, Htot=(hP!=null&&hP>0?hP:2150)+hI;
+    const ML=imp?96:58, MT=34, MR=58, MB=86, k=Math.min(320/Ltot, 560/Htot), W=Ltot*k, H=Htot*k, X0=ML, Y0=MT, Yp=Y0+hI*k;
+    const line=(x1,y1,x2,y2,w=1.3,col=NAVY,da="")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:""}/>`;
+    const txt=(x,y,t,sz=11,col=NAVY,rot=false)=>`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="${sz}" font-weight="700" fill="${col}"${rot?` transform="rotate(-90 ${x} ${y})"`:""}>${t}</text>`;
+    const pill=(x,y,t,vert,col=RED)=>{ const n=String(t).length*6.6+12; return `<rect x="${vert?x-9:x-n/2}" y="${vert?y-n/2:y-9}" width="${vert?18:n}" height="${vert?n:18}" rx="9" fill="#fff" stroke="${col}" stroke-width="1.3"/>${txt(x,y,t,11,col,vert)}`; };
+    const fl=(x1,y1,x2,y2,col=RED)=>{ const v=x1===x2, a=4; return line(x1,y1,x2,y2,1.1,col)+(v?`<path d="M${x1-a} ${y1+a*1.6}L${x1} ${y1}L${x1+a} ${y1+a*1.6}M${x2-a} ${y2-a*1.6}L${x2} ${y2}L${x2+a} ${y2-a*1.6}" fill="none" stroke="${col}" stroke-width="1.1"/>`:`<path d="M${x1+a*1.6} ${y1-a}L${x1} ${y1}L${x1+a*1.6} ${y1+a}M${x2-a*1.6} ${y2-a}L${x2} ${y2}L${x2-a*1.6} ${y2+a}" fill="none" stroke="${col}" stroke-width="1.1"/>`); };
+    const remp=(x,y,w,h,compo,lab)=>{ const cp=compo||""; let fill="#e8f1fa", r="", mot="";
+      if(/sabl/i.test(cp)){ fill="url(#ggSab)"; mot="VERRE SABLÉ"; } else if(/granit/i.test(cp)){ fill="url(#ggGra)"; mot="VITRAGE GRANITÉ"; }
+      else if(/transparent/i.test(cp)){ fill="#d6ebfa"; mot="VERRE CLAIR"; r=line(x+w*0.2,y+h*0.12,x+w*0.55,y+h*0.04+8,1,"#9cc3e4")+line(x+w*0.3,y+h*0.2,x+w*0.7,y+h*0.1+8,1,"#9cc3e4"); }
+      else if(/panneau/i.test(cp)){ fill="#c9cfdb"; mot="PANNEAU"; } else if(/comme la porte/i.test(cp)){ fill="#e3e7ef"; mot="COMME LA PORTE"; } else { mot="REMPLISSAGE ?"; }
+      const big=w>h; let t=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${NAVY}" stroke-width="1.2"/>`+r;
+      const sz=Math.max(7,Math.min(11,(big?h:w)/3.2));
+      if(big) t+=txt(x+w/2,y+h/2-sz*0.7,lab,sz)+txt(x+w/2,y+h/2+sz*0.7,mot,sz*0.85,"#4a5874");
+      else t+=txt(x+w/2-sz*0.7,y+h/2,lab,sz,NAVY,true)+txt(x+w/2+sz*0.7,y+h/2,mot,sz*0.85,"#4a5874",true);
+      return t; };
+    const tri=(x,y,w,h,hl,col=NAVY,da="")=>{ const hx=hl?x:x+w, ax=hl?x+w:x; return `<polyline points="${hx},${y} ${ax},${y+h/2} ${hx},${y+h}" fill="none" stroke="${col}" stroke-width="1.2"${da?` stroke-dasharray="${da}"`:""}/>`; };
+    const porteV=(x,y,w,h,hl)=>{ let r=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e3e7ef" stroke="${NAVY}" stroke-width="1.2"/>`;
+      const vw=Math.max(5,w*0.13), vx=hl?x+w*0.2:x+w*0.8-vw, vy=y+h*0.1, vh=h*0.78;
+      r+=`<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#d6ebfa" stroke="${NAVY}" stroke-width="1.2"/>`;
+      const gx1=hl?vx+vw:x, gx2=hl?x+w:vx; [0.3,0.42,0.54].forEach(q=>{ r+=line(gx1+3,y+h*q,gx2-3,y+h*q,1,"#9aa3b5"); });
+      const bh=h*0.4, bx=hl?x+w-Math.max(9,w*0.1):x+Math.max(9,w*0.1)-5, by=y+h*0.3;
+      r+=`<rect x="${bx}" y="${by}" width="5" height="${bh}" rx="2.5" fill="#b9c0cc" stroke="#5b6478" stroke-width="1.1"/><circle cx="${bx+2.5}" cy="${by+bh+10}" r="2.6" fill="#5b6478"/>`;
+      return r+tri(x,y,w,h,hl); };
+    let s=`<defs><pattern id="ggSab" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#eef2f7"/><circle cx="1.5" cy="1.5" r="0.7" fill="#b7c2d3"/></pattern>
+      <pattern id="ggGra" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#dcebf8"/><circle cx="2" cy="2" r="1.1" fill="#9fb9d6"/><circle cx="5.5" cy="5" r="0.8" fill="#9fb9d6"/></pattern></defs>`;
+    s+=txt(X0+W/2,12,"VUE EXTÉRIEURE (comme GardenGate)",11,"#4a5874");
+    s+=`<rect x="${X0-4}" y="${Y0-4}" width="${W+8}" height="${H+8}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`;
+    const hl=paumG(o); let x=X0; const xs=[];
+    C.forEach(col=>{ const w=col.d*k; xs.push([x,w,col]);
+      if(col.t==="porte") s+=porteV(x+3,Yp+3,w-6,Y0+H-Yp-6,hl);
+      else if(col.t==="fixe") s+=remp(x+3,Yp+3,w-6,Y0+H-Yp-6,col.compo,"FIXE");
+      else { const thl=toCote(o)==="g"; /* paumelles du tiercé côté extérieur de l'ensemble */
+        if(/comme la porte/i.test(col.compo||"")||!col.compo) s+=`<rect x="${x+3}" y="${Yp+3}" width="${w-6}" height="${Y0+H-Yp-6}" fill="#e3e7ef" stroke="${NAVY}" stroke-width="1.2"/>`+txt(x+w/2-6,Yp+(Y0+H-Yp)/2,"TIERCÉ OUVRANT",Math.max(7,Math.min(11,w/5)),NAVY,true);
+        else s+=remp(x+3,Yp+3,w-6,Y0+H-Yp-6,col.compo,"TIERCÉ OUVRANT");
+        s+=tri(x+3,Yp+3,w-6,Y0+H-Yp-6,thl,NAVY,"5 3"); }
+      x+=w; });
+    xs.slice(1).forEach(([xx])=>{ s+=line(xx,Yp,xx,Y0+H,4); });
+    if(imp){ s+=remp(X0+3,Y0+3,W-6,hI*k-6,g.imp_compo,"IMPOSTE FIXE")+line(X0,Yp,X0+W,Yp,4); }
+    /* cotes : largeurs en bas, total dessous ; hauteurs à gauche (imposte + porte) et total à droite */
+    const yC=Y0+H+22; xs.forEach(([xx,w,col])=>{ s+=line(xx,Y0+H+6,xx,yC+6,0.8,"#c3c9d6")+fl(xx,yC,xx+w,yC);
+      const v=col.L; s+=pill(xx+w/2,yC,v!=null&&v>0?(col.calc?String(Math.round(v)):v):"?",false,v!=null&&v>0?RED:OR); });
+    s+=line(X0+W,Y0+H+6,X0+W,yC+6,0.8,"#c3c9d6");
+    if(C.length>1){ const y2=yC+30; s+=fl(X0,y2,X0+W,y2)+pill(X0+W/2,y2,Lt!=null?"Total "+Lt:"Total ?",false,Lt!=null?RED:OR); }
+    const xH=X0-26; if(imp){ s+=fl(xH,Y0,xH,Yp)+pill(xH,(Y0+Yp)/2,hImp!=null?hImp:"?",true,hImp!=null?RED:OR); }
+    s+=fl(xH,Yp,xH,Y0+H)+pill(xH,(Yp+Y0+H)/2,hP!=null&&hP>0?Math.round(hP):"?",true,hP!=null&&hP>0?RED:OR);
+    if(imp){ const xT=X0-60; s+=fl(xT,Y0,xT,Y0+H)+pill(xT,Y0+H/2,Ht!=null?"Total "+Ht:"Total ?",true,Ht!=null?RED:OR); }
+    const leg=[G.aTO(o)?"Tiercé ouvrant côté "+(toCote(o)==="d"?"droit":"gauche"):"", G.nbLat(o)===1?"Latéral fixe à "+(latCote(o)==="d"?"droite":"gauche"):"", "Paumelles porte à "+(hl?"gauche":"droite")].filter(Boolean).join(" · ");
+    s+=txt(X0+W/2,Y0+H+(C.length>1?78:52),leg,10,"#4a5874");
+    const VW=X0+W+MR, VH=Y0+H+MB+(C.length>1?8:0);
+    return `<svg class="${opt.cls||"dessin"}" viewBox="${imp?-4:0} 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dessin de la porte d'entrée">${s}</svg>`; }
+  window.dessinGG=dessinGG;
+  const dm=dessinMenuiserie;
+  dessinMenuiserie=function(o,opt={}){ try{ if(configGG(o) && !cintre(o) && !(typeof ensActif==="function"&&ensActif(o))) return dessinGG(o,opt||{}); }catch(e){ console.warn("dessin GG",e); } return dm.apply(this,arguments); };
+  /* carte Options GardenGate : côté du latéral + tiercé ouvrant */
+  const carte=window.ggCarte;
+  window.ggCarte=function(o){ let h=carte(o); if(!h||!configGG(o)) return h; o.gg=o.gg||{}; const g=o.gg, nl=G.nbLat(o), P=window.GG_P||{};
+    const sel=(k,lab,L)=>F.sel("gg."+k,lab,L,g[k]||"");
+    let x=`<div class="grid g4" style="margin-top:10px">`;
+    if(G.aTO(o)) x+=F.numb("gg.to_L","Largeur du tiercé ouvrant (mm)",g.to_L||"")+sel("to_compo","Remplissage du tiercé",COMPO_TO)+sel("to_cote",`Côté du tiercé (vue ext.) – vide = côté serrure (${toCote(o)==="d"?"droite":"gauche"})`,["À gauche","À droite"]);
+    if(nl===1) x+=sel("lat_cote",`Côté du latéral fixe (vue ext.)${g.lat_cote?"":" – vide = "+(latCote(o)==="d"?"à droite":"à gauche")}`,["À gauche","À droite"]);
+    x+=`</div>${G.aTO(o)?`<div class="hint" style="margin-top:6px">⚠ Le tiercé OUVRANT n'existe pas dans le configurateur GardenGate : à faire valider par GardenGate.</div>`:""}`;
+    const i=h.lastIndexOf("</div>"); return h.slice(0,i)+x+h.slice(i); };
+  const tx=window.ggTexte;
+  window.ggTexte=function(o){ let t=tx(o); if(!G.estGG(o)) return t; const g=o.gg||{}, p=[];
+    if(G.aTO(o)) p.push(`tiercé OUVRANT ${g.to_L||"?"} mm à ${toCote(o)==="d"?"droite":"gauche"}${g.to_compo?" ("+g.to_compo.toLowerCase()+")":""} – hors configurateur`);
+    if(G.nbLat(o)===1) p.push(`latéral fixe à ${latCote(o)==="d"?"droite":"gauche"} (vue ext.)`);
+    return [t,...p].filter(Boolean).join(" · "); };
+  /* réafficher la fiche quand on change un réglage qui modifie la carte */
+  document.addEventListener("change", e=>{ const k=e.target&&e.target.dataset&&e.target.dataset.k; if(!S.ouv||!k||!/^(gg\.(to_cote|lat_cote|to_compo|lat_compo|imp_compo)|sens_porte|modele)$/.test(k)) return;
+    setTimeout(()=>{ if(S.ouv){ const y=scrollY; renderOuverture(); scrollTo(0,y); } },0); });
 })();
 </script>
 

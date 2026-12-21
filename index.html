@@ -5350,7 +5350,7 @@ function renderOuverture(){
   </div>
 
   <details class="card skdet" id="skDet" ${o.croquis?"open":""}><summary><h2 style="display:inline"><span class="num">12</span>Croquis à main levée <small style="font-weight:400;text-transform:none">– pour les cas particuliers</small></h2></summary>
-    ${barreOutils(true,{vec:true})}
+    ${barreOutils(true,{vec:true, formes:`<span class="hint">Outil :</span>${[["","✎ Main levée"],["ligne","╱ Trait droit"],["rect","▭ Rectangle"],["cercle","◯ Cercle"],["pcintre","◠ Plein cintre"],["scintre","⌒ Cintre surbaissé"],["edit","✥ Modifier"]].map(([f,l])=>`<button class="btn small${(S.skForme||"")===f?" on":""}" data-forme="${f}">${l}</button>`).join("")}<span class="hint sk-fhint">Cercle : du centre vers le bord · Plein cintre : d'un départ à l'autre · Cintre surbaissé : d'un départ à l'autre, monte le stylet pour la flèche (✥ Modifier : rond orange du haut)</span>`})}
     <div class="sketch-wrap"><canvas class="sketch" id="sketch"></canvas></div>
     <div class="hint" style="margin-top:6px">Dessine au stylet (Apple Pencil), au doigt ou à la souris. Avec l'Apple Pencil, « Stylet seulement » s'active tout seul : tu peux poser la main. « ✍︎ Texte au stylet » : touche le dessin et écris, l'iPad le transforme en texte.</div></details>
 
@@ -6004,7 +6004,7 @@ function barreOutils(avecCouleurs=true, x={}){
   const sym=g=>SK_SYMBOLES.filter(z=>z[2]===g).map(([k,l])=>`<button class="btn sk-tool sk-sym" data-sksym="${k}" title="${l} : touche le bouton puis l'endroit du dessin${g==="men"?" (près d'un mur : elle s'y colle)":""}"><b>${SK_ICONES[k]||"•"}</b>${l}</button>`).join("");
   return `<div class="sk-ipad${x.vec?" sk-vec":""}">
     <div class="sk-tabs">${tab("dessin","✏️ Dessin")}${tab("plan","🏠 Plan")}${tab("sym","🔣 Symboles")}${tab("texte","🔤 Texte")}${tab("regl","⚙️ Plus")}<span class="sk-tabs-sp"></span>
-      <span class="sk-zoom"><button class="btn small" id="skZm" title="Dézoomer">－</button><button class="btn small sk-zv" id="skZv" title="Zoom : molette de la souris sur le dessin, ou 2 doigts sur la tablette. Toucher ici = revenir à 100 %">🔍 100 %</button><button class="btn small" id="skZp" title="Zoomer">＋</button></span><!--zoom-->
+      <span class="sk-zoom"><button class="btn small" id="skZm" title="Dézoomer">－</button><button class="btn small sk-zv" id="skZv" title="Zoom : molette de la souris sur le dessin, ou 2 doigts sur la tablette. Toucher ici = revenir à 100 %">🔍 100 %</button><button class="btn small" id="skZp" title="Zoomer">＋</button><button class="btn small" id="skFit" title="Voir tout le dessin d'un coup (dézoome si le dessin dépasse)">⤢ Tout voir</button></span><!--zoom-->
       <button class="btn small sk-und" id="skUndo" title="Annuler">↶</button><button class="btn small" id="skRedo">↷</button></div>
     <div ${pane("dessin")}>
       ${x.couleurs?`<div class="sk-grp">${x.couleurs}</div>`:avecCouleurs?`<div class="sk-grp">${SK_COULEURS.map(([c,n],i)=>`<button class="sk-c${i===0?" on":""}" data-pen="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join("")}<label class="sk-c sk-perso" title="Autre couleur"><input type="color" id="skPerso" value="#1b2f5e"></label></div>`:""}
@@ -6076,6 +6076,12 @@ function redresserTrait(pts, k){   // k = échelle écran → toile
   return {pts:simp}; }
 /* iPad + Apple Pencil : sans ceci, Safari (« Griffonner ») prend le stylet pour du défilement / de l'écriture et les traits s'arrêtent */
 function bloquerGestesTactiles(cv){ if(cv._tb) return; cv._tb=1; const stop=e=>{ if(e.cancelable) e.preventDefault(); }; ["touchstart","touchmove","touchend"].forEach(t=>cv.addEventListener(t,stop,{passive:false})); }
+/* Cercles et cintres du croquis (21/12/2026, Nicolas) : cercle = centre a + point du bord b ; plein cintre / cintre surbaissé = départs a et b + flèche h (vers le haut) */
+function skCintre(s){ let p=s.a, q=s.b; if(q[0]<p[0]||(q[0]===p[0]&&q[1]<p[1])){ const t=p; p=q; q=t; }
+  const dx=q[0]-p[0], dy=q[1]-p[1], l=Math.hypot(dx,dy)||1; let nx=dy/l, ny=-dx/l, h=s.f==="pcintre"?l/2:(s.h==null?l*0.2:s.h);
+  if(h<0){ h=-h; nx=-nx; ny=-ny; } h=Math.max(h,1); const mx=(p[0]+q[0])/2, my=(p[1]+q[1])/2, R=(l*l/4+h*h)/(2*h), cx=mx+nx*(h-R), cy=my+ny*(h-R), half=Math.atan2(l/2,R-h), ta=Math.atan2(ny,nx);
+  const pts=[]; for(let i=0;i<=64;i++){ const t=ta-half+2*half*i/64; pts.push([cx+R*Math.cos(t),cy+R*Math.sin(t)]); }
+  return {pts, apex:[mx+nx*h,my+ny*h], c:[cx,cy], R, l}; }
 function initSketch(o=S.ouv, cle="croquis"){
   const cv=$("#sketch"); if(!cv||!o) return;
   const ctx=cv.getContext("2d"); let strokes=[], cur=null, pen=$("[data-pen].on")?.dataset.pen||"#1b2f5e", penOnly=!!S.skPenOnly, ratio=1, texte=null, refaire=[], texteMain=false;
@@ -6105,6 +6111,8 @@ function initSketch(o=S.ouv, cle="croquis"){
       ctx.lineWidth=fs/4; ctx.strokeStyle="#fff"; ctx.strokeText(s.t,s.x,s.y); ctx.fillStyle=s.c; ctx.fillText(s.t,s.x,s.y); return; }
     if(s.f){ const [x1,y1]=s.a, [x2,y2]=s.b; ctx.strokeStyle=s.c; ctx.lineWidth=4*ratio/1.2; ctx.lineCap=ctx.lineJoin="round"; ctx.beginPath();
       if(s.f==="rect") ctx.rect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));
+      else if(s.f==="cercle") ctx.arc(x1,y1,Math.hypot(x2-x1,y2-y1),0,Math.PI*2);
+      else if(s.f==="pcintre"||s.f==="scintre"){ skCintre(s).pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); }
       else if(s.f==="rond") ctx.ellipse((x1+x2)/2,(y1+y2)/2,Math.abs(x2-x1)/2,Math.abs(y2-y1)/2,0,0,Math.PI*2);
       else { ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); if(s.f==="fleche"){ const an=Math.atan2(y2-y1,x2-x1), L=22*ratio/1.2; ctx.moveTo(x2,y2); ctx.lineTo(x2-L*Math.cos(an-0.45),y2-L*Math.sin(an-0.45)); ctx.moveTo(x2,y2); ctx.lineTo(x2-L*Math.cos(an+0.45),y2-L*Math.sin(an+0.45)); } }
       ctx.stroke(); return; }
@@ -6115,10 +6123,12 @@ function initSketch(o=S.ouv, cle="croquis"){
     else for(let i=1;i<s.pts.length;i++){ const a=s.pts[i-1], b=s.pts[i]; ctx.lineWidth=(s.c==="erase"?(s.w||30):s.w?s.w*(0.55+(b[2]||0.5)*0.9):(1.5+b[2]*4))*k; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
     ctx.globalCompositeOperation="source-over"; }
   /* poignées de la forme sélectionnée */
-  function poignees(s){ if(s.t||s.sy) return []; if(s.pts) return (s.pts.length<=8&&s.c!=="erase")?s.pts.map(p=>[p[0],p[1]]):[]; const [x1,y1]=s.a,[x2,y2]=s.b; return (s.f==="ligne"||s.f==="fleche"||s.f==="mur") ? [[x1,y1],[x2,y2]] : [[x1,y1],[x2,y1],[x1,y2],[x2,y2]]; }
+  function poignees(s){ if(s.t||s.sy) return []; if(s.pts) return (s.pts.length<=8&&s.c!=="erase")?s.pts.map(p=>[p[0],p[1]]):[]; const [x1,y1]=s.a,[x2,y2]=s.b; if(s.f==="cercle"||s.f==="pcintre") return [[x1,y1],[x2,y2]]; if(s.f==="scintre") return [[x1,y1],[x2,y2],skCintre(s).apex]; return (s.f==="ligne"||s.f==="fleche"||s.f==="mur") ? [[x1,y1],[x2,y2]] : [[x1,y1],[x2,y1],[x1,y2],[x2,y2]]; }
   function bbox(s){ if(s.sy){ const e=58*(s.z||1)*ratio/1.2*1.1; return [s.x-e,s.y-e,s.x+e,s.y+e]; }
     if(s.t){ const fs=txtFs(s), w=Math.max(60,s.t.length*fs*0.6); return [s.x-w/2,s.y-fs/2,s.x+w/2,s.y+fs/2]; }
     if(s.pts){ const xs=s.pts.map(p=>p[0]), ys=s.pts.map(p=>p[1]); return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]; }
+    if(s.f==="cercle"){ const R=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]); return [s.a[0]-R,s.a[1]-R,s.a[0]+R,s.a[1]+R]; }
+    if(s.f==="pcintre"||s.f==="scintre"){ const P=skCintre(s).pts, xs=P.map(p=>p[0]), ys=P.map(p=>p[1]); return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]; }
     return [Math.min(s.a[0],s.b[0]),Math.min(s.a[1],s.b[1]),Math.max(s.a[0],s.b[0]),Math.max(s.a[1],s.b[1])]; }
   function drawSel(){ sels=sels.filter(s=>strokes.includes(s)); ctx.save(); ctx.setLineDash([10,8]); ctx.strokeStyle="#e07b00"; ctx.lineWidth=2*ratio/1.2;
     sels.forEach(s=>{ const [x1,y1,x2,y2]=bbox(s); ctx.strokeRect(x1-8,y1-8,x2-x1+16,y2-y1+16); });
@@ -6130,10 +6140,16 @@ function initSketch(o=S.ouv, cle="croquis"){
   let Z=1, OX=0, OY=0;
   function redraw(avecSel=true){ ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.setTransform(Z,0,0,Z,OX,OY);
     if(base) ctx.drawImage(base,0,0,cv.width,cv.height); strokes.forEach(drawStroke); if(avecSel) drawSel();
-    if(Z>1){ ctx.setLineDash([]); ctx.strokeStyle="rgba(27,47,94,.25)"; ctx.lineWidth=2/Z; ctx.strokeRect(0,0,cv.width,cv.height); } ctx.setTransform(1,0,0,1,0,0); }
-  function vueEntiere(fn){ const sv=[Z,OX,OY]; Z=1; OX=0; OY=0; redraw(false); const r=fn(); [Z,OX,OY]=sv; redraw(); return r; }   // PNG / PDF toujours sans zoom
-  function borner(){ Z=Math.max(1,Math.min(8,Z)); OX=Math.min(0,Math.max(cv.width*(1-Z),OX)); OY=Math.min(0,Math.max(cv.height*(1-Z),OY)); }
-  function zoomer(nz, sx, sy){ const wx=(sx-OX)/Z, wy=(sy-OY)/Z; Z=nz; OX=sx-wx*Z; OY=sy-wy*Z; borner(); redraw(); const zv=$("#skZv"); if(zv){ zv.textContent=`🔍 ${Math.round(Z*100)} %`; zv.classList.toggle("on",Z>1); } }
+    if(Z!==1){ ctx.setLineDash(Z<1?[12/Z,8/Z]:[]); ctx.strokeStyle="rgba(27,47,94,.3)"; ctx.lineWidth=2/Z; ctx.strokeRect(0,0,cv.width,cv.height); ctx.setLineDash([]); } ctx.setTransform(1,0,0,1,0,0); }
+  /* 21/12/2026 : zoom de 20 % à 800 % ; « Tout voir » et l'image enregistrée prennent TOUT le dessin, même ce qui dépasse la feuille */
+  const ZMIN=0.2;
+  function cadreTout(){ let x1=0, y1=0, x2=cv.width, y2=cv.height; strokes.forEach(s=>{ if(s.c==="erase") return; const b=bbox(s); x1=Math.min(x1,b[0]); y1=Math.min(y1,b[1]); x2=Math.max(x2,b[2]); y2=Math.max(y2,b[3]); });
+    if(x1>=0&&y1>=0&&x2<=cv.width&&y2<=cv.height) return [1,0,0]; const m=20*ratio, z=Math.max(ZMIN,Math.min((cv.width-2*m)/(x2-x1),(cv.height-2*m)/(y2-y1),1));
+    return [z, (cv.width-(x2-x1)*z)/2-x1*z, (cv.height-(y2-y1)*z)/2-y1*z]; }
+  function vueEntiere(fn){ const sv=[Z,OX,OY]; [Z,OX,OY]=V?cadreTout():[1,0,0]; const zz=Z; Z=1; redraw(false); Z=zz; ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.setTransform(Z,0,0,Z,OX,OY); if(base) ctx.drawImage(base,0,0,cv.width,cv.height); strokes.forEach(drawStroke); ctx.setTransform(1,0,0,1,0,0); const r=fn(); [Z,OX,OY]=sv; redraw(); return r; }   // PNG / PDF : tout le dessin, sans la sélection
+  function borner(){ Z=Math.max(ZMIN,Math.min(8,Z)); if(Z>=1){ OX=Math.min(0,Math.max(cv.width*(1-Z),OX)); OY=Math.min(0,Math.max(cv.height*(1-Z),OY)); } else { OX=Math.max(-cv.width*3*Z,Math.min(cv.width*(1+2*Z),OX)); OY=Math.max(-cv.height*3*Z,Math.min(cv.height*(1+2*Z),OY)); } }
+  function majZv(){ const zv=$("#skZv"); if(zv){ zv.textContent=`🔍 ${Math.round(Z*100)} %`; zv.classList.toggle("on",Z!==1); } }
+  function zoomer(nz, sx, sy){ const wx=(sx-OX)/Z, wy=(sy-OY)/Z; Z=nz; OX=sx-wx*Z; OY=sy-wy*Z; borner(); redraw(); majZv(); }
   const arr=v=>Math.round(v*10)/10;
   /* Annuler / Refaire : un instantané par modification (traits, gomme, déplacement, texte…) */
   let hist=[], restaure=false; const snap=()=>JSON.stringify(strokes);
@@ -6151,10 +6167,12 @@ function initSketch(o=S.ouv, cle="croquis"){
     const bord=s=>{ if(s.t){ const k=TXT_K[s.fs]||1; return Math.abs(x-s.x)<Math.max(50,s.t.length*14*k)*ratio/1.2 && Math.abs(y-s.y)<26*k*ratio/1.2; }
       if(s.f==="mur") return dSeg(s)<tol+(s.e||16)*ratio/2.4;
       if(s.f==="ligne"||s.f==="fleche") return dSeg(s)<tol;
+      if(s.f==="cercle") return Math.abs(Math.hypot(x-s.a[0],y-s.a[1])-Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]))<tol;
+      if(s.f==="pcintre"||s.f==="scintre"){ const P=skCintre(s).pts; return P.some((q,i)=>i&&dSeg({a:P[i-1],b:q})<tol); }
       const x1=Math.min(s.a[0],s.b[0]), x2=Math.max(s.a[0],s.b[0]), y1=Math.min(s.a[1],s.b[1]), y2=Math.max(s.a[1],s.b[1]);
       if(s.f==="rect"||s.f==="esc") return x>x1-tol&&x<x2+tol&&y>y1-tol&&y<y2+tol && (Math.abs(x-x1)<tol||Math.abs(x-x2)<tol||Math.abs(y-y1)<tol||Math.abs(y-y2)<tol);
       const rx=(x2-x1)/2||1, ry=(y2-y1)/2||1, k=Math.hypot((x-x1-rx)/rx,(y-y1-ry)/ry); return Math.abs(k-1)*Math.min(rx,ry)<tol; };
-    const dedans=s=>{ if(!s.f||s.f==="ligne"||s.f==="fleche"||s.f==="mur") return false; const x1=Math.min(s.a[0],s.b[0]), x2=Math.max(s.a[0],s.b[0]), y1=Math.min(s.a[1],s.b[1]), y2=Math.max(s.a[1],s.b[1]);
+    const dedans=s=>{ if(s.f==="cercle") return Math.hypot(x-s.a[0],y-s.a[1])<Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]); if(!s.f||s.f==="ligne"||s.f==="fleche"||s.f==="mur"||s.f==="pcintre"||s.f==="scintre") return false; const x1=Math.min(s.a[0],s.b[0]), x2=Math.max(s.a[0],s.b[0]), y1=Math.min(s.a[1],s.b[1]), y2=Math.max(s.a[1],s.b[1]);
       if(s.f==="rect"||s.f==="esc") return x>x1&&x<x2&&y>y1&&y<y2; const rx=(x2-x1)/2||1, ry=(y2-y1)/2||1; return Math.hypot((x-x1-rx)/rx,(y-y1-ry)/ry)<1; };
     const main=s=>s.pts&&s.c!=="erase"&&s.pts.some((p,i)=>i&&dSeg({a:s.pts[i-1],b:p})<tol);
     return L.find(bord) || strokes.slice().reverse().find(main) || L.find(dedans) || null; }
@@ -6165,23 +6183,24 @@ function initSketch(o=S.ouv, cle="croquis"){
     if(cur){ strokes=strokes.filter(x=>x!==cur); cur=null; } lasso=null; act=null; gommeObj=false; redraw(); }
   onZ("pointerdown",e=>{ if(e.pointerType!=="touch") return; doigts.set(e.pointerId,ecran(e)); if(doigts.size===2){ debutPince(); e.stopImmediatePropagation(); } },true);
   onZ("pointermove",e=>{ if(!doigts.has(e.pointerId)) return; doigts.set(e.pointerId,ecran(e));
-    if(pince && doigts.size>=2){ const [a,b]=[...doigts.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]), m=[(a[0]+b[0])/2,(a[1]+b[1])/2], nz=Math.max(1,Math.min(8,pince.z*d/pince.d));
-      const wx=(pince.m[0]-pince.ox)/pince.z, wy=(pince.m[1]-pince.oy)/pince.z; Z=nz; OX=m[0]-wx*Z; OY=m[1]-wy*Z; borner(); redraw(); const zv=$("#skZv"); if(zv){ zv.textContent=`🔍 ${Math.round(Z*100)} %`; zv.classList.toggle("on",Z>1); }
+    if(pince && doigts.size>=2){ const [a,b]=[...doigts.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]), m=[(a[0]+b[0])/2,(a[1]+b[1])/2], nz=Math.max(ZMIN,Math.min(8,pince.z*d/pince.d));
+      const wx=(pince.m[0]-pince.ox)/pince.z, wy=(pince.m[1]-pince.oy)/pince.z; Z=nz; OX=m[0]-wx*Z; OY=m[1]-wy*Z; borner(); redraw(); majZv();
       e.stopImmediatePropagation(); e.preventDefault(); } },true);
   const finDoigt=e=>{ if(!doigts.has(e.pointerId)) return; doigts.delete(e.pointerId); if(pince){ if(doigts.size<2) pince=null; e.stopImmediatePropagation(); } };
   ["pointerup","pointercancel"].forEach(t=>onZ(t,finDoigt,true));
   onZ("wheel",e=>{ const [sx,sy]=ecran(e);
     const souris=e.ctrlKey || e.deltaMode===1 || (e.deltaX===0 && Math.abs(e.deltaY)>=40 && Number.isInteger(e.deltaY));
     if(souris){ e.preventDefault(); zoomer(Z*Math.pow(1.0018,-e.deltaY*(e.ctrlKey?4:1)), sx, sy); }
-    else if(Z>1){ e.preventDefault(); OX-=e.deltaX*ratio; OY-=e.deltaY*ratio; borner(); redraw(); } },{passive:false});
+    else if(Z!==1){ e.preventDefault(); OX-=e.deltaX*ratio; OY-=e.deltaY*ratio; borner(); redraw(); } },{passive:false});
   /* déplacer la vue zoomée : clic molette (souris), ou un doigt quand « Stylet seulement » est actif */
-  onZ("pointerdown",e=>{ if(Z>1 && (e.button===1 || (penOnly && e.pointerType==="touch" && doigts.size===1))){ glisse={p:ecran(e), ox:OX, oy:OY, id:e.pointerId}; try{ cv.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); e.stopImmediatePropagation(); } },true);
+  onZ("pointerdown",e=>{ if(Z!==1 && (e.button===1 || (penOnly && e.pointerType==="touch" && doigts.size===1))){ glisse={p:ecran(e), ox:OX, oy:OY, id:e.pointerId}; try{ cv.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); e.stopImmediatePropagation(); } },true);
   onZ("pointermove",e=>{ if(!glisse||e.pointerId!==glisse.id||pince) return; const [x,y]=ecran(e); OX=glisse.ox+x-glisse.p[0]; OY=glisse.oy+y-glisse.p[1]; borner(); redraw(); e.stopImmediatePropagation(); },true);
   ["pointerup","pointercancel"].forEach(t=>onZ(t,e=>{ if(glisse&&e.pointerId===glisse.id){ glisse=null; e.stopImmediatePropagation(); } },true));
   onZ("auxclick",e=>{ if(e.button===1) e.preventDefault(); });
   const zc=()=>[cv.width/2,cv.height/2];
   const zp=$("#skZp"), zm=$("#skZm"), zvb=$("#skZv");
-  if(zp) zp.onclick=()=>zoomer(Z*1.5,...zc()); if(zm) zm.onclick=()=>zoomer(Z/1.5,...zc()); if(zvb) zvb.onclick=()=>zoomer(1,0,0);
+  if(zp) zp.onclick=()=>zoomer(Z*1.5,...zc()); if(zm) zm.onclick=()=>zoomer(Z/1.5,...zc()); if(zvb) zvb.onclick=()=>{ Z=1; OX=0; OY=0; redraw(); majZv(); };
+  const zf=$("#skFit"); if(zf) zf.onclick=()=>{ [Z,OX,OY]=cadreTout(); redraw(); majZv(); if(Z===1) toast("Tout le dessin est sur la feuille"); };
   cv.onpointerdown=e=>{ if(pince) return; if(penOnly && e.pointerType==="touch") return;
     if(S.skPose){ const [x,y]=pt(e); const sObj={sy:S.skPose, x, y, r:0, z:1};
       if(SK_MEN_W[S.skPose]){ const w=murProche(x,y,48*ratio/1.2/Z); if(w){ sObj.x=w.p[0]; sObj.y=w.p[1]; sObj.r=Math.round(w.ang/(Math.PI/2)*1000)/1000; sObj.ep=w.s.e||16; } } strokes.push(sObj); S.skDernier=sObj; refaire=[]; commit(); if(!S.skPoseGarde){ S.skPose=null; $$("[data-sksym]").forEach(b=>b.classList.remove("on")); } e.preventDefault(); return; }
@@ -6225,6 +6244,9 @@ function initSketch(o=S.ouv, cle="croquis"){
       redraw(); e.preventDefault(); return; }
     if(act&&sel){ const [x,y]=pt(e);
       if(sel.pts){ const p=sel.pts[act.h], v=sel.pts[act.h-1]||sel.pts[act.h+1]; let nx=x, ny=y; if(v){ if(Math.abs(ny-v[1])<Math.abs(nx-v[0])*0.15) ny=v[1]; else if(Math.abs(nx-v[0])<Math.abs(ny-v[1])*0.15) nx=v[0]; } p[0]=nx; p[1]=ny; }
+      else if(sel.f==="scintre" && act.h===2){ const g=skCintre({...sel,h:1}), mx=(sel.a[0]+sel.b[0])/2, my=(sel.a[1]+sel.b[1])/2, nx=g.apex[0]-mx, ny=g.apex[1]-my, nl=Math.hypot(nx,ny)||1; let h=((x-mx)*nx+(y-my)*ny)/nl; const c=Math.hypot(sel.b[0]-sel.a[0],sel.b[1]-sel.a[1]); h=Math.sign(h||1)*Math.max(c*0.02,Math.min(Math.abs(h),c/2)); sel.h=Math.round(h*10)/10; }
+      else if(sel.f==="cercle"){ if(act.h===0){ const dx=x-sel.a[0], dy=y-sel.a[1]; sel.a=[x,y]; sel.b=[sel.b[0]+dx,sel.b[1]+dy]; } else sel.b=[x,y]; }
+      else if(sel.f==="pcintre"||sel.f==="scintre"){ let ny=y; const o2=act.h===0?sel.b:sel.a; if(Math.abs(ny-o2[1])<Math.abs(x-o2[0])*0.15) ny=o2[1]; if(act.h===0) sel.a=[x,ny]; else sel.b=[x,ny]; }
       else if(sel.f==="ligne"||sel.f==="fleche"||sel.f==="mur"){ let [nx,ny]=[x,y]; const o2=act.h===0?sel.b:sel.a; if(Math.abs(ny-o2[1])<Math.abs(nx-o2[0])*0.15) ny=o2[1]; else if(Math.abs(nx-o2[0])<Math.abs(ny-o2[1])*0.15) nx=o2[0]; if(act.h===0) sel.a=[nx,ny]; else sel.b=[nx,ny];
         if(act.lies) act.lies.forEach(([w,c])=>w[c]=[nx,ny]); }
       else { const h=act.h; if(h===0) sel.a=[x,y]; else if(h===1){ sel.b=[x,sel.b[1]]; sel.a=[sel.a[0],y]; } else if(h===2){ sel.a=[x,sel.a[1]]; sel.b=[sel.b[0],y]; } else sel.b=[x,y]; }
@@ -6234,6 +6256,8 @@ function initSketch(o=S.ouv, cle="croquis"){
       if(cur.f==="mur"){ if(Math.abs(y-y0)<Math.abs(x-x0)*0.14) y=y0; else if(Math.abs(x-x0)<Math.abs(y-y0)*0.14) x=x0; }
       cur.b=aimant([x,y],cur); redraw(); e.preventDefault(); return; }
     if(cur.f){ let [x,y]=pt(e); const [x0,y0]=cur.a, dx=x-x0, dy=y-y0;
+      if(cur.f==="scintre"){ const c=Math.abs(dx); let h=y0-y; if(Math.abs(h)<c*0.06) h=c*0.2; h=Math.sign(h)*Math.min(Math.abs(h),c/2); cur.h=Math.round(h*10)/10; cur.b=[x,y0]; redraw(); e.preventDefault(); return; }
+      if(cur.f==="pcintre"){ if(Math.abs(dy)<Math.abs(dx)*0.15) y=y0; }
       if(cur.f==="ligne"||cur.f==="fleche"){ if(Math.abs(dy)<Math.abs(dx)*0.15) y=y0; else if(Math.abs(dx)<Math.abs(dy)*0.15) x=x0; }   // trait bien droit (horizontal / vertical) s'il en est proche
       else if(e.shiftKey || S.skCarre){ const m=Math.max(Math.abs(dx),Math.abs(dy)); x=x0+Math.sign(dx||1)*m; y=y0+Math.sign(dy||1)*m; }
       cur.b=[x,y]; redraw(); e.preventDefault(); return; }

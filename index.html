@@ -8686,7 +8686,7 @@ function controlePER(d){
     /* options */
     if(l.zip){ if(!l.zip_zones) E.push(`${n} : store ZIP → côtés à équiper (D / E / F) à indiquer`); if(!l.zip_tissu) W.push(`${n} : store ZIP → couleur du tissu à choisir`);
       if(L2!=null && L2>PER_ZIP.L[1]) W.push(`${n} : store ZIP limité à ${PER_ZIP.L[1]} mm de large → plusieurs stores`); }
-    if(l.vitre){ if(!l.vitre_zones) E.push(`${n} : parois vitrées → côtés à fermer (D / E / F) à indiquer`); if(/Coulissantes$/.test(l.vitre) && !l.vitre_serrure) W.push(`${n} : parois coulissantes → avec ou sans serrure ?`); if(!l.vitre_sens) W.push(`${n} : parois vitrées → sens d'ouverture (vue de l'extérieur) à choisir`); }
+    if(l.vitre){ if(!l.vitre_zones) E.push(`${n} : parois vitrées → côtés à fermer (D / E / F) à indiquer`); if(/oulissant/i.test(l.vitre) && !l.vitre_serrure) W.push(`${n} : parois coulissantes → avec ou sans serrure ?`); if(!l.vitre_sens) W.push(`${n} : parois vitrées → sens d'ouverture (vue de l'extérieur) à choisir`); }
     if(l.pan){ if(!l.pan_modele) E.push(`${n} : panneau décoratif → modèle à choisir`); if(!l.pan_config) E.push(`${n} : panneau décoratif → panneau simple ou fermeture complète ?`);
       if(/sur mesure/i.test(l.pan_config) && (num(l.pan_l)==null || num(l.pan_l)<600 || num(l.pan_l)>1200)) E.push(`${n} : panneau sur mesure → largeur de 600 à 1200 mm`);
       if(/Fermeture/.test(l.pan_config) && !l.pan_zones) E.push(`${n} : fermeture complète → côtés à fermer à indiquer`);
@@ -8703,7 +8703,7 @@ function renderPER(t){
   const d=S.dossier; if(!d.per) d.per=nouveauPER(); const v=d.per; if(!v.photos) v.photos=[];
   const ligne=l=>{ const i=v.lignes.indexOf(l), k=`per.lignes.${i}.`, p=perP(l), c=perC(l); const sel=(f,lab,list)=>F.sel(k+f,lab,list,l[f]);
     const coul=(f,lab)=>sel(f,lab,PER_COUL)+(/^Autre/.test(l[f])?F.text(k+f+"_ral","N° du RAL",l[f+"_ral"],'placeholder="ex. RAL 7022"'):"");
-    const opts=p?(p.apolo?["Éclairage LED","Éclairage LED RGB","Tahoma Switch","Capteur de pluie","Capteur solaire","Capteur de vent"]:p.box?["Éclairage LED blanc – carport","Éclairage LED blanc – box","Tahoma Switch"]:p.marbella?[]:["Éclairage LED blanc","Tahoma Switch"]):[];
+    const opts=p?(p.opts)?p.opts:(p.apolo?["Éclairage LED","Éclairage LED RGB","Tahoma Switch","Capteur de pluie","Capteur solaire","Capteur de vent"]:p.box?["Éclairage LED blanc – carport","Éclairage LED blanc – box","Tahoma Switch"]:p.marbella?[]:["Éclairage LED blanc","Tahoma Switch"]):[];
     return `<div class="card clim-l per-l"><div class="row" style="margin-bottom:8px"><b>${esc(l.repere||`Ouvrage ${i+1}`)}</b>${l.produit?` <span class="badge b-n" style="margin-left:8px">${esc(l.produit)}</span>`:""}<span class="spacer"></span>
       <button class="btn small" data-perdup="${i}">Dupliquer</button><button class="btn small danger" data-perdel="${i}" aria-label="Supprimer cet ouvrage">✕</button></div>
       <div class="grid g4">
@@ -8715,14 +8715,14 @@ function renderPER(t){
       ${c?`<div class="hint" style="margin:10px 0 4px"><b>Dimensions</b> – L1 longueur (le long du mur) · L2 largeur (avancée) · H hauteur</div>
       <div class="grid g4">
         ${c.L1p?`<label class="f">L1 – Longueur (palier)<select data-k="${k}L1"><option value=""></option>${c.L1p.map(x=>`<option${String(l.L1)===String(x)?" selected":""}>${x}</option>`).join("")}</select></label>`:F.numb(k+"L1",`L1 – Longueur (mm) <small>${c.L1[0]} à ${c.L1[1]}</small>`,l.L1)}
-        ${c.L2f?`<label class="f">L2 – Largeur (mm)<input value="${c.L2f} (fixe)" disabled></label>`:F.numb(k+"L2",`L2 – Largeur (mm) <small>${c.L2[0]} à ${c.L2[1]}</small>`,l.L2)}
+        ${c.L2f?`<label class="f">L2 – Largeur (mm)<input value="${c.L2f} (fixe)" disabled></label>`:c.L2p?`<label class="f">L2 – Largeur (palier)<select data-k="${k}L2"><option value=""></option>${c.L2p.map(x=>`<option${String(l.L2)===String(x)?" selected":""}>${x}</option>`).join("")}</select></label>`:F.numb(k+"L2",`L2 – Largeur (mm) <small>${c.L2[0]} à ${c.L2[1]}</small>`,l.L2)}
         ${c.Hp?sel("H","H – Hauteur (mm)",c.Hp.map(String)):F.numb(k+"H",`H – Hauteur (mm) <small>${c.H[0]} à ${c.H[1]}</small>`,l.H)}
         ${c.retrait&&!p.box?sel("avancee","Avancée F des poteaux (mm)",["1000","1500"]):""}${c.orient?sel("orient","Lames vues de face",["Ouverture à droite","Ouverture à gauche"]):""}
       </div>${perMesureTexte(l)}`:""}
-      ${c?`<div class="hint" style="margin:10px 0 4px"><b>Couleurs</b> <small>(le panneau de plafond des carports est toujours blanc)</small></div><div class="grid g4">${coul("coul_cadre",p.apolo?"Couleur du cadre":"Couleur de la structure")}${p.apolo?coul("coul_lames","Couleur des lames"):""}${sel("finition","Finition",PER_FINITIONS)}</div>`:""}
+      ${c?`<div class="hint" style="margin:10px 0 4px"><b>Couleurs</b> <small>(le panneau de plafond des carports est toujours blanc)</small></div><div class="grid g4">${coul("coul_cadre",p.apolo?"Couleur du cadre":"Couleur de la structure")}${perPergola(l)?coul("coul_lames","Couleur des lames (autre couleur = bicolore)"):""}${sel("finition","Finition",PER_FINITIONS)}</div>`:""}
       ${c&&opts.length?`<div class="hint" style="margin:10px 0 4px"><b>Options</b></div>${F.multi(k+"options",opts,l.options||[])}`:""}
-      ${c&&p.zip?`<div class="checks" style="margin-top:8px">${F.chk(k+"zip","Store ZIP",l.zip)}</div>${l.zip?`<div class="grid g4">${F.text(k+"zip_zones","Côtés équipés (D1, D2, E, F…)",l.zip_zones)}${sel("zip_tissu","Couleur du tissu",PER_TISSUS)}</div>`:""}`:""}
-      ${c&&p.vitre?`<div class="grid g4" style="margin-top:8px">${sel("vitre","Parois vitrées",["","Parois vitrées coulissantes","Parois vitrées coulissantes-pivotantes"])}${l.vitre?F.text(k+"vitre_zones","Côtés fermés (D1, E, F…)",l.vitre_zones)+(/coulissantes$/.test(l.vitre)?sel("vitre_serrure","Serrure",["Sans serrure","Avec serrure"]):"")+sel("vitre_sens","Ouverture (vue de l'ext.)",["À gauche","À droite"]):""}</div>`:""}
+      ${c&&p.note?`<div class="hint" style="margin-top:6px">ℹ ${esc(p.note)}</div>`:""}${c&&p.box?`<div class="grid g4" style="margin-top:8px"><div style="grid-column:span 2">${sel("box_porte","Porte du box (position et sens)",PER_BOX_PORTE)}</div>${sel("box_int","Couleur intérieure du box",["Idem à la couleur extérieure","Blanc"])}</div>`:""}${c&&p.zip?`<div class="checks" style="margin-top:8px">${F.chk(k+"zip","Store ZIP",l.zip)}</div>${l.zip?`<div class="grid g4">${F.text(k+"zip_zones","Côtés équipés (D1, D2, E, F…)",l.zip_zones)}${sel("zip_tissu","Couleur du tissu",p.tissus||PER_TISSUS)}</div>`:""}`:""}
+      ${c&&p.vitre?`<div class="grid g4" style="margin-top:8px">${sel("vitre","Parois vitrées",["","Vitres - Coulissant",...(l.vitre&&l.vitre!=="Vitres - Coulissant"?[l.vitre]:[])])}${l.vitre?F.text(k+"vitre_zones","Côtés fermés (D1, E, F…)",l.vitre_zones)+(/oulissant/i.test(l.vitre)?sel("vitre_serrure","Verrouillage",["Sans serrure","Verrouillage externe",...(l.vitre_serrure==="Avec serrure"?["Avec serrure"]:[])]):"")+sel("vitre_sens","Sens d'ouverture (vue de l'extérieur)",["Panneau extérieur à gauche","Panneau extérieur à droite",...(/^À /.test(l.vitre_sens||"")?[l.vitre_sens]:[])]):""}</div>`:""}
       ${c&&!p.marbella?`<div class="checks" style="margin-top:8px">${F.chk(k+"pan","Panneaux latéraux décoratifs",l.pan)}</div>${l.pan?`<div class="grid g4">${sel("pan_modele","Modèle de panneau",PER_PANNEAUX)}${sel("pan_config","Configuration",[`Panneau simple – standard 2250 × 900`,"Panneau simple – sur mesure","Fermeture complète"])}${/sur mesure/i.test(l.pan_config)?F.numb(k+"pan_l","Largeur (600 à 1200 mm)",l.pan_l)+`<label class="f">Hauteur<input value="${perHPanneau(l)??"H − "+p.haut} (H − ${p.haut})" disabled></label>`:""}${/Panneau simple/.test(l.pan_config)?F.numb(k+"pan_qte","Quantité de panneaux",l.pan_qte):""}${/Fermeture/.test(l.pan_config)?F.text(k+"pan_zones","Côtés fermés",l.pan_zones):""}${sel("pan_coul","Couleur des panneaux",PER_COUL)}</div>`:""}`:""}
       ${c?`<div class="hint" style="margin:10px 0 4px"><b>Sur place</b></div><div class="grid g4">
         <div style="grid-column:span 2">${sel("sol","Sol sous les poteaux",PER_SOLS)}</div>${F.numb(k+"sol_pente","Pente du sol sur la longueur (mm)",l.sol_pente)}
@@ -8773,7 +8773,7 @@ function dessinPER(l, cls="pdessin"){
   s+=`<text x="${X+W/2}" y="13" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700" fill="${NAVY}">Vue de dessus</text>`;
   if(c.ad) s+=`<rect x="${X-6}" y="${Y-14}" width="${W+12}" height="12" fill="url(#perH)" stroke="${NAVY}"/><text x="${X+W+10}" y="${Y-5}" font-family="Arial" font-size="9" fill="${GR}">mur</text>`;
   s+=`<rect x="${X}" y="${Y}" width="${W}" height="${Dh}" fill="${p.fam==="Pergola"?"#eef1f6":"#f6f7f9"}" stroke="${NAVY}" stroke-width="2"/>`;
-  if(p.apolo){ if(c.lames==="par") for(let y=Y+7;y<Y+Dh;y+=7) s+=`<line x1="${X+2}" y1="${y}" x2="${X+W-2}" y2="${y}" stroke="${GR}" stroke-width="1"/>`; else for(let x=X+7;x<X+W;x+=7) s+=`<line x1="${x}" y1="${Y+2}" x2="${x}" y2="${Y+Dh-2}" stroke="${GR}" stroke-width="1"/>`; }
+  if(perPergola(l)&&c.lames){ if(c.lames==="par") for(let y=Y+7;y<Y+Dh;y+=7) s+=`<line x1="${X+2}" y1="${y}" x2="${X+W-2}" y2="${y}" stroke="${GR}" stroke-width="1"/>`; else for(let x=X+7;x<X+W;x+=7) s+=`<line x1="${x}" y1="${Y+2}" x2="${x}" y2="${Y+Dh-2}" stroke="${GR}" stroke-width="1"/>`; }
   else for(let x=X+W/6;x<X+W-2;x+=W/6) s+=`<line x1="${x}" y1="${Y}" x2="${x}" y2="${Y+Dh}" stroke="#d0d5de" stroke-width="1"/>`;
   if(c.box){ const bw=W*(c.box/(L1||c.L1p[0])); s+=`<rect x="${X+W-bw}" y="${Y}" width="${bw}" height="${Dh}" fill="#c9ced8" stroke="${NAVY}" stroke-width="1.6"/><text x="${X+W-bw/2}" y="${Y+Dh/2}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-size="10" fill="${NAVY}">box ${c.box}</text>`; }
   /* poteaux : côté avant (et arrière si autoportant), répartis */
@@ -8809,7 +8809,7 @@ function pagesPER(d, head, row){
     return `<div class="sbbloc"><div>
       <div class="pposetitre">${i+1}. ${esc(l.repere||"Ouvrage")} <small style="font-weight:400">– ${esc(perNom(l))} · qté ${esc(l.qte||"1")}</small></div>
       <table class="pt">${row([["L1 – Longueur",l.L1],["L2 – Largeur",perL2(l)],["H – Hauteur",l.H],["Poteaux",cf&&cf.p?String(cf.p):""],["Avancée F (retrait)",l.avancee],["Lames vues de face",l.orient],["Couleur structure / cadre",perCoul(l.coul_cadre,l.coul_cadre_ral)],["Couleur des lames",perPergola(l)?perCoul(l.coul_lames,l.coul_lames_ral):""],["Finition",l.finition]].filter(x=>x[1]))}</table>
-      <table class="pt">${row([["Options",(l.options||[]).join(", ")],["Store ZIP",l.zip?[l.zip_zones,l.zip_tissu].filter(Boolean).join(" · tissu "):""],["Parois vitrées",l.vitre?[l.vitre,l.vitre_zones,l.vitre_serrure,l.vitre_sens&&"ouverture "+l.vitre_sens.toLowerCase()].filter(Boolean).join(" · "):""],["Panneaux décoratifs",l.pan?[l.pan_modele,l.pan_config,l.pan_l&&"larg. "+l.pan_l,perHPanneau(l)&&/sur mesure/i.test(l.pan_config)?"haut. "+perHPanneau(l):"",l.pan_qte&&"qté "+l.pan_qte,l.pan_zones,l.pan_coul].filter(Boolean).join(" · "):""],["Sol",[l.sol,l.sol_pente&&"pente "+l.sol_pente+" mm"].filter(Boolean).join(" · ")],["Mur",[l.mur,l.mur_h&&"h dispo "+l.mur_h,l.mur_l&&"long. dispo "+l.mur_l].filter(Boolean).join(" · ")],["Électricité",[l.elec,l.elec_cote&&"côté "+l.elec_cote.toLowerCase()].filter(Boolean).join(" · ")],["Obstacles",l.obstacles],["Observation",l.obs]].filter(x=>x[1]))}</table>
+      <table class="pt">${row([["Options",(l.options||[]).join(", ")],["Box",[l.box_porte&&"porte "+l.box_porte,l.box_int&&"intérieur "+l.box_int.toLowerCase()].filter(Boolean).join(" · ")],["Store ZIP",l.zip?[l.zip_zones,l.zip_tissu].filter(Boolean).join(" · tissu "):""],["Parois vitrées",l.vitre?[l.vitre,l.vitre_zones,l.vitre_serrure,l.vitre_sens&&"ouverture "+l.vitre_sens.toLowerCase()].filter(Boolean).join(" · "):""],["Panneaux décoratifs",l.pan?[l.pan_modele,l.pan_config,l.pan_l&&"larg. "+l.pan_l,perHPanneau(l)&&/sur mesure/i.test(l.pan_config)?"haut. "+perHPanneau(l):"",l.pan_qte&&"qté "+l.pan_qte,l.pan_zones,l.pan_coul].filter(Boolean).join(" · "):""],["Sol",[l.sol,l.sol_pente&&"pente "+l.sol_pente+" mm"].filter(Boolean).join(" · ")],["Mur",[l.mur,l.mur_h&&"h dispo "+l.mur_h,l.mur_l&&"long. dispo "+l.mur_l].filter(Boolean).join(" · ")],["Électricité",[l.elec,l.elec_cote&&"côté "+l.elec_cote.toLowerCase()].filter(Boolean).join(" · ")],["Obstacles",l.obstacles],["Observation",l.obs]].filter(x=>x[1]))}</table>
       ${msg.length?`<div class="pwarn" style="margin-top:4px;font-size:8pt">À vérifier : ${esc(msg.join(" · "))}</div>`:""}
       </div><div class="sbdes">${dessinPER(l)}</div></div>`; };
   for(let i=0;i<v.lignes.length;i+=2){ const fin=Math.min(i+2,v.lignes.length); h+=`<div class="pg">${head(`Pergolas et carports – ${v.lignes.length>2?`ouvrages ${i+1}${fin>i+1?" à "+fin:""} sur ${v.lignes.length}`:"détail"} – ${d.client.nom||""}`)}
@@ -14553,6 +14553,80 @@ if(typeof normaliser==="function"){ const avant=normaliser;
     if(o.gamme===ALU){ if(/^Panneau G63/.test(o.profil||"")) o.profil=SERIE_ALU[1]; if(/^Monobloc G75/.test(o.profil||"")) o.profil=SERIE_ALU[0];
       ["couleur_int","couleur_ext","couleur_dormant"].forEach(k=>{ if(COUL_ANC[o[k]]) o[k]=COUL_ANC[o[k]]; }); }
     else if(/^Ouvrant monobloc acier 65/.test(o.profil||"")) o.profil=SERIE_ACIER[0]; }); }catch(e){} return r; }; }
+})();
+</script>
+
+<script>
+/* ======================= PERGOLAS / CARPORTS GARDENGATE – CONFIGURATEUR (21/12/2026, Nicolas) =======================
+   Relevé du configurateur (projet : claude/releve-gardengate-configurateur-2026-12-21.md). Choix de Nicolas : Odin et Thalia,
+   Apolo à jour (hauteur 3050, paliers, moteur / capteurs / télécommande), bicolore (lames d'une autre couleur) ; Suncar, Uliss 2P / 3P,
+   fermetures latérales exactes (Store ZIP + toiles, vitres coulissantes, panneaux décoratifs), LED / TaHoma / porte du box. */
+(function(){ if(typeof PER_PRODUITS==="undefined") return;
+const pas=(a,b,s)=>{ const r=[]; for(let x=a;x<=b+0.1;x+=s) r.push(Math.round(x)); return r; };
+const THALIA_P=[2000,2167,2333,2500,2667,2833,3000,3167,3333,3500,3667,3833,4000];
+const TISSUS=["Blanc - YG0901000","Blanc cassé - YG0900100","Sand - YG0101400","Sandy beige - YG0101900","Galet - YG0700600","Rouge - YG0300000","Auréolin - YG0101800","Gris Anthracite - YG0701600","Noir - YG0900500","Bleu nuit - YG0502200"];
+const TISSUS_THALIA=["Blanc (DS501) - YG0901000","Beige (DS502) - YGTBRBE00","Brun (DS503) - YG0101900","Chocolat (DS506) - YGTPBRO00","Gris clair (DS504) - YGTBRCI00","Gris médium (DS505) - YG0704500","Noir (DS507) - YGTDEBN00"];
+const PANNEAUX=["Tubes verticaux 30x15mm","Tubes verticaux 100x16mm","Lames ventilées verticales 64x29mm","Tubes horizontaux 30x15mm","Tubes horizontaux 100x16mm","Tubes horizontaux 250x16mm","Lames ventilées horizontales 64x29mm","Lames à parallélogramme 160x22mm","Décor 1","Décor 2","Décor 3","Décor 4","Décor 5","Décor 6","Décor 7"];
+const ANC_TISSU={"Blanc":TISSUS[0],"Blanc cassé":TISSUS[1],"Sand":TISSUS[2],"Sandy beige":TISSUS[3],"Galet":TISSUS[4],"Rouge":TISSUS[5],"Auréolin":TISSUS[6],"Gris anthracite":TISSUS[7],"Noir":TISSUS[8],"Bleu nuit":TISSUS[9]};
+const ANC_PAN={"Tube 30×15 vertical":PANNEAUX[0],"Tube 100×16 vertical":PANNEAUX[1],"Tube ventilé vertical":PANNEAUX[2],"Tube 30×15 horizontal":PANNEAUX[3],"Tube 100×16 horizontal":PANNEAUX[4],"Tube 250×16 horizontal":PANNEAUX[5],"Tube ventilé horizontal":PANNEAUX[6],"Tube persienne horizontal":PANNEAUX[7],"Décor 1 (plein)":"Décor 1"};
+PER_TISSUS.splice(0,PER_TISSUS.length,...TISSUS);
+PER_PANNEAUX.splice(0,PER_PANNEAUX.length,...PANNEAUX);
+/* couleurs : les 20 habituelles d'abord, puis tout le nuancier GardenGate (109) */
+const PLUS=["RAL 9016/70 SAT","RAL 8016 STR","RAL 5010 STR"].concat(["1015","3003","3004","3005","5010","6005","6200","7011","7016","7024","8014","8019","8146","9001","9003","9010","9016","9110"].map(r=>`RAL ${r} BRL`),
+  ["1015","1247","3004","3005","5003","5010","5014","5023","6005","6021","7001","7011","7015","7016","7031","7035","7037","7040","8014","8019","9006","9010","9016"].map(r=>`RAL ${r} MAT`),
+  ["1015","3000","3003","3004","3005","3011","5003","5010","5014","5023","6001","6005","6009","6021","7001","7015","7016","7035","7037","7038","7040","8014","8016","8017","8022","8077","9001","9005","9006","9007","9010"].map(r=>`RAL ${r} SAT`),
+  ["BLEU 600 SABLÉ","BLEU 700 SABLÉ","BRUN 650 SABLÉ","GRIS 400 SABLÉ","GRIS 900 SABLÉ","NOIR 100 SABLÉ","NOIR 200 SABLÉ","NOIR 900 SABLÉ","NOIR 2200 SABLÉ","Rouille","Noyer Foncé 6","Chêne Foncé 1","Chêne clair 4","Chêne clair 7"]);
+{ const i=PER_COUL.findIndex(x=>/^Autre/.test(x)); PER_COUL.splice(i<0?PER_COUL.length:i,0,...PLUS.filter(x=>!PER_COUL.includes(x))); }
+window.PER_BOX_PORTE=["Avant au centre","Avant gauche","Avant droit","Arrière au centre","Arrière gauche","Arrière droit","Gauche 1","Gauche 2","Droit 1","Droit 2"].flatMap(x=>[x+" - Ouverture vers l'extérieur",x+" - Ouverture vers l'intérieur"]);
+/* Apolo à jour */
+const AP=PER_PRODUITS["Pergola APOLO (bioclimatique)"];
+if(AP){ AP.zip=true; AP.vitre=true;
+  AP.opts=["Éclairage LED","Éclairage LED RGB","Tahoma Switch","Capteur de pluie","Capteur solaire","Capteur de vent","Télécommande supplémentaire Somfy Situo 5 io"];
+  AP.note="Moteur Somfy Tilt inclus · capteur de pluie Ondeis 230V AC · capteur solaire Somfy Sunis · capteur de vent EOLIS io";
+  const L1perp=[...pas(2000,6000,200)], L1perp2=[...pas(6372,11972,200)];
+  Object.entries(AP.configs).forEach(([n,c])=>{ c.H=[2200,3050];
+    if(c.lames==="par"){ delete c.L2; c.L2p=c.ad?pas(1986,5986,200):pas(2000,6000,200); }
+    else { delete c.L1; c.L1p=/6 poteaux|3 poteaux/.test(n)?L1perp2:L1perp; c.orient=true; } }); }
+/* Odin et Thalia */
+PER_PRODUITS["Pergola ODIN (lames à manivelle)"]={ fam:"Pergola", odin:true, zip:true, vitre:true, haut:null, opts:[], note:"Ouverture des lames à la manivelle (incluse) – pas de moteur, pas d'électricité",
+  configs:{
+    "Adossée – lames parallèles au mur": {p:2, ad:true, lames:"par", L1:[2000,4000], L2p:pas(1988,3988,125), H:[2200,2800]},
+    "Autoportante – lames parallèles au mur": {p:4, ad:false, lames:"par", L1:[2000,4000], L2p:pas(2000,4000,125), H:[2200,2800]},
+    "Adossée – lames perpendiculaires au mur": {p:2, ad:true, lames:"perp", L1p:pas(2000,4000,125), L2:[2000,4000], H:[2200,2800]},
+    "Autoportante – lames perpendiculaires au mur": {p:4, ad:false, lames:"perp", L1p:pas(2000,4000,125), L2:[2000,4000], H:[2200,2800]} } };
+PER_PRODUITS["Pergola THALIA (motorisée)"]={ fam:"Pergola", thalia:true, zip:true, vitre:true, haut:null, tissus:TISSUS_THALIA, opts:["Télécommande JIECANG W7B (en supplément)"], note:"Moteur JIECANG inclus · éclairage LED inclus",
+  configs:{
+    "Adossée – lames parallèles au mur": {p:2, ad:true, lames:"par", L1:[2000,4000], L2p:THALIA_P, H:[2200,3050]},
+    "Autoportante – lames parallèles au mur": {p:4, ad:false, lames:"par", L1:[2000,4000], L2p:THALIA_P, H:[2200,3050]},
+    "Adossée – lames perpendiculaires au mur": {p:2, ad:true, lames:"perp", L1p:THALIA_P, L2:[2000,4000], H:[2200,3050], orient:true},
+    "Autoportante – lames perpendiculaires au mur": {p:4, ad:false, lames:"perp", L1p:THALIA_P, L2:[2000,4000], H:[2200,3000], orient:true} } };
+/* Carports : fermetures sur tous, options exactes, Suncar, Uliss, Marbella jusqu'à 18 m */
+Object.entries(PER_PRODUITS).forEach(([n,p])=>{ if(p.fam!=="Carport") return; p.zip=true; p.vitre=true;
+  if(p.box) p.opts=["Éclairage LED blanc – carport","Éclairage LED blanc – box","Éclairage LED blanc – carport + box","Tahoma Switch"];
+  else if(p.marbella) p.opts=["1 kit de jonction latéral","2 kits de jonction latéral"];
+  else p.opts=["Éclairage LED blanc","Éclairage LED RGB","Tahoma Switch"]; });
+if(PER_PRODUITS["Carport MARBELLA"]) PER_PRODUITS["Carport MARBELLA"].configs["Sur mesure"].L1=[1000,18000];
+PER_PRODUITS["Carport SUNCAR"]={ fam:"Carport", suncar:true, zip:true, vitre:true, haut:null, opts:["1 kit de jonction","2 kits de jonction","3 kits de jonction","4 kits de jonction","6 kits de jonction","Kit de jonction – top"],
+  configs:{ "Autoportant": {p:null, ad:false, L1p:[5000,6000,7000,10000,12000,14000,15000,18000,21000], L2p:[3000,6000,9000], Hp:[2430,2830]} } };
+PER_PRODUITS["Carport ULISS"]={ fam:"Carport", uliss:true, zip:true, vitre:true, haut:null, opts:[],
+  configs:{ "Uliss 2P – autoportant": {p:null, ad:false, L1p:[5000,10000,15000], L2p:[3000,6000], Hp:[2868]},
+            "Uliss 3P – autoportant": {p:null, ad:false, L1p:[5000,10000,15000], L2p:[3000,6000], Hp:[2868]} } };
+if(typeof PER_GUIDE!=="undefined"){
+  PER_GUIDE["Pergola ODIN (lames à manivelle)"]=`Lames orientables à la <b>manivelle</b> (pas de moteur). Longueur 2000 à 4000, largeur par paliers de 125 mm, hauteur 2200 à 2800 (lames ouvertes 2470).`;
+  PER_GUIDE["Pergola THALIA (motorisée)"]=`Moteur JIECANG et LED inclus. Longueur 2000 à 4000, largeur par paliers (2000, 2167, 2333… 4000), hauteur 2200 à 3050 (lames ouvertes 2498). Toile de store spécifique (DS501 à DS507).`;
+  PER_GUIDE["Carport SUNCAR"]=`Carport autoportant par modules : longueur 5000 à 21000, largeur 3000 / 6000 / 9000, hauteur 2430 ou 2830. Kits de jonction entre modules.`;
+  PER_GUIDE["Carport ULISS"]=`Carport autoportant 2 ou 3 poteaux : longueur 5000 / 10000 / 15000, largeur 3000 ou 6000, hauteur 2868.`;
+  PER_GUIDE["Pergola APOLO (bioclimatique)"]=(PER_GUIDE["Pergola APOLO (bioclimatique)"]||"")+` <br>Configurateur du 21/12/2026 : hauteur 2200 à <b>3050</b> ; moteur Somfy Tilt inclus ; options capteurs pluie / soleil / vent, LED, TaHoma, télécommande Situo 5 io.`; }
+/* contrôle : paliers de largeur, porte du box */
+if(typeof controlePER==="function"){ const avant=controlePER;
+  controlePER=function(d){ const r=avant.apply(this,arguments); try{ (d.per&&d.per.lignes||[]).forEach((l,i)=>{ const n=l.repere||`ouvrage ${i+1}`, c=perC(l), p=perP(l), L2=num(l.L2); if(!c||!p) return;
+    if(c.L2p && L2!=null && !c.L2p.includes(L2)){ const pa=perPalier(L2,c.L2p); r.E.push(`${n} : largeur ${L2} → paliers possibles : ${c.L2p.join(" · ")}${pa?` (plus proches : ${[pa.bas,pa.haut].filter(x=>x!=null).join(" ou ")})`:""}`); }
+    if(p.box && !l.box_porte) r.W.push(`${n} : porte du box (position et sens) à choisir`);
+    if(p.thalia && !l.elec) r.W.push(`${n} : alimentation électrique non précisée (moteur JIECANG + LED)`);
+    if(perPergola(l) && !p.apolo && !l.coul_lames) r.W.push(`${n} : couleur des lames non choisie (même couleur = unicolore)`); }); }catch(e){ console.warn(e); } return r; }; }
+/* anciens métrés : toiles et panneaux renommés */
+if(typeof normaliser==="function"){ const avant=normaliser;
+  normaliser=function(d){ const r=avant.apply(this,arguments); try{ (d.per&&d.per.lignes||[]).forEach(l=>{ if(ANC_TISSU[l.zip_tissu]) l.zip_tissu=ANC_TISSU[l.zip_tissu]; if(ANC_PAN[l.pan_modele]) l.pan_modele=ANC_PAN[l.pan_modele]; }); }catch(e){} return r; }; }
 })();
 </script>
 

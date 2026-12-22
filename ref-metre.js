@@ -16,6 +16,10 @@
 const R = window.REF_METRE; if(!R || !R.regles_communes || !R.produits) return;
 const RC = R.regles_communes, PR = R.produits, GP = (R.grille_prix && R.grille_prix.produits) || {}, VA = (R.variantes && R.variantes.equivalences) || {};
 const REF_DATE = R._mise_a_jour || "";
+/* 22/12/2026 (v434, Nicolas : « retire les prix estimatifs du référentiel, je n'en ai pas l'utilité ; garde les prix des accessoires ») :
+   plus aucun prix estimatif affiché (fiche d'une ouverture, carte du référentiel, total, impression, variante ALU / BOIS / MIXTE).
+   Les prix ProDevis des accessoires (PRIX_PD dans index.html) ne sont pas touchés. Remettre true pour les revoir. */
+const REF_PRIX = false;
 const sa = s => String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[’`]/g,"'").toLowerCase();
 const nb = v => { const n = typeof num==="function" ? num(v) : parseFloat(v); return (n==null||isNaN(n)) ? null : n; };
 const e_ = s => typeof esc==="function" ? esc(s) : String(s);
@@ -176,7 +180,7 @@ function refOuverture(d,o){
       if(Array.isArray(o.petits_bois)?o.petits_bois.length:!!o.petits_bois) opts.push("petits-bois");
       try{ const v=vrLie(d,o); if(v && typeof vrUsine==="function" && vrUsine(v)) opts.push("volet roulant intégré"); }catch(_){}
       if(poseC==="APPLIQUE_ISOLATION") opts.push("pose en applique (neuf)");
-      r.prix=prixSurface(gk,c.L,c.H,opts); if(!r.prix) r.reste.push("Cotes (pour le prix estimatif)"); } }
+      r.prix=prixSurface(gk,c.L,c.H,opts); if(!r.prix && REF_PRIX) r.reste.push("Cotes (pour le prix estimatif)"); } }
   return r; }
 const pdLargeur = o => { try{ const c=pdCotes(o); return c.L!=null?c.L+" mm":""; }catch(_){ return ""; } };
 
@@ -275,11 +279,11 @@ function idItem(r){ const it=r.item; return it&&it.id ? it.id : r.quoi; }
 function htmlRef(d){ const L=refDossier(d); if(!L.length) return "";
   const total=L.reduce((a,r)=>a+(r.prix&&r.prix.estimation_eur?r.prix.estimation_eur*(+(r.item&&(r.item.quantite||r.item.qte))||1):0),0);
   let h=`<div class="card ref-card" id="refCard"><details ${localStorage.getItem("ref_ouvert")==="non"?"":"open"} id="refDet"><summary><h2 style="display:inline-flex"><span class="num">🧩</span>Pré-remplissage du référentiel <small class="hint" style="text-transform:none;letter-spacing:0">(du ${e_(REF_DATE.split("-").reverse().join("/"))}, Claude Perso)</small></h2></summary>
-    <p class="hint">Lignes et phrases à taper dans ProDevis, construites depuis tes 1 696 devis. <b>d'office</b> = toujours ; <b>par défaut</b> = modifiable (liste) ; <b>✋ métré</b> = ta saisie, jamais remplacée. Les « À proposer » ne sont jamais mis d'office.${total?` Total estimatif : <b>${Math.round(total)} € HT posé</b>.`:""}</p>
+    <p class="hint">Lignes et phrases à taper dans ProDevis, construites depuis tes 1 696 devis. <b>d'office</b> = toujours ; <b>par défaut</b> = modifiable (liste) ; <b>✋ métré</b> = ta saisie, jamais remplacée. Les « À proposer » ne sont jamais mis d'office.${REF_PRIX&&total?` Total estimatif : <b>${Math.round(total)} € HT posé</b>.`:""}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn small" id="refVar">🔀 Décliner en ALU / BOIS / MIXTE</button></div>`;
   L.forEach((r,i)=>{ const id=idItem(r);
     h+=`<div class="ref-it" data-refit="${e_(id)}"><div class="ref-tt"><b>${e_(r.titre)}</b> <span class="hint">${e_(r.fourn||"")}${r.produit?" · "+e_(r.produit):""}</span>
-      ${r.prix?`<span class="ref-prix${r.prix.indicatif?" ind":""}">💶 ${e_(txtPrix(r.prix))}</span>`:""}
+      ${REF_PRIX&&r.prix?`<span class="ref-prix${r.prix.indicatif?" ind":""}">💶 ${e_(txtPrix(r.prix))}</span>`:""}
       <button class="btn small pd-cp" data-refcp="${i}">📋 Tout copier</button></div>`;
     if(r.lignes.length) h+=`<div class="ref-sec">Lignes</div>`+r.lignes.map(l=>{ const c=l.k&&r.choix[l.k]; const sel = c && c.liste && r.item ? `<select class="ref-sel" data-refch="${e_(id)}" data-refk="${e_(l.k)}">${[...new Set([c.val,...c.liste])].map(x=>`<option ${x===c.val?"selected":""}>${e_(x)}</option>`).join("")}</select>` : "";
       return `<div class="ref-l"><span class="ref-src s-${l.src}">${SRC_LIB[l.src]||l.src}</span><span class="ref-t">${sel||e_(l.t)}</span><button class="btn small pd-cp" data-refcpt="${e_(l.t)}">📋</button></div>`; }).join("");
@@ -308,11 +312,11 @@ function htmlVariante(d,mat){ const O=(d.ouvertures||[]).filter(o=>!(typeof estV
       .map(([k])=>k&&VA[k]&&VA[k][mat]?VA[k][mat]:"").filter(Boolean);
     const opts=[]; if(typeof nbVantaux==="function"&&nbVantaux(o)===2) opts.push("2 vantaux"); if(ob) opts.push("oscillo-battant"); if(!blanc) opts.push("couleur autre que blanc");
     const p=prixSurface(VAR_GRILLE[mat][pf?1:0], c.L, c.H, opts); if(p&&p.estimation_eur) tot+=p.estimation_eur*(+o.quantite||1);
-    return `<tr><td><b>${e_(o.repere||"")}</b><br><small>${e_(md.nom||"")} ${c.L||"?"} × ${c.H||"?"}</small></td><td>${E.map(x=>`• ${e_(x)}`).join("<br>")}${blanc?"":`<br><small class="hint">couleur à confirmer (équivalent anthracite pris par défaut)</small>`}</td><td>${p?`${p.estimation_eur} €<br><small>${p.fourchette_eur[0]} – ${p.fourchette_eur[1]}${p.indicatif?" · indicatif":""}</small>`:"—"}</td></tr>`; }).join("");
+    return `<tr><td><b>${e_(o.repere||"")}</b><br><small>${e_(md.nom||"")} ${c.L||"?"} × ${c.H||"?"}</small></td><td>${E.map(x=>`• ${e_(x)}`).join("<br>")}${blanc?"":`<br><small class="hint">couleur à confirmer (équivalent anthracite pris par défaut)</small>`}</td>${REF_PRIX?`<td>${p?`${p.estimation_eur} €<br><small>${p.fourchette_eur[0]} – ${p.fourchette_eur[1]}${p.indicatif?" · indicatif":""}</small>`:"—"}</td>`:""}</tr>`; }).join("");
   const nonR = (R.variantes&&R.variantes.a_ne_pas_recopier)||[];
   return `<p><b>VARIANTE ${mat} - NON COMPTABILISEE DANS LE TOTAL DU DEVIS</b> <button class="btn small pd-cp" data-refcpt="VARIANTE ${mat} - NON COMPTABILISEE DANS LE TOTAL DU DEVIS">📋</button><br><small class="hint">(ou devis séparé nommé « ${e_((d.client&&d.client.nom)||"CLIENT")} VARIANTE ${mat} »)</small></p>
-    <table class="pt" style="width:100%"><tr><th>Menuiserie</th><th>Équivalences ${mat}</th><th>Prix estimatif</th></tr>${lignes}</table>
-    <p>Total estimatif ${mat} : <b>${Math.round(tot)} € HT posé</b></p>${nonR.length?`<p class="hint">À ne pas recopier : ${nonR.map(e_).join(" ; ")}</p>`:""}`; }
+    <table class="pt" style="width:100%"><tr><th>Menuiserie</th><th>Équivalences ${mat}</th>${REF_PRIX?"<th>Prix estimatif</th>":""}</tr>${lignes}</table>
+    ${REF_PRIX?`<p>Total estimatif ${mat} : <b>${Math.round(tot)} € HT posé</b></p>`:""}${nonR.length?`<p class="hint">À ne pas recopier : ${nonR.map(e_).join(" ; ")}</p>`:""}`; }
 function ouvrirVariante(d){ let m=document.getElementById("refVarModal"); if(m) m.remove(); m=document.createElement("div"); m.id="refVarModal"; m.className="pd-modal";
   const mats=["ALU","BOIS","MIXTE"], act=S._refVarMat||"ALU";
   m.innerHTML=`<div class="pd-mbox" style="width:min(900px,96vw);max-height:90vh;overflow:auto"><div class="row" style="gap:6px;margin-bottom:8px"><b>Décliner le métré en</b>${mats.map(x=>`<button class="btn small ${x===act?"navy":""}" data-refvm="${x}">${x}</button>`).join("")}<span class="spacer"></span><button class="btn small" id="refVarX">Fermer</button></div><div id="refVarIn">${htmlVariante(d,act)}</div></div>`;
@@ -348,7 +352,7 @@ function brancher(){
   /* 1. Saisie ProDevis : carte en tête */
   if(typeof htmlSaisiePD==="function" && !htmlSaisiePD._ref){ const f0=htmlSaisiePD; window.htmlSaisiePD=htmlSaisiePD=function(d){ const h=f0.apply(this,arguments); let x=""; try{ x=htmlRef(d); }catch(err){ console.warn("référentiel",err); } const i=h.indexOf('<div id="pdWrap"'); return i<0 ? h+x : h.slice(0,i)+x+h.slice(i); }; htmlSaisiePD._ref=1; }
   if(typeof htmlSaisiePDImpr==="function" && !htmlSaisiePDImpr._ref){ const f0=htmlSaisiePDImpr; window.htmlSaisiePDImpr=htmlSaisiePDImpr=function(d){ const h=f0.apply(this,arguments); let x="";
-      try{ x=`<h2>Pré-remplissage du référentiel (${e_(REF_DATE)})</h2>`+refDossier(d).map(r=>`<h3>${e_(r.titre)}${r.prix?` – ${e_(txtPrix(r.prix))}`:""}</h3><ul>${r.lignes.map(l=>`<li>${e_(l.t)}</li>`).join("")}${r.phrases.map(p=>`<li><b>${e_(p)}</b></li>`).join("")}</ul>${r.proposer.length?`<p><i>À proposer : ${r.proposer.map(e_).join(" ; ")}</i></p>`:""}`).join(""); }catch(_){ }
+      try{ x=`<h2>Pré-remplissage du référentiel (${e_(REF_DATE)})</h2>`+refDossier(d).map(r=>`<h3>${e_(r.titre)}${REF_PRIX&&r.prix?` – ${e_(txtPrix(r.prix))}`:""}</h3><ul>${r.lignes.map(l=>`<li>${e_(l.t)}</li>`).join("")}${r.phrases.map(p=>`<li><b>${e_(p)}</b></li>`).join("")}</ul>${r.proposer.length?`<p><i>À proposer : ${r.proposer.map(e_).join(" ; ")}</i></p>`:""}`).join(""); }catch(_){ }
       return /<\/body>/i.test(h) ? h.replace(/<\/body>/i,x+"</body>") : h+x; }; htmlSaisiePDImpr._ref=1; }
   /* 2. Fiche d'une ouverture : prix estimatif sous la fabrication, mis à jour à la frappe */
   if(typeof renderOuverture==="function" && !renderOuverture._ref){ const f0=renderOuverture; window.renderOuverture=renderOuverture=function(){ const x=f0.apply(this,arguments); try{ majPrixOuv(true); }catch(_){ } return x; }; renderOuverture._ref=1; }
@@ -358,7 +362,7 @@ function brancher(){
   if(typeof controlePT==="function" && !controlePT._ref){ const f0=controlePT; window.controlePT=controlePT=function(d){ const r=f0.apply(this,arguments); try{ (d.pt&&d.pt.elements||[]).forEach((e,i)=>{ if(e.type!=="PORTILLON" && !e.ref_piliers && !/pilier/i.test(e.obs||"")) (r.W||r.E).push(`Portail ${e.repere||i+1} : piliers existants ou à créer ? (référentiel – à choisir dans la saisie ProDevis)`); }); }catch(_){ } return r; }; controlePT._ref=1; }
   if(typeof ecartsDevis==="function" && !ecartsDevis._ref){ const f0=ecartsDevis; window.ecartsDevis=ecartsDevis=function(d){ const X=f0.apply(this,arguments); try{ if(X && d._dcExact) ctlDevis(d,X); }catch(err){ console.warn("ctl référentiel",err); } return X; }; ecartsDevis._ref=1; }
 }
-function majPrixOuv(creer){ const o=S&&S.ouv, d=S&&S.dossier; if(!o||!d) return; let z=document.getElementById("refPrixO");
+function majPrixOuv(creer){ if(!REF_PRIX){ const z0=document.getElementById("refPrixO"); if(z0) z0.remove(); return; } const o=S&&S.ouv, d=S&&S.dossier; if(!o||!d) return; let z=document.getElementById("refPrixO");
   if(!z && creer){ const ancre=document.querySelector(".fab")||document.querySelector("main .card"); if(!ancre) return; z=document.createElement("div"); z.id="refPrixO"; ancre.insertAdjacentElement("afterend",z); }
   if(!z) return; const r=refOuverture(d,o); z.style.display=r.prix?"":"none"; z.innerHTML=r.prix?`💶 Prix estimatif (référentiel) : <b>${e_(txtPrix(r.prix))}</b>`:""; }
 let tPrix=null; document.addEventListener("input",()=>{ if(!document.getElementById("refPrixO")) return; clearTimeout(tPrix); tPrix=setTimeout(()=>{ try{ majPrixOuv(false); }catch(_){ } },250); });

@@ -14894,5 +14894,90 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
 })();
 </script>
 
+<!-- ===== 22/12/2026 (v432, Nicolas : « quand je reprends mon métré au bureau, j'ouvre presque tout le temps le devis à côté ; propose-le moi directement ») =====
+     DEVIS DU CLIENT À CÔTÉ DU MÉTRÉ – PC et Mac seulement (pdSurPC). Bouton « 📄 Devis du client » (#dDevisCli) dans la ligne du haut du métré.
+     Ordre (choix de Nicolas) : d'abord le DEVIS.pdf signé du dossier du client dans le Drive COMMANDES (chercherDevisCommandes) ; s'il n'y en a pas,
+     les PDF du dossier « DEVIS NICOLAS » (chercherDevisSignes) – ils restent proposés en dessous, repliés. Toucher un devis = il s'ouvre dans un
+     panneau à DROITE (#dvSide, PDF lu avec le jeton Google, affiché par le navigateur), le métré reste à gauche ; largeur réglable (poignée, localStorage dv_side_w).
+     Dernier devis ouvert retenu par métré (d.devis_cote = {id, name, src}) → rouvert d'un clic. Rien n'est modifié dans le Drive. -->
+<style>
+#dvSide{position:fixed;top:var(--dvtop,60px);right:0;bottom:0;width:var(--dvw,46vw);z-index:40;background:#eef1f6;border-left:3px solid #1b2f5e;display:flex;flex-direction:column;box-shadow:-6px 0 18px rgba(20,30,60,.12)}
+#dvSide .dvs-h{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line)}
+#dvSide .dvs-h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#dvSide .dvs-c{flex:1;min-height:0;overflow:auto}
+#dvSide iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+#dvSide .dvs-l{padding:12px}
+#dvSide .dvs-it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:15px}
+#dvSide .dvs-it:hover{border-color:#1f6fb2}
+#dvSide .dvs-it.sig{border-color:#1f7a4d;background:#f0faf4}
+#dvSide .dvs-it.vu{box-shadow:0 0 0 3px #f0a500 inset}
+#dvSide .dvs-it small{color:#5b6478;font-size:12px}
+#dvSide .dvs-g{font-weight:800;margin:6px 0 8px;color:#1b2f5e}
+#dvSide .dvs-poi{position:absolute;left:-7px;top:0;bottom:0;width:11px;cursor:ew-resize}
+#dvSide .dvs-poi:hover{background:rgba(31,111,178,.25)}
+body.dvside main#app{max-width:none;margin:0 calc(var(--dvw,46vw) + 8px) 0 0}
+body.dvside #app.pap > .pap-bar, body.dvside #app.papt > .papt-bar{left:16px}
+body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
+</style>
+<script>
+(function(){
+  const FERME=()=>{ const p=document.getElementById("dvSide"); if(p){ if(p._url) URL.revokeObjectURL(p._url); p.remove(); } document.body.classList.remove("dvside"); };
+  window.dvSideFermer=FERME;
+  const largeur=()=>{ const w=+(localStorage.getItem("dv_side_w")||0); return w>=25&&w<=70?w:46; };
+  function panneau(d){ let p=document.getElementById("dvSide");
+    if(!p){ p=document.createElement("div"); p.id="dvSide"; document.body.appendChild(p);
+      const bar=document.querySelector("header,.bar,#bar"); const r=bar&&bar.getBoundingClientRect(); document.body.style.setProperty("--dvtop",(r&&r.bottom>0?Math.round(r.bottom):60)+"px"); }
+    document.body.style.setProperty("--dvw",largeur()+"vw"); document.body.classList.add("dvside"); p._did=d.id; return p; }
+  const entete=(titre,btns)=>`<div class="dvs-poi" title="Glisser pour élargir / rétrécir"></div><div class="dvs-h"><b title="${esc(titre)}">📄 ${esc(titre)}</b>${btns||""}<button class="btn small" data-dvs="x" title="Fermer le devis">✕</button></div>`;
+  const dateFr=t=>t?new Date(t).toLocaleDateString("fr-FR"):"";
+  async function liste(d){ const p=panneau(d), nom=d.client&&d.client.nom;
+    p.innerHTML=entete("Devis de "+(nom||"?"))+`<div class="dvs-c"><div class="dvs-l"><p class="hint">Recherche des devis de « ${esc(nom||"?")} » dans le Drive…</p></div></div>`; brancher(p,d);
+    const z=p.querySelector(".dvs-l");
+    if(!nom){ z.innerHTML=`<p class="hint" style="color:var(--err)">Renseigne d'abord le nom du client (onglet Client & chantier).</p>`; return; }
+    if(!window.DVS_TEST && !driveDispo()){ z.innerHTML=`<p class="hint" style="color:var(--err)">Disponible seulement dans l'appli en ligne (foissac-fermetures.github.io).</p>`; return; }
+    try{ await demanderJeton(); }catch(e){ z.innerHTML=`<p class="hint" style="color:var(--err)">Connexion Google : ${esc(e.message)}</p>`; return; }
+    let S1=[], S2=[], err=[];
+    await Promise.all([
+      chercherDevisCommandes(nom).then(C=>{ S1=C.filter(c=>c.devis).map(c=>({id:c.devis.id,name:`DEVIS.pdf – ${c.name}`,le:c.devis.modifiedTime,lien:c.devis.webViewLink,info:c.chemin,src:"signe"})); }).catch(e=>err.push("COMMANDES : "+e.message)),
+      chercherDevisSignes(nom).then(F=>{ S2=F.slice(0,20).map(f=>({id:f.id,name:nomPropre(f.name),le:f.modifiedTime,lien:f.webViewLink,src:"nico"})); }).catch(e=>err.push("DEVIS NICOLAS : "+e.message)) ]);
+    const vu=d.devis_cote&&d.devis_cote.id, it=(x,i)=>`<button class="dvs-it${x.src==="signe"?" sig":""}${x.id===vu?" vu":""}" data-dvsi="${i}"><b>${x.src==="signe"?"✔ ":""}${esc(x.name)}</b><small>${x.src==="signe"?"Devis signé · Drive COMMANDES":"DEVIS NICOLAS"}${x.info?" · "+esc(x.info):""}${x.le?" · "+dateFr(x.le):""}${x.id===vu?" · dernier ouvert":""}</small></button>`;
+    const T=[...S1,...S2]; p._liste=T;
+    let h="";
+    if(S1.length){ h+=`<div class="dvs-g">Devis signé</div>`+S1.map((x,i)=>it(x,i)).join("");
+      if(S2.length) h+=`<details style="margin-top:10px"><summary class="dvs-g" style="cursor:pointer">Autres devis dans DEVIS NICOLAS (${S2.length})</summary>${S2.map((x,j)=>it(x,S1.length+j)).join("")}</details>`; }
+    else if(S2.length) h+=`<div class="dvs-g">Pas encore de devis signé dans COMMANDES – devis de DEVIS NICOLAS</div>`+S2.map((x,j)=>it(x,j)).join("");
+    else h+=`<p class="hint">Aucun devis trouvé pour « ${esc(nom)} » (ni DEVIS.pdf signé dans COMMANDES, ni PDF dans DEVIS NICOLAS).</p>`;
+    if(err.length) h+=`<p class="hint" style="color:var(--err)">${err.map(esc).join("<br>")}</p>`;
+    z.innerHTML=h;
+    z.querySelectorAll("[data-dvsi]").forEach(b=>b.onclick=()=>ouvrir(d,T[+b.dataset.dvsi])); }
+  async function ouvrir(d,x){ const p=panneau(d);
+    p.innerHTML=entete(x.name,`<button class="btn small" data-dvs="liste" title="Choisir un autre devis">⇄ Autres devis</button>${x.lien?`<a class="btn small" href="${esc(x.lien)}" target="_blank" rel="noopener" title="Ouvrir dans le Drive (nouvel onglet)">↗ Drive</a>`:""}`)+`<div class="dvs-c"><div class="dvs-l"><p class="hint">Ouverture du devis…</p></div></div>`; brancher(p,d);
+    d.devis_cote={id:x.id,name:x.name,src:x.src,lien:x.lien||""}; try{ save(); }catch(e){}
+    try{ await demanderJeton();
+      const r=await fetch(`https://www.googleapis.com/drive/v3/files/${x.id}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+G_JETON}});
+      if(r.status===401){ G_JETON=null; throw new Error("connexion Google expirée – retouche le bouton"); } if(!r.ok) throw new Error("Drive "+r.status);
+      const b=await r.blob(); if(p._url) URL.revokeObjectURL(p._url); p._url=URL.createObjectURL(new Blob([b],{type:"application/pdf"}));
+      if(!document.body.contains(p)) return; p.querySelector(".dvs-c").innerHTML=`<iframe src="${p._url}#view=FitH" title="Devis ${esc(x.name)}"></iframe>`;
+      try{ window.journalUsage&&journalUsage("dossier","devis-cote:"+x.src); }catch(e){}
+    }catch(e){ const c=p.querySelector(".dvs-c"); if(c) c.innerHTML=`<div class="dvs-l"><p class="hint" style="color:var(--err)">Devis : ${esc(e.message)}</p>${x.lien?`<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener">↗ L'ouvrir dans le Drive</a>`:""}</div>`; } }
+  function brancher(p,d){ p.querySelectorAll("[data-dvs]").forEach(b=>b.onclick=()=>{ if(b.dataset.dvs==="x") FERME(); else liste(d); });
+    const poi=p.querySelector(".dvs-poi"); if(poi) poi.onpointerdown=ev=>{ ev.preventDefault(); const ifr=p.querySelector("iframe"); if(ifr) ifr.style.pointerEvents="none";
+      const mv=e=>{ const w=Math.min(70,Math.max(25,(innerWidth-e.clientX)/innerWidth*100)); document.body.style.setProperty("--dvw",w.toFixed(1)+"vw"); localStorage.setItem("dv_side_w",w.toFixed(1)); };
+      const up=()=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); if(ifr) ifr.style.pointerEvents=""; };
+      addEventListener("pointermove",mv); addEventListener("pointerup",up); }; }
+  window.devisCote=function(){ const d=S.dossier; if(!d) return; const p=document.getElementById("dvSide");
+    if(p && p._did===d.id && !p.querySelector(".dvs-l")) return liste(d);   /* déjà ouvert sur un devis → choisir un autre */
+    if(d.devis_cote&&d.devis_cote.id) return ouvrir(d,d.devis_cote); return liste(d); };
+  /* bouton dans la ligne du haut du métré (refait à chaque affichage) ; panneau fermé si on quitte le métré */
+  function injecter(){ const app=document.getElementById("app"), circ=app&&app.querySelector(".circuit"), d=S.dossier;
+    const p=document.getElementById("dvSide"); if(p && (!circ || !d || p._did!==d.id)) FERME();
+    if(!circ||!d||!pdSurPC()||circ.querySelector("#dDevisCli")) return;
+    const v=d.devis_cote, blk=document.createElement("div"); blk.className="clem-bloc";
+    blk.innerHTML=`<button class="btn clem-btn" id="dDevisCli" title="Ouvre le devis de ce client à côté du métré (d'abord le devis signé de COMMANDES, sinon DEVIS NICOLAS)">📄 Devis du client</button><small class="clem-etat">${v&&v.name?"dernier : "+esc(v.name.replace(/^DEVIS\.pdf – /,"DEVIS signé – ")):"à côté du métré"}</small>`;
+    circ.appendChild(blk); blk.querySelector("button").onclick=window.devisCote; }
+  new MutationObserver(injecter).observe(document.getElementById("app"),{childList:true});
+})();
+</script>
+
 </body>
 </html>

@@ -1429,7 +1429,7 @@ function cintreCalc(o){ const c=o.cintre||{}, t=c.type||"plein", ri=cintreRef(o)
 function texteCintre(o){ if(!cintreDe(o)) return ""; const r=cintreCalc(o), lib=(CINTRE_TYPES.find(x=>x[0]===r.t)||[])[1], R=x=>x==null?"?":Math.round(x);
   const ref=(o.cintre&&o.cintre.fab)?"cotes de fabrication":((cintreRefs(o).find(x=>x[0]===cintreRef(o))||[])[1]||"tableau").toLowerCase();
   let t=`${lib} – ${o.cintre&&o.cintre.fab?ref:"mesuré sur "+ref} : largeur ${R(r.L)}, départ du cintre ${R(r.Hm)}, fin du cintre ${R(r.H)}, flèche ${R(r.f)}${r.R?`, rayon ${R(r.R)}`:""}`;
-  if(r.fab&&r.fab.Hm!=null&&!(o.cintre&&o.cintre.fab)) t+=` · Fabrication : montants ${R(r.fab.Hm)}, flèche ${R(r.fab.f)}, rayon ${R(r.fab.R)}`;
+  /* v447 (Nicolas) : plus de « Fabrication : montants …, flèche … » du cintre sur le PDF */
   if(r.t==="anse") t+=" · GABARIT";
   if(r.t==="faux") t+=" · menuiserie rectangulaire, cintre rapporté"; return t; }
 function blocCintreRes(o){ const r=cintreCalc(o), R=x=>x==null?"–":Math.round(x); let al="", ok=true;
@@ -11760,7 +11760,7 @@ function construireImpression0(d){
         P.cotes.map((_,j)=>!coteUtile(o,j,k)?"":`<tr><th><span class="pn">${numCote(o,k,j)}</span>${esc(libCote(o,k,j))}</th><td>${esc(o.cotes[k][j]??"")||(o.tab_impossible&&/tableau/i.test(libCote(o,k,j))?"<small>pas possible</small>":"")}</td></tr>`).join("")
         +`<tr class="pfabr"><th>${tabEnduit(o)?"COTE TABLEAU ENDUIT COMPRIS":"FABRICATION"}</th><td>${f[k]??""}</td></tr>`
         +(k==="H"&&cintreDe(o)?(()=>{ const r=cintreCalc(o), R=x=>x==null?"":Math.round(x); if(r.t==="faux") return "";
-          return `<tr><th>Départ du cintre</th><td>${R(r.Hm)}</td></tr><tr><th>Flèche</th><td>${R(r.f)}</td></tr>${r.fab&&r.fab.Hm!=null?`<tr class="pfabr"><th>DÉPART CINTRE FAB.</th><td>${R(r.fab.Hm)}</td></tr><tr class="pfabr"><th>FLÈCHE FAB.</th><td>${R(r.fab.f)}</td></tr>`:""}`; })():"")
+          return `<tr><th>Départ du cintre</th><td>${R(r.Hm)}</td></tr><tr><th>Flèche</th><td>${R(r.f)}</td></tr>`; })():"")
         +`</table>`).join("")}</div>`}
       ${texteElarg(o)?`<div class="pelarg">Élargisseurs : <b>${esc(texteElargPDF(o))}</b></div>`:""}
       

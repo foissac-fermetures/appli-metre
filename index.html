@@ -14869,9 +14869,15 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
       if(col.t==="porte") s+=porteV(x+3,Yp+3,w-6,Y0+H-Yp-6,hl);
       else if(col.t==="fixe") s+=remp(x+3,Yp+3,w-6,Y0+H-Yp-6,col.compo,"FIXE");
       else { const thl=toCote(o)==="g"; /* paumelles du tiercé côté extérieur de l'ensemble */
-        if(/comme la porte/i.test(col.compo||"")||!col.compo) s+=`<rect x="${x+3}" y="${Yp+3}" width="${w-6}" height="${Y0+H-Yp-6}" fill="#e3e7ef" stroke="${NAVY}" stroke-width="1.2"/>`+txt(x+w/2-6,Yp+(Y0+H-Yp)/2,"TIERCÉ OUVRANT",Math.max(7,Math.min(11,w/5)),NAVY,true);
-        else s+=remp(x+3,Yp+3,w-6,Y0+H-Yp-6,col.compo,"TIERCÉ OUVRANT");
-        s+=tri(x+3,Yp+3,w-6,Y0+H-Yp-6,thl,NAVY,"5 3"); }
+        /* 22/12/2026 (v442, Nicolas : « un gros encadré à droite, pas super » → « ok ») : tiercé ouvrant dessiné comme un VRAI VANTAIL – cadre de profil gris, vitrage plus petit dedans, triangle fin */
+        const tx0=x+3, ty0=Yp+3, tw=w-6, th=Y0+H-Yp-6, cp=col.compo||"", mg=Math.max(5,tw*0.16);
+        s+=`<rect x="${tx0}" y="${ty0}" width="${tw}" height="${th}" fill="#e3e7ef" stroke="${NAVY}" stroke-width="1.2"/>`;
+        if(cp && !/comme la porte|panneau/i.test(cp)){ const gx=tx0+mg, gy=ty0+th*0.06, gw=tw-2*mg, gh=th*0.88;
+          const fill=/sabl/i.test(cp)?"url(#ggSab)":/granit/i.test(cp)?"url(#ggGra)":"#d6ebfa";
+          s+=`<rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="${fill}" stroke="${NAVY}" stroke-width="1"/>`; }
+        s+=tri(tx0,ty0,tw,th,thl,"#5b6478","4 3");
+        const mot=/sabl/i.test(cp)?"VERRE SABLÉ (DÉPOLI)":/granit/i.test(cp)?"VITRAGE GRANITÉ (G200)":/transparent/i.test(cp)?"VERRE CLAIR":/panneau/i.test(cp)?"PANNEAU":"";
+        s+=txt(tx0+tw/2,ty0+th/2,"TIERCÉ OUVRANT"+(mot?" · "+mot:""),Math.max(7,Math.min(9,tw/6)),NAVY,true); }
       x+=w; });
     xs.slice(1).forEach(([xx])=>{ s+=line(xx,Yp,xx,Y0+H,4); });
     if(imp){ s+=remp(X0+3,Y0+3,W-6,hI*k-6,g.imp_compo,"IMPOSTE FIXE")+line(X0,Yp,X0+W,Yp,4); }

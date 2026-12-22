@@ -15285,5 +15285,108 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
   renderOuverture=function(){ const r=ro.apply(this,arguments); try{ poser(); }catch(e){ console.warn("v444",e); } return r; };
 })();
 </script>
+
+<!-- ===== 22/12/2026 (v450, Nicolas : « prendre la photo avec mon iPhone, qui a un flash, et que tu l'intègres directement » ; choix : CODE à taper, photos dans la FICHE OUVERTE sur l'iPad) =====
+     PHOTOS AVEC L'IPHONE. Sur l'iPad (ou le PC) : à côté de chaque « 📷 Prendre / ajouter une photo », bouton « 📱 Avec l'iPhone » → séance avec un code à 4 chiffres
+     (fichier Drive « Appli métré – photos CODE.json »). Sur l'iPhone : accueil → « 📷 Photos pour l'iPad » → code → appareil photo (avec flash) ; chaque photo part dans
+     le Drive (« Appli métré – photos CODE – N.jpg »). L'iPad regarde toutes les 3 s, prend les nouvelles photos, les met dans la case photo de la fiche (mêmes traitements
+     qu'une photo prise sur l'iPad) puis les met à la corbeille. Séance arrêtée au bouton « Arrêter », au bout de 45 min, ou quand on quitte le métré. -->
+<style>
+.iph-btn{margin-top:8px;width:100%;padding:12px;font-size:15px;border:2px dashed #1f6fb2;background:#f2f7fd;color:#1b2f5e;border-radius:12px;font-weight:700;cursor:pointer}
+#iphPC{position:fixed;right:14px;bottom:14px;z-index:9000;background:#fff;border:2px solid #1b2f5e;border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:340px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+#iphPC .iph-code{font-size:38px;font-weight:800;letter-spacing:8px;color:#1b2f5e;text-align:center}
+#iphTel{position:fixed;inset:0;z-index:9500;background:#eef1f6;display:flex;flex-direction:column;padding:16px;gap:12px;overflow:auto}
+#iphTel h2{margin:0;font-size:20px;color:#1b2f5e}
+#iphTel .iph-gros{display:flex;align-items:center;justify-content:center;min-height:120px;font-size:22px;font-weight:800;border-radius:16px;background:#1b2f5e;color:#fff;cursor:pointer}
+#iphTel .iph-sec{display:flex;align-items:center;justify-content:center;min-height:56px;font-size:17px;border-radius:12px;background:#fff;border:2px solid #1b2f5e;color:#1b2f5e;cursor:pointer}
+#iphTel .iph-mini{display:flex;flex-wrap:wrap;gap:8px}
+#iphTel .iph-mini figure{margin:0;width:84px;font-size:11px;text-align:center}
+#iphTel .iph-mini img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:2px solid #c9d1e0;display:block}
+</style>
+<script>
+(function(){
+  const SEANCE = c => `Appli métré – photos ${c}.json`, PHOTO = (c,n) => `Appli métré – photos ${c} – ${n}.jpg`;
+  const enLigne = () => window.IPH_ESSAI || driveDispo();   // IPH_ESSAI = essais seulement
+  const telephone = () => { try{ return Math.min(screen.width,screen.height) < 600; }catch(e){ return false; } };
+  const q = s => encodeURIComponent(s);   // les noms des fichiers n'ont pas d'apostrophe
+  let IPH = null;   // séance en cours sur l'iPad / le PC
+  /* ---------- iPad / PC : bouton à côté de chaque case photo ---------- */
+  function selecteur(inp){ if(inp.id) return "#"+inp.id; const a=[...inp.attributes].find(x=>/^data-/.test(x.name)); return a?`input[${a.name}="${a.value}"]`:null; }
+  function boutons(){ if(telephone()) return; document.querySelectorAll('#app label.photo-add').forEach(lab=>{ const inp=lab.querySelector('input[type=file][multiple]'); if(!inp || lab.nextElementSibling?.classList?.contains("iph-btn")) return;
+      const b=document.createElement("button"); b.type="button"; b.className="iph-btn"; b.textContent="📱 Prendre les photos avec l'iPhone (flash)"; b.title="Les photos prises sur l'iPhone arrivent toutes seules ici";
+      b.onclick=()=>demarrer(selecteur(inp), (lab.closest(".card")?.querySelector("h2,h3,b")?.textContent||"").replace(/^\s*\d+\s*/,"").split("–")[0].trim()); lab.after(b); }); }
+  new MutationObserver(()=>{ boutons(); if(IPH && S.view!=="dossier" && S.view!=="ouverture") arreter(true); }).observe(document.getElementById("app"),{childList:true,subtree:true});
+  async function demarrer(sel, ou){ if(!sel){ toast("Case photo introuvable"); return; }
+    if(!enLigne()){ toast("Les photos de l'iPhone passent par Google Drive : ouvre l'appli en ligne"); return; }
+    try{ await demanderJeton(); }catch(e){ toast("Connexion Google refusée"); return; }
+    if(IPH) arreter(true);
+    const code=String(Math.floor(1000+Math.random()*9000)), titre=[S.dossier?.client?.nom, S.view==="ouverture"?S.ouv?.repere:"", ou].filter(Boolean).join(" – ");
+    const fd=new FormData(); fd.append("metadata",new Blob([JSON.stringify({name:SEANCE(code),mimeType:"application/json"})],{type:"application/json"}));
+    fd.append("file",new Blob([JSON.stringify({v:1,code,titre,cree:new Date().toISOString()})],{type:"application/json"}));
+    let f; try{ f=await gdrive("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",body:fd}); }catch(e){ toast("Impossible de créer la séance : "+e.message); return; }
+    IPH={code, id:f.id, sel, vues:new Set(), recu:0, attente:[], debut:Date.now(), dos:S.dossier&&S.dossier.id, lit:false};
+    let m=document.getElementById("iphPC"); if(!m){ m=document.createElement("div"); m.id="iphPC"; document.body.appendChild(m); }
+    m.innerHTML=`<b>📱 Photos avec l'iPhone</b><div class="iph-code">${code}</div><span>Sur l'iPhone : ouvre l'appli → <b>📷 Photos pour l'iPad</b> → tape ce code, puis prends tes photos.</span><span id="iphEtat" class="hint">En attente des photos…</span><button class="btn small" id="iphStop">Arrêter</button>`;
+    document.getElementById("iphStop").onclick=()=>arreter(false);
+    IPH.timer=setInterval(lire,3000); try{ window.journalUsage&&journalUsage("photo","iphone:seance"); }catch(e){} }
+  function arreter(silence){ const T=IPH; if(!T) return; clearInterval(T.timer); IPH=null; document.getElementById("iphPC")?.remove();
+    gdrive(`https://www.googleapis.com/drive/v3/files/${T.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed:true})}).catch(()=>{});
+    if(!silence) toast(T.recu?`${T.recu} photo(s) de l'iPhone ajoutée(s)`:"Photos avec l'iPhone arrêtées"); }
+  function poser(){ const T=IPH; if(!T||!T.attente.length) return; const inp=document.querySelector("#app "+T.sel);
+    const e=document.getElementById("iphEtat");
+    if(!inp || !S.dossier || S.dossier.id!==T.dos){ if(e) e.textContent=`${T.attente.length} photo(s) reçue(s) : rouvre la fiche où tu as touché le bouton pour les ranger`; return; }
+    try{ const dt=new DataTransfer(); T.attente.forEach(f=>dt.items.add(f)); inp.files=dt.files; inp.dispatchEvent(new Event("change",{bubbles:true})); T.recu+=T.attente.length; T.attente=[];
+      if(e) e.textContent=`✓ ${T.recu} photo(s) ajoutée(s) dans la fiche`; }catch(err){ if(e) e.textContent="⚠ "+err.message; } }
+  async function lire(){ const T=IPH; if(!T || T.lit) return; T.lit=true;
+    try{ if(Date.now()-T.debut>45*60e3){ arreter(false); return; }
+      const r=await gdrive(`https://www.googleapis.com/drive/v3/files?pageSize=50&orderBy=createdTime&fields=files(id,name)&q=${q(`name contains 'Appli métré – photos ${T.code} – ' and trashed=false`)}`);
+      for(const x of (r.files||[])){ if(T.vues.has(x.id)) continue; T.vues.add(x.id);
+        const b=await fetch(`https://www.googleapis.com/drive/v3/files/${x.id}?alt=media`,{headers:{Authorization:"Bearer "+G_JETON}}); if(!b.ok) { T.vues.delete(x.id); continue; }
+        T.attente.push(new File([await b.blob()], `iphone-${Date.now()}.jpg`, {type:"image/jpeg"}));
+        gdrive(`https://www.googleapis.com/drive/v3/files/${x.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed:true})}).catch(()=>{}); }
+      poser();
+      const s=await fetch(`https://www.googleapis.com/drive/v3/files/${T.id}?alt=media`,{headers:{Authorization:"Bearer "+G_JETON}}).then(r=>r.ok?r.json():{}).catch(()=>({}));
+      const e=document.getElementById("iphEtat"); if(s.tel && !T.recu && !T.attente.length && e) e.textContent="iPhone relié : prends tes photos";
+      if(s.fin && !T.attente.length){ arreter(false); } }
+    catch(err){ const e=document.getElementById("iphEtat"); if(e && /expir|401/.test(err.message)) e.textContent="Connexion Google expirée : touche l'écran"; }
+    finally{ if(IPH) IPH.lit=false; } }
+  /* ---------- iPhone : envoyer les photos ---------- */
+  function reduire(file){ return new Promise((ok,ko)=>{ const u=URL.createObjectURL(file), im=new Image();
+    im.onload=()=>{ const M=2400, k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>b?ok(b):ko(new Error("photo illisible")),"image/jpeg",0.85); };
+    im.onerror=()=>{ URL.revokeObjectURL(u); ko(new Error("photo illisible")); }; im.src=u; }); }
+  window.photosPourIpad=async function(){
+    if(!enLigne()){ toast("Ouvre l'appli en ligne pour envoyer des photos"); return; }
+    const code=(await demanderTexte("Code affiché sur l'iPad (4 chiffres) :","","Relier",[])||"").replace(/\D/g,""); if(code.length!==4) return;
+    try{ await demanderJeton(); }catch(e){ toast("Connexion Google refusée"); return; }
+    let f; try{ f=((await gdrive(`https://www.googleapis.com/drive/v3/files?pageSize=5&orderBy=createdTime%20desc&fields=files(id)&q=${q(`name='${SEANCE(code)}' and trashed=false`)}`)).files||[])[0]; }catch(e){ toast("Drive : "+e.message); return; }
+    if(!f){ toast("Aucune séance avec ce code : vérifie le code sur l'iPad"); return; }
+    let C={}; try{ C=await (await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`,{headers:{Authorization:"Bearer "+G_JETON}})).json(); }catch(e){}
+    const maj=async(x)=>{ Object.assign(C,x); try{ await fetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`,{method:"PATCH",headers:{Authorization:"Bearer "+G_JETON,"Content-Type":"application/json"},body:JSON.stringify(C)}); }catch(e){} };
+    maj({tel:new Date().toISOString()});
+    let n=0; const m=document.createElement("div"); m.id="iphTel";
+    m.innerHTML=`<h2>📷 Photos pour l'iPad</h2><div class="hint">${esc(C.titre||"")}</div>
+      <label class="iph-gros">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" class="hide" id="iphCam"></label>
+      <label class="iph-sec">🖼 Choisir dans mes photos<input type="file" accept="image/*" multiple class="hide" id="iphLib"></label>
+      <div id="iphEt" class="hint">Pense au flash ⚡ dans l'appareil photo si c'est sombre.</div><div class="iph-mini" id="iphMini"></div>
+      <button class="btn primary" id="iphFin" style="padding:14px;font-size:17px">✔ Terminé</button>`;
+    document.body.appendChild(m);
+    const envoyer=async files=>{ for(const file of files){ n++; const k=n, fig=document.createElement("figure"), u=URL.createObjectURL(file);
+        fig.innerHTML=`<img src="${u}"><figcaption>envoi…</figcaption>`; document.getElementById("iphMini").appendChild(fig);
+        try{ const b=await reduire(file), fd=new FormData(); fd.append("metadata",new Blob([JSON.stringify({name:PHOTO(code,String(k).padStart(3,"0")),mimeType:"image/jpeg"})],{type:"application/json"})); fd.append("file",b);
+          await gdrive("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",body:fd}); fig.querySelector("figcaption").textContent="✓ envoyée"; }
+        catch(e){ fig.querySelector("figcaption").textContent="⚠ "+e.message.slice(0,40); } } };
+    const brancher=id=>{ const i=document.getElementById(id); i.onchange=()=>{ const L=[...i.files]; i.value=""; if(L.length) envoyer(L); }; };
+    brancher("iphCam"); brancher("iphLib");
+    document.getElementById("iphFin").onclick=async()=>{ await maj({fin:true}); m.remove(); toast(n?`${n} photo(s) envoyée(s) à l'iPad`:"Terminé"); };
+    try{ window.journalUsage&&journalUsage("photo","iphone:envoi"); }catch(e){} };
+  /* bouton sur l'accueil du téléphone */
+  const rh=renderHome; renderHome=function(){ const r=rh.apply(this,arguments); try{ const top=document.querySelector("#app .hb-top");
+      if(top && !document.getElementById("hIph")){ const b=document.createElement("button"); b.id="hIph"; b.className="btn"+(telephone()?" primary":" hb-ic");
+        b.textContent=telephone()?"📷 Photos pour l'iPad":"📷"; b.title="Prendre des photos avec ce téléphone et les envoyer dans le métré ouvert sur l'iPad"; b.onclick=window.photosPourIpad;
+        const ref=document.getElementById("hTablette"); if(ref) ref.after(b); else top.appendChild(b); } }catch(e){} return r; };
+  window.IPH_TEST={etat:()=>IPH, poser, lire, demarrer};
+})();
+</script>
 </body>
 </html>

@@ -14833,7 +14833,9 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     const porte=C.find(x=>x.t==="porte"); porte.L = Lt!=null ? Lt-autres : null; porte.calc=true;
     C.forEach(x=>{ x.d = x.L!=null && x.L>0 ? x.L : DEF[x.t]; });
     const Ltot=C.reduce((a,x)=>a+x.d,0), hI=imp?(hImp??400):0, hP=Ht!=null?Ht-(imp?hI:0):null, Htot=(hP!=null&&hP>0?hP:2150)+hI;
-    const ML=imp?96:58, MT=34, MR=58, MB=86, k=Math.min(320/Ltot, 560/Htot), W=Ltot*k, H=Htot*k, X0=ML, Y0=MT, Yp=Y0+hI*k;
+    /* 22/12/2026 (v440, Nicolas – DECERGY) : habillages délignés → contour gris en pointillés autour de la porte (cote finie), la fabrication reste la cote rouge */
+    let CF=null; try{ CF=(typeof coteFinie==="function"&&refFab)?coteFinie(o):null; if(CF&&!(CF.cot.haut||CF.cot.bas||CF.cot.gauche||CF.cot.droite)) CF=null; }catch(e){ CF=null; }
+    const ML=imp?96:58, MT=CF?34+Math.ceil(CF.cot.haut*0.6)+18:34, MR=58, MB=86, k=Math.min(320/Ltot, 560/Htot), W=Ltot*k, H=Htot*k, X0=ML, Y0=MT, Yp=Y0+hI*k;
     const line=(x1,y1,x2,y2,w=1.3,col=NAVY,da="")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:""}/>`;
     const txt=(x,y,t,sz=11,col=NAVY,rot=false)=>`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="${sz}" font-weight="700" fill="${col}"${rot?` transform="rotate(-90 ${x} ${y})"`:""}>${t}</text>`;
     const pill=(x,y,t,vert,col=RED)=>{ const n=String(t).length*6.6+12; return `<rect x="${vert?x-9:x-n/2}" y="${vert?y-n/2:y-9}" width="${vert?18:n}" height="${vert?n:18}" rx="9" fill="#fff" stroke="${col}" stroke-width="1.3"/>${txt(x,y,t,11,col,vert)}`; };
@@ -14858,6 +14860,9 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     let s=`<defs><pattern id="ggSab" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#eef2f7"/><circle cx="1.5" cy="1.5" r="0.7" fill="#b7c2d3"/></pattern>
       <pattern id="ggGra" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#dcebf8"/><circle cx="2" cy="2" r="1.1" fill="#9fb9d6"/><circle cx="5.5" cy="5" r="0.8" fill="#9fb9d6"/></pattern></defs>`;
     s+=txt(X0+W/2,12,refFab?"VUE INTÉRIEURE – COTES DE FABRICATION":"VUE INTÉRIEURE – COTES TABLEAU (pas de fabrication)",11,refFab?"#4a5874":OR);
+    if(CF){ const c=CF.cot, gx=X0-4-c.gauche*k, gy=Y0-4-c.haut*k, gw=W+8+(c.gauche+c.droite)*k, gh=H+8+(c.haut+c.bas)*k;
+      s+=`<rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="#eef0f4" stroke="#7a8396" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+      s+=txt(X0+W/2,gy-8,`AVEC HABILLAGES DÉLIGNÉS : ${CF.Lf??"?"} × ${CF.Hf??"?"}`,10,"#5b6478"); }
     s+=`<rect x="${X0-4}" y="${Y0-4}" width="${W+8}" height="${H+8}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`;
     const hl=paumG(o); let x=X0; const xs=[];
     C.forEach(col=>{ const w=col.d*k; xs.push([x,w,col]);

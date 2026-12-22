@@ -14498,7 +14498,7 @@ window.GG_P = {
   tapee:["Tapée 100mm","Tapée 120mm","Tapée 140mm","Tapée 160mm","Tapée 180mm"],
   coul_tirant:["Couleur de la porte","RAL 7016 STR","RAL 7039 STR","RAL 9005 STR","RAL 9006 STR","RAL 9016 STR"],
   coul_pe:["Couleur de la porte","RAL 9005 STR","Finition Anodisé naturel"],
-  compo_alu:["Verre sablé","Verre transparent","Vitrage granité","Panneau"], compo_acier:["Verre sablé","Verre transparent"] };
+  compo_alu:["Verre sablé (dépoli)","Verre transparent","Vitrage granité (G200)","Panneau"], compo_acier:["Verre sablé (dépoli)","Verre transparent"] };   /* 22/12/2026 (v435, Nicolas) : « (dépoli) » et « (G200) » ajoutés */
 const SERIE_ALU=["75 Alu – dormant 63, ouvrant 75, triple vitrage, Ud ≤ 1,20","63 Alu Panneau – dormant 63, panneau 28, double vitrage, Ud ≤ 1,76"];
 const SERIE_ACIER=["65 Acier – dormant alu 63, ouvrant 65, triple vitrage, Ud ≤ 1,00"];
 /* mise à jour des listes du fournisseur (les anciennes valeurs restent lisibles) */
@@ -14531,9 +14531,9 @@ window.ggTexte = function(o){ if(!estGG(o)) return ""; const g=o.gg||{}, t=[];
   if(estPEC(o)&&g.coul_tirant) t.push("tirant "+g.coul_tirant);
   if(estPE(o)) t.push(["poignée encastrée"+(g.coul_pe?" "+g.coul_pe:""), g.led&&"LED (détecteur de mouvement)"].filter(Boolean).join(" + "));
   if(g.profil_int) t.push("profil int. "+g.profil_int); if(g.profil_ext) t.push("profil ext. "+g.profil_ext); if(g.tapee) t.push(g.tapee);
-  const nl=nbLat(o); if(nl) t.push(nl===2?`latéraux G ${g.lat_g||"?"} / D ${g.lat_d||"?"} mm`:`latéral ${g.lat_g||"?"} mm`+(g.lat_compo?" ("+g.lat_compo.toLowerCase()+")":""));
-  if(aImposte(o)) t.push(`imposte ${g.imp_h||"?"} mm`+(g.imp_compo?" ("+g.imp_compo.toLowerCase()+")":""));
-  if(nl===2&&g.lat_compo) t[t.length-(aImposte(o)?2:1)]+=" ("+g.lat_compo.toLowerCase()+")";
+  const nl=nbLat(o); if(nl) t.push(nl===2?`latéraux G ${g.lat_g||"?"} / D ${g.lat_d||"?"} mm`:`latéral ${g.lat_g||"?"} mm`+(g.lat_compo?" – "+g.lat_compo.toLowerCase().replace(/g200/,"G200"):""));
+  if(aImposte(o)) t.push(`imposte ${g.imp_h||"?"} mm`+(g.imp_compo?" – "+g.imp_compo.toLowerCase().replace(/g200/,"G200"):""));
+  if(nl===2&&g.lat_compo) t[t.length-(aImposte(o)?2:1)]+=" – "+g.lat_compo.toLowerCase().replace(/g200/,"G200");
   return t.join(" · "); };
 window.ggCarte = function(o){ if(!estGG(o) || !(typeof porteEntree==="function" && porteEntree(o))) return "";
   o.gg=o.gg||{}; const g=o.gg, P=GG_P, ac=ggAcier(o), lim=ggLim(o), nl=nbLat(o);
@@ -14570,7 +14570,9 @@ if(typeof normaliser==="function"){ const avant=normaliser;
   normaliser = function(d){ const r=avant.apply(this,arguments); try{ (d.ouvertures||[]).forEach(o=>{ if(!estGG(o)) return;
     if(o.gamme===ALU){ if(/^Panneau G63/.test(o.profil||"")) o.profil=SERIE_ALU[1]; if(/^Monobloc G75/.test(o.profil||"")) o.profil=SERIE_ALU[0];
       ["couleur_int","couleur_ext","couleur_dormant"].forEach(k=>{ if(COUL_ANC[o[k]]) o[k]=COUL_ANC[o[k]]; }); }
-    else if(/^Ouvrant monobloc acier 65/.test(o.profil||"")) o.profil=SERIE_ACIER[0]; }); }catch(e){} return r; }; }
+    else if(/^Ouvrant monobloc acier 65/.test(o.profil||"")) o.profil=SERIE_ACIER[0];
+    /* v435 : anciennes compositions → « Verre sablé (dépoli) » / « Vitrage granité (G200) » */
+    const g=o.gg; if(g) ["lat_compo","imp_compo","to_compo"].forEach(k=>{ if(g[k]==="Verre sablé") g[k]="Verre sablé (dépoli)"; else if(g[k]==="Vitrage granité") g[k]="Vitrage granité (G200)"; }); }); }catch(e){} return r; }; }
 })();
 </script>
 
@@ -14800,7 +14802,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
   const TO=[["gto","Porte 1 vantail + tiercé ouvrant"],["gtoi","Porte 1 vantail + tiercé ouvrant + imposte"],["gtof","Porte 1 vantail + tiercé ouvrant + latéral fixe"],["gtofi","Porte 1 vantail + tiercé ouvrant + latéral fixe + imposte"]];
   [ALU,ACIER].forEach(g=>{ const F=CAT.fournisseurs[g]; if(!F||!Array.isArray(F.modeles)) return; if(F.modeles.some(x=>/Tiercé ouvrant/.test(x.groupe||""))) return;
     F.modeles.push({groupe:"Tiercé ouvrant (hors configurateur GardenGate)", items:TO.map(([id,nom])=>({id, nom:(g===ACIER?nom.replace("Porte ","Porte acier "):nom), vantaux:1, famille:"porte"}))}); });
-  const COMPO_TO=["Comme la porte (même panneau)","Verre sablé","Verre transparent","Vitrage granité","Panneau"];
+  const COMPO_TO=["Comme la porte (même panneau)","Verre sablé (dépoli)","Verre transparent","Vitrage granité (G200)","Panneau"];
   const nb=G.nb;
   const configGG=o=>G.estGG(o) && typeof porteEntree==="function" && porteEntree(o) && (G.nbLat(o)||G.aImposte(o)||G.aTO(o));
   const cintre=o=>{ const m=modeleDe(o); return !!(m&&m.cintre); };
@@ -14831,7 +14833,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     const pill=(x,y,t,vert,col=RED)=>{ const n=String(t).length*6.6+12; return `<rect x="${vert?x-9:x-n/2}" y="${vert?y-n/2:y-9}" width="${vert?18:n}" height="${vert?n:18}" rx="9" fill="#fff" stroke="${col}" stroke-width="1.3"/>${txt(x,y,t,11,col,vert)}`; };
     const fl=(x1,y1,x2,y2,col=RED)=>{ const v=x1===x2, a=4; return line(x1,y1,x2,y2,1.1,col)+(v?`<path d="M${x1-a} ${y1+a*1.6}L${x1} ${y1}L${x1+a} ${y1+a*1.6}M${x2-a} ${y2-a*1.6}L${x2} ${y2}L${x2+a} ${y2-a*1.6}" fill="none" stroke="${col}" stroke-width="1.1"/>`:`<path d="M${x1+a*1.6} ${y1-a}L${x1} ${y1}L${x1+a*1.6} ${y1+a}M${x2-a*1.6} ${y2-a}L${x2} ${y2}L${x2-a*1.6} ${y2+a}" fill="none" stroke="${col}" stroke-width="1.1"/>`); };
     const remp=(x,y,w,h,compo,lab)=>{ const cp=compo||""; let fill="#e8f1fa", r="", mot="";
-      if(/sabl/i.test(cp)){ fill="url(#ggSab)"; mot="VERRE SABLÉ"; } else if(/granit/i.test(cp)){ fill="url(#ggGra)"; mot="VITRAGE GRANITÉ"; }
+      if(/sabl/i.test(cp)){ fill="url(#ggSab)"; mot="VERRE SABLÉ (DÉPOLI)"; } else if(/granit/i.test(cp)){ fill="url(#ggGra)"; mot="VITRAGE GRANITÉ (G200)"; }
       else if(/transparent/i.test(cp)){ fill="#d6ebfa"; mot="VERRE CLAIR"; r=line(x+w*0.2,y+h*0.12,x+w*0.55,y+h*0.04+8,1,"#9cc3e4")+line(x+w*0.3,y+h*0.2,x+w*0.7,y+h*0.1+8,1,"#9cc3e4"); }
       else if(/panneau/i.test(cp)){ fill="#c9cfdb"; mot="PANNEAU"; } else if(/comme la porte/i.test(cp)){ fill="#e3e7ef"; mot="COMME LA PORTE"; } else { mot="REMPLISSAGE ?"; }
       const big=w>h; let t=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${NAVY}" stroke-width="1.2"/>`+r;
@@ -14888,7 +14890,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     const i=h.lastIndexOf("</div>"); return h.slice(0,i)+x+h.slice(i); };
   const tx=window.ggTexte;
   window.ggTexte=function(o){ let t=tx(o); if(!G.estGG(o)) return t; const g=o.gg||{}, p=[];
-    if(G.aTO(o)) p.push(`tiercé OUVRANT ${g.to_L||"?"} mm à ${toCote(o)==="d"?"droite":"gauche"} (vue int.)${g.to_compo?" ("+g.to_compo.toLowerCase()+")":""} – hors configurateur`);
+    if(G.aTO(o)) p.push(`tiercé OUVRANT ${g.to_L||"?"} mm à ${toCote(o)==="d"?"droite":"gauche"} (vue int.)${g.to_compo?" – "+g.to_compo.toLowerCase().replace(/g200/,"G200"):""} – hors configurateur`);
     if(G.nbLat(o)===1) p.push(`latéral fixe à ${latCote(o)==="d"?"droite":"gauche"} (vue int.)`);
     return [t,...p].filter(Boolean).join(" · "); };
   /* réafficher la fiche quand on change un réglage qui modifie la carte */

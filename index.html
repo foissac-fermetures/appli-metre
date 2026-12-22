@@ -447,6 +447,11 @@ input:disabled{background:#eef1f7;color:#4a5368}
   .p3 .pt td,.p3 .pt th{font-size:9pt}
   .p3 .pimg{max-height:70mm;width:100%;object-fit:contain}
   .pbas{grid-column:2/4;grid-row:2}
+  .pens{grid-column:1/-1;grid-row:3;margin-top:-4px}.pens .pt{width:100%;margin-top:0!important;font-size:11px}
+  .pens .pt th,.pens .pt td{padding:1px 6px!important;line-height:1.25!important;font-size:11px!important}
+  .pens .pt tr>*:not(:last-child){white-space:nowrap!important;width:1%!important}
+  .pens .pt tr>*:last-child{width:auto!important}
+  .pens p{margin:2px 0 0!important;font-size:11px}
   .p3{grid-template-rows:auto 1fr}
   .p3 .pok,.p3 .pwarn{margin-top:0}
   .pmod{display:flex;align-items:center;gap:8px;border:1px solid #9aa3b5;padding:3px 6px;margin-bottom:6px}
@@ -2188,7 +2193,7 @@ function dessinEnsLibre(o, opt={}){
   const svg=`<svg ${opt.mini?'class="mini" ':''}viewBox="${opt.mini?0:-44} 0 ${Wt*sc+2*M+(opt.mini?0:74)} ${H+M+MB}" xmlns="http://www.w3.org/2000/svg" ${opt.cls?`class="${opt.cls}"`:""} style="max-width:100%;height:auto">${g}${zones}</svg>`;
   if(opt.mini) return svg;
   const tab=`<table class="pt" style="margin-top:6px"><tr><th>N°</th><th>Élément</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Place</th><th>Détail</th></tr>${R.map(r=>`<tr><td><b>${r.num}</b></td><td>${esc(ens2Nom(r.n,r))}</td><td>${Math.round(r.w)}</td><td>${ens2HFabC(e,r)}</td><td>${esc(ens2Pos(r,R,e))}</td><td>${esc(ens2Det(r.n,r,e))}</td></tr>`).join("")}</table>`;
-  const ctx=ensCinTexte(e); return svg+tab+(ctx?`<p style="margin:6px 0 0;font-weight:700;color:#1f6fb2">⌒ ${esc(ctx)}</p>`:""); }
+  const ctx=ensCinTexte(e); return svg+"<!--ENSTAB-->"+tab+(ctx?`<p style="margin:6px 0 0;font-weight:700;color:#1f6fb2">⌒ ${esc(ctx)}</p>`:"")+"<!--/ENSTAB-->"; }
 function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W), Ht=ensHTot(e), f=calcFab(o), fL=num(f.L), fH=num(f.H);
   { const ci=ensCinInfo(e); if(ci){ if(ci.err) E.push(`Ensemble composé cintré (${ci.nom.toLowerCase()}) : ${ci.err}`);
       else { if(ci.t==="anse") W.push("Ensemble composé en anse de panier : gabarit conseillé (photo + gabarit carton envoyé au fournisseur)");
@@ -4306,6 +4311,7 @@ function listePetitsBois(g){ return FRN(g).petits_bois || (g==="ALU - LALOI" ? C
 /* Élargisseurs ajoutés à la menuiserie : en haut, à gauche, à droite (vue de l'intérieur) */
 const GAMME_ELARG = { "PVC - REHAU PORTEO":"elargisseurs_porteo", "ALU - LALOI":"elargisseurs_laloi" };
 function listeElarg(g){ return FRN(g).elargisseurs || (GAMME_ELARG[g] ? CAT[GAMME_ELARG[g]] : null); }
+function texteElargPDF(o){ const e=o.elarg||{}; return [["gauche","à gauche","largeur"],["haut","en haut","hauteur"],["droite","à droite","largeur"],["bas","en bas (entre la pièce d'appui et la menuiserie)","hauteur"]].filter(([k])=>e[k]).map(([k,l,c])=>`${l} ${e[k]} (compris dans la ${c} de fabrication)`).join(" · "); }
 function texteElarg(o){ const e=o.elarg||{}; return [["gauche","à gauche"],["haut","en haut"],["droite","à droite"],["bas","en bas (entre la pièce d'appui et la menuiserie)"]].filter(([k])=>e[k]).map(([k,l])=>`${l} ${e[k]}`).join(" · "); }
 /* Cylindres (barillets) : liste du fournisseur ; les « Cylindre… » de l'ancienne liste d'accessoires sont alors masqués */
 const GAMME_CYL = { "PVC - REHAU PORTEO":"cylindres_porteo" };
@@ -11745,7 +11751,7 @@ function construireImpression0(d){
     const m=out.search(/<div class="tt">[^<]*(détail|stores? 1\b)/); if(m>j+12+ban.length){ const j2=out.indexOf('</div></div>',m); if(j2>0) out=out.slice(0,j2+12)+ban+out.slice(j2+12); }   // aussi sur la 1re page « détail »
     return out; };
   const h0=h.length;
-  d.ouvertures.forEach((o,i)=>{ const f=calcFab(o), P=CAT.poses[o.pose], c=controleOuverture(o,d);
+  d.ouvertures.forEach((o,i)=>{ const f=calcFab(o), P=CAT.poses[o.pose], c=controleOuverture(o,d); let ensTabPDF="";
     h+=`<div class="pg">${head(`${numP(o)||(i+1)+"."} ${o.repere||"Ouverture"}${estVariante(o)?` – VARIANTE ${o.variante||"B"} (option)`:""} – ${d.client.nom||""}`)}${estVariante(o)?`<div class="pelarg" style="margin:0 0 4px">⇄ ${esc(libVariante(o,d))}</div>`:""}<div class="p3"><div class="pdim">
       <div class="pposetitre">${esc(libellePose(o).toUpperCase())}${ouvTravaux(o)?` · ${esc(ouvTravaux(o).toUpperCase())}`:""}</div>
       ${formeDe(o)?tableForme(o):`<div class="pst">LARGEUR <small>– vue en plan</small></div>${schemaHTML(o,"L","psch",true)||`<div class="hint">Pas de schéma</div>`}
@@ -11756,7 +11762,7 @@ function construireImpression0(d){
         +(k==="H"&&cintreDe(o)?(()=>{ const r=cintreCalc(o), R=x=>x==null?"":Math.round(x); if(r.t==="faux") return "";
           return `<tr><th>Départ du cintre</th><td>${R(r.Hm)}</td></tr><tr><th>Flèche</th><td>${R(r.f)}</td></tr>${r.fab&&r.fab.Hm!=null?`<tr class="pfabr"><th>DÉPART CINTRE FAB.</th><td>${R(r.fab.Hm)}</td></tr><tr class="pfabr"><th>FLÈCHE FAB.</th><td>${R(r.fab.f)}</td></tr>`:""}`; })():"")
         +`</table>`).join("")}</div>`}
-      ${texteElarg(o)?`<div class="pelarg">Élargisseurs : <b>${esc(texteElarg(o))}</b></div>`:""}
+      ${texteElarg(o)?`<div class="pelarg">Élargisseurs : <b>${esc(texteElargPDF(o))}</b></div>`:""}
       
       </div><div>
       ${modeleDe(o)?`<div class="pmod">${imgModele(modeleDe(o),o.gamme)}<b>${esc(modeleDe(o).nom)}</b></div>`:""}
@@ -11768,11 +11774,10 @@ function construireImpression0(d){
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
         ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Habillages délignés",typeof dlgTexte==="function"?dlgTexte(o):""],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support]])}</table>${consignesPosePDF(o)}
-      <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'intérieur</small></div>${dessinMenuiserie(o,{cls:"pdessin"+(o.croquis?" pdpetit":"")})}
-      ${o.croquis?`<div class="pst" style="margin-top:6px">CROQUIS</div><img class="pimg pcroq" src="${o.croquis}">`:""}
+      <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'intérieur</small></div>${(z=>{ const m=z.match(/<!--ENSTAB-->([\s\S]*?)<!--\/ENSTAB-->/); if(m){ ensTabPDF=m[1]; z=z.replace(m[0],""); } return z; })(dessinMenuiserie(o,{cls:"pdessin"}))}
       </div><div class="pbas">
-      ${(W2=>c.E.length||W2.length?`<div class="pwarn">À vérifier : ${esc([...c.E,...W2].join(" · "))}</div>`:"")(c.W.filter(x=>!/^📝 Note à compléter/.test(x)))}
-</div></div></div>`+pagesPhotos(d,o,head); });
+      ${(W2=>c.E.length||W2.length?`<div class="pwarn">À vérifier : ${esc([...c.E,...W2].join(" · "))}</div>`:"")(c.W.filter(x=>!/^📝 Note à compléter/.test(x) && !/configurateur/i.test(x)))}
+</div>${ensTabPDF?`<div class="pens">${ensTabPDF}</div>`:""}</div></div>`+pagesPhotos(d,o,head); });
   h=h.slice(0,h0)+avecPose(h.slice(h0),"ouvertures"); const h1=h.length;
   const v=vrSeparees(d.vr);   // les monoblocs posés sur la menuiserie sont sur la fiche de l'ouverture
   if(v && v.lignes.length){
@@ -11965,7 +11970,14 @@ async function genererPDF(d, htmlSeul){   // htmlSeul : pages à part (plan de r
       im.className=svg.getAttribute("class")||""; im.style.cssText=`width:${r.width}px;height:${r.height}px;max-width:none;max-height:none;display:${getComputedStyle(svg).display==="inline"?"inline-block":getComputedStyle(svg).display}`;
       svg.replaceWith(im); });
     await Promise.all([...doc.images].map(i=>i.complete?0:new Promise(r=>{ i.onload=i.onerror=r; })));
-    const pdf=new jspdf.jsPDF({orientation:"landscape", unit:"mm", format:"a4"}), W=277, Hmax=190;
+    /* 22/12/2026 (v446) : photos ÉTIRÉES dans le PDF – html2canvas ne connaît pas object-fit:contain. Chaque image « contain »
+       est mise dans une boîte de la même taille, à sa taille réelle réduite (proportions gardées), centrée. */
+    [...doc.querySelectorAll("#print img")].forEach(im=>{ try{ const cs=fr.contentWindow.getComputedStyle(im); if(cs.objectFit!=="contain"&&cs.objectFit!=="cover") return;
+      const nw=im.naturalWidth, nh=im.naturalHeight, bw=im.clientWidth, bh=im.clientHeight; if(!nw||!nh||!bw||!bh) return;
+      const k=Math.min(bw/nw,bh/nh), w=Math.round(nw*k), hh=Math.round(nh*k); if(Math.abs(w-bw)<2&&Math.abs(hh-bh)<2) return;
+      const bx=doc.createElement("div"); bx.style.cssText=`width:${im.offsetWidth}px;height:${im.offsetHeight}px;display:flex;align-items:center;justify-content:center;background:${cs.backgroundColor};border:${cs.border};box-sizing:border-box;margin:${cs.margin}`;
+      im.replaceWith(bx); im.removeAttribute("class"); im.style.cssText=`width:${w}px;height:${hh}px;max-width:none;max-height:none;object-fit:fill;display:block;border:0;margin:0`; bx.appendChild(im); }catch(e){} });
+    const pdf=new jspdf.jsPDF({orientation:"landscape", unit:"mm", format:"a4"}), W=277, Hmax=195;   /* v446 : 195 mm (au lieu de 190) pour éviter de réduire une page à peine trop haute */
     const pages=[...doc.querySelectorAll(".pg")];
     for(let i=0;i<pages.length;i++){
       const c=await html2canvas(pages[i],{scale:2, backgroundColor:"#ffffff", useCORS:true, logging:false, windowWidth:1047});
@@ -14777,7 +14789,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
   const libre=o=>o&&o.modele_porte===GG_AUTRE;
   window.ggModeleLibre=o=>libre(o)?((o.gg&&o.gg.modele_libre)||"").trim():null;
   const mpt=modelePorteTexte;
-  modelePorteTexte=function(o){ const t=mpt(o); if(t!==GG_AUTRE) return t; const v=ggModeleLibre(o); return v?`${v} (hors configurateur)`:"Modèle hors configurateur – À ÉCRIRE"; };
+  modelePorteTexte=function(o){ const t=mpt(o); if(t!==GG_AUTRE) return t; const v=ggModeleLibre(o); return v?v:"Modèle de porte – À ÉCRIRE"; };
   const carte=window.ggCarte;
   window.ggCarte=function(o){ let h=carte(o); if(!h||!libre(o)) return h; o.gg=o.gg||{}; const v=o.gg.modele_libre||"";
     const champ=`<div class="grid g2" style="margin-bottom:10px"><label class="f"${v?"":` style="color:var(--red,#c62828)"`}>✎ Modèle hors configurateur (écris-le comme sur le catalogue / ProDevis)
@@ -14915,7 +14927,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     const i=h.lastIndexOf("</div>"); return h.slice(0,i)+x+h.slice(i); };
   const tx=window.ggTexte;
   window.ggTexte=function(o){ let t=tx(o); if(!G.estGG(o)) return t; const g=o.gg||{}, p=[];
-    if(G.aTO(o)) p.push(`tiercé OUVRANT ${g.to_L||"?"} mm à ${toCote(o)==="d"?"droite":"gauche"} (vue int.)${g.to_compo?" – "+g.to_compo.toLowerCase().replace(/g200/,"G200"):""} – hors configurateur`);
+    if(G.aTO(o)) p.push(`tiercé OUVRANT ${g.to_L||"?"} mm à ${toCote(o)==="d"?"droite":"gauche"} (vue int.)${g.to_compo?" – "+g.to_compo.toLowerCase().replace(/g200/,"G200"):""}`);
     if(G.nbLat(o)===1) p.push(`latéral fixe à ${latCote(o)==="d"?"droite":"gauche"} (vue int.)`);
     return [t,...p].filter(Boolean).join(" · "); };
   /* réafficher la fiche quand on change un réglage qui modifie la carte */

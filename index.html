@@ -5444,10 +5444,10 @@ function renderOuverture(){
       ${o.finitions[c+"_l"].map((x,i)=>`<div class="finrow">
         ${x.libre?`<input data-k="finitions.${c}_l.${i}.t" value="${esc(x.t||"")}" placeholder="Finition à écrire (ex. tapée alu 40 mm à la couleur)">`:`<select data-k="finitions.${c}_l.${i}.t">${opts(listeFinitions(c,o.gamme),x.t,"Finition…")}</select>`}
         <select data-k="finitions.${c}_l.${i}.c" class="fincote">${opts(CAT.finitions_cotes.includes("4 côtés")?CAT.finitions_cotes:[...CAT.finitions_cotes.slice(0,6),"4 côtés",...CAT.finitions_cotes.slice(6)],x.c,"Côtés…")}</select>
-        ${o.finitions[c+"_l"].length>1?`<button class="btn small danger" data-findel="${c}:${i}" title="Retirer">✕</button>`:""}</div>`).join("")}
+        ${o.finitions[c+"_l"].length>1?`<button class="btn small danger" data-findel="${c}:${i}" title="Retirer">✕</button>`:""}</div>${typeof dlgLigne==="function"?dlgLigne(o,c,i,x):""}`).join("")}
       <button class="btn small" data-finadd="${c}">+ Ajouter une finition ${c==="int"?"intérieure":"extérieure"}</button>
       <button class="btn small" data-finlibre="${c}">✏️ Ajouter une finition à écrire</button></div>`).join("")}
-  </div></div>
+  </div>${typeof dlgResume==="function"?dlgResume(o):""}</div>
 
   <div class="card"><h2><span class="num">10</span>Chantier et remarques</h2>
     <details class="obs-det"${S.obsOuvert===o.id?" open":""}><summary><b>Accès, maçonnerie, menuiserie, démarches, à la charge du client</b> <span class="hint">${(o.observations||[]).length?esc(`${o.observations.length} coché(s) : ${o.observations.join(", ")}`):"rien de coché – touche pour ouvrir"}</span></summary>
@@ -11767,7 +11767,7 @@ function construireImpression0(d){
         ["Appui bas",[o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas,o.bavette_9070&&/LALOI/i.test(o.gamme||"")&&"+ "+BAV_LALOI].filter(Boolean).join(" ")],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Compensateur",texteComp(o)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Options GardenGate",typeof ggTexte==="function"?ggTexte(o):""],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
-        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support]])}</table>${consignesPosePDF(o)}
+        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Habillages délignés",typeof dlgTexte==="function"?dlgTexte(o):""],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support]])}</table>${consignesPosePDF(o)}
       <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'intérieur</small></div>${dessinMenuiserie(o,{cls:"pdessin"+(o.croquis?" pdpetit":"")})}
       ${o.croquis?`<div class="pst" style="margin-top:6px">CROQUIS</div><img class="pimg pcroq" src="${o.croquis}">`:""}
       </div><div class="pbas">
@@ -14990,5 +14990,57 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
 })();
 </script>
 
+<!-- ===== 22/12/2026 (v438, Nicolas – DECERGY : fabrication 2300, « à la fin elle fera 2375 » avec une cornière 80×10 en extérieur et un couvre-joint 85
+     en intérieur DÉLIGNÉS ; choix : case « délignée à … mm », cote finie sur le dessin, ligne pour les poseurs, phrase pour Clémence / ProDevis ;
+     côtés délignés choisis à chaque fois) =====
+     Par finition (o.finitions.int_l / ext_l) : x.del = largeur après délignage (mm, = ce qui dépasse de la menuiserie), x.delc = côtés « haut,gauche,droite,bas ».
+     Cote finie = FABRICATION + délignage des côtés cochés (le plus grand entre intérieur et extérieur). La fabrication ne change jamais. -->
+<style>
+.findlg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 10px 4px;font-size:13px;color:#4a5874}
+.findlg input.dlg-in{width:74px;padding:6px 8px;font-size:15px}
+.findlg label{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:14px;padding:3px 8px;background:#fff;cursor:pointer}
+.findlg label.on{background:#1b2f5e;color:#fff;border-color:#1b2f5e}
+.findlg label input{margin:0}
+.dlg-res{margin-top:10px;padding:8px 12px;border:2px dashed #8a93a6;border-radius:10px;background:#f6f7fa;font-size:14px}
+.dlg-cap{margin:6px 0 0;padding:5px 10px;border:2px dashed #8a93a6;border-radius:8px;background:#f6f7fa;font-size:13px;color:#1b2f5e;text-align:center}
+</style>
+<script>
+(function(){
+  const COTES=[["haut","Haut"],["gauche","Gauche"],["droite","Droite"],["bas","Bas"]];
+  const pasHab=t=>!String(t||"").trim() || (typeof HAB_PAS!=="undefined"&&HAB_PAS.test(t)) || (typeof HAB_HORS!=="undefined"&&HAB_HORS.test(t));
+  const fem=t=>/corni[eè]re|bavette|moulure|tap[ée]e/i.test(t||"");
+  window.dlgLigne=function(o,c,i,x){ if(pasHab(x.t)) return ""; const cs=String(x.delc||"").split(",").filter(Boolean);
+    return `<div class="findlg">✂ ${fem(x.t)?"Délignée":"Déligné"} à <input class="dlg-in" data-dlg="${c}:${i}" inputmode="decimal" value="${esc(x.del||"")}" placeholder="mm"> mm${num(x.del)!=null?` · côtés : ${COTES.map(([k,l])=>`<label class="${cs.includes(k)?"on":""}"><input type="checkbox" data-dlgc="${c}:${i}:${k}" ${cs.includes(k)?"checked":""}>${l}</label>`).join("")}`:` <span class="hint">(vide = pas délignée)</span>`}</div>`; };
+  function liste(o){ const f=normFinitions(o), R=[]; ["int","ext"].forEach(c=>(f[c+"_l"]||[]).forEach(x=>{ const w=num(x.del); if(w!=null && !pasHab(x.t)) R.push({c,t:x.t,w,cotes:String(x.delc||"").split(",").filter(Boolean)}); })); return R; }
+  window.coteFinie=function(o){ const L=liste(o); if(!L.length) return null; let f={}; try{ f=calcFab(o)||{}; }catch(e){}
+    const fL=num(f.L), fH=num(f.H), m=(S,k)=>Math.max(0,...S.filter(x=>x.cotes.includes(k)).map(x=>x.w));
+    const cot={haut:m(L,"haut"),bas:m(L,"bas"),gauche:m(L,"gauche"),droite:m(L,"droite")};
+    return {L, fL, fH, cot, Lf:fL!=null?fL+cot.gauche+cot.droite:null, Hf:fH!=null?fH+cot.haut+cot.bas:null, sansCote:L.filter(x=>!x.cotes.length)}; };
+  const lib=x=>`${x.t} ${fem(x.t)?"délignée":"déligné"} à ${x.w} mm${x.cotes.length?" ("+x.cotes.join(", ")+")":" (côtés ?)"}`;
+  window.dlgTexte=function(o){ const r=coteFinie(o); if(!r) return ""; const I=r.L.filter(x=>x.c==="int"), E=r.L.filter(x=>x.c==="ext");
+    return [E.length&&"Ext. : "+E.map(lib).join(" + "), I.length&&"Int. : "+I.map(lib).join(" + ")].filter(Boolean).join(" · ")
+      +` → COTE FINIE avec habillages : ${r.Lf??"?"} × ${r.Hf??"?"} (fabrication ${r.fL??"?"} × ${r.fH??"?"})`; };
+  window.dlgPhrase=function(o){ const r=coteFinie(o); if(!r) return ""; const p=r.L.map(x=>`${x.c==="int"?"à l'intérieur":"à l'extérieur"} ${x.t.charAt(0).toLowerCase()+x.t.slice(1)} ${fem(x.t)?"délignée":"déligné"} à ${x.w} mm${x.cotes.length?" "+(x.cotes.length===1?"en "+x.cotes[0]:"sur les côtés "+x.cotes.join(", ")):""}`);
+    return `Habillages délignés : ${p.join(", ")}. Cote finie avec habillages : ${r.Lf??"?"} × ${r.Hf??"?"} mm.`; };
+  window.dlgResume=function(o){ const r=coteFinie(o); if(!r) return ""; return `<div class="dlg-res">⬚ <b>Cote finie avec habillages délignés : ${r.Lf??"?"} × ${r.Hf??"?"}</b> <span class="hint">(fabrication ${r.fL??"?"} × ${r.fH??"?"} – c'est la fabrication qui est commandée)</span>${r.sansCote.length?`<br><span style="color:#d3232f">Choisis les côtés délignés pour : ${r.sansCote.map(x=>esc(x.t)).join(", ")}</span>`:""}</div>`; };
+  /* saisie : largeur après délignage + côtés */
+  const refaire=()=>{ save(); const y=scrollY; renderOuverture(); scrollTo(0,y); };
+  document.addEventListener("change",ev=>{ const o=S.ouv; if(!o||!ev.target) return; const t=ev.target;
+    if(t.dataset&&t.dataset.dlg){ const [c,i]=t.dataset.dlg.split(":"), x=normFinitions(o)[c+"_l"][+i]; if(!x) return; const v=num(t.value); x.del=v!=null?String(v):""; if(!x.del) delete x.delc; refaire(); }
+    else if(t.dataset&&t.dataset.dlgc){ const [c,i,k]=t.dataset.dlgc.split(":"), x=normFinitions(o)[c+"_l"][+i]; if(!x) return; const s2=new Set(String(x.delc||"").split(",").filter(Boolean)); t.checked?s2.add(k):s2.delete(k); x.delc=[...s2].join(","); refaire(); } });
+  /* dessin : légende sous tous les dessins ; contour pointillé sur le dessin des portes GardenGate (dessinGG) */
+  const dm=dessinMenuiserie;
+  dessinMenuiserie=function(o,opt={}){ let h=dm.apply(this,arguments); try{ if(opt&&opt.mini) return h; const r=coteFinie(o); if(!r) return h;
+      h+=`<div class="dlg-cap">⬚ Avec habillages délignés : <b>${r.Lf??"?"} × ${r.Hf??"?"}</b> · fabrication <b style="color:#d3232f">${r.fL??"?"} × ${r.fH??"?"}</b></div>`; }catch(e){} return h; };
+  /* contrôle */
+  const co=controleOuverture;
+  controleOuverture=function(o,d){ const R=co.apply(this,arguments); try{ const r=coteFinie(o); if(r){ const W=R.W||(R.W=[]); r.sansCote.forEach(x=>W.push(`Finition « ${x.t} » délignée à ${x.w} mm : choisis les côtés délignés (haut, gauche, droite, bas)`)); } }catch(e){} return R; };
+  /* saisie ProDevis : ligne à écrire + phrase dans les observations client */
+  const pl=pdLignesOuv;
+  pdLignesOuv=function(d,o){ const L=pl.apply(this,arguments); try{ const t=dlgPhrase(o); if(t){ const j=L.findIndex(x=>/^(obs|hors|tva|pos)$/.test(x[0])), lg=["dlg","Habillages délignés (onglet Observations)",t,2,"alerte"]; if(j<0) L.push(lg); else L.splice(j,0,lg); } }catch(e){} return L; };
+  const po=pdObsClient;
+  pdObsClient=function(d,o){ const r=po.apply(this,arguments); try{ const t=dlgPhrase(o); if(t && r && Array.isArray(r.phrases)) r.phrases.push(t); }catch(e){} return r; };
+})();
+</script>
 </body>
 </html>

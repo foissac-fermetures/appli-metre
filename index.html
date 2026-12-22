@@ -14954,14 +14954,43 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
   const FERME=()=>{ const p=document.getElementById("dvSide"); if(p){ if(p._url) URL.revokeObjectURL(p._url); p.remove(); } document.body.classList.remove("dvside"); };
   window.dvSideFermer=FERME;
   const largeur=()=>{ const w=+(localStorage.getItem("dv_side_w")||0); return w>=25&&w<=70?w:46; };
-  function panneau(d){ let p=document.getElementById("dvSide");
+  /* v445 (Nicolas : « rouvre-le moi dans un nouvel écran, pas collé à côté ») : le devis s'ouvre dans une FENÊTRE À PART (nom « devisClient »,
+     réutilisée), qu'on peut glisser sur le 2e écran ; place et taille retenues (localStorage dv_fen). Fenêtre bloquée → ancien panneau à droite. */
+  const CSSF=`body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#eef1f6;color:#1b2f5e}
+#dvSide{display:flex;flex-direction:column;height:100vh}
+.dvs-h{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#fff;border-bottom:2px solid #1b2f5e}
+.dvs-h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.dvs-c{flex:1;min-height:0;overflow:auto} iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+.dvs-l{padding:14px;max-width:760px} .hint{color:#5b6478;font-size:14px}
+.btn{display:inline-block;border:1px solid #c9d1e0;background:#f4f6fa;color:#1b2f5e;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;text-decoration:none;font-weight:600}
+.btn:hover{border-color:#1f6fb2}
+.dvs-it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:2px solid #c9d1e0;border-radius:10px;background:#fff;cursor:pointer;font-size:15px;color:#1b2f5e}
+.dvs-it:hover{border-color:#1f6fb2}.dvs-it.sig{border-color:#1f7a4d;background:#f0faf4}.dvs-it.vu{box-shadow:0 0 0 3px #f0a500 inset}
+.dvs-it small{color:#5b6478;font-size:12px}.dvs-g{font-weight:800;margin:6px 0 8px}`;
+  let W=null;
+  function fenetre(d){ if(window.DVS_PANNEAU) return null;
+    if(!W||W.closed){ let g={}; try{ g=JSON.parse(localStorage.getItem("dv_fen")||"{}"); }catch(e){}
+      const w=g.w>=400?g.w:Math.min(1000,screen.availWidth), h=g.h>=400?g.h:screen.availHeight-40;
+      const pos=(g.x!=null&&g.y!=null)?`,left=${g.x},top=${g.y}`:"";
+      let n=null; try{ n=window.open("","devisClient",`popup=yes,width=${w},height=${h}${pos}`); }catch(e){}
+      if(!n) return null; W=n;
+      try{ if(!W.document.getElementById("dvSide")){ W.document.open(); W.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Devis du client</title><style>${CSSF}</style></head><body><div id="dvSide"></div></body></html>`); W.document.close(); }
+        const garde=()=>{ try{ localStorage.setItem("dv_fen",JSON.stringify({x:W.screenX,y:W.screenY,w:W.outerWidth,h:W.outerHeight})); }catch(e){} };
+        W.addEventListener("beforeunload",garde); W.addEventListener("resize",garde); W._garde=setInterval(()=>{ if(W.closed) clearInterval(W._garde); else garde(); },3000);
+      }catch(e){ return null; } }
+    try{ W.focus(); }catch(e){}
+    const p=W.document.getElementById("dvSide"); p._did=d.id; p._fen=true; return p; }
+  function panneau(d){ const f=fenetre(d); if(f) return f;
+    if(!window.DVS_PANNEAU) try{ toast("Le navigateur a bloqué la nouvelle fenêtre : autorise les fenêtres pop-up pour ce site. En attendant, le devis s'ouvre à droite."); }catch(e){}
+    let p=document.getElementById("dvSide");
     if(!p){ p=document.createElement("div"); p.id="dvSide"; document.body.appendChild(p);
       const bar=document.querySelector("header,.bar,#bar"); const r=bar&&bar.getBoundingClientRect(); document.body.style.setProperty("--dvtop",(r&&r.bottom>0?Math.round(r.bottom):60)+"px"); }
     document.body.style.setProperty("--dvw",largeur()+"vw"); document.body.classList.add("dvside"); p._did=d.id; return p; }
-  const entete=(titre,btns)=>`<div class="dvs-poi" title="Glisser pour élargir / rétrécir"></div><div class="dvs-h"><b title="${esc(titre)}">📄 ${esc(titre)}</b>${btns||""}<button class="btn small" data-dvs="x" title="Fermer le devis">✕</button></div>`;
+  const titreF=(p,t)=>{ if(p._fen) try{ p.ownerDocument.title=t; }catch(e){} };
+  const entete=(titre,btns,fen)=>`${fen?"":`<div class="dvs-poi" title="Glisser pour élargir / rétrécir"></div>`}<div class="dvs-h"><b title="${esc(titre)}">📄 ${esc(titre)}</b>${btns||""}<button class="btn small" data-dvs="x" title="Fermer le devis">✕</button></div>`;
   const dateFr=t=>t?new Date(t).toLocaleDateString("fr-FR"):"";
   async function liste(d){ const p=panneau(d), nom=d.client&&d.client.nom;
-    p.innerHTML=entete("Devis de "+(nom||"?"))+`<div class="dvs-c"><div class="dvs-l"><p class="hint">Recherche des devis de « ${esc(nom||"?")} » dans le Drive…</p></div></div>`; brancher(p,d);
+    titreF(p,"Devis de "+(nom||"?")); p.innerHTML=entete("Devis de "+(nom||"?"),"",p._fen)+`<div class="dvs-c"><div class="dvs-l"><p class="hint">Recherche des devis de « ${esc(nom||"?")} » dans le Drive…</p></div></div>`; brancher(p,d);
     const z=p.querySelector(".dvs-l");
     if(!nom){ z.innerHTML=`<p class="hint" style="color:var(--err)">Renseigne d'abord le nom du client (onglet Client & chantier).</p>`; return; }
     if(!window.DVS_TEST && !driveDispo()){ z.innerHTML=`<p class="hint" style="color:var(--err)">Disponible seulement dans l'appli en ligne (foissac-fermetures.github.io).</p>`; return; }
@@ -14981,21 +15010,23 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
     z.innerHTML=h;
     z.querySelectorAll("[data-dvsi]").forEach(b=>b.onclick=()=>ouvrir(d,T[+b.dataset.dvsi])); }
   async function ouvrir(d,x){ const p=panneau(d);
-    p.innerHTML=entete(x.name,`<button class="btn small" data-dvs="liste" title="Choisir un autre devis">⇄ Autres devis</button>${x.lien?`<a class="btn small" href="${esc(x.lien)}" target="_blank" rel="noopener" title="Ouvrir dans le Drive (nouvel onglet)">↗ Drive</a>`:""}`)+`<div class="dvs-c"><div class="dvs-l"><p class="hint">Ouverture du devis…</p></div></div>`; brancher(p,d);
+    titreF(p,"Devis – "+x.name); p.innerHTML=entete(x.name,`<button class="btn small" data-dvs="liste" title="Choisir un autre devis">⇄ Autres devis</button>${x.lien?`<a class="btn small" href="${esc(x.lien)}" target="_blank" rel="noopener" title="Ouvrir dans le Drive (nouvel onglet)">↗ Drive</a>`:""}`,p._fen)+`<div class="dvs-c"><div class="dvs-l"><p class="hint">Ouverture du devis…</p></div></div>`; brancher(p,d);
     d.devis_cote={id:x.id,name:x.name,src:x.src,lien:x.lien||""}; try{ save(); }catch(e){}
     try{ await demanderJeton();
       const r=await fetch(`https://www.googleapis.com/drive/v3/files/${x.id}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+G_JETON}});
       if(r.status===401){ G_JETON=null; throw new Error("connexion Google expirée – retouche le bouton"); } if(!r.ok) throw new Error("Drive "+r.status);
       const b=await r.blob(); if(p._url) URL.revokeObjectURL(p._url); p._url=URL.createObjectURL(new Blob([b],{type:"application/pdf"}));
-      if(!document.body.contains(p)) return; p.querySelector(".dvs-c").innerHTML=`<iframe src="${p._url}#view=FitH" title="Devis ${esc(x.name)}"></iframe>`;
+      if(!p.ownerDocument.body.contains(p)) return; p.querySelector(".dvs-c").innerHTML=`<iframe src="${p._url}#view=FitH" title="Devis ${esc(x.name)}"></iframe>`;
       try{ window.journalUsage&&journalUsage("dossier","devis-cote:"+x.src); }catch(e){}
     }catch(e){ const c=p.querySelector(".dvs-c"); if(c) c.innerHTML=`<div class="dvs-l"><p class="hint" style="color:var(--err)">Devis : ${esc(e.message)}</p>${x.lien?`<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener">↗ L'ouvrir dans le Drive</a>`:""}</div>`; } }
-  function brancher(p,d){ p.querySelectorAll("[data-dvs]").forEach(b=>b.onclick=()=>{ if(b.dataset.dvs==="x") FERME(); else liste(d); });
+  function brancher(p,d){ p.querySelectorAll("[data-dvs]").forEach(b=>b.onclick=()=>{ if(b.dataset.dvs==="x"){ if(p._fen) try{ p.ownerDocument.defaultView.close(); }catch(e){} else FERME(); } else liste(d); });
     const poi=p.querySelector(".dvs-poi"); if(poi) poi.onpointerdown=ev=>{ ev.preventDefault(); const ifr=p.querySelector("iframe"); if(ifr) ifr.style.pointerEvents="none";
       const mv=e=>{ const w=Math.min(70,Math.max(25,(innerWidth-e.clientX)/innerWidth*100)); document.body.style.setProperty("--dvw",w.toFixed(1)+"vw"); localStorage.setItem("dv_side_w",w.toFixed(1)); };
       const up=()=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); if(ifr) ifr.style.pointerEvents=""; };
       addEventListener("pointermove",mv); addEventListener("pointerup",up); }; }
-  window.devisCote=function(){ const d=S.dossier; if(!d) return; const p=document.getElementById("dvSide");
+  window.devisCote=function(){ const d=S.dossier; if(!d) return;
+    if(W && !W.closed){ const q=W.document.getElementById("dvSide"); if(q && q._did===d.id && q.querySelector("iframe")){ try{ W.focus(); }catch(e){} return; } }
+    const p=document.getElementById("dvSide");
     if(p && p._did===d.id && !p.querySelector(".dvs-l")) return liste(d);   /* déjà ouvert sur un devis → choisir un autre */
     if(d.devis_cote&&d.devis_cote.id) return ouvrir(d,d.devis_cote); return liste(d); };
   /* bouton dans la ligne du haut du métré (refait à chaque affichage) ; panneau fermé si on quitte le métré */
@@ -15003,7 +15034,7 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
     const p=document.getElementById("dvSide"); if(p && (!circ || !d || p._did!==d.id)) FERME();
     if(!circ||!d||!pdSurPC()||circ.querySelector("#dDevisCli")) return;
     const v=d.devis_cote, blk=document.createElement("div"); blk.className="clem-bloc";
-    blk.innerHTML=`<button class="btn clem-btn" id="dDevisCli" title="Ouvre le devis de ce client à côté du métré (d'abord le devis signé de COMMANDES, sinon DEVIS NICOLAS)">📄 Devis du client</button><small class="clem-etat">${v&&v.name?"dernier : "+esc(v.name.replace(/^DEVIS\.pdf – /,"DEVIS signé – ")):"à côté du métré"}</small>`;
+    blk.innerHTML=`<button class="btn clem-btn" id="dDevisCli" title="Ouvre le devis de ce client dans une fenêtre à part (d'abord le devis signé de COMMANDES, sinon DEVIS NICOLAS)">📄 Devis du client</button><small class="clem-etat">${v&&v.name?"dernier : "+esc(v.name.replace(/^DEVIS\.pdf – /,"DEVIS signé – ")):"dans une fenêtre à part"}</small>`;
     circ.appendChild(blk); blk.querySelector("button").onclick=window.devisCote; }
   new MutationObserver(injecter).observe(document.getElementById("app"),{childList:true});
 })();

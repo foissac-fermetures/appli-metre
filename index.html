@@ -3441,6 +3441,9 @@ function habChiffre(o,cote,t){ const L=habListe(o,cote); let p=habParse(t), note
   /* Porteo : pièce d'appui élargie + capot rénovation en bas = refusé par ProDevis (« habillage ext. bas impossible ») → on garde la pièce d'appui, sans capot */
   if(cote==="ext" && p.bas && /appui/i.test(o.appui_bas||"")){ t=t.replace(p.bas,"").trim(); note="sans le capot du bas : pièce d'appui neuve (ProDevis refuse les deux)"; p=habParse(t); }
   const ex=L.find(x=>habNorm(x)===habNorm(t)); if(ex) return {chiffre:ex, note};
+  /* 22/12/2026 (v431) : le nombre de côtés choisi (« 3 côtés ») ne compte pas pour retrouver le profil (couvre-joint Laloi « (4 côtés) » choisi en 3 côtés → avant : « À VÉRIFIER » ou une cornière à la place) */
+  { const sc=x=>String(x).replace(/\s*\((?:sur\s+)?[1-4]\s*c[ôo]t[ée]s\)|\s+sur\s+[1-4]\s*c[ôo]t[ée]s/gi,""), ex2=L.find(x=>!/^J\d/.test(x)&&habNorm(sc(x))===habNorm(sc(t)));
+    if(ex2){ const n=(String(t).match(/([1-4])\s*c[ôo]t[ée]s/i)||[])[1]; return {chiffre:n&&/[1-4]\s*c[ôo]t[ée]s/i.test(ex2)?ex2.replace(/([1-4])(\s*c[ôo]t[ée]s)/i,n+"$2"):ex2, note}; } }
   if(!p.dims.length) return {chiffre:"À VÉRIFIER – "+t, note:"pas trouvé dans la liste du fournisseur"};
   const C=L.map(x=>({x,...habParse(x)})).filter(c=>c.dims.length && (!c.bas)===(!p.bas) && (p.cotes==null||c.cotes==null||c.cotes===p.cotes));
   const tri=a=>a.sort((u,v)=>u.dims.reduce((s,n)=>s+n,0)-v.dims.reduce((s,n)=>s+n,0)), mx=a=>Math.max(...a.dims);
@@ -4190,6 +4193,15 @@ CAT.finitions_ext.push(
   {groupe:"MéO – Habillages extérieurs (rénovation, par côté)", items:["Cornière 20×15","Cornière 30×30","Cornière 40×15","Cornière 50×20","Cornière 50×50","Cornière 60×40","Cornière 80×20","Cornière 100×50","Cornière 120×50","Bavette Aluminium 110×110 (2 plis)","Bavette Aluminium 110×80 (1 pli)","Bavette Aluminium 70×80 (2 plis)"]},
   {groupe:"SYBAIE – Habillage extérieur (ProDevis)", items:["Cornière 18×38mm 3côtés"]},
   {groupe:"WIBAIE – Habillages extérieurs (rénovation)", items:["Habillages extérieurs 51×20 en standard","Habillages extérieurs 40×20","Habillages extérieurs 40×30","Habillages extérieurs 50×30","Habillages extérieurs 60×40","Habillages extérieurs 80×50","Habillages extérieurs 120×50","Sans cornières sur montants et traverse haute","Profilés d'habillages extérieurs MBOC, couleur identique menuiserie"]});
+/* 22/12/2026 (v431, Nicolas : « les finitions de Garden Gate pour les portes d'entrée, et en extérieur je rajoute souvent les couvre-joints, chez Garden Gate comme chez Laloi »)
+   GARDENGATE (bibliothèque « GARDENGATE - PORTES ALUMINIUM 2026-06 ») : profil de recouvrement intérieur clipsable 30 / 40 / 60 / 85 mm (mots exacts du devis
+   VERGNE CP04235 : « Profil de recouvrement intérieur clipsable 30 mm ») ; profil de recouvrement extérieur (= couvre-joint) 30 à 100 × 10 / 20 / 30 mm (relevé ProDevis
+   du 15/11/2026, lot 2). LALOI : les couvre-joints 26 / 46 / 66 / 84 mm aussi en EXTÉRIEUR. Une fiche peut avoir plusieurs finitions par côté (cornière + couvre-joint). */
+CAT.finitions_int.push({groupe:"GARDENGATE – Habillages intérieurs", items:["Profil de recouvrement intérieur clipsable 30 mm","Profil de recouvrement intérieur clipsable 40 mm","Profil de recouvrement intérieur clipsable 60 mm","Profil de recouvrement intérieur clipsable 85 mm"]});
+CAT.finitions_ext.push({groupe:"GARDENGATE – Habillages extérieurs (couvre-joints)", items:["Profil de recouvrement extérieur 30x10 mm", "Profil de recouvrement extérieur 30x20 mm", "Profil de recouvrement extérieur 30x30 mm", "Profil de recouvrement extérieur 40x10 mm", "Profil de recouvrement extérieur 40x20 mm", "Profil de recouvrement extérieur 40x30 mm", "Profil de recouvrement extérieur 50x10 mm", "Profil de recouvrement extérieur 50x20 mm", "Profil de recouvrement extérieur 50x30 mm", "Profil de recouvrement extérieur 60x10 mm", "Profil de recouvrement extérieur 60x20 mm", "Profil de recouvrement extérieur 60x30 mm", "Profil de recouvrement extérieur 80x10 mm", "Profil de recouvrement extérieur 80x20 mm", "Profil de recouvrement extérieur 80x30 mm", "Profil de recouvrement extérieur 100x10 mm", "Profil de recouvrement extérieur 100x20 mm", "Profil de recouvrement extérieur 100x30 mm"]},
+  {groupe:"LALOI – Habillages extérieurs (couvre-joints)", items:["Couvre-joint de 26 mm (4 côtés)","Couvre-joint de 46 mm (4 côtés)","Couvre-joint de 66 mm (4 côtés)","Couvre-joint de 84 mm (4 côtés)"]});
+GAMME_FINITION["ALU - GARDENGATE (portes d'entrée)"]=["GARDENGATE – Habillages intérieurs","GARDENGATE – Habillages extérieurs (couvre-joints)"];
+GAMME_FINITION["ALU - LALOI"].push("LALOI – Habillages extérieurs (couvre-joints)");
 Object.assign(GAMME_FINITION, {
   "PVC - PREMIUM OUVERTURES":["PREMIUM – Habillages intérieurs","PREMIUM – Habillages extérieurs","PREMIUM – Habillage par côté (surhabillage 150 mm inclus)"],
   "MIXTE - MEO":["MéO – Habillages intérieurs","MéO – Habillages extérieurs (rénovation, par côté)"],

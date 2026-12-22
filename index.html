@@ -14826,7 +14826,9 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     return C; }
   function dessinGG(o,opt){ const NAVY="#1b2f5e", RED="#d3232f", OR="#e07b00", g=o.gg||{};
     const c=G.cotesTab(o); let f={}; try{ f=calcFab(o)||{}; }catch(e){}
-    const Lt=c.L??num(f.L), Ht=c.H??num(f.H), C=colonnes(o), imp=G.aImposte(o), hImp=imp?nb(g.imp_h):null;
+    /* 22/12/2026 (v437, Nicolas – DECERGY : « tu m'as écrit 2370 alors que ma cote fabrication est 2300 ; le schéma doit correspondre à la FABRICATION ») :
+       le dessin prend la cote de FABRICATION (la cote tableau seulement si la fabrication manque). Les contrôles GardenGate restent sur la cote tableau. */
+    const fL=num(f.L), fH=num(f.H), Lt=fL??c.L, Ht=fH??c.H, refFab=fL!=null||fH!=null, C=colonnes(o), imp=G.aImposte(o), hImp=imp?nb(g.imp_h):null;
     const DEF={porte:950,to:400,fixe:400}; const autres=C.filter(x=>x.t!=="porte").reduce((a,x)=>a+(x.L??DEF[x.t]),0);
     const porte=C.find(x=>x.t==="porte"); porte.L = Lt!=null ? Lt-autres : null; porte.calc=true;
     C.forEach(x=>{ x.d = x.L!=null && x.L>0 ? x.L : DEF[x.t]; });
@@ -14855,7 +14857,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
       return r+tri(x,y,w,h,hl); };
     let s=`<defs><pattern id="ggSab" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#eef2f7"/><circle cx="1.5" cy="1.5" r="0.7" fill="#b7c2d3"/></pattern>
       <pattern id="ggGra" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#dcebf8"/><circle cx="2" cy="2" r="1.1" fill="#9fb9d6"/><circle cx="5.5" cy="5" r="0.8" fill="#9fb9d6"/></pattern></defs>`;
-    s+=txt(X0+W/2,12,"VUE INTÉRIEURE",11,"#4a5874");
+    s+=txt(X0+W/2,12,refFab?"VUE INTÉRIEURE – COTES DE FABRICATION":"VUE INTÉRIEURE – COTES TABLEAU (pas de fabrication)",11,refFab?"#4a5874":OR);
     s+=`<rect x="${X0-4}" y="${Y0-4}" width="${W+8}" height="${H+8}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`;
     const hl=paumG(o); let x=X0; const xs=[];
     C.forEach(col=>{ const w=col.d*k; xs.push([x,w,col]);
@@ -14872,10 +14874,10 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     const yC=Y0+H+22; xs.forEach(([xx,w,col])=>{ s+=line(xx,Y0+H+6,xx,yC+6,0.8,"#c3c9d6")+fl(xx,yC,xx+w,yC);
       const v=col.L; s+=pill(xx+w/2,yC,v!=null&&v>0?(col.calc?String(Math.round(v)):v):"?",false,v!=null&&v>0?RED:OR); });
     s+=line(X0+W,Y0+H+6,X0+W,yC+6,0.8,"#c3c9d6");
-    if(C.length>1){ const y2=yC+30; s+=fl(X0,y2,X0+W,y2)+pill(X0+W/2,y2,Lt!=null?"Total "+Lt:"Total ?",false,Lt!=null?RED:OR); }
+    if(C.length>1){ const y2=yC+30; s+=fl(X0,y2,X0+W,y2)+pill(X0+W/2,y2,Lt!=null?(refFab?"Fab. ":"Total ")+Lt:"Total ?",false,Lt!=null?RED:OR); }
     const xH=X0-26; if(imp){ s+=fl(xH,Y0,xH,Yp)+pill(xH,(Y0+Yp)/2,hImp!=null?hImp:"?",true,hImp!=null?RED:OR); }
     s+=fl(xH,Yp,xH,Y0+H)+pill(xH,(Yp+Y0+H)/2,hP!=null&&hP>0?Math.round(hP):"?",true,hP!=null&&hP>0?RED:OR);
-    if(imp){ const xT=X0-60; s+=fl(xT,Y0,xT,Y0+H)+pill(xT,Y0+H/2,Ht!=null?"Total "+Ht:"Total ?",true,Ht!=null?RED:OR); }
+    if(imp){ const xT=X0-60; s+=fl(xT,Y0,xT,Y0+H)+pill(xT,Y0+H/2,Ht!=null?(refFab?"Fab. ":"Total ")+Ht:"Total ?",true,Ht!=null?RED:OR); }
     const leg=[G.aTO(o)?"Tiercé ouvrant côté "+(toCote(o)==="d"?"droit":"gauche"):"", G.nbLat(o)===1?"Latéral fixe à "+(latCote(o)==="d"?"droite":"gauche"):"", "Tirant "+(hl?"gauche":"droit")+" (paumelles à "+(hl?"gauche":"droite")+")"].filter(Boolean).join(" · ");
     s+=txt(X0+W/2,Y0+H+(C.length>1?78:52),leg,10,"#4a5874");
     const VW=X0+W+MR, VH=Y0+H+MB+(C.length>1?8:0);

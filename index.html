@@ -4700,7 +4700,7 @@ async function ouvrirMetreAJour(id){
       if(!jetonValide()) toast("Ouvert sans vérifier les autres appareils (pas connecté à Google)"); }
     if(jetonValide()){ toast("Vérification des autres appareils…"); try{ await synchroniserMetres(false); S.syncOuv=Date.now(); }catch(e){} } }
   const d=(await DB.all()).find(x=>x.id===id); if(!d){ renderHome(); return; }
-  if(d._conflit){ toast("Ce métré a été modifié sur deux appareils : choisis d'abord la bonne version"); renderHome(); return; }
+  if(d._conflit){ if(typeof choisirVersion==="function"){ const r=await choisirVersion(d); if(r==="ouvrir") return ouvrirMetreAJour(id); renderHome(); return; } toast("Ce métré a été modifié sur deux appareils : choisis d'abord la bonne version"); renderHome(); return; }
   S.dossier=d; S.tab=ongletDOuverture(d); renderDossier(); }
 /* Revue des logiciels du 01/12/2026 (M4) : 71 % des ouvertures de métré étaient suivies d'un changement d'onglet.
    Un métré s'ouvre sur l'onglet où on était la dernière fois (mémorisé sur l'appareil), sinon sur le 1er onglet de travail
@@ -15040,6 +15040,68 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
   pdLignesOuv=function(d,o){ const L=pl.apply(this,arguments); try{ const t=dlgPhrase(o); if(t){ const j=L.findIndex(x=>/^(obs|hors|tva|pos)$/.test(x[0])), lg=["dlg","Habillages délignés (onglet Observations)",t,2,"alerte"]; if(j<0) L.push(lg); else L.splice(j,0,lg); } }catch(e){} return L; };
   const po=pdObsClient;
   pdObsClient=function(d,o){ const r=po.apply(this,arguments); try{ const t=dlgPhrase(o); if(t && r && Array.isArray(r.phrases)) r.phrases.push(t); }catch(e){} return r; };
+})();
+</script>
+<!-- ===== 22/12/2026 (v439, Nicolas – DECERGY bloqué sur le PC HP : « modifié sur 2 appareils, choisir d'abord la bonne version », mais rien à choisir) =====
+     Depuis l'accueil « Ma journée » + tableau (v410), les boutons « Prendre celle de l'autre appareil / Garder celle de cet appareil » (`data-cfd` / `data-cfl`)
+     n'étaient plus affichés nulle part → métré impossible à ouvrir. Maintenant : toucher le métré ouvre une fenêtre avec les 2 versions côte à côte
+     (date, nombre d'ouvertures, fiches différentes) et le choix. La version ÉCARTÉE est TÉLÉCHARGÉE en .json (« … – version écartée ….json ») avant
+     d'être remplacée : rien n'est perdu. -->
+<style>
+#mVers{position:fixed;inset:0;background:rgba(10,20,40,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}
+#mVers .bx{background:#fff;border-radius:14px;max-width:820px;width:100%;max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#mVers h2{margin:0 0 6px;color:#7a1218;font-size:20px}
+#mVers .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+#mVers .v{border:2px solid #c9d1e0;border-radius:10px;padding:10px 12px;font-size:14px}
+#mVers .v.ici{border-color:#1b2f5e}#mVers .v.autre{border-color:#2f7d4f}
+#mVers .v h3{margin:0 0 6px;font-size:16px}
+#mVers .v ul{margin:6px 0 0;padding-left:18px}
+#mVers .v .plus{font-weight:700}
+#mVers .act{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+#mVers .act button{flex:1 1 220px;padding:12px;font-size:16px}
+@media(max-width:640px){#mVers .cols{grid-template-columns:1fr}}
+</style>
+<script>
+(function(){
+  const dt=x=>{ try{ return new Date(x).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}); }catch(e){ return "?"; } };
+  const sig=o=>{ try{ const {_auto,...r}=o; return JSON.stringify(r); }catch(e){ return ""; } };
+  const nom=o=>esc(o.repere||"Sans repère");
+  function comparer(L,R){ const ol=L.ouvertures||[], or=R.ouvertures||[], mR=new Map(or.map(o=>[o.id,o])), mL=new Map(ol.map(o=>[o.id,o]));
+    const diffIci=[], diffAutre=[], seulIci=[], seulAutre=[];
+    ol.forEach(o=>{ const x=mR.get(o.id); if(!x) seulIci.push(nom(o)); else if(sig(x)!==sig(o)) diffIci.push(nom(o)); });
+    or.forEach(o=>{ if(!mL.has(o.id)) seulAutre.push(nom(o)); });
+    const autres=[]; ["client","vr","pt","notes_client","observations","adresse_chantier"].forEach(k=>{ try{ if(JSON.stringify(L[k]||"")!==JSON.stringify(R[k]||"")) autres.push({client:"fiche client",vr:"volets roulants",pt:"portails",notes_client:"notes client",observations:"observations",adresse_chantier:"adresse"}[k]); }catch(e){} });
+    return {diff:diffIci, seulIci, seulAutre, autres}; }
+  function telecharger(d, quoi){ try{ const c=JSON.parse(JSON.stringify(d)); delete c._conflit; const n=(d.client&&d.client.nom||"Metre").replace(/[^\p{L}\d _.-]/gu,"_");
+      const h=new Date().toISOString().slice(0,16).replace(/[-:T]/g,""); const a=document.createElement("a");
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(c)],{type:"application/json"})); a.download=`${n} – version écartée ${quoi} ${h}.json`;
+      document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); return true; }catch(e){ return false; } }
+  window.choisirVersion=function(d){ return new Promise(fin=>{ const R=d._conflit&&d._conflit.R; if(!R){ fin("rien"); return; }
+    const c=comparer(d,R), nO=x=>(x.ouvertures||[]).filter(o=>!(typeof estVariante==="function"&&estVariante(o))).length;
+    const li=a=>a.length?`<ul>${a.map(x=>`<li>${x}</li>`).join("")}</ul>`:"";
+    const m=document.createElement("div"); m.id="mVers";
+    m.innerHTML=`<div class="bx"><h2>⚠ ${esc(d.client&&d.client.nom||"Ce métré")} – 2 versions différentes</h2>
+      <div>Ce métré a été modifié sur ce PC <b>et</b> sur un autre appareil (iPad, Mac…). Choisis la version à garder.<br><b>Rien n'est perdu :</b> l'autre version est téléchargée dans tes Téléchargements avant d'être remplacée.</div>
+      <div class="cols">
+        <div class="v ici"><h3>💻 Celle de CET appareil</h3>Dernière modification : <b>${dt(d.modifie)}</b><br>${nO(d)} ouverture(s)
+          ${c.diff.length?`<div class="plus" style="margin-top:6px">Fiches différentes de l'autre version :</div>${li(c.diff)}`:""}
+          ${c.seulIci.length?`<div class="plus" style="margin-top:6px">Seulement dans celle-ci :</div>${li(c.seulIci)}`:""}</div>
+        <div class="v autre"><h3>📱 Celle de l'AUTRE appareil (Drive)</h3>Enregistrée : <b>${dt(d._conflit.le)}</b><br>${nO(R)} ouverture(s)
+          ${c.diff.length?`<div class="plus" style="margin-top:6px">Mêmes fiches, mais écrites autrement :</div>${li(c.diff)}`:""}
+          ${c.seulAutre.length?`<div class="plus" style="margin-top:6px">Seulement dans celle-ci :</div>${li(c.seulAutre)}`:""}</div>
+      </div>
+      ${c.autres.length?`<div>Aussi différent : ${c.autres.join(", ")}.</div>`:""}
+      ${!c.diff.length&&!c.seulIci.length&&!c.seulAutre.length&&!c.autres.length?`<div style="color:#2f7d4f"><b>Les fiches et la fiche client sont identiques</b> : seuls des détails d'enregistrement changent, tu peux prendre l'une ou l'autre.</div>`:""}
+      <div class="act"><button class="btn" data-v="ici">💻 Garder celle de cet appareil</button><button class="btn primary" data-v="autre">📱 Prendre celle de l'autre appareil</button></div>
+      <div class="act"><button class="btn small" data-v="non" style="flex:0 0 auto">Plus tard</button></div></div>`;
+    document.body.appendChild(m);
+    m.addEventListener("click",async ev=>{ const b=ev.target.closest("[data-v]"); if(!b) return; const v=b.dataset.v; m.remove();
+      if(v==="non"){ fin("rien"); return; }
+      try{ if(v==="autre"){ telecharger(d,"de ce PC"); await resoudreConflit(d,true); }
+           else { telecharger(R,"de l'autre appareil"); await resoudreConflit(d,false); } }catch(e){ console.warn(e); toast("Problème : rien n'a été changé"); fin("rien"); return; }
+      try{ journalUsage&&journalUsage("home","conflit:"+v); }catch(e){}
+      fin("ouvrir"); }); }); };
+  /* sur l'accueil aussi : un métré en conflit dans le tableau ou Ma journée → même fenêtre au clic (sans passer par ouvrirMetreAJour) */
 })();
 </script>
 </body>

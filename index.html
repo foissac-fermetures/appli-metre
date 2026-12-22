@@ -837,6 +837,7 @@ function prevoirAuto(d){ const L=[], n=x=>x>1?` (${x})`:"";
     L.push("Cales de vitrage, joints / silicone, gants anti-coupure, protection des sols"); if(v.lignes.some(l=>/Mastic/.test(l.parclose||""))) L.push("Mastic à vitrer + pointes (menuiserie bois ancienne)");
     if(v.lignes.some(l=>/Cassé|Fêlé/.test(l.degat||""))) L.push("Évacuation du verre cassé (caisse / bâche)"); if(v.provisoire==="À faire en urgence") L.push("⚠ Mise en sécurité provisoire à faire en urgence (contreplaqué / film)"); }
   return L; }
+const PREVOIR_PDF = false;   // v449 (Nicolas, 22/12/2026) : « Réservé aux poseurs – À prévoir pour la pose » retiré du PDF pour l'instant (reste dans l'appli)
 const PREVOIR_ROUGE = /^(Matériel d'accès|Carton et accessoires|Plans de réservation)/;   // en rouge et gras sur le PDF (18/11/2026)
 const prevoirTout = d => [...prevoirAuto(d), ...(d.prevoir||[]).filter(x=>!prevoirAuto(d).some(y=>nrm(y).includes(nrm(x)))), ...String(d.prevoir_txt||"").split("\n").map(s=>s.trim()).filter(Boolean)];
 function migrerPose(d){
@@ -11735,7 +11736,7 @@ function construireImpression0(d){
   if(aSAV(d)) return pagesSAV(d);
   const row=(a)=>a.filter(x=>x[1]!==""&&x[1]!=null&&!(Array.isArray(x[1])&&!x[1].length)).map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(Array.isArray(v)?v.join(", "):v)}</td></tr>`).join("");
   const head=t=>`<div class="ph"><img src="${LOGO}"><div class="tt">${esc(t)}</div><div>${esc(d.type_document)} · ${esc(d.variante)}<br>${fmtDate(d.client.date_rdv)} · Métreur : ${esc(d.metreur)}</div></div>`;
-  const PV=estDefinitif(d)?prevoirTout(d):[], boitePrev=PV.length?`${estDefinitif(d)?`<div class="pres-pos">RÉSERVÉ AUX POSEURS</div>`:""}<div class="pprev"><div class="pst">À PRÉVOIR POUR LA POSE</div>${PV.map(x=>`<div class="pprev-i"${PREVOIR_ROUGE.test(x)?' style="color:#d3232f;font-weight:700"':""}><span class="pcase"></span>${esc(x)}</div>`).join("")}</div>`:"";
+  const PV=(PREVOIR_PDF&&estDefinitif(d))?prevoirTout(d):[], boitePrev=PV.length?`${estDefinitif(d)?`<div class="pres-pos">RÉSERVÉ AUX POSEURS</div>`:""}<div class="pprev"><div class="pst">À PRÉVOIR POUR LA POSE</div>${PV.map(x=>`<div class="pprev-i"${PREVOIR_ROUGE.test(x)?' style="color:#d3232f;font-weight:700"':""}><span class="pcase"></span>${esc(x)}</div>`).join("")}</div>`:"";
   let h=(estDefinitif(d)
    ? `<div class="pg">${head("Métré définitif – "+(d.client.nom||""))}
     <div class="pcols"><div><table class="pt">${row([["Nom",d.client.nom],["Téléphone",d.client.telephone],["Adresse chantier",d.adresse_chantier],["Observations",d.observations]])}</table>${tablePosePDF(d)}</div>

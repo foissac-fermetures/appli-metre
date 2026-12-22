@@ -13459,6 +13459,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 <script src="ref-metre-2026-12-11.js"></script>
 <script src="ref-metre.js"></script>
 <script src="portails-gardengate-2026-11.js"></script>
+<script src="gardengate-photos-2026-12.js"></script>
 <!-- 19/12/2026 (Nicolas, Claude Perso) : ESSAI « fiche ouverture en pas à pas » – voir CLAUDE.md -->
 <style>
 #app.pap .pap-hide{display:none!important}
@@ -15156,6 +15157,76 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
         const lab=we&&[...we.childNodes].find(n=>n.nodeType===3&&/Poignée/.test(n.textContent)) || (le&&/Poignée/.test(le.textContent)?le:null);
         if(lab) lab.textContent="Poignée / tirant EXTÉRIEUR (bâton de maréchal)";
         if(si){ const wi=si.closest("label,.field,div"); if(wi&&we&&wi!==we){ const li=[...wi.childNodes].find(n=>n.nodeType===3&&/Poignée/.test(n.textContent)); if(li) li.textContent="Poignée INTÉRIEURE"; we.parentNode.insertBefore(wi,we); } } } } }catch(e){ console.warn("v443",e); } return r; };
+})();
+</script>
+<!-- ===== 22/12/2026 (v444, Nicolas : photos du catalogue GardenGate – poignées intérieures, cylindres, gâches, tirants ; « une gâche électrique, débrayable ou standard ») =====
+     Photos : gardengate-photos-2026-12.js (window.GG_PHOTOS, découpées dans les pages du catalogue envoyées par Nicolas). Sous chaque liste (poignée INTÉRIEURE,
+     poignée / tirant EXTÉRIEUR, cylindre, gâche) : photo du choix + « 📖 Voir les photos » (toutes les photos, toucher = choisir). Gâche : o.gg.gache
+     (standard / électrique / débrayable), tenue en accord avec les accessoires (« Gâche électrique… », « Gâche débrayable… »). Pas de photo pour la gâche standard,
+     ni pour les Design 9 / 10 et les poignées PE (pas dans le catalogue). -->
+<style>
+.ggph{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.ggph img{max-height:74px;max-width:150px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:zoom-in}
+.ggph .btn{padding:5px 10px;font-size:13px}
+#ggPhCat{position:fixed;inset:0;background:rgba(10,20,40,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}
+#ggPhCat .bx{background:#fff;border-radius:14px;max-width:900px;width:100%;max-height:92vh;overflow:auto;padding:16px}
+#ggPhCat .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+#ggPhCat .it{border:2px solid var(--line);border-radius:10px;padding:8px;text-align:center;cursor:pointer;background:#fff}
+#ggPhCat .it.on{border-color:#1b2f5e;background:#eef2fa}
+#ggPhCat .it img{max-width:100%;max-height:200px;display:block;margin:0 auto 6px}
+#ggPhCat .it b{font-size:13px}
+</style>
+<script>
+(function(){
+  const PH=()=>window.GG_PHOTOS||{};
+  const cle=v=>{ v=String(v||""); let m;
+    if((m=v.match(/^Design (\d+)/))) return "Design "+m[1];
+    if((m=v.match(/^(PX0\d|PQ0\d|PC0\d)/))) return m[1];
+    if(/double d[ée]brayage/i.test(v)) return "Cylindre double debrayage";
+    if(/molet/i.test(v)) return "Cylindre bouton molete";
+    if(/carte/i.test(v)) return "Cylindre carte securite";
+    if(/^gâche électrique|^gache electrique/i.test(v)) return "Gache electrique";
+    if(/^gâche débrayable|^gache debrayable/i.test(v)) return "Gache debrayable";
+    return null; };
+  window.ggPhoto=v=>{ const k=cle(v); return k&&PH()[k]||null; };
+  const GACHES=["Gâche standard","Gâche électrique","Gâche débrayable"];
+  const ACC_G={"Gâche électrique":/^Gâche électrique/i,"Gâche débrayable":/^Gâche débrayable/i};
+  const estGGp=o=>{ try{ return GGI.estGG(o) && typeof porteEntree==="function" && porteEntree(o); }catch(e){ return false; } };
+  /* gâche : déduite des accessoires si pas encore choisie */
+  const gacheDe=o=>{ const g=o.gg||{}; if(g.gache) return g.gache; const a=o.accessoires||[]; return a.some(x=>ACC_G["Gâche électrique"].test(x))?"Gâche électrique":a.some(x=>ACC_G["Gâche débrayable"].test(x))?"Gâche débrayable":""; };
+  function syncAcc(o){ const g=o.gg||(o.gg={}), L=(typeof listeAccessoires==="function"?listeAccessoires(o.gamme):[])||[]; let a=(o.accessoires||[]).filter(x=>!/^Gâche (électrique|débrayable)/i.test(x));
+    if(ACC_G[g.gache]){ const lib=L.find(x=>ACC_G[g.gache].test(x)); if(lib) a.push(lib); } o.accessoires=a; }
+  const cg=window.ggCarte;
+  window.ggCarte=function(o){ let h=cg.apply(this,arguments); if(!h||!estGGp(o)) return h; o.gg=o.gg||{};
+    const sg=F.sel("gg.gache","Gâche",GACHES,gacheDe(o)), t='<div class="grid g4" style="margin-bottom:8px">', j=h.indexOf(t);
+    if(j>=0) return h.slice(0,j+t.length)+sg+h.slice(j+t.length);
+    const i=h.indexOf('<div class="grid g4">'); return i<0?h:h.slice(0,i)+t+sg+'</div>'+h.slice(i); };
+  const tx=window.ggTexte;
+  window.ggTexte=function(o){ let t=tx.apply(this,arguments); if(!estGGp(o)) return t; const ga=(o.gg||{}).gache;
+    if(ga && ga!=="Gâche standard" && !(o.accessoires||[]).some(x=>/^Gâche/i.test(x))) t=[t,ga.toLowerCase()].filter(Boolean).join(" · "); return t; };
+  /* photo sous les listes */
+  const CIBLES=['select[data-k="gg.poignee_int"]','select[data-k="poignee_modele"]','select[data-k="cylindre"]','select[data-k="gg.gache"]'];
+  function poser(){ const o=S.ouv; if(!o||!estGGp(o)) return;
+    CIBLES.forEach(q=>document.querySelectorAll('#app '+q).forEach(se=>{ const w=se.closest("label,.field,div"); if(!w) return;
+      let b=w.querySelector(":scope > .ggph"); if(!b){ b=document.createElement("div"); b.className="ggph"; w.appendChild(b); }
+      const ph=ggPhoto(se.value), n=[...se.options].filter(op=>ggPhoto(op.value)).length;
+      b.innerHTML=(ph?`<img src="${ph}" alt="" data-ggzoom>`:se.value&&/standard/i.test(se.value)?`<span class="hint">pas de photo pour ce choix</span>`:"")+(n?`<button class="btn small" type="button" data-ggcat>📖 Voir les photos (${n})</button>`:""); })); }
+  function catalogue(se){ const m=document.createElement("div"); m.id="ggPhCat";
+    const its=[...se.options].filter(op=>op.value&&!op.disabled).map(op=>{ const ph=ggPhoto(op.value); return {v:op.value,t:op.textContent,ph}; }).filter(x=>x.ph||/standard/i.test(x.v));
+    const lab=({"gg.poignee_int":"Poignée intérieure","poignee_modele":"Poignée / tirant extérieur (bâton de maréchal)","cylindre":"Cylindre","gg.gache":"Gâche"})[se.dataset.k]||"Photos";
+    m.innerHTML=`<div class="bx"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(lab)} – photos du catalogue GardenGate</b><button class="btn small" data-ggx>✕ Fermer</button></div>
+      <div class="hint">Touche une photo pour la choisir.</div><div class="gr">${its.map((x,i)=>`<div class="it ${x.v===se.value?"on":""}" data-ggi="${i}">${x.ph?`<img src="${x.ph}" alt="">`:`<div style="height:90px;display:flex;align-items:center;justify-content:center" class="hint">pas de photo</div>`}<b>${esc(x.t)}</b></div>`).join("")}</div></div>`;
+    document.body.appendChild(m);
+    m.addEventListener("click",ev=>{ if(ev.target===m||ev.target.closest("[data-ggx]")){ m.remove(); return; }
+      const it=ev.target.closest("[data-ggi]"); if(!it) return; const x=its[+it.dataset.ggi]; m.remove();
+      se.value=x.v; se.dispatchEvent(new Event("input",{bubbles:true})); se.dispatchEvent(new Event("change",{bubbles:true})); }); }
+  document.addEventListener("click",ev=>{ const c=ev.target.closest("[data-ggcat]"); if(c){ ev.preventDefault(); const se=c.closest(".ggph").parentElement.querySelector("select"); if(se) catalogue(se); return; }
+    const z=ev.target.closest("[data-ggzoom]"); if(z){ const se=z.closest(".ggph").parentElement.querySelector("select"); if(se) catalogue(se); } });
+  document.addEventListener("change",ev=>{ const t=ev.target; if(!t||!t.matches) return;
+    if(t.matches('select[data-k="gg.gache"]')){ setTimeout(()=>{ const o=S.ouv; if(!o) return; o.gg=o.gg||{}; o.gg.gache=t.value; syncAcc(o); save(); const y=scrollY; renderOuverture(); scrollTo(0,y); },0); return; }
+    if(CIBLES.some(q=>t.matches(q))) setTimeout(poser,30); });
+  const ro=renderOuverture;
+  renderOuverture=function(){ const r=ro.apply(this,arguments); try{ poser(); }catch(e){ console.warn("v444",e); } return r; };
 })();
 </script>
 </body>

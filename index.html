@@ -14791,7 +14791,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
 <script>
 /* ======================= PORTES GARDENGATE – DESSIN LATÉRAUX / IMPOSTE / TIERCÉ OUVRANT (21/12/2026, Nicolas) =======================
    Choix de Nicolas : latéral fixe + imposte comme le configurateur, + tiercé OUVRANT (seul, ou avec un latéral fixe) ;
-   cotes de chaque partie, remplissage écrit ET dessiné, côté du latéral au choix. Dessin en VUE EXTÉRIEURE (comme GardenGate).
+   cotes de chaque partie, remplissage écrit ET dessiné, côté du latéral au choix. Dessin en VUE INTÉRIEURE depuis v433 (comme le reste de l appli).
    o.gg : lat_cote (« À gauche » / « À droite », 1 latéral), to_L, to_compo, to_cote (tiercé ; vide = côté serrure). */
 (function(){
   const G=window.GGI; if(!G) return;
@@ -14804,12 +14804,15 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
   const nb=G.nb;
   const configGG=o=>G.estGG(o) && typeof porteEntree==="function" && porteEntree(o) && (G.nbLat(o)||G.aImposte(o)||G.aTO(o));
   const cintre=o=>{ const m=modeleDe(o); return !!(m&&m.cintre); };
-  /* côté des paumelles VUE EXTÉRIEURE */
-  const paumG=o=>{ const s=o.sens_porte||""; if(/gauche/i.test(s)) return true; if(/droit/i.test(s)) return false; const c=o.vantaux||{}; return (c.D&&!c.G); };
-  const toCote=o=>{ const g=o.gg||{}; if(/gauche/i.test(g.to_cote||"")) return "g"; if(/droit/i.test(g.to_cote||"")) return "d"; return paumG(o)?"d":"g"; };
-  const latCote=o=>{ const g=o.gg||{}; if(/gauche/i.test(g.lat_cote||"")) return "g"; if(/droit/i.test(g.lat_cote||"")) return "d"; return G.aTO(o)?toCote(o):(paumG(o)?"d":"g"); };
+  /* 22/12/2026 (v433, Nicolas – DECERGY : « c'est un tirant gauche et tu me dessines un tirant droit ») : dessin en VUE INTÉRIEURE comme tous les
+     autres dessins de l'appli. Paumelles à gauche vue intérieure = tirant gauche = « Poussant droit (vue extérieure) » (règle du 25/11, sensExterieur).
+     Les côtés du tiercé / du latéral se choisissent aussi en vue intérieure ; ceux déjà choisis en vue extérieure (v430) sont inversés une fois (o.gg._vi). */
+  const paumG=o=>{ const s=o.sens_porte||""; if(/droit/i.test(s)) return true; if(/gauche/i.test(s)) return false; const c=o.vantaux||{}; return /OP/.test(c.G||"")&&!/OP/.test(c.D||""); };
+  const migrVI=o=>{ const g=o.gg; if(!g||g._vi) return; ["to_cote","lat_cote"].forEach(k=>{ if(/gauche/i.test(g[k]||"")) g[k]="À droite"; else if(/droit/i.test(g[k]||"")) g[k]="À gauche"; }); g._vi=1; };
+  const toCote=o=>{ migrVI(o); const g=o.gg||{}; if(/gauche/i.test(g.to_cote||"")) return "g"; if(/droit/i.test(g.to_cote||"")) return "d"; return paumG(o)?"d":"g"; };
+  const latCote=o=>{ migrVI(o); const g=o.gg||{}; if(/gauche/i.test(g.lat_cote||"")) return "g"; if(/droit/i.test(g.lat_cote||"")) return "d"; return G.aTO(o)?toCote(o):(paumG(o)?"d":"g"); };
   window.ggLatCote=latCote; window.ggToCote=toCote;
-  /* colonnes de gauche à droite (vue ext.) */
+  /* colonnes de gauche à droite (vue intérieure) */
   function colonnes(o){ const g=o.gg||{}, nl=G.nbLat(o), to=G.aTO(o); let C=[{t:"porte"}];
     if(to){ const T={t:"to",L:nb(g.to_L),compo:g.to_compo}; toCote(o)==="d"?C.push(T):C.unshift(T); }
     if(nl===2){ C.unshift({t:"fixe",L:nb(g.lat_g),compo:g.lat_compo}); C.push({t:"fixe",L:nb(g.lat_d),compo:g.lat_compo}); }
@@ -14846,7 +14849,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
       return r+tri(x,y,w,h,hl); };
     let s=`<defs><pattern id="ggSab" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#eef2f7"/><circle cx="1.5" cy="1.5" r="0.7" fill="#b7c2d3"/></pattern>
       <pattern id="ggGra" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#dcebf8"/><circle cx="2" cy="2" r="1.1" fill="#9fb9d6"/><circle cx="5.5" cy="5" r="0.8" fill="#9fb9d6"/></pattern></defs>`;
-    s+=txt(X0+W/2,12,"VUE EXTÉRIEURE (comme GardenGate)",11,"#4a5874");
+    s+=txt(X0+W/2,12,"VUE INTÉRIEURE",11,"#4a5874");
     s+=`<rect x="${X0-4}" y="${Y0-4}" width="${W+8}" height="${H+8}" fill="#fff" stroke="${NAVY}" stroke-width="4"/>`;
     const hl=paumG(o); let x=X0; const xs=[];
     C.forEach(col=>{ const w=col.d*k; xs.push([x,w,col]);
@@ -14867,7 +14870,7 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
     const xH=X0-26; if(imp){ s+=fl(xH,Y0,xH,Yp)+pill(xH,(Y0+Yp)/2,hImp!=null?hImp:"?",true,hImp!=null?RED:OR); }
     s+=fl(xH,Yp,xH,Y0+H)+pill(xH,(Yp+Y0+H)/2,hP!=null&&hP>0?Math.round(hP):"?",true,hP!=null&&hP>0?RED:OR);
     if(imp){ const xT=X0-60; s+=fl(xT,Y0,xT,Y0+H)+pill(xT,Y0+H/2,Ht!=null?"Total "+Ht:"Total ?",true,Ht!=null?RED:OR); }
-    const leg=[G.aTO(o)?"Tiercé ouvrant côté "+(toCote(o)==="d"?"droit":"gauche"):"", G.nbLat(o)===1?"Latéral fixe à "+(latCote(o)==="d"?"droite":"gauche"):"", "Paumelles porte à "+(hl?"gauche":"droite")].filter(Boolean).join(" · ");
+    const leg=[G.aTO(o)?"Tiercé ouvrant côté "+(toCote(o)==="d"?"droit":"gauche"):"", G.nbLat(o)===1?"Latéral fixe à "+(latCote(o)==="d"?"droite":"gauche"):"", "Tirant "+(hl?"gauche":"droit")+" (paumelles à "+(hl?"gauche":"droite")+")"].filter(Boolean).join(" · ");
     s+=txt(X0+W/2,Y0+H+(C.length>1?78:52),leg,10,"#4a5874");
     const VW=X0+W+MR, VH=Y0+H+MB+(C.length>1?8:0);
     return `<svg class="${opt.cls||"dessin"}" viewBox="${imp?-4:0} 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dessin de la porte d'entrée">${s}</svg>`; }
@@ -14879,14 +14882,14 @@ function pagesAV(d, head, row){ const v=d.av; if(!aAV(d)) return ""; const c=con
   window.ggCarte=function(o){ let h=carte(o); if(!h||!configGG(o)) return h; o.gg=o.gg||{}; const g=o.gg, nl=G.nbLat(o), P=window.GG_P||{};
     const sel=(k,lab,L)=>F.sel("gg."+k,lab,L,g[k]||"");
     let x=`<div class="grid g4" style="margin-top:10px">`;
-    if(G.aTO(o)) x+=F.numb("gg.to_L","Largeur du tiercé ouvrant (mm)",g.to_L||"")+sel("to_compo","Remplissage du tiercé",COMPO_TO)+sel("to_cote",`Côté du tiercé (vue ext.) – vide = côté serrure (${toCote(o)==="d"?"droite":"gauche"})`,["À gauche","À droite"]);
-    if(nl===1) x+=sel("lat_cote",`Côté du latéral fixe (vue ext.)${g.lat_cote?"":" – vide = "+(latCote(o)==="d"?"à droite":"à gauche")}`,["À gauche","À droite"]);
+    if(G.aTO(o)) x+=F.numb("gg.to_L","Largeur du tiercé ouvrant (mm)",g.to_L||"")+sel("to_compo","Remplissage du tiercé",COMPO_TO)+sel("to_cote",`Côté du tiercé (vue int.) – vide = côté serrure (${toCote(o)==="d"?"droite":"gauche"})`,["À gauche","À droite"]);
+    if(nl===1) x+=sel("lat_cote",`Côté du latéral fixe (vue int.)${g.lat_cote?"":" – vide = "+(latCote(o)==="d"?"à droite":"à gauche")}`,["À gauche","À droite"]);
     x+=`</div>${G.aTO(o)?`<div class="hint" style="margin-top:6px">⚠ Le tiercé OUVRANT n'existe pas dans le configurateur GardenGate : à faire valider par GardenGate.</div>`:""}`;
     const i=h.lastIndexOf("</div>"); return h.slice(0,i)+x+h.slice(i); };
   const tx=window.ggTexte;
   window.ggTexte=function(o){ let t=tx(o); if(!G.estGG(o)) return t; const g=o.gg||{}, p=[];
-    if(G.aTO(o)) p.push(`tiercé OUVRANT ${g.to_L||"?"} mm à ${toCote(o)==="d"?"droite":"gauche"}${g.to_compo?" ("+g.to_compo.toLowerCase()+")":""} – hors configurateur`);
-    if(G.nbLat(o)===1) p.push(`latéral fixe à ${latCote(o)==="d"?"droite":"gauche"} (vue ext.)`);
+    if(G.aTO(o)) p.push(`tiercé OUVRANT ${g.to_L||"?"} mm à ${toCote(o)==="d"?"droite":"gauche"} (vue int.)${g.to_compo?" ("+g.to_compo.toLowerCase()+")":""} – hors configurateur`);
+    if(G.nbLat(o)===1) p.push(`latéral fixe à ${latCote(o)==="d"?"droite":"gauche"} (vue int.)`);
     return [t,...p].filter(Boolean).join(" · "); };
   /* réafficher la fiche quand on change un réglage qui modifie la carte */
   document.addEventListener("change", e=>{ const k=e.target&&e.target.dataset&&e.target.dataset.k; if(!S.ouv||!k||!/^(gg\.(to_cote|lat_cote|to_compo|lat_compo|imp_compo)|sens_porte|modele)$/.test(k)) return;

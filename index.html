@@ -15007,7 +15007,7 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
 .findlg label.on{background:#1b2f5e;color:#fff;border-color:#1b2f5e}
 .findlg label input{margin:0}
 .dlg-res{margin-top:10px;padding:8px 12px;border:2px dashed #8a93a6;border-radius:10px;background:#f6f7fa;font-size:14px}
-.dlg-cap{margin:6px 0 0;padding:5px 10px;border:2px dashed #8a93a6;border-radius:8px;background:#f6f7fa;font-size:13px;color:#1b2f5e;text-align:center}
+.dlg-wrap{display:block;width:100%}.dlg-cap{display:block;width:fit-content;max-width:100%;margin:6px auto 0;padding:3px 10px;border:1px dashed #8a93a6;border-radius:8px;background:#f6f7fa;font-size:12px;color:#1b2f5e;text-align:center}
 </style>
 <script>
 (function(){
@@ -15036,7 +15036,9 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
   /* dessin : légende sous tous les dessins ; contour pointillé sur le dessin des portes GardenGate (dessinGG) */
   const dm=dessinMenuiserie;
   dessinMenuiserie=function(o,opt={}){ let h=dm.apply(this,arguments); try{ if(opt&&opt.mini) return h; const r=coteFinie(o); if(!r) return h;
-      h+=`<div class="dlg-cap">⬚ Avec habillages délignés : <b>${r.Lf??"?"} × ${r.Hf??"?"}</b> · fabrication <b style="color:#d3232f">${r.fL??"?"} × ${r.fH??"?"}</b></div>`; }catch(e){} return h; };
+      /* v441 : plus de 2e case à côté du dessin (Nicolas : « un grand encadré, pas extraordinaire ») – rien si le dessin montre déjà le contour, sinon une ligne SOUS le dessin */
+      if(/AVEC HABILLAGES DÉLIGNÉS/.test(h)) return h;
+      h=`<div class="dlg-wrap">${h}<div class="dlg-cap">⬚ Avec habillages délignés : <b>${r.Lf??"?"} × ${r.Hf??"?"}</b> · fabrication <b style="color:#d3232f">${r.fL??"?"} × ${r.fH??"?"}</b></div></div>`; }catch(e){} return h; };
   /* contrôle */
   const co=controleOuverture;
   controleOuverture=function(o,d){ const R=co.apply(this,arguments); try{ const r=coteFinie(o); if(r){ const W=R.W||(R.W=[]); r.sansCote.forEach(x=>W.push(`Finition « ${x.t} » délignée à ${x.w} mm : choisis les côtés délignés (haut, gauche, droite, bas)`)); } }catch(e){} return R; };

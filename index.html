@@ -1125,8 +1125,16 @@ const CLE_GROUPES = ["A","B","C","D"];
 const CLE_VIDE = () => ({ entrouvrant:false, groupe:"A", molette:false });
 function cleOuv(o){ if(!o.cle) o.cle=CLE_VIDE(); return o.cle; }
 function aCylindre(o){ const fam=modeleDe(o)?.famille; return fam==="porte" || !!o.serrure || !!o.cylindre || !!listeCylindres(o.gamme) || !!(o.cle&&(o.cle.entrouvrant||o.cle.molette)); }
-const memeCle = (d,o) => d.ouvertures.filter(x=>x!==o && x.cle && x.cle.entrouvrant && (x.cle.groupe||"A")===(o.cle.groupe||"A"));
-function texteCle(d,o){ const c=o.cle; if(!c||(!c.entrouvrant&&!c.molette)) return "";
+/* 23/12/2026 (v453, Nicolas) : quand la liste des cylindres du fournisseur propose déjà « s'entrouvrant » (Porteo, Zilten),
+   c'est le cylindre choisi qui dit s'il est s'entrouvrant (plus de case) ; un ancien métré coché passe sur le cylindre s'entrouvrant équivalent. */
+const CYL_ENTR=/entr.?ouvr/i;
+const cylListe = g => { const L=listeCylindres(g); return (Array.isArray(L)?L:[]).flatMap(x=>typeof x==="string"?[x]:(x.items||[])); };
+const cylAvecEntr = g => cylListe(g).some(x=>CYL_ENTR.test(x));
+function cleSyncCyl(o){ if(!o||!o.gamme||!cylAvecEntr(o.gamme)) return; const c=cleOuv(o), cy=String(o.cylindre||"");
+  if(c.entrouvrant && cy && !CYL_ENTR.test(cy)){ const eq=cylListe(o.gamme).find(x=>CYL_ENTR.test(x) && x.replace(CYL_ENTR,"").replace(/\s*s'\s*$/,"").replace(/\s+/g," ").trim().startsWith(cy.trim())); if(eq){ o.cylindre=eq; return; } return; }
+  if(cy) c.entrouvrant=CYL_ENTR.test(cy); }
+const memeCle = (d,o) => d.ouvertures.filter(x=>{ if(x===o) return false; try{ cleSyncCyl(x); }catch(e){} return x.cle && x.cle.entrouvrant && (x.cle.groupe||"A")===(o.cle.groupe||"A"); });
+function texteCle(d,o){ try{ cleSyncCyl(o); }catch(e){} const c=o.cle; if(!c||(!c.entrouvrant&&!c.molette)) return "";
   const L=[]; if(c.entrouvrant){ const m=memeCle(d,o); L.push(`S'ENTROUVRANT – même clé (groupe ${c.groupe||"A"})${m.length?" que : "+m.map(x=>x.repere||("n° "+x.num_poseur)).join(", "):""}`); }
   if(c.molette) L.push("BOUTON MOLETTE côté intérieur"); return L.join(" · "); }
 
@@ -5418,11 +5426,12 @@ function renderOuverture(){
   ${isolDormant(o)?`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2"><label class="f">Profil : appui bas<select disabled><option>— vide (tapées d'isolation) —</option></select></label></div></div><div class="hint" style="margin-top:6px">Tapées d'isolation : on ne met pas de profil d'appui bas, c'est l'usine qui calcule le profil à mettre.</div>`:seuilSansAppui(o)&&!o.appui_bas?`<div class="hint" style="margin-top:8px">Seuil choisi : pas d'appui bas ni d'allège à remplir.</div>`:`<div class="grid g4" style="margin-top:12px"><div style="grid-column:span 2">${F.sel("appui_bas","Profil : appui bas"+(peutDormantPeri(o)?" (ou dormant en périphérique)":""),(()=>{ const la=listeAppuis(o.gamme); return o.appui_bas&&!dansListe(la,o.appui_bas)?[...la,{groupe:"Ancienne valeur",items:[o.appui_bas]}]:la; })(),o.appui_bas)}</div></div>${laloiIsol(o)?`<div class="hint" style="margin-top:6px">Dormant isolation : la pièce d'appui est intégrée par Laloi avec la tapée (pas obligé de mettre l'appui bas).</div>`:""}`}
   <div class="grid g4" style="margin-top:12px">${F.sel("comp.type","Compensateur sous la menuiserie",COMP_TYPES,o.comp.type)}
     ${o.comp.type?F.numb("comp.h","Hauteur du compensateur (mm)",o.comp.h)+`<div style="grid-column:span 2">${F.sel("comp.compris","Dans la hauteur de fabrication ?",COMP_COMPRIS,o.comp.compris)}</div>`:`<div class="hint" style="grid-column:span 3;align-self:end">Regingot, ou sous une porte pour laisser la place au carrelage.</div>`}</div>
-  <div class="q-porte" style="margin-top:12px">${listeCylindres(o.gamme)||aSemiFixe(o)?`<div class="grid g2" style="margin-bottom:12px">${listeCylindres(o.gamme)?F.sel("cylindre","Cylindre (barillet)",listeCylindres(o.gamme),o.cylindre):""}${aSemiFixe(o)?F.sel("semi_fixe","Fermeture de l'ouvrant secondaire (semi-fixe)",listeSemiFixe(o.gamme),o.semi_fixe):""}</div>`:""}
-    ${aCylindre(o)?(()=>{ const c=cleOuv(o), m=c.entrouvrant?memeCle(d,o):[]; return `<div class="cle-bloc"><div class="hint" style="margin-bottom:6px">Clé et cylindre</div>
-      <div class="checks">${F.chk("cle.entrouvrant","Cylindre s'entrouvrant (même clé que d'autres portes)",c.entrouvrant)}${F.chk("cle.molette","Bouton molette (côté intérieur)",c.molette)}</div>
-      ${c.entrouvrant?`<div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><span class="hint">Groupe de clé :</span><div class="seg">${CLE_GROUPES.map(g=>`<button type="button" class="${(c.groupe||"A")===g?"on":""}" data-clegr="${g}">${g}</button>`).join("")}</div>
-        <span class="hint">${m.length?`Même clé que : <b>${m.map(x=>esc(x.repere||"n° "+x.num_poseur)).join(", ")}</b>`:`<span style="color:var(--red,#c00)">Aucune autre porte dans le groupe ${c.groupe||"A"} pour l'instant</span>`}</span></div>`:""}</div>`; })():""}
+  <div class="q-porte" style="margin-top:12px">${(()=>{ try{ cleSyncCyl(o); }catch(e){} const c=cleOuv(o), lc=listeCylindres(o.gamme), auto=lc&&cylAvecEntr(o.gamme)&&!(c.entrouvrant&&o.cylindre&&!CYL_ENTR.test(o.cylindre)), m=c.entrouvrant?memeCle(d,o):[];
+      const chk=aCylindre(o)&&!auto?`<div class="checks" style="align-self:end;margin-bottom:4px">${F.chk("cle.entrouvrant","S'entrouvrant (même clé que d'autres portes)",c.entrouvrant)}</div>`:"";
+      const ligne=lc||chk||aSemiFixe(o)?`<div class="row cyl-ligne" style="gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">${lc?`<div style="min-width:240px;flex:1 1 280px">${F.sel("cylindre","Cylindre (barillet)",lc,o.cylindre)}</div>`:""}${chk}${aSemiFixe(o)?`<div style="min-width:240px;flex:1 1 280px">${F.sel("semi_fixe","Fermeture de l'ouvrant secondaire (semi-fixe)",listeSemiFixe(o.gamme),o.semi_fixe)}</div>`:""}</div>`:"";
+      const grp=c.entrouvrant&&aCylindre(o)?`<div class="row cle-bloc" style="gap:8px;margin:-4px 0 12px;align-items:center;flex-wrap:wrap"><span class="hint">S'entrouvrant – groupe de clé :</span><div class="seg">${CLE_GROUPES.map(g=>`<button type="button" class="${(c.groupe||"A")===g?"on":""}" data-clegr="${g}">${g}</button>`).join("")}</div>
+        <span class="hint">${m.length?`Même clé que : <b>${m.map(x=>esc(x.repere||"n° "+x.num_poseur)).join(", ")}</b>`:`<span style="color:var(--red,#c00)">Aucune autre porte dans le groupe ${c.groupe||"A"} pour l'instant</span>`}</span></div>`:"";
+      return ligne+grp; })()}
     <details class="acc-det" ${S.accOuvert===o.id?"open":""}><summary><b>Accessoires porte</b> <span class="hint">${(o.accessoires||[]).length?`${o.accessoires.length} choisi(s) : ${esc(o.accessoires.join(", "))}`:"aucun – touche pour choisir"}</span></summary>
       <div style="margin-top:8px">${F.multi("accessoires",listeAccessoires(o.gamme),o.accessoires)}</div></details></div></div>
   ${typeof ggCarte==="function"?ggCarte(o):""}
@@ -5537,6 +5546,7 @@ function renderOuverture(){
   $("#oNext").onclick=()=>{ S.ouv=d.ouvertures[idx+1]; renderOuverture(); scrollTo(0,0); };
   $("#oDone").onclick=()=>{ S.tab="ouvertures"; renderDossier(); scrollTo(0,0); };
   const ce=$('[data-k="cle.entrouvrant"]'); if(ce) ce.addEventListener("change",()=>{ const y=scrollY; setTimeout(()=>{ renderOuverture(); scrollTo(0,y); },0); });
+  const cyS=$('[data-k="cylindre"]'); if(cyS && cylAvecEntr(o.gamme)) cyS.addEventListener("change",()=>{ const y=scrollY; const v=cyS.value; setTimeout(()=>{ o.cylindre=v; cleOuv(o).entrouvrant=CYL_ENTR.test(v); save(); renderOuverture(); scrollTo(0,y); },0); });
   $$("[data-clegr]").forEach(b=>b.onclick=()=>{ const y=scrollY; cleOuv(o).groupe=b.dataset.clegr; save(); renderOuverture(); scrollTo(0,y); });
   S.dernOuv=o.id; $("#oComme2").onclick=()=>commePrecedente(d,o); $("#oIdem2").onclick=()=>commePrecedente(d,o,true);
   $("#oSuppr").onclick=async()=>{ const lv=vrLie(d,o), i=d.ouvertures.indexOf(o);

@@ -1977,7 +1977,7 @@ function ens2Bloc(type,A,d,cross,crossExt,cale){ const X=Object.assign(ensPartie
   else { vides=[vide(reste)]; c=cale==="debut"?[X,vides[0]]:[vides[0],X]; }
   return {node:{id:ens2Id(), dir:A==="h"?"v":"h", s:String(d), c}, leaf:X, vides}; }
 function ens2Remplir(n,type){ const id=n.id, s2=n.s; Object.keys(n).forEach(k=>delete n[k]); Object.assign(n,ensPartie(type),{id,s:s2}); if(type==="Panneau plein"||ens2Profil(type)){ n.soub=false; n.pb=false; } }
-const ens2Barre = (p,r) => { const ep=Math.round(Math.min(r.w,r.h)), vert=r.h>=r.w; return p.type==="Tube" ? `Tube ${ep} mm (${vert?"meneau":"traverse"})` : `Élargisseur ${ep} mm (${vert?"vertical":"horizontal"})`; };
+const ens2Barre = (p,r) => { const ep=Math.round(Math.min(r.w,r.h)), vert=r.h>=r.w; return p.type==="Tube" ? `${typeof ens2EstBois==="function"&&ens2EstBois(p)?"Bois":"Tube"} ${ep} mm (${vert?"meneau":"traverse"})${typeof ens2TubeSuffixe==="function"?ens2TubeSuffixe(p):""}` : `Élargisseur ${ep} mm (${vert?"vertical":"horizontal"})`; };
 const ENS2_COTES = {left:"à gauche",right:"à droite",top:"en haut",bottom:"en bas"};
 const ensLibre = o => !!(o && o.ens && o.ens.root);
 const ens2Id = () => "n"+uid();
@@ -2146,7 +2146,7 @@ function dessinEnsLibre(o, opt={}){
     const bas=!opt.mini && (yb-ya)<75 && (xb-xa)>200, cxT=bas?xa+(xb-xa)*0.3:cx;   /* élément peu haut : texte à gauche, cote à droite */
     if(ens2Profil(p.type)){ const tube=p.type==="Tube", vert=(yb-ya)>=(xb-xa), ep=Math.round(Math.min(r.w,r.h)), pid="hb"+p.id;
       g+=`<defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8a93a6" stroke-width="1.2"/></pattern></defs><rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="${tube?"#c9cfdb":"#e7eaf0"}"/>${tube?`<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="url(#${pid})"/>`:""}<rect x="${xa}" y="${ya}" width="${xb-xa}" height="${yb-ya}" fill="none" stroke="${NAVY}" stroke-width="1.6"/>`;
-      if(!opt.mini){ const lab=(tube?"TUBE ":"ÉLARG. ")+ep, ept=vert?(xb-xa):(yb-ya);
+      if(!opt.mini){ const lab=(tube?(typeof ens2EstBois==="function"&&ens2EstBois(p)?"BOIS ":"TUBE "):"ÉLARG. ")+ep, ept=vert?(xb-xa):(yb-ya);
         if(ept>=11){ const fz=Math.max(6,Math.min(10,ept*0.75)); g+=vert?t(cx,(ya+yb)/2,lab,fz,NAVY,-90):t(cx,(ya+yb)/2,lab,fz); }
         else { /* barre trop fine : nom (avec son numéro) écrit à l'extérieur du cadre, ou à côté si elle est à l'intérieur */
           const L2=`${r.num} · ${lab}`, gauche=r.x<1, droite=Math.abs(r.x+r.w-Wt)<1, haut=r.y<1, bas2=Math.abs(r.y+r.h-Ht)<1;
@@ -2224,7 +2224,7 @@ function dessinEnsLibre(o, opt={}){
   if(opt.mini) return svg;
   const tab=`<table class="pt" style="margin-top:6px"><tr><th>N°</th><th>Élément</th><th>Largeur fab.</th><th>Hauteur fab.</th><th>Place</th><th>Détail</th></tr>${R.map(r=>`<tr><td><b>${r.num}</b></td><td>${esc(ens2Nom(r.n,r))}</td><td>${Math.round(r.w)}</td><td>${ens2HFabC(e,r)}</td><td>${esc(ens2Pos(r,R,e))}</td><td>${esc(ens2Det(r.n,r,e))}</td></tr>`).join("")}</table>`;
   const ctx=ensCinTexte(e); return svg+"<!--ENSTAB-->"+tab+(ctx?`<p style="margin:6px 0 0;font-weight:700;color:#1f6fb2">⌒ ${esc(ctx)}</p>`:"")+"<!--/ENSTAB-->"; }
-function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W), Ht=ensHTot(e), f=calcFab(o), fL=num(f.L), fH=num(f.H);
+function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(ens2FabW(e)), Ht=ens2FabH(e), f=calcFab(o), fL=num(f.L), fH=num(f.H);
   { const ci=ensCinInfo(e); if(ci){ if(ci.err) E.push(`Ensemble composé cintré (${ci.nom.toLowerCase()}) : ${ci.err}`);
       else { if(ci.t==="anse") W.push("Ensemble composé en anse de panier : gabarit conseillé (photo + gabarit carton envoyé au fournisseur)");
         if(ci.R) W.push(`Ensemble composé cintré : rayon ${Math.round(ci.R)} mm – rayon mini à vérifier chez le fournisseur`);
@@ -2241,7 +2241,7 @@ function controleEnsLibre(o,E,W){ const e=o.ens, R=ens2Elements(e), Wt=num(e.W),
     if(p.ob && p.type==="Porte-fenêtre" && r.w>1600) W.push(`${n} : porte-fenêtre oscillo-battante de ${Math.round(r.w)} mm – vérifier le maxi OB du fournisseur`);
     if(/Porte /.test(p.type) && p.soub && num(e.soub_h)) W.push(`${n} : soubassement sur une porte – voulu ?`); }); }
 function pdLignesEnsLibre(o){ const e=o.ens, R=ens2Elements(e);
-  const L=[["ensg","Ensemble composé",`Larg ${e.W} × Haut ${ensHTot(e)} – ${R.length} élément(s) (numéros du dessin, vue intérieure)`,2,"alerte"]];
+  const L=[["ensg","Ensemble composé",`Larg ${ens2FabW(e)} × Haut ${ens2FabH(e)}${ens2HDTexte(e)} – ${R.length} élément(s) (numéros du dessin, vue intérieure)`,2,"alerte"]];
   { const ct=ensCinTexte(e); if(ct){ const c2=ct.replace(/^Haut cintré – /,""); L.push(["ensci","Haut cintré",c2.charAt(0).toUpperCase()+c2.slice(1),2,"alerte"]); } }
   R.forEach(r=>L.push(["ens"+r.num,`Élément ${r.num}`,`${ens2Nom(r.n,r)} : Larg ${Math.round(r.w)} × Haut ${ens2HFabC(e,r)}`+[ens2Pos(r,R,e),ens2Det(r.n,r,e)].filter(Boolean).map(x=>" · "+x).join(""),2]));
   return L; }
@@ -2266,12 +2266,12 @@ function carteEnsLibre(o){ const e=o.ens;
       ${p.type==="Coulissant"?F.sel(`${i}.rails`,"Rails",ENS_RAILS,ensRails(p)):""}
       ${!ens2Profil(p.type)&&!ens2Vide(p.type)?F.sel(`${i}.montants`,"Meneaux",["0","1","2","3"],p.montants||"0"):""}${!ens2Profil(p.type)&&!ens2Vide(p.type)?F.sel(`${i}.traverses`,"Traverses",["0","1","2","3"],p.traverses||"0"):""}
       ${ouv?(p.type==="Coulissant"?F.sel(`${i}.poignee`,"Vantail principal (vue int.)",ENS_PRINCIPAL,p.poignee):`<label class="f" style="max-width:290px">Sens d'ouverture (vue int.)<select data-ens2tir="${p.id}"><option value="Tirant droit"${tv==="Tirant droit"?" selected":""}>${tl[0]}</option><option value="Tirant gauche"${tv==="Tirant gauche"?" selected":""}>${tl[1]}</option></select></label>`):""}
-      ${ens2AVitrage(p.type)?`<div style="min-width:260px;flex:1">${F.sel(`${i}.vit`,"Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),p.vit)}</div>${F.sel(`${i}.verre`,"Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,p.verre)}`:""}${ens2GVok(p)?F.sel(`${i}.gv`,"Grille de ventilation",CAT.gv,p.gv):""}${ens2VRok(p)?F.chk(`${i}.vr`,"Volet roulant monobloc",p.vr)+(p.vr?F.sel(`${i}.vr_cde`,"Commande du volet",ENS2_VR_CDE,p.vr_cde):""):""}
+      ${typeof ens2TubeOpts==="function"?ens2TubeOpts(p,i,r):""}${ens2AVitrage(p.type)?`<div style="min-width:260px;flex:1">${F.sel(`${i}.vit`,"Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),p.vit)}</div>${F.sel(`${i}.verre`,"Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,p.verre)}`:""}${ens2GVok(p)?F.sel(`${i}.gv`,"Grille de ventilation",CAT.gv,p.gv):""}${ens2VRok(p)?F.chk(`${i}.vr`,"Volet roulant monobloc",p.vr)+(p.vr?F.sel(`${i}.vr_cde`,"Commande du volet",ENS2_VR_CDE,p.vr_cde):""):""}
       <div class="checks">${/Fenêtre|Porte/.test(p.type)?F.chk(`${i}.soub`,"Soubassement",p.soub):""}${/Fenêtre|Porte-fenêtre/.test(p.type)?F.chk(`${i}.ob`,"Oscillo-battant",p.ob):""}${/Coulissant|Porte-fenêtre/.test(p.type)?F.chk(`${i}.seuil_enc`,`Seuil encastré (+${SEUIL_ENC})`,p.seuil_enc):""}${!/Porte lourde|Panneau plein|Tube|Élargisseur|À définir/.test(p.type)?F.chk(`${i}.pb`,"Petits bois",p.pb!==false):""}</div>
       <button class="btn small danger" data-ens2del="${p.id}" aria-label="Supprimer l'élément">✕</button></div></div>`; };
-  const ecart=(num(f.L)!=null&&Math.abs(num(f.L)-num(e.W))>2)||(num(f.H)!=null&&Math.abs(num(f.H)-num(e.H))>2);
-  return `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0"><b style="font-size:17px">Ensemble : ${esc(e.W)} × ${esc(e.H)}</b>
-      ${ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${ensHTot(e)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
+  const ecart=(num(f.L)!=null&&Math.abs(num(f.L)-num(ens2FabW(e)))>2)||(num(f.H)!=null&&Math.abs(num(f.H)-(num(e.H)-ens2HD(e).h))>2);
+  return `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0"><b style="font-size:17px">Ensemble : ${esc(e.W)} × ${esc(e.H)}</b>${ens2HDTexte(e,1)}
+      ${ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${ens2FabW(e)} × ${ens2FabH(e)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
     <div id="ensRes">${dessinEnsLibre(o,{edit:true,sel})}</div>
     ${rs&&ens2Vide(rs.n.type)?`<div class="card" style="background:#fff3d6;border:2px solid #f0a500;margin-top:8px"><b>Espace ${rs.num} à définir : ${Math.round(rs.w)} × ${Math.round(rs.h)}</b> <span class="hint">– qu'est-ce qu'on met dedans ? (toute la place)</span>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${ENS2_TYPES.filter(t=>!ens2Profil(t)).map(t=>ico(t,`data-ens2fill="${esc(t)}"`,false)).join("")}</div>
@@ -2421,17 +2421,17 @@ function carteEns3(o){ const e=o.ens; g3Init(o); const G=e.grille, k=g3Calc(e); 
     <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
       ${seul?`<span class="hint" style="align-self:center">Largeur : toute la largeur (${k.W||"?"})</span>`:`<label class="f" style="max-width:200px">Largeur de la case (mm) <span class="hint">vide = le reste</span><input data-g3n="c:L" inputmode="decimal" value="${esc(cs.L||"")}" placeholder="${k.lars[p.r]?.[p.i]||"le reste"}"></label>`}
       <label class="f" style="max-width:220px">Hauteur de la rangée ${p.r+1} (mm) <span class="hint">vide = le reste</span><input data-g3n="r:H" inputmode="decimal" value="${esc(p.row.H||"")}" placeholder="${k.hts[p.r]||"le reste"}"></label>
-      ${ens2AVitrage(cs.type)?`<div style="min-width:240px;flex:1">${F.sel(kp+".vit","Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),cs.vit)}</div>${F.sel(kp+".verre","Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,cs.verre)}`:""}
+      ${typeof ens2TubeOpts==="function"?ens2TubeOpts(cs,kp,null):""}${ens2AVitrage(cs.type)?`<div style="min-width:240px;flex:1">${F.sel(kp+".vit","Vitrage (vide = comme la menuiserie)",listeVitrages(o.gamme),cs.vit)}</div>${F.sel(kp+".verre","Verre (vide = comme la menuiserie)",CAT.vitrage_teinte,cs.verre)}`:""}
       ${ens2GVok(cs)?`<div style="min-width:230px">${F.sel(kp+".gv","Grille de ventilation (vide = pas de grille)",CAT.gv,cs.gv)}</div>`:""}
       ${ens2VRok(cs)?`<div class="checks" style="align-self:end">${F.chk(kp+".vr","Volet roulant monobloc au-dessus",cs.vr)}</div>${cs.vr?`<label class="f" style="max-width:150px">Hauteur du coffre (mm)<input data-g3n="c:vr_coffre" inputmode="decimal" value="${esc(cs.vr_coffre||"")}"></label>${F.sel(kp+".vr_cde","Commande du volet",ENS2_VR_CDE,cs.vr_cde)}${F.sel(kp+".vr_coul","Couleur du volet (vide = comme la menuiserie)",CAT.couleurs_volet,cs.vr_coul)}`:""}`:""}
       <div class="checks">${/Coulissant|Porte-fenêtre/.test(cs.type)?F.chk(kp+".seuil_enc",`Seuil encastré (+${SEUIL_ENC})`,cs.seuil_enc):""}${/Fenêtre|Porte/.test(cs.type)?F.chk(kp+".soub","Soubassement",cs.soub):""}${!/Porte lourde|Panneau plein/.test(cs.type)?F.chk(kp+".pb","Petits bois",cs.pb!==false):""}</div>
       ${!ens2Profil(cs.type)&&!ens2Vide(cs.type)?F.sel(kp+".montants","Meneaux",["0","1","2","3"],cs.montants||"0"):""}${F.sel(kp+".traverses","Traverses",["0","1","2","3"],cs.traverses||"0")}
       <button class="btn danger" data-g3del="1">🗑 Retirer cette case</button></div></div>`;
-  const ecart=(num(f.L)!=null&&k.W&&Math.abs(num(f.L)-k.W)>2)||(num(f.H)!=null&&k.H&&Math.abs(num(f.H)-ensHTot(e))>2);
+  const ecart=(num(f.L)!=null&&k.W&&Math.abs(num(f.L)-ens2FabW(e))>2)||(num(f.H)!=null&&k.H&&Math.abs(num(f.H)-ens2FabH(e))>2);
   return `<div class="row" style="gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0">
       <label class="f" style="max-width:170px">Largeur totale (mm)<input data-g3n="W" inputmode="decimal" value="${esc(e.W||"")}"></label>
       <label class="f" style="max-width:200px">${e.cintre&&e.cintre.type?(e.cintre.sur==="case"?"Hauteur des parties droites (mm)":"Hauteur totale = sommet (mm)"):"Hauteur totale (mm)"}<input data-g3n="H" inputmode="decimal" value="${esc(e.H||"")}"${e.cintre&&e.cintre.type==="plein"&&e.cintre.sur!=="case"&&num(e.cintre.Hm)!=null?' readonly style="background:#eef1f6" title="Plein cintre : sommet = départ + largeur / 2"':""}></label>
-      ${k.err.length?`<span class="badge b-err">${esc(k.err.join(" · "))}</span>`:ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${esc(e.W)} × ${ensHTot(e)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}</div>
+      ${k.err.length?`<span class="badge b-err">${esc(k.err.join(" · "))}</span>`:ecart?`<span class="badge b-err">Bloc 3 : ${num(f.L)??"?"} × ${num(f.H)??"?"}</span><button class="btn small primary" id="ens2Fab">Prendre ${ens2FabW(e)} × ${ens2FabH(e)} comme cotes de fabrication</button>`:`<span class="badge b-ok">= cotes de fabrication</span>`}${ens2HDTexte(e,1)}</div>
     <p class="hint" style="margin:0 0 6px">Ajoute des cases avec les ＋, touche une case pour choisir son dessin, puis place-la avec les flèches. Tout est vu de l'intérieur.</p>
     ${carteEnsCintre(o)}${grille}${reglage}
     <div id="ensRes" style="margin-top:10px">${k.err.length?(g3DessinProv(o,{edit:true,sel:S.g3Sel})||`<p class="hint">Le dessin apparaît dès que les cotes sont complètes.</p>`):dessinEnsLibre(o,{edit:true,sel:S.g3Sel})}</div>
@@ -2456,7 +2456,7 @@ document.addEventListener("change", ev=>{ const x=ev.target.closest&&ev.target.c
 
 /* le total remplit les cotes de fabrication du bloc 3 si elles sont vides, et les suit tant qu'on ne les change pas à la main */
 function ens2SyncFab(o){ const e=o.ens; if(!e||!e.root) return; const f=calcFab(o), ff=o.fab_force||{}, cur=String(ff.L||"")+"x"+String(ff.H||"");
-  if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(e.W), H:String(ensHTot(e))}; e.fab_sync=String(e.W)+"x"+String(ensHTot(e)); } }
+  if((num(f.L)==null && num(f.H)==null) || (e.fab_sync && cur===e.fab_sync)){ o.fab_force={...ff, L:String(ens2FabW(e)), H:String(ens2FabH(e))}; e.fab_sync=String(ens2FabW(e))+"x"+String(ens2FabH(e)); } }
 /* actions du constructeur */
 document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev.target.closest) return; const e=o.ens;
   const b=ev.target.closest("[data-ens2type],[data-ens2side],[data-ens2sel],[data-ens2del],[data-ens2mode],[data-ens2mt],[data-ens2cale],[data-ens2fill],#g3Simple,#ens2Go,#ens2Add,#ens2Fab,#ens2Raz,#ens2Undo"); if(!b) return; ev.preventDefault();
@@ -2485,7 +2485,7 @@ document.addEventListener("click", async ev=>{ const o=S.ouv; if(!o||!o.ens||!ev
     else if(r.rempli) toast("Espace rempli");
     else toast(dans?`Ajouté – l'élément d'à côté fait maintenant ${r.reste} mm`:"Ajouté – l'ensemble a grandi"); return re(); }
   if(b.dataset.ens2mode){ S.ens2Mode=b.dataset.ens2mode; return re(); }
-  if(b.id==="ens2Fab"){ o.fab_force={...(o.fab_force||{}), L:String(e.W), H:String(ensHTot(e))}; e.fab_sync=String(e.W)+"x"+String(ensHTot(e)); toast("Cotes de fabrication mises à jour"); return re(); }
+  if(b.id==="ens2Fab"){ o.fab_force={...(o.fab_force||{}), L:String(ens2FabW(e)), H:String(ens2FabH(e))}; e.fab_sync=String(ens2FabW(e))+"x"+String(ens2FabH(e)); toast("Cotes de fabrication mises à jour"); return re(); }
   if(b.id==="ens2Raz"){ if(!await demander("Effacer tout l'ensemble et recommencer ?","Effacer")) return; e.root=null; e.W=""; e.H=""; S.ens2Sel="root"; return re(); } });
 document.addEventListener("change", ev=>{ const s2=ev.target.closest&&ev.target.closest("[data-ens2tir]"); if(!s2||!S.ouv||!ensLibre(S.ouv)) return; const r=ens2Elements(S.ouv.ens).find(x=>x.n.id===s2.dataset.ens2tir); if(!r) return;
   r.n.tirant=s2.value; r.n.poignee=ens2PoigneeDe(r.n); const y=scrollY; save(); renderOuverture(); scrollTo(0,y); });
@@ -15690,6 +15690,131 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
     const k=h.lastIndexOf("</div>"); return k<0?h:h.slice(0,k)+`<div class="hint" id="trapInfo" style="margin-top:6px">${msg}</div>`+h.slice(k); };
   const _mf=majForme; majForme=function(o){ _mf(o); const x=document.getElementById("trapInfo"); if(x){ const m=trapMsg(o); if(m) x.innerHTML=m; } };
 })();
+
+/* ======================= TUBES ALU (TARIF LALOI) ET BOIS STANDARDS – ENSEMBLES COMPOSÉS ET FINITIONS (préparé le 23/12/2026 avec Nicolas) =======================
+   23/12 15h48 (Nicolas) : tubes alu possibles sur TOUTES les gammes (dimensions fixes) ; BOIS dans les ensembles composés de toutes les gammes,
+   en section standard (commande / demande de prix) + dimension fabriquée (pose), ou section libre ; compris ou non dans la dimension.
+   Bois standards relevés le 23/12/2026 : intérieur = sapin blanc du Nord raboté 4 faces, barres de 2,40 m (Point.P, sections réelles indiquées) ;
+   extérieur = sapin du Nord raboté 4 faces traité classe 3 (Chausson, Point.P). Gedibois Sarlat : pas de catalogue en ligne (débit sur liste).
+   Pas de prix pour le bois : Nicolas fait la demande de prix au négoce → ligne « Bois à demander ». 
+   Tarif donné par Nicolas (prix HT au mètre linéaire, TEINTES STANDARD seulement) :
+     100/100 = 50,85 € · 100/50 = 34,20 € · 50/50 = 25,65 € · 20×20 = 25,65 €
+   Ces tubes ne sont pas dans la bibliothèque ProDevis : Nicolas les ajoute À LA MAIN comme produit. L'appli fait le calcul (ml × prix).
+   • Finitions intérieures et extérieures LALOI : groupe « LALOI – Tubes alu au mètre (à ajouter à la main) » ; longueur selon les côtés choisis.
+   • Ensemble composé : élément « Tube » → profil au choix + case « en plus, NON compris dans la dimension de l'ensemble ».
+     Un tube hors dimension, au bord de l'ensemble, est retiré des cotes de fabrication de l'ensemble (il est commandé à part).
+   • ProDevis : une ligne « Produit à ajouter à la main » avec longueur, prix au ml et total HT. */
+const LALOI_TUBES_ML = [
+  {nom:"Tube alu 100 × 100 au mètre (teinte standard)", a:100, b:100, px:50.85},
+  {nom:"Tube alu 100 × 50 au mètre (teinte standard)",  a:100, b:50,  px:34.20},
+  {nom:"Tube alu 50 × 50 au mètre (teinte standard)",   a:50,  b:50,  px:25.65},
+  {nom:"Tube alu 20 × 20 au mètre (teinte standard)",   a:20,  b:20,  px:25.65}];
+const TUBE_GROUPE = "Tubes alu au mètre – tarif Laloi (à ajouter à la main dans ProDevis)";
+const tubeDe = t => LALOI_TUBES_ML.find(x=>String(t||"").startsWith(x.nom));
+const euros = v => v.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+const metres = mm => (mm/1000).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" m";
+(function(){ ["int","ext"].forEach(c=>{ const L=CAT["finitions_"+c]; if(L && !L.some(g=>g.groupe===TUBE_GROUPE)) L.push({groupe:TUBE_GROUPE, items:LALOI_TUBES_ML.map(x=>x.nom)}); });
+  Object.keys(GAMME_FINITION).forEach(g=>{ const G=GAMME_FINITION[g]; if(Array.isArray(G) && !G.includes(TUBE_GROUPE)) G.push(TUBE_GROUPE); }); })();
+
+/* longueur d'une finition « tube » selon les côtés choisis (cotes de fabrication) */
+function tubeLongFin(o,x){ const f=calcFab(o), L=num(f.L), H=num(f.H), c=String(x.c||""); if(L==null||H==null) return null;
+  if(/^haut$|^bas$/i.test(c)) return {mm:L, t:`${c.toLowerCase()} = ${L}`};
+  if(/^droite$|^gauche$/i.test(c)) return {mm:H, t:`${c.toLowerCase()} = ${H}`};
+  if(/^2\s*côtés/i.test(c)) return {mm:2*H, t:`2 côtés = 2 × ${H}`};
+  if(/^3\s*côtés/i.test(c)) return {mm:L+2*H, t:`3 côtés = ${L} + 2 × ${H}`};
+  if(/^4\s*côtés/i.test(c)) return {mm:2*L+2*H, t:`4 côtés = 2 × ${L} + 2 × ${H}`};
+  return null; }
+/* tous les tubes au mètre d'une ouverture (finitions + ensemble composé) */
+function tubesML(o){ const R=[]; if(!o) return R;
+  ["int","ext"].forEach(c=>{ try{ normFinitions(o)[c+"_l"].forEach(x=>{ const tb=tubeDe(x.t); if(!tb) return; const lg=tubeLongFin(o,x);
+    R.push({tb, mm:lg&&lg.mm, ou:`finition ${c==="int"?"intérieure":"extérieure"}${lg?` (${lg.t})`:""}`}); }); }catch(e){} });
+  if(typeof ensLibre==="function" && ensLibre(o)){ ens2Elements(o.ens).forEach(r=>{ const p=r.n; if(p.type!=="Tube") return; const tb=tubeDe(p.tube_prof); if(!tb) return;
+    if(ens2EstBois(p)) return; R.push({tb, mm:Math.round(Math.max(r.w,r.h)), ou:`ensemble composé, élément ${r.num}${p.tube_hd?" – en plus, hors dimension":" – compris dans la dimension"}`}); }); }
+  return R; }
+function tubesTexte(o){ return tubesML(o).map(x=>`${x.tb.nom.replace(" au mètre (teinte standard)","")} : ${x.mm!=null?`${metres(x.mm)} × ${euros(x.tb.px)} HT/ml = ${euros(x.mm/1000*x.tb.px)} HT`:"longueur à préciser (choisir les côtés)"} – ${x.ou}`).join(" · "); }
+
+/* ligne d'aide sous chaque finition « tube » */
+(function(){ const avant=window.dlgLigne;
+  window.dlgLigne=function(o,c,i,x){ let h=""; try{ h=typeof avant==="function"?avant(o,c,i,x):""; }catch(e){}
+    const tb=tubeDe(x&&x.t); if(!tb) return h; const lg=tubeLongFin(o,x);
+    return h+`<div class="tubml">🧮 ${lg?`${esc(lg.t)} mm → <b>${metres(lg.mm)} × ${euros(tb.px)} HT = ${euros(lg.mm/1000*tb.px)} HT</b>`:"Choisis les côtés pour avoir la longueur et le prix"} <span class="hint">– à ajouter à la main dans ProDevis · tarif Laloi, teinte standard</span></div>`; }; })();
+
+/* ---------- ensemble composé ---------- */
+function ens2HD(e){ const z={w:0,h:0,err:[]}; if(!e||!e.root) return z; const W=num(e.W)||0, H=num(e.H)||0;
+  ens2Elements(e).forEach(r=>{ const p=r.n; if(p.type!=="Tube"||!p.tube_hd) return; const vert=r.h>=r.w;
+    if(vert && r.h>=H-1 && (r.x<=0.5 || r.x+r.w>=W-0.5)) z.w+=Math.round(r.w);
+    else if(!vert && r.w>=W-1 && (r.y<=0.5 || r.y+r.h>=H-0.5)) z.h+=Math.round(r.h);
+    else z.err.push(r.num); }); return z; }
+const ens2FabW = e => { const W=num(e.W); return W==null?e.W:W-ens2HD(e).w; };
+const ens2FabH = e => { const H=ensHTot(e); return H==null?H:H-ens2HD(e).h; };
+function ens2HDTexte(e,html){ const z=ens2HD(e); if(!z.w&&!z.h) return ""; const t=`tube(s) ou bois en plus, non compris : ${[z.w&&`${z.w} mm en largeur`,z.h&&`${z.h} mm en hauteur`].filter(Boolean).join(", ")} – total avec eux ${esc(e.W)} × ${ensHTot(e)}`;
+  return html?` <span class="badge b-warn" style="background:#fff3d6;color:#7a4b00">${t}</span>`:` (${t})`; }
+const ens2TubeSuffixe = p => (ens2EstBois(p) ? (boisSection(p)?" – "+boisSection(p).t:"") : (p.tube_prof&&tubeDe(p.tube_prof)?" – "+tubeDe(p.tube_prof).nom.replace(" au mètre (teinte standard)","").replace("Tube alu ","alu "):""))+(p.tube_hd?" – en plus, hors dimension":"");
+/* ---------- BOIS ---------- */
+const BOIS_INT = [["24 × 24",21.5,21.5],["27 × 27",27,27],["21 × 39",21,39],["27 × 47",27,47],["28 × 40",27.5,37.5],["35 × 45",34,44],["40 × 40",40,40],["45 × 45",44,44],["28 × 60",27.5,57.5],["28 × 70",28,67],["35 × 70",34,68],["45 × 70",44,68],["58 × 58",58,58],["70 × 70",70,70]]
+  .map(([n,a,b])=>({nom:`Bois intérieur – sapin du Nord raboté ${n} (réel ${String(a).replace(".",",")} × ${String(b).replace(".",",")})`, a, b, L:[2400], ext:false}));
+const BOIS_EXT = [["22 × 45",22,45,[2700,3000,4000,5400]],["27 × 45",27,45,[3000,4000,5400,5700,6000]],["29 × 45",29,45,[2700,3000]],["45 × 145",45,145,[6000]]]
+  .map(([n,a,b,L])=>({nom:`Bois extérieur – sapin du Nord raboté traité classe 3 ${n}`, a, b, L, ext:true}));
+const BOIS_LIBRE = "Bois – section libre (je tape la section)";
+const BOIS_BARRES = [2400,2700,3000,4000,4500,5400,6000];
+const boisDe = t => [...BOIS_INT,...BOIS_EXT].find(x=>x.nom===t) || (t===BOIS_LIBRE?{nom:BOIS_LIBRE,libre:true,L:BOIS_BARRES}:null);
+const ens2EstBois = p => !!p && p.type==="Tube" && (p.tube_mat==="bois" || /^Bois/.test(p.tube_prof||""));
+function boisSection(p){ const b=boisDe(p.tube_prof); if(!b) return null; if(b.libre){ const a=num(p.bois_a), c=num(p.bois_b); return a&&c?{a,b:c,t:`${a} × ${c}`}:null; } return {a:b.a,b:b.b,t:b.nom.replace(/^Bois (intérieur|extérieur) – /,"")}; }
+/* barres à commander pour une coupe de mm : la barre standard juste au-dessus (ou la barre choisie) */
+function boisBarres(p,mm){ const b=boisDe(p.tube_prof); if(!b||!mm) return null; const L=num(p.bois_barre)?[num(p.bois_barre)]:b.L, ok=L.filter(x=>x>=mm);
+  if(ok.length) return {n:1, L:Math.min(...ok), about:false}; const M=Math.max(...L); return {n:Math.ceil(mm/M), L:M, about:true}; }
+function boisML(o){ const R=[]; if(!o || typeof ensLibre!=="function" || !ensLibre(o)) return R;
+  ens2Elements(o.ens).forEach(r=>{ const p=r.n; if(!ens2EstBois(p)) return; const b=boisDe(p.tube_prof), mm=Math.round(Math.max(r.w,r.h)), s2=boisSection(p), br=boisBarres(p,mm);
+    R.push({p, b, mm, s:s2, br, num:r.num}); }); return R; }
+function boisTexte(o){ return boisML(o).map(x=>`${x.b?(x.b.libre?`Bois section libre ${x.s?x.s.t:"?"}`:x.b.nom):"Bois (section à choisir)"} : coupe ${x.mm} mm → ${x.br?`${x.br.n} barre${x.br.n>1?"s":""} de ${metres(x.br.L)}${x.br.about?" (aboutage)":""}`:"barre à choisir"} – élément ${x.num}${x.p.tube_hd?", en plus, hors dimension":""}`).join(" · "); }
+
+function ens2TubeOpts(p,i,r){ if(p.type!=="Tube") return ""; if(!r){ try{ r=ens2Elements(S.ouv.ens).find(x=>x.n.id===p.id); }catch(e){} }
+  const bois=ens2EstBois(p), lg=r?Math.round(Math.max(r.w,r.h)):null, ep=r?Math.round(Math.min(r.w,r.h)):null, op=(v,t)=>`<option value="${esc(v)}"${p.tube_prof===v?" selected":""}>${esc(t||v)}</option>`;
+  const sel=`<label class="f" style="min-width:320px;flex:1">${bois?"Bois (section standard pour la commande)":"Profil du tube"}<select data-k="${i}.tube_prof"><option value="">—</option>
+    ${bois?`<optgroup label="Intérieur – sapin du Nord raboté 4 faces, barres de 2,40 m">${BOIS_INT.map(x=>op(x.nom,x.nom.replace("Bois intérieur – sapin du Nord raboté ",""))).join("")}</optgroup>
+      <optgroup label="Extérieur – raboté 4 faces, traité classe 3">${BOIS_EXT.map(x=>op(x.nom,x.nom.replace("Bois extérieur – sapin du Nord raboté traité classe 3 ","")+` (barres de ${x.L.map(l=>l/1000).join(" / ").replace(/\./g,",")} m)`)).join("")}</optgroup>${op(BOIS_LIBRE)}`
+     :`<optgroup label="Tubes alu – tarif Laloi au mètre, teintes standard">${LALOI_TUBES_ML.map(x=>op(x.nom)).join("")}</optgroup>`}</select></label>`;
+  const hd=`<div class="checks" style="align-self:end">${F.chk(`${i}.tube_hd`,"En plus : NON compris dans la dimension de l'ensemble",p.tube_hd)}</div>`;
+  if(!bois){ const tb=tubeDe(p.tube_prof);
+    return sel+hd+(tb&&lg?`<div class="tubml" style="flex-basis:100%">🧮 ${metres(lg)} × ${euros(tb.px)} HT = <b>${euros(lg/1000*tb.px)} HT</b> <span class="hint">– à ajouter à la main dans ProDevis · tarif Laloi · ${p.tube_hd?"commandé à part, hors dimension de l'ensemble":"compris dans la dimension de l'ensemble"}</span></div>`:""); }
+  const b=boisDe(p.tube_prof), s2=boisSection(p), br=boisBarres(p,lg);
+  const libre=b&&b.libre?`<label class="f" style="max-width:130px">Section a (mm)<input data-k="${i}.bois_a" inputmode="decimal" value="${esc(p.bois_a||"")}"></label><label class="f" style="max-width:130px">Section b (mm)<input data-k="${i}.bois_b" inputmode="decimal" value="${esc(p.bois_b||"")}"></label>`:"";
+  const barre=b?`<label class="f" style="max-width:200px">Barre à commander<select data-k="${i}.bois_barre"><option value="">Auto (la plus courte qui suffit)</option>${(b.L||BOIS_BARRES).map(l=>`<option value="${l}"${String(p.bois_barre)===String(l)?" selected":""}>${metres(l)}</option>`).join("")}</select></label>`:"";
+  return sel+libre+barre+hd+(b&&lg?`<div class="tubml" style="flex-basis:100%;background:#f6efe4;border-color:#e0cfb0">🪵 Pose : coupe à <b>${lg} mm</b> (épaisseur dessinée ${ep} mm) · Commande : <b>${br?`${br.n} barre${br.n>1?"s":""} de ${metres(br.L)}`:"?"}</b> ${s2?`en ${esc(s2.t)}`:""}${br&&br.about?" – plus long que la barre : aboutage":""} <span class="hint">– demande de prix au négoce · ${p.tube_hd?"en plus, hors dimension de l'ensemble":"compris dans la dimension de l'ensemble"}</span></div>`:""); }
+
+/* mode simple (cases « comme ProDevis ») : une case « Tube » – rangée de 100 mm de haut en haut = traverse, case de 100 mm de large sur le côté = montant */
+(function(){ if(typeof G3_MODELES==="undefined") return; if(!G3_MODELES.some(x=>x[1].type==="Tube")){ G3_MODELES.push(["Tube alu (traverse ou montant)",{type:"Tube",pb:false,soub:false}]); G3_MODELES.push(["Bois (traverse ou montant)",{type:"Tube",tube_mat:"bois",pb:false,soub:false}]); }
+  if(typeof G3_MOD_BANDE!=="undefined") ["Tube alu (traverse ou montant)","Bois (traverse ou montant)"].forEach(n=>{ if(!G3_MOD_BANDE.includes(n)) G3_MOD_BANDE.push(n); });
+  const nm=g3NomModele; g3NomModele=function(c){ if(c&&c.type==="Tube") return ens2EstBois(c)?"Bois (traverse ou montant)":"Tube alu (traverse ou montant)"; return nm(c); };
+  const sv=g3Svg; g3Svg=function(c,w=46,h=58){ if(c&&c.type==="Tube"){ const bo=ens2EstBois(c), col=bo?"#a0703c":"#8a93a6"; return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><pattern id="g3tb${bo?"b":""}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="${col}" stroke-width="1.2"/></pattern></defs><rect x="2" y="${h/2-6}" width="${w-4}" height="12" fill="url(#g3tb${bo?"b":""})" stroke="#1b2f5e" stroke-width="1.4"/><rect x="${w/2-6}" y="2" width="12" height="${h-4}" fill="url(#g3tb${bo?"b":""})" stroke="#1b2f5e" stroke-width="1.4" opacity=".55"/></svg>`; } return sv(c,w,h); };
+  const avant=g3Changer; g3Changer=function(c,nom){ const r=avant(c,nom); if(c.type==="Tube"){ c.pb=false; c.soub=false; delete c.tirant; c.tube_mat=/^Bois/.test(nom)?"bois":""; if(c.tube_prof && (/^Bois/.test(c.tube_prof))!==(c.tube_mat==="bois")) c.tube_prof=""; } return r; }; })();
+
+/* contrôles */
+(function(){ const avant=controleEnsLibre;
+  controleEnsLibre=function(o,E,W){ avant(o,E,W); const e=o.ens, z=ens2HD(e);
+    z.err.forEach(n=>E.push(`Ensemble composé, élément ${n} : tube « non compris dans la dimension » possible seulement sur un bord, sur toute la largeur ou toute la hauteur`));
+    ens2Elements(e).forEach(r=>{ const p=r.n, tb=tubeDe(p.tube_prof); if(p.type!=="Tube") return; const ep=Math.round(Math.min(r.w,r.h));
+      if(ens2EstBois(p)){ const b=boisDe(p.tube_prof), s2=boisSection(p), br=boisBarres(p,Math.round(Math.max(r.w,r.h)));
+        if(!b) W.push(`Ensemble composé, élément ${r.num} : section du bois à choisir`);
+        else if(b.libre && !s2) W.push(`Ensemble composé, élément ${r.num} : bois en section libre – taper la section`);
+        if(s2 && ep>Math.max(s2.a,s2.b)+0.5) E.push(`Ensemble composé, élément ${r.num} : bois de ${ep} mm dessiné, plus épais que la section ${s2.t}`);
+        if(br && br.about) W.push(`Ensemble composé, élément ${r.num} : coupe de ${Math.round(Math.max(r.w,r.h))} mm plus longue que la barre de ${br.L} mm – aboutage ou barre plus longue à demander`);
+        return; }
+      if(!p.tube_prof) W.push(`Ensemble composé, élément ${r.num} : profil du tube à choisir`);
+      if(tb && ep!==tb.a && ep!==tb.b) W.push(`Ensemble composé, élément ${r.num} : tube de ${ep} mm dessiné, mais profil ${tb.a} × ${tb.b} choisi`); }); }; })();
+(function(){ const avant=controleOuverture;
+  controleOuverture=function(o,...a){ const res=avant(o,...a); try{ const T=tubesML(o);
+    if(T.length && res && Array.isArray(res.W)){ if(typeof laloiHorsStd==="function" && laloiHorsStd(o)) res.W.push("Tubes alu au mètre : tarif Laloi pour les teintes standard seulement – couleur hors standard, demander le prix");
+      T.filter(x=>x.mm==null).forEach(x=>res.W.push(`${x.tb.nom.replace(" au mètre (teinte standard)","")} (${x.ou}) : choisir les côtés pour calculer la longueur`)); } }catch(e){} return res; }; })();
+
+/* ProDevis : ligne « produit à ajouter à la main » */
+(function(){ const avant=pdLignesOuv;
+  pdLignesOuv=function(d,o){ const L=avant(d,o); try{ const t=tubesTexte(o); if(t){ const hs=typeof laloiHorsStd==="function"&&laloiHorsStd(o);
+    L.push(["tubml","Produit à ajouter à la main (tubes alu au mètre, tarif Laloi)",t+(hs?" · ATTENTION couleur hors standard : prix à demander à Laloi":""),2,"alerte"]); }
+    const tb2=boisTexte(o); if(tb2) L.push(["boisml","Bois à demander au négoce (Point.P, Chausson, Gedibois) puis à ajouter à la main",tb2,2,"alerte"]); }catch(e){} return L; }; })();
+(function(){ if(document.getElementById("tubml-css")) return; const s=document.createElement("style"); s.id="tubml-css";
+  s.textContent=".tubml{margin:4px 0 8px;padding:6px 10px;border-radius:8px;background:#eef4ff;border:1px solid #c9d6ee;font-size:14px;color:#1b2f5e}"; document.head.appendChild(s); })();
+
 </script>
 </body>
 </html>

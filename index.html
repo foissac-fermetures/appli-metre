@@ -2315,6 +2315,8 @@ const G3_MODELES = [
   ["Soufflet",{type:"Soufflet"}],
   ["Coulissant 2 vantaux – principal à gauche",{type:"Coulissant",vantaux:"2",poignee:"Principal à gauche"}],
   ["Coulissant 2 vantaux – principal à droite",{type:"Coulissant",vantaux:"2",poignee:"Principal à droite"}],
+  ["Coulissant 4 vantaux 2 rails – principal à gauche",{type:"Coulissant",vantaux:"4",rails:"2 rails",poignee:"Principal à gauche"}],
+  ["Coulissant 4 vantaux 2 rails – principal à droite",{type:"Coulissant",vantaux:"4",rails:"2 rails",poignee:"Principal à droite"}],
   ["Porte 1 vantail – tirant gauche",{type:"Porte habitat",vantaux:"1",tirant:"Tirant gauche"}],
   ["Porte 1 vantail – tirant droit",{type:"Porte habitat",vantaux:"1",tirant:"Tirant droit"}],
   ["Panneau plein",{type:"Panneau plein"}]];
@@ -2322,7 +2324,7 @@ const G3_MOD_BANDE = ["Fixe","Soufflet","Panneau plein"];   /* imposte / allège
 function g3Cellule(nom){ const m=(G3_MODELES.find(x=>x[0]===nom)||G3_MODELES[0])[1], p=Object.assign(ensPartie(m.type),{id:ens2Id()},m);
   if(/Fixe|Soufflet|Panneau plein|Coulissant/.test(m.type)) delete p.tirant; if(p.tirant) p.poignee=ens2PoigneeDe(p);
   if(m.type==="Panneau plein"){ p.soub=false; p.pb=false; } if(!m.ob) p.ob=false; return p; }
-function g3Changer(c,nom){ const n=g3Cellule(nom); ["type","vantaux","tirant","poignee","ob","soub"].forEach(k=>{ if(n[k]===undefined) delete c[k]; else c[k]=n[k]; }); if(c.type==="Panneau plein") c.pb=false; if(!/Coulissant|Porte-fenêtre/.test(c.type)) c.seuil_enc=false; }
+function g3Changer(c,nom){ const n=g3Cellule(nom); ["type","vantaux","rails","tirant","poignee","ob","soub"].forEach(k=>{ if(n[k]===undefined) delete c[k]; else c[k]=n[k]; }); if(c.type==="Panneau plein") c.pb=false; if(!/Coulissant|Porte-fenêtre/.test(c.type)) c.seuil_enc=false; }
 function g3NomModele(c){ const m=G3_MODELES.find(([,x])=>x.type===c.type && (!x.vantaux||x.vantaux===c.vantaux) && (!x.tirant||x.tirant===ensTirant(c)) && (!x.poignee||x.poignee===c.poignee) && (!!x.ob===!!c.ob)); return m?m[0]:ens2Nom(c); }
 /* petit dessin de la case (vue intérieure ; pointe du triangle = côté poignée, comme le dessin de l'appli) */
 function g3Svg(c,w=46,h=58){ const N="#1b2f5e",R="#d3232f",L=(a,b,x,y,d)=>`<line x1="${a}" y1="${b}" x2="${x}" y2="${y}" stroke="${N}" stroke-width="1.4"${d?' stroke-dasharray="3 2"':""}/>`;
@@ -2331,6 +2333,8 @@ function g3Svg(c,w=46,h=58){ const N="#1b2f5e",R="#d3232f",L=(a,b,x,y,d)=>`<line
   else if(t==="Panneau plein") g+=`<rect x="5" y="5" width="${w-10}" height="${h-10}" fill="#d9dee8"/>`;
   else if(t==="À définir") g+=`<text x="${w/2}" y="${ym+3}" text-anchor="middle" font-size="16" font-weight="700" fill="#e0a100">?</text>`;
   else if(t==="Soufflet") g+=L(x0,y1,w/2,y0)+L(x1,y1,w/2,y0);
+  else if(t==="Coulissant" && c.vantaux==="4"){ const dr=/droite/i.test(c.poignee||""), q=(x1-x0)/4;   /* 23/12/2026 : 4 vantaux 2 rails, ouverture au centre, semi-fixes sur les côtés */
+    for(let k=1;k<4;k++) g+=L(x0+q*k,y0,x0+q*k,y1); g+=`<path d="M${x0+q*2-2} ${ym}h${-(q-5)}M${x0+q*2+2} ${ym}h${q-5}" stroke="${R}" stroke-width="1.4"/>`+`<rect x="${dr?x0+q*2+1:x0+q*2-4}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; }
   else if(t==="Coulissant"){ const dr=/droite/i.test(c.poignee||""); g+=L(w/2,y0,w/2,y1)+`<path d="M${x0+4} ${ym}h${w/2-10}M${x1-4} ${ym}h${-(w/2-10)}" stroke="${R}" stroke-width="1.4"/>`+`<rect x="${dr?x1-4:x0+1}" y="${ym-7}" width="3" height="14" fill="${R}"/>`; }
   else { const deux=c.vantaux==="2"||c.vantaux==="Tiercés", td=/droit/i.test(ensTirant(c)), bas=/Porte/.test(t)?(t==="Porte-fenêtre"?h*0.22:h*0.35):0;
     if(bas) g+=`<rect x="5" y="${y1-bas}" width="${w-10}" height="${bas-1}" fill="#d9dee8"/>`;

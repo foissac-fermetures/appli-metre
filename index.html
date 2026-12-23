@@ -15649,5 +15649,47 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
       return h+pagePoseurs(d); }catch(e){ console.error("feuille poseurs",e); return h; } };
 })();
 </script>
+
+<script>
+/* ===== FIXE TRAPÈZE LALOI (23/12/2026, v458, Claude Perso – Nicolas : « reporter toutes les règles d'un trapèze fixe chez Laloi »)
+   Relevé ProDevis (LALOI MENUISERIES 2027 › Ouvrant caché FR67 › Châssis fixe, rien enregistré) :
+   - option « Autres options : Forme » = 2 choix seulement : « Forme : Trapèze pointe à droite (vue intérieure) - Petite hauteur : 160mm »
+     et « Forme : Trapèze pointe à gauche (vue intérieure) - Petite hauteur : 600mm » (160 / 600 = valeurs proposées d'office) ;
+   - « pointe à droite » = la GRANDE hauteur est à droite (vue intérieure) ; petite hauteur réglée au crayon ✎ : mini 160, maxi = la hauteur ;
+   - Châssis fixe : largeur maxi 2200, hauteur maxi 2450. Les autres formes (triangle, pignon, cintre…) n'existent pas chez Laloi. */
+(function(){
+  const LAL = o => o && o.gamme==="ALU - LALOI";
+  window.trapPointe = function(o){ const F=formeDe(o); if(!F||F.id!=="trap") return null; const s=o.forme||{}, g=num(s.Hg), d=num(s.Hd);
+    if(g==null||d==null||g===d) return null; return {cote:d>g?"droite":"gauche", petite:Math.min(g,d), grande:Math.max(g,d)}; };
+  window.trapTexte = function(o){ const t=trapPointe(o); return t?`Trapèze pointe à ${t.cote} (vue intérieure) – petite hauteur ${t.petite} mm`:""; };
+  window.trapLaloiPD = function(o){ const t=trapPointe(o); if(!t) return "";
+    return `Forme : Trapèze pointe à ${t.cote} (vue intérieure) - Petite hauteur : ${t.cote==="droite"?160:600}mm  →  puis ✎ crayon : Valeur = ${t.petite}`; };
+  /* contrôles */
+  const _cf=controleForme; controleForme=function(o,E,W){ _cf(o,E,W); if(!LAL(o)) return; const F=formeDe(o); if(!F) return;
+    if(F.id!=="trap"){ E.push(`Laloi (ProDevis) : un fixe de forme ne peut être qu'un TRAPÈZE (pointe à gauche ou à droite) – « ${F.nom} » n'existe pas chez Laloi`); return; }
+    const s=o.forme||{}, L=num(s.L), g=num(s.Hg), d=num(s.Hd);
+    if(g!=null && d!=null){ const pe=Math.min(g,d), gr=Math.max(g,d);
+      if(pe===gr) E.push("Laloi trapèze : les deux hauteurs sont égales – choisis « Rectangle »");
+      else if(pe<160) E.push(`Laloi trapèze : petite hauteur ${pe} mm – 160 mm minimum dans ProDevis`);
+      if(gr>2450) E.push(`Laloi châssis fixe : hauteur ${gr} mm – 2450 mm maximum`); }
+    if(L!=null && L>2200) E.push(`Laloi châssis fixe : largeur ${L} mm – 2200 mm maximum`); };
+  /* saisie ProDevis Laloi : ligne Forme après les couleurs */
+  const _pl=pdLignesLaloi; pdLignesLaloi=function(d,o){ const L=_pl(d,o); try{ const F=formeDe(o); if(!F) return L;
+      const i=L.findIndex(x=>x&&x[0]==="ce"), v=F.id==="trap"?trapLaloiPD(o):"", ligne=["frm","Forme (Autres options : Forme)",v||`⚠ « ${F.nom} » n'existe pas chez Laloi – seulement trapèze pointe à gauche / à droite`,2,v?"":"alerte"];
+      if(F.id==="trap" && !v) ligne[2]="⚠ Hauteurs gauche / droite à remplir sur le dessin";
+      L.splice(i>=0?i+1:L.length,0,ligne); }catch(e){} return L; };
+  /* PDF : ligne sous le tableau de la forme */
+  const _tf=tableForme; tableForme=function(o){ const h=_tf(o), t=trapTexte(o); if(!t||!h) return h; const k=h.lastIndexOf("</table>");
+    return k<0?h:h.slice(0,k)+`<tr><th>Forme</th><td><b>${esc(t)}</b></td></tr>`+h.slice(k); };
+  /* écran : rappel sous le dessin de la forme */
+  function trapMsg(o){ const F=formeDe(o); if(!F) return "";
+    let msg=""; if(F.id==="trap"){ const t=trapTexte(o); msg=t?`<b>${esc(t)}</b>`:"Trapèze : tape la hauteur gauche et la hauteur droite."; if(LAL(o)) msg+=`<br>Laloi : petite hauteur 160 mm mini · largeur 2200 maxi · hauteur 2450 maxi.`; }
+    else if(LAL(o)) msg=`<b style="color:#d3232f">Laloi : seulement le trapèze (pointe à gauche ou à droite). « ${esc(F.nom)} » n'existe pas dans ProDevis.</b>`;
+    return msg; }
+  const _bf=blocForme; blocForme=function(o){ const h=_bf(o), msg=trapMsg(o); if(!msg) return h;
+    const k=h.lastIndexOf("</div>"); return k<0?h:h.slice(0,k)+`<div class="hint" id="trapInfo" style="margin-top:6px">${msg}</div>`+h.slice(k); };
+  const _mf=majForme; majForme=function(o){ _mf(o); const x=document.getElementById("trapInfo"); if(x){ const m=trapMsg(o); if(m) x.innerHTML=m; } };
+})();
+</script>
 </body>
 </html>

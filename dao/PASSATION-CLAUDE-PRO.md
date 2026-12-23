@@ -263,6 +263,7 @@ PROMPT-POUR-CLAUDE-PRO.md ← le message que Nicolas te donne
 | 25/11/2026 | dao-v13 | 💾 = cartouche à chaque fois (client + titre obligatoires), Drive toujours (PDF « 09 - Plan » + .mdao Métrés › Plans › année) avec message de confirmation et liens ; nouveau bouton 📂 Ouvrir (plans Drive par année, recherche client, lien vers le dossier) : voir § 17. |
 | 26/11/2026 | dao-v14 | Feuille d'impression + cartouche affichés dans le dessin (PDF = écran), barre Feuille (format, orientation, échelle) ; après 💾, bouton « 🆕 Nouveau plan (page vierge) » : voir § 18. |
 | 23/12/2026 | dao-v16 | Bouton **🆕 Nouveau** dans la barre du haut : voir § 20. |
+| 23/12/2026 | dao-v17 | **Alignement sur un point** (bouton « Align. »), « ⤢ Voir la feuille », double-clic molette : voir § 21. |
 | 18/11/2026 | dao-v5 | **Essai réel Google Drive réussi** (« Plan TEST », 2 enregistrements : PDF dans 09 - Plan, .mdao dans Métrés › Plans › 2026, remplacés sans doublon). « Métrés » fixé : `DOSSIERS_DAO.metres = 1HoXaRkku5deGnEtg6t3SK6jtvs4zr1lz`. |
 
 ## 11. Service worker de l'appli de métré : corrigé le 18/11/2026 (accord de Nicolas)
@@ -408,3 +409,13 @@ Nicolas ne retrouvait plus « ＋ Nouveau plan » (caché dans 📁) : bouton `#
 - Page sans dessin : page vierge directe ; si tout est déjà vide, simple message.
 - `garderDessinEnCours()` renvoie maintenant false si la mémoire de l'appareil est pleine : dans ce cas le dessin reste à l'écran.
 - « ＋ Nouveau plan » de 📁 est inchangé (il efface sans garder).
+
+## 21. Alignement sur un point, « Voir la feuille » (dao-v17, 23/12/2026, options cochées par Nicolas)
+
+Coché : bouton marche / arrêt, déclenchement après un court arrêt, « ⤢ Voir la feuille » en toutes lettres, double-clic sur la molette. **Pas cochés** (ne pas ajouter sans demande) : distance affichée, distance tapée depuis le point, croisement de deux points.
+- Pendant une commande, arrêt de 450 ms (`ALIGN_MS`) sur un point accroché (sauf Proche et Perpendiculaire) → `trackPt` (petite croix verte). `trackSuivre()` est appelé par `updCursor`.
+- `alignInfo()` : à moins de 10 px de l'aplomb ou de la hauteur du point → `currentPoint()` renvoie le point aligné (croix rouge + pointillés verts dans `renderPreview`). Un vrai accrochage reste prioritaire. Avec Ortho, le trait reste droit et s'arrête à l'aplomb / à la hauteur du point.
+- `trackOublier()` après chaque point posé et à la fin de la commande. Un seul point marqué à la fois.
+- `snapBloque()` : étapes sans accrochage (sorties de `findSnap`). Réglage : localStorage `dao-align`.
+- Au doigt : pas de survol, donc pas d'alignement.
+- Titre « Mini DAO 2D » caché sous 1500 px (avant 1240) pour garder la barre sur une ligne.

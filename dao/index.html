@@ -128,7 +128,7 @@
   #printArea .pg:last-child{page-break-after:auto;break-after:auto}
   #toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:#1d6b47;color:#fff;border-radius:8px;padding:8px 14px;font-size:14px;display:none;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.4)}
   @media (max-width:1400px){ #planName{display:none} header .sp{display:none} }
-  @media (max-width:1240px){ header h1{display:none} }
+  @media (max-width:1500px){ header h1{display:none} }
   #fList .pl{display:flex;align-items:center;gap:8px;padding:7px 4px;border-top:1px solid var(--line)}
   #fList .pl b{flex:1;font-weight:500}
   #fList .pl small{color:var(--mut)}
@@ -179,7 +179,7 @@
     <h1>Mini DAO 2D <span id="planName" style="font-weight:400;color:var(--mut);font-size:13px"></span></h1>
     <button class="hbtn" id="bUndo" title="Annuler (Ctrl+Z)">↶</button>
     <button class="hbtn" id="bRedo" title="Rétablir (Ctrl+Y)">↷</button>
-    <button class="hbtn" id="bZE" title="Tout voir – zoom étendu (ZE)">⤢</button>
+    <button class="hbtn" id="bZE" title="Voir toute la feuille et tout le dessin (ZE, ou double-clic sur la molette)">⤢ Voir la feuille</button>
     <button class="hbtn" id="bZin">＋</button>
     <button class="hbtn" id="bZout">－</button>
     <button class="hbtn" id="bPan" title="Main : déplacer la vue au doigt / à la souris">✋</button>
@@ -189,6 +189,7 @@
     <button class="hbtn" id="bCol" title="Couleurs"><span id="colDot" style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid #fff5"></span>🎨</button>
     <button class="hbtn" id="bOrtho" title="Ortho : traits horizontaux / verticaux (F8)">Ortho</button>
     <span style="display:inline-flex"><button class="hbtn on" id="bSnap" title="Accrochage on/off (F3)" style="border-radius:6px 0 0 6px">Accroch.</button><button class="hbtn" id="bSnapM" title="Choisir les accrochages" style="border-radius:0 6px 6px 0;border-left:0;padding:6px 6px">▾</button></span>
+    <button class="hbtn on" id="bAlign" title="Alignement : arrêtez-vous une demi-seconde sur un point sans cliquer, puis éloignez-vous, la croix reste alignée avec lui">Align.</button>
     <button class="hbtn" id="bVisu" title="Voir le visuel couleur (page 2)">🖼</button>
     <button class="hbtn" id="bIA" title="Claude : créer le visuel avec l'IA" style="background:#5b3fd6;border-color:#8b74ff;color:#fff;font-weight:600">✨ Claude</button>
     <button class="hbtn" id="bSave" title="Enregistrer le plan (Ctrl+S / ⌘S) : remplir le cartouche, puis PDF + plan modifiable rangés dans Google Drive">💾 Enregistrer</button>
@@ -379,7 +380,8 @@
     <tr><td>🆕 Après 💾</td><td>Le message de confirmation propose <b>🆕 Nouveau plan (page vierge)</b> : dessin vidé, nouveau cartouche (Société, Dessiné par, format et échelle gardés, N° de plan suivant). « Continuer ce plan » garde tout.</td></tr>
     <tr><td>📂 Ouvrir</td><td>Affiche directement les plans de <b>Métrés › Plans</b> (année en cours, ou une autre année dans la liste), du plus récent au plus ancien. Tapez un nom de client pour filtrer, puis « Ouvrir ». « ↗ Dossier dans Google Drive » ouvre ce dossier dans Drive. Un plan rouvert est réenregistré au même endroit.</td></tr>
     <tr><td>Fichier</td><td>📁 Fichier : enregistrer le plan avec un nom, rouvrir ses plans, en commencer un nouveau, exporter / ouvrir un fichier <code>.mdao</code> pour passer d'un appareil à l'autre (par Google Drive par exemple).</td></tr>
-    <tr><td>Vue</td><td>Molette = zoom · clic molette glissé = déplacer la vue · bouton ✋ Main au doigt sur iPad · <code>ZE</code> = zoom étendu.</td></tr>
+    <tr><td>Align.</td><td>Se placer à l'aplomb (ou à la hauteur) d'un point <b>sans s'y accrocher</b> : pendant un tracé, arrêtez-vous une demi-seconde sur le point, sans cliquer. Une petite croix verte le marque. Éloignez-vous : la <b>croix rouge</b> reste alignée avec lui (pointillés verts), cliquez où vous voulez. Bouton « Align. » en haut pour l'éteindre. À la souris ou au stylet qui survole l'écran, pas au doigt.</td></tr>
+    <tr><td>Vue</td><td><b>⤢ Voir la feuille</b> ou <b>double-clic sur la molette</b> = toute la feuille à l'écran · Molette = zoom · clic molette glissé = déplacer la vue · bouton ✋ Main au doigt sur iPad · <code>ZE</code> = zoom étendu.</td></tr>
     <tr><td>Sélection</td><td>Sans commande, <b>chaque clic ajoute l'objet</b> à la sélection (comme AutoCAD) ; une <b>fenêtre</b> en glissant en ajoute plusieurs d'un coup (de gauche à droite : objets entièrement dedans ; de droite à gauche : tout ce qui est touché). <b>Maj+clic</b> retire un objet. <b>Ctrl+A</b> (⌘A sur Mac) = tout sélectionner. Une barre apparaît en bas : <b>🗑 Supprimer</b>, Déplacer, Copier, Tout sélectionner, Désélectionner. Touche Suppr = supprimer. Échap ou clic droit = tout désélectionner. Un seul objet sélectionné : sa longueur, son périmètre et sa surface s'affichent en bas.</td></tr>
   </table>
   <div class="note">Le dessin est enregistré automatiquement dans ce navigateur.</div>
@@ -913,6 +915,11 @@ function renderPreview(){
     const lab={end:"Extrémité",mid:"Milieu",cen:"Centre",inter:"Intersection",perp:"Perpendiculaire",near:"Proche"}[K];
     if(lab){ const tx=el("text",{x:s.x+10,y:s.y-10,fill:"#3ecf8e","font-size":11,"font-family":"Arial, sans-serif"},gSnap); tx.textContent=lab; }
   }
+  if(trackPt && cmd && hasCursor){ const a=W2S(trackPt), al=alignInfo();
+    el("path",{class:"al-pt",d:`M${a.x-5} ${a.y}H${a.x+5}M${a.x} ${a.y-5}V${a.y+5}`,stroke:"var(--snap)","stroke-width":2.2,fill:"none"},gSnap);
+    if(al){ const q=W2S(al.p), c=W2S(al.axe==="v"?{x:trackPt.x,y:al.p.y}:{x:al.p.x,y:trackPt.y});
+      el("path",{class:"al-l",d:`M${a.x} ${a.y}L${c.x} ${c.y}`,stroke:"var(--snap)","stroke-width":1.2,"stroke-dasharray":"4 4",fill:"none"},gSnap);
+      el("path",{class:"al-x",d:`M${q.x-11} ${q.y}H${q.x+11}M${q.x} ${q.y-11}V${q.y+11}`,stroke:"#ff4d4d","stroke-width":1.8,fill:"none"},gSnap); } }
   const pst={stroke:"var(--acc)","stroke-width":1.4,"stroke-dasharray":"6 4"};
   let t="";
   if(cmd && hasCursor){
@@ -971,9 +978,30 @@ function snapPoints(){
 function snapSegs(){ const segs=[], circs=[]; for(const e of VE()){ if(e.type==="line") segs.push([e.a,e.b]); else if(e.type==="rect"||e.type==="poly") segs.push(...segsOf(e)); else if(e.type==="circle") circs.push(e); } return {segs,circs}; }
 function segInter(a,b,c,d){ const r={x:b.x-a.x,y:b.y-a.y}, s2={x:d.x-c.x,y:d.y-c.y}; const den=r.x*s2.y-r.y*s2.x; if(Math.abs(den)<1e-12) return null; const t=((c.x-a.x)*s2.y-(c.y-a.y)*s2.x)/den, u=((c.x-a.x)*r.y-(c.y-a.y)*r.x)/den; if(t<-1e-9||t>1+1e-9||u<-1e-9||u>1+1e-9) return null; return {x:a.x+t*r.x,y:a.y+t*r.y}; }
 function segCirc(a,b,ci){ const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-ci.c.x,fy=a.y-ci.c.y,A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-ci.r*ci.r,D=B*B-4*A*C; if(D<0||!A) return []; const r=Math.sqrt(D); return [(-B-r)/(2*A),(-B+r)/(2*A)].filter(t=>t>=-1e-9&&t<=1+1e-9).map(t=>({x:a.x+t*dx,y:a.y+t*dy})); }
+// ----- Alignement sur un point (dao-v17) : arrêt d'une demi-seconde sur un point accroché, puis la croix reste à son aplomb / à sa hauteur -----
+let alignOn=true, trackPt=null, trackKey="", trackTimer=null;
+try{ alignOn=localStorage.getItem("dao-align")!=="non"; }catch(e){}
+const ALIGN_MS=450, ALIGN_PX=10;
+function trackOublier(){ clearTimeout(trackTimer); trackPt=null; }   // trackKey est gardé : le point sous la souris n'est pas repris tant qu'on ne l'a pas quitté
+function trackSuivre(){   // appelé à chaque mouvement, après findSnap()
+  const ok = alignOn && cmd && snapPt && snapPt.kind!=="near" && snapPt.kind!=="perp";
+  const k = ok ? snapPt.p.x.toFixed(3)+","+snapPt.p.y.toFixed(3) : "";
+  if(k===trackKey) return; trackKey=k; clearTimeout(trackTimer); if(!k) return;
+  const p={...snapPt.p}; trackTimer=setTimeout(()=>{ if(alignOn && cmd && trackKey===k){ trackPt=p; renderPreview(); } },ALIGN_MS); }
+function alignInfo(){   // {p, axe} si la souris est à l'aplomb ou à la hauteur du point marqué, sinon null
+  if(!alignOn || !trackPt || !cmd || snapPt || snapBloque()) return null;
+  const T=trackPt, C=cursorW, tol=ALIGN_PX/view.z, dx=Math.abs(C.x-T.x), dy=Math.abs(C.y-T.y), b=basePoint();
+  if(ortho && b){ // le trait reste droit ; il s'arrête à l'aplomb / à la hauteur du point
+    if(Math.abs(C.x-b.x)>=Math.abs(C.y-b.y)) return dx<=tol ? {p:{x:T.x,y:b.y},axe:"v"} : null;
+    return dy<=tol ? {p:{x:b.x,y:T.y},axe:"h"} : null; }
+  if(dx<=tol && dx<=dy) return {p:{x:T.x,y:C.y},axe:"v"};
+  if(dy<=tol) return {p:{x:C.x,y:T.y},axe:"h"};
+  return null; }
+function toggleAlign(){ alignOn=!alignOn; trackOublier(); trackKey=""; try{ localStorage.setItem("dao-align",alignOn?"oui":"non"); }catch(e){} $("bAlign").classList.toggle("on",alignOn); log("Alignement "+(alignOn?"activé":"désactivé")); renderPreview(); }
+function snapBloque(){ // étapes où l'on désigne un objet : ni accrochage ni alignement
+  return !!cmd && (cmd.name==="DECALER" || cmd.name==="EFFACER" || cmd.name==="TEXTE" || cmd.name==="AJUSTER" || cmd.name==="PROLONGER" || (cmd.name==="HACHURES" && cmd.step==="pick") || cmd.step==="select" || cmd.step==="obj" || cmd.step==="circ" || cmd.step==="l1" || cmd.step==="l2" || cmd.step==="pos"); }
 function findSnap(){
-  if(!snapOn) return null;
-  if(cmd && (cmd.name==="DECALER" || cmd.name==="EFFACER" || cmd.name==="TEXTE" || cmd.name==="AJUSTER" || cmd.name==="PROLONGER" || (cmd.name==="HACHURES" && cmd.step==="pick") || cmd.step==="select" || cmd.step==="obj" || cmd.step==="circ" || cmd.step==="l1" || cmd.step==="l2" || cmd.step==="pos")) return null;
+  if(!snapOn || snapBloque()) return null;
   const tolPx=12, tolW=tolPx/view.z, C=cursorW; const cands=[];
   const pen={end:0,inter:0,cen:1,mid:1.5,perp:3,near:6};
   for(const sp of snapPoints()) if(snapModes[sp.kind]) cands.push(sp);
@@ -1005,6 +1033,7 @@ function basePoint(){
 }
 function currentPoint(){
   if(snapPt) return {...snapPt.p};
+  const al=alignInfo(); if(al) return al.p;
   const b=basePoint(); let p={...cursorW};
   if(ortho && b){ if(Math.abs(p.x-b.x)>=Math.abs(p.y-b.y)) p.y=b.y; else p.x=b.x; }
   return p;
@@ -1127,7 +1156,7 @@ function startCmd(name,quiet){
   renderAll();
 }
 function finishCmd(){ if(cmd){ const n=cmd.name; if(n==="DEPLACER"||n==="COPIER") selected.clear(); cmd=null; startCmd(n,true); } else endCmd(); }
-function endCmd(silent){
+function endCmd(silent){ trackOublier();
   if(orthoAuto){ orthoAuto=false; ortho=false; $("bOrtho").classList.remove("on"); }
   if(cmd && cmd.name==="LIGNE" && cmd.count>0 && !silent) {}
   if(cmd && (cmd.name==="DEPLACER"||cmd.name==="COPIER")) selected.clear();
@@ -1137,7 +1166,8 @@ function endCmd(silent){
 // Applique un point (cliqué ou saisi) à la commande en cours
 function feedPoint(p){
   if(!cmd) return;
-  if(cmd.name==="SYMBOLE"){ placeSym(); renderPreview(); return; }
+  if(cmd.name==="SYMBOLE"){ placeSym(); trackOublier(); renderPreview(); return; }   // placeSym relit currentPoint()
+  trackOublier();
   if(cmd.name==="ARCFLECHE"){
     if(cmd.step==="p1"){ cmd.p1=p; cmd.step="p2"; setPrompt("ARC – 2e point de l'arc :"); return; }
     if(cmd.step==="p2"){ if(dist(p,cmd.p1)<1e-6) return; cmd.p2=p; cmd.step="f"; setPrompt("ARC – Hauteur de flèche : tapez-la (ex. 250) ou cliquez le sommet de l'arc :"); return; }
@@ -1328,7 +1358,7 @@ function zoomAt(f, sx, sy){ const {w,h}=size(); if(sx===undefined){sx=w/2;sy=h/2
 
 // ---------- Souris / doigt ----------
 let panning=null;
-function updCursor(ev){ const r=cv.getBoundingClientRect(); cursorS={x:ev.clientX-r.left,y:ev.clientY-r.top}; cursorW=S2W(cursorS); hasCursor=true; snapPt=findSnap(); const P=currentPoint(); $("sx").textContent=fmt(P.x); $("sy").textContent=fmt(P.y); }
+function updCursor(ev){ const r=cv.getBoundingClientRect(); cursorS={x:ev.clientX-r.left,y:ev.clientY-r.top}; cursorW=S2W(cursorS); hasCursor=true; snapPt=findSnap(); trackSuivre(); const P=currentPoint(); $("sx").textContent=fmt(P.x); $("sy").textContent=fmt(P.y); }
 const touches=new Map(); let pinch=null, tap=null, touchIgnore=false;
 function onMove(ev){
   if(gripDrag){ updCursor(ev); const g=gripDrag; if(!g.moved && Math.hypot(cursorS.x-g.s0.x,cursorS.y-g.s0.y)>4){ g.moved=true; pushUndo(); }
@@ -1359,7 +1389,7 @@ cv.addEventListener("pointerleave",ev=>{ if(ev.pointerType==="touch") return; ha
 cv.addEventListener("contextmenu",ev=>ev.preventDefault());
 function cancelAll(){ closeTextEdit(true); $("iaPanel").classList.remove("show"); $("snapMenu").classList.remove("show"); $("colMenu").classList.remove("show"); $("layMenu").classList.remove("show"); if(cmd){ log("*Annulé*"); endCmd(true); } selected.clear(); win=null; cmdIn.value=""; toggleDimMenu(false); renderAll(); }
 function selectionContext(){ return !cmd || ((cmd.name==="DEPLACER"||cmd.name==="COPIER") && cmd.step==="select") || cmd.name==="EFFACER"; }
-let lastTap={t:0,x:0,y:0}, textDrag=null;
+let lastTap={t:0,x:0,y:0}, lastMol={t:0,x:0,y:0}, textDrag=null;
 function endTextDrag(){ const d=textDrag; textDrag=null; if(!d) return false;
   if(d.moved){ save(); log(`  texte déplacé`); renderAll(); }
   else if(cmd && cmd.name==="TEXTE"){ openTextEdit(d.e,d.e.p); }
@@ -1397,6 +1427,8 @@ cv.addEventListener("pointerdown",ev=>{
     return;
   }
   if(ev.button===2){ cancelAll(); return; }
+  if(ev.button===1){ ev.preventDefault(); const n=Date.now(), dbl=n-lastMol.t<400 && Math.hypot(ev.clientX-lastMol.x,ev.clientY-lastMol.y)<8; lastMol={t:dbl?0:n,x:ev.clientX,y:ev.clientY};
+    if(dbl){ panning=null; zoomExtents(); return; } }   // double-clic sur la molette = toute la feuille
   if(ev.button===1||panMode){ panning={x:ev.clientX,y:ev.clientY,tx:view.tx,ty:view.ty}; cv.style.cursor="grabbing"; return; }
   if(ev.button!==0) return;
   primaryDown(ev);
@@ -1457,7 +1489,7 @@ function toggleOrtho(){ ortho=!ortho;
   if(cmd && cmd.name==="LIGNE"){ orthoAuto=ortho; try{ localStorage.setItem("dao-ortho-ligne", ortho?"oui":"non"); }catch(e){} } $("bOrtho").classList.toggle("on",ortho); log("Ortho "+(ortho?"activé":"désactivé")); renderPreview(); }
 function toggleSnap(){ snapOn=!snapOn; $("bSnap").classList.toggle("on",snapOn); log("Accrochage "+(snapOn?"activé":"désactivé")); snapPt=null; renderPreview(); }
 document.querySelectorAll(".tool[data-cmd]").forEach(b=>{ b.dataset.key=b.dataset.key||b.dataset.cmd; b.addEventListener("click",()=>{ if($("tools").classList.contains("editing")) return; startCmd(b.dataset.cmd); cmdIn.focus(); }); });
-$("bUndo").onclick=undo; $("bRedo").onclick=redo; $("bZE").onclick=zoomExtents;
+$("bUndo").onclick=undo; $("bRedo").onclick=redo; $("bZE").onclick=zoomExtents; $("bAlign").onclick=toggleAlign; $("bAlign").classList.toggle("on",alignOn);
 $("bZin").onclick=()=>zoomAt(1.4); $("bZout").onclick=()=>zoomAt(1/1.4);
 $("bPan").onclick=()=>{ panMode=!panMode; $("bPan").classList.toggle("on",panMode); cv.style.cursor=panMode?"grab":"crosshair"; };
 $("bOrtho").onclick=toggleOrtho; $("bSnap").onclick=toggleSnap;
@@ -2491,7 +2523,7 @@ if("serviceWorker" in navigator && location.protocol==="https:" && /github\.io$/
 }
 
 // Accès réservé aux tests automatiques (inactif sauf si window.__daoTest est posé avant le chargement)
-if(window.__daoTest) window.__dao={ get ents(){return ents;}, get cmd(){return cmd;}, get selected(){return [...selected];}, get layers(){return layers;}, get symOpts(){return symOpts;}, get cart(){return cart;}, get planNameTxt(){return planNameTxt;}, get driveNom(){return driveNom;}, get planId(){return planId;},
+if(window.__daoTest) window.__dao={ get view(){return {...view};}, get trackPt(){return trackPt;}, get ents(){return ents;}, get cmd(){return cmd;}, get selected(){return [...selected];}, get layers(){return layers;}, get symOpts(){return symOpts;}, get cart(){return cart;}, get planNameTxt(){return planNameTxt;}, get driveNom(){return driveNom;}, get planId(){return planId;},
   W2S:p=>W2S(p), setView:v=>{ Object.assign(view,v); renderAll(); }, zoomExtents:()=>zoomExtents(), addEnt:e=>addEnt(e), SYMS, symThumb };
 /* ---------- Journal d'utilisation (19/11/2026, projet « Réorganisation des logiciels », voir CLAUDE.md du dépôt) ----------
    Carnet commun aux 3 applis (même adresse) : localStorage « journal-usage ». Note seulement les boutons, onglets

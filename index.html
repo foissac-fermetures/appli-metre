@@ -5119,11 +5119,11 @@ function renderDossier0(){ PRIX_GAM=null;
     const L=[]; CTL_BRUT=true;
     const bloc=(titre,c,sc,go)=>{ const li=(m,cl)=>{ const i=L.push({sc,m,go})-1, et=ctlEtat(d,sc,m);
         return `<li class="ctl-li ${et===true?"ok":cl}${et===false?" ko":""}"><span class="ctl-m" data-ctlgo="${i}" title="Toucher pour aller à la case">${esc(m)}${et===true?" <b>– validé</b>":et===false?" <b>– pas OK</b>":""} <span class="ctl-fl">›</span></span>
-          <span class="ctl-b"><button class="btn small ${et===true?"primary":""}" data-ctlv="${i}">✔ OK</button><button class="btn small ${et===false?"danger":""}" data-ctlx="${i}">✖ Pas OK</button></span></li>`; };
+          <span class="ctl-b"><button class="btn small ctl-cor" data-ctlgo="${i}" title="Ouvrir la fiche sur la case à corriger">✏️ Corriger</button><button class="btn small ${et===true?"primary":""}" data-ctlv="${i}">✔ OK</button><button class="btn small ${et===false?"danger":""}" data-ctlx="${i}">✖ Pas OK</button></span></li>`; };
       return `<div class="card"><h2>${esc(titre)}</h2>${!c.E.length&&!c.W.length?`<span class="badge b-ok">Rien à signaler</span>`:`<ul class="ctl-ul">${c.E.map(x=>li(x,"err")).join("")}${c.W.map(x=>li(x,"warn")).join("")}</ul>`}</div>`; };
     let h="";
     try{
-      h=`<p class="hint"><span class="badge b-err">À corriger</span> bloque le métré (cotes, modèle, couleur, vantaux…) · <span class="badge b-warn">Conseillé</span> à compléter si possible (adresse, jours de pose, repère…)<br>Touchez un message pour aller directement à la case. <b>✔ OK</b> = c'est voulu : le message passe en vert et sort des compteurs et du PDF · <b>✖ Pas OK</b> = à corriger.</p>`
+      h=`<p class="hint"><span class="badge b-err">À corriger</span> bloque le métré (cotes, modèle, couleur, vantaux…) · <span class="badge b-warn">Conseillé</span> à compléter si possible (adresse, jours de pose, repère…)<br><b>✏️ Corriger</b> (ou toucher le message) = ouvre la fiche sur la bonne case, puis « ↩ Retour au contrôle » en bas à gauche. <b>✔ OK</b> = c'est voulu : le message passe en vert et sort des compteurs et du PDF · <b>✖ Pas OK</b> = à corriger : on va tout de suite à la case.</p>`
       +bloc("Dossier",controleDossier(d),"dos",{dos:1})+d.ouvertures.map((o,i)=>bloc(`${numP(o)||i+1+"."} ${o.repere||"Sans repère"}`,controleOuverture(o),"o"+o.id,{o:o.id})).join("")
       +(aPT(d)?bloc("Portail",controlePT(d),"pt",{tab:"pt"}):"")
       +(aVB(d)?bloc("Volets battants",controleVB(d),"vb",{tab:"vb"}):"")
@@ -5140,13 +5140,15 @@ function renderDossier0(){ PRIX_GAM=null;
       +(aVT(d)?bloc("Remplacement de vitrage",controleVT(d),"vt",{tab:"vt"}):"")
       +(aClim(d)?bloc("Climatisation",controleClim(d),"clim",{tab:"clim"}):"")
       +(d.vr.lignes.length?(vrSeparees(d.vr).lignes.length?bloc("Volets roulants – en-tête",controleVREntete(vrSeparees(d.vr)),"vre",{tab:"vr"}):"")+d.vr.lignes.map((l,i)=>{ const o=vrUsine(l)&&d.ouvertures.find(x=>x.id===l.ouv_id);
-          return bloc(`VR ${i+1}. ${l.repere||"Sans repère"}${vrUsine(l)?" (sur la menuiserie)":""}`,controleLigneVR(l,d.vr),"vr"+(l.id||""),o?{o:o.id}:{tab:"vr"}); }).join(""):"");
+          return bloc(`VR ${i+1}. ${l.repere||"Sans repère"}${vrUsine(l)?" (sur la menuiserie)":""}`,controleLigneVR(l,d.vr),"vr"+(l.id||""),o?{o:o.id,vr:i}:{tab:"vr",i}); }).join(""):"");
     } finally { CTL_BRUT=false; }
     t.innerHTML=h;
     const poser=(i,ok)=>{ const x=L[i]; if(!x) return; d.ctl_ok=d.ctl_ok||{}; const k=ctlCle(x.sc,x.m), v=d.ctl_ok[k];
-      if(v && v.ok===ok) delete d.ctl_ok[k]; else d.ctl_ok[k]={ok, le:new Date().toISOString()}; save(); const y=window.scrollY; renderDossier(); window.scrollTo(0,y); };
+      if(v && v.ok===ok) delete d.ctl_ok[k]; else d.ctl_ok[k]={ok, le:new Date().toISOString()}; save();
+      if(!ok && d.ctl_ok[k] && typeof allerCtl==="function") return allerCtl(L,i);   /* v451 : « Pas OK » = on va tout de suite à la case */
+      const y=window.scrollY; renderDossier(); window.scrollTo(0,y); };
     $$("[data-ctlv]",t).forEach(b=>b.onclick=()=>poser(+b.dataset.ctlv,true)); $$("[data-ctlx]",t).forEach(b=>b.onclick=()=>poser(+b.dataset.ctlx,false));
-    $$("[data-ctlgo]",t).forEach(b=>b.onclick=()=>{ const x=L[+b.dataset.ctlgo]; if(x) allerAuMessage(x.go,x.m); });
+    $$("[data-ctlgo]",t).forEach(b=>b.onclick=()=>{ const x=L[+b.dataset.ctlgo]; if(!x) return; if(typeof allerCtl==="function") allerCtl(L,+b.dataset.ctlgo); else allerAuMessage(x.go,x.m); });
   }
   if(S.tab!=="ouvertures") majTitre();
 }
@@ -15386,6 +15388,130 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
         b.textContent=telephone()?"📷 Photos pour l'iPad":"📷"; b.title="Prendre des photos avec ce téléphone et les envoyer dans le métré ouvert sur l'iPad"; b.onclick=window.photosPourIpad;
         const ref=document.getElementById("hTablette"); if(ref) ref.after(b); else top.appendChild(b); } }catch(e){} return r; };
   window.IPH_TEST={etat:()=>IPH, poser, lire, demarrer};
+})();
+</script>
+<!-- 23/12/2026 (v451, Nicolas) : CONTRÔLE – « ✏️ Corriger » sur chaque message, la bonne case trouvée partout, « ↩ Retour au contrôle » – voir CLAUDE.md -->
+<style>
+.ctl-cor{background:#fff4d6;color:#7a4100;border:1px solid #f0c060}
+#ctlRet{position:fixed;left:14px;bottom:14px;z-index:60;display:flex;gap:6px;align-items:center;background:#1b2f5e;color:#fff;border-radius:14px;padding:6px 6px 6px 8px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#ctlRet button{border:0;border-radius:10px;font:600 15px/1 inherit;font-family:inherit;padding:11px 14px;cursor:pointer;background:#fff;color:#1b2f5e}
+#ctlRet button.x{background:transparent;color:#fff;padding:11px 9px}
+#ctlRet .m{max-width:340px;font-size:12px;opacity:.85;line-height:1.25;padding:0 4px}
+@media(max-width:700px){#ctlRet .m{display:none}}
+.ctl-li.ctl-ici{outline:3px solid #f0a020;outline-offset:2px;border-radius:8px}
+</style>
+<script>
+(function(){
+  const sansAcc=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  /* message → morceau de la clé de la case (data-k) */
+  const CLES=[
+    /* fiche d'une ouverture (d'abord) */
+    [/^Cintre|cintre/i,/^cintre\./],[/Ensemble compos[ée] cintr[ée]|haut cintr/i,/^ens\.(grille\.)?cintre|g3ci/],[/GardenGate : mod[eè]le/i,/modele_porte|gg\.modele_libre/],[/tierc[ée]/i,/gg\.to_/],
+    [/Embrasure trop petite|saisis la fabrication|^Hauteur \d+ mm :|minimum dans ProDevis/i,/^fab_force\./],[/Recouvrement en largeur|Jeu en largeur|limit[ée] par la largeur/i,/^(cotes\.L\.|fab_force\.L)/],
+    [/Recouvrement en hauteur|Jeu en hauteur|limit[ée] par la hauteur/i,/^(cotes\.H\.|fab_force\.H)/],[/Embrasure/i,/^cotes\./],[/r[ée]partition/i,/vantaux/],[/d[ée]lignage/i,/delignage/],
+    [/Note [àa] compl[ée]ter/i,/obs_libre/],[/consigne|ma[çc]on/i,/neuf/],[/compensateur/i,/comp\./],[/[ée]largisseur/i,/elarg/],[/habillage|finition/i,/finition|hab/],
+    [/^Coffre \d+|taille du coffre/i,/coffre_hauteur$|\.coffre$|\.fab_h$/],
+    [/espagnolette.*(gauche|droite)|sens (droite|gauche) coch|ouvrant de l.espagnolette/i,/\.sens_[gd]$/],[/espagnolette non choisie/i,/espag/],
+    [/cotes A et B|gonds existants → cotes/i,/\.g\.[AB]_[gd]$/],[/Ø des gonds/i,/\.g\.d[a-z]?_[gd]$/],[/gonds non choisis/i,/\.gonds$/],
+    [/type d.arr[eê]t/i,/arret.*type|type.*arret|arret/],[/arr[eê]ts? de vent/i,/arret/],[/cintre incomplet|naissance/i,/cintre_[nf]$/],[/option « Cintre »/i,/options/],
+    [/feuillure.*(largeur|profondeur|relever)|type de dimensions/i,/\.f_[lp]$|dim_type|\.dim$/],[/pose non choisie|^pose |pose de ce/i,/\.pose$/],
+    [/HAUTEUR D.ALL[ÈE]GE|all[eè]ge/i,/allege/],[/vantaux/i,/vantaux/],[/largeur|cotes .* reprises|^cotes/i,/\.(L|l|largeur|fab_l)$/],[/hauteur/i,/\.(H|h|hauteur|fab_h)$/],
+    [/mod[eè]le/i,/modele/],[/couleur|teinte|RAL/i,/couleur|ral/],[/sens des lames/i,/lames/],[/poign[ée]e|serrure/i,/poignee|serrure/],[/motorisation|moteur|man[oœ]euvre/i,/motor|manoeuvre|moteur/],
+    [/sens d.ouverture/i,/sens/],[/type \(battant|type .*non choisi/i,/\.type$/],[/coffre/i,/coffre/],[/coulisse/i,/coulisse/],[/[ée]metteur/i,/emet/],[/lame/i,/lame/],[/moustiquaire/i,/moust/],
+    [/fournisseur/i,/fournisseur/],[/manutention/i,/manutention/],[/chargeur/i,/chargeur/],[/commande g[ée]n[ée]rale/i,/cde_gen/],[/contacteur/i,/contacteur/],[/forfait/i,/forf/],
+    [/quantit[ée]/i,/qte|quantite/],[/rep[eè]re/i,/repere/],[/vitrage|verre/i,/vitr|verre/],[/[ée]lectricit[ée]/i,/elec/],[/photo/i,/photo/]
+  ];
+  const MOTS_VIDES=new Set("pour avec sans dans entre plus moins elle elles sont cette ceci cela chez votre leur leurs tout tous toute toutes faire mettre choisir choisi choisie renseigne renseignee manquante manquant preciser verifier relever noter obligatoire conseille".split(" "));
+  const visible=e=>!!(e && (e.offsetParent!==null || e.getClientRects().length));
+  const cleDe=e=>e.dataset.k||e.dataset.m||e.dataset.dk||(e.dataset.g3ci?"g3ci."+e.dataset.g3ci:"")||(e.dataset.g3n?"g3n."+e.dataset.g3n:"")||(e.dataset.ppf?"pose."+e.dataset.ppf:"")||e.id||"";
+  const labelDe=e=>{ const l=e.closest("label"); return sansAcc((l?l.textContent:"")+" "+(e.getAttribute("aria-label")||"")+" "+(e.placeholder||"")); };
+  /* cas précis : bouton ou case connus */
+  const SPECIAUX=[[/plut[oô]t un cintre surbaiss/i,'[data-citype="surb"]'],[/cintre surhauss|d[ée]passe la demi-largeur/i,'[data-k="cintre.Hs"],[data-k="cintre.Hm"]'],
+    [/Ensemble compos[ée] cintr[ée]/i,'[data-g3ci="Hm"],[data-g3ci],#ensCarte']];
+  function special(msg,scope){ for(const [re,sel] of SPECIAUX){ if(!re.test(msg)) continue; const L=[...(scope||document).querySelectorAll(sel)]; const e=L.find(visible)||L[0]; if(e) return e; } return null; }
+  const FICHE_PRIO=/Embrasure|Recouvrement|^Jeu en|^Cintre|GardenGate|Ensemble compos|^Hauteur \d+ mm :/i;
+  function caseGen(msg, scope, ligne){
+    if(!scope) return null; const corps=ligne?String(msg).replace(/^[^:]{1,60} : /,""):String(msg);
+    const F=[...scope.querySelectorAll("input,select,textarea")].filter(e=>!/^(hidden|file|button|submit)$/.test(e.type) && !e.closest("#ctlRet,#pave,.ctl-ul"));
+    if(!F.length) return null;
+    const pats=CLES.filter(([re])=>re.test(corps)).map(x=>x[1]);
+    const mots=sansAcc(corps).split(/[^a-z0-9]+/).filter(w=>w.length>=4 && !MOTS_VIDES.has(w));
+    let best=null, bs=0;
+    F.forEach((e,j)=>{ const k=cleDe(e); let s=0;
+      pats.forEach((p,r)=>{ if(p.test(k)) s=Math.max(s, 40-r*3); });
+      const lab=labelDe(e); mots.forEach(w=>{ if(lab.includes(w)) s+=3; });
+      if(s && (e.type==="checkbox"?!e.checked:!String(e.value||"").trim())) s+=2;   // une case vide = sans doute celle qui manque
+      if(s && visible(e)) s+=1;
+      if(s>bs){ bs=s; best=e; } });
+    if(!best || bs<3) return null;
+    return best.type==="checkbox"?(best.closest(".chip,label")||best):best; }
+  /* rendre la case visible : étape du pas à pas, fiche repliée (Terminé), <details> fermé */
+  function montrer(el){
+    if(!el) return null;
+    const k=el.dataset&&el.dataset.k, refaire=()=>{ if(k){ const n=document.querySelector(`#app [data-k="${CSS.escape(k)}"]`); if(n) el=n.type==="checkbox"?(n.closest(".chip,label")||n):n; } };
+    const fm=el.closest(".fm-ferme"); if(fm){ const b=fm.querySelector(".fm-ok,[data-fmouvre],button"); const mod=[...fm.querySelectorAll("button")].find(x=>/Modifier/.test(x.textContent)); (mod||b)&&(mod||b).click(); refaire(); }
+    if(!visible(el)){ const boutons=[...document.querySelectorAll(".pap-bar [data-papgo],.papt-bar [data-paptgo]")].filter((b,i,a)=>a.findIndex(x=>x.dataset.papgo===b.dataset.papgo&&x.dataset.paptgo===b.dataset.paptgo)===i);
+      const vus=new Set(); for(const b of boutons){ const n=b.dataset.papgo||b.dataset.paptgo; if(vus.has(n)) continue; vus.add(n);
+        const bb=document.querySelector(`.pap-bar [data-papgo="${n}"],.papt-bar [data-paptgo="${n}"]`); if(!bb) continue; bb.click(); refaire(); if(visible(el)) break; } }
+    let p=el.closest("details"); while(p){ p.open=true; p=p.parentElement&&p.parentElement.closest("details"); }
+    return el; }
+  /* trouver la ligne d'un onglet produit d'après le début du message (« Salon 3 : … », « battant 1 : … », « volet 2 : … ») */
+  const LISTES={vb:"lignes",zip:"lignes",vit:"lignes",per:"lignes",gar:"lignes",gca:"lignes",sb:"lignes",pp:"lignes",pi:"lignes",rm:"lignes",vt:"lignes",av:"lignes",vr:"lignes",pt:"elements",clim:"lignes"};
+  function indexLigne(d,tab,msg,occ){
+    const arr=(d[tab]&&d[tab][LISTES[tab]||"lignes"])||[]; if(!arr.length) return -1;
+    const m=String(msg).match(/^([^:]{1,60}) : /); if(!m) return -1; const pre=m[1].trim(), P=sansAcc(pre);
+    const L=arr.map((l,i)=>i).filter(i=>sansAcc(arr[i].repere||"").trim()===P);
+    if(L.length) return L[Math.min(occ||0,L.length-1)];
+    const n=pre.match(/(\d+)\s*$/); if(n && +n[1]>=1 && +n[1]<=arr.length) return +n[1]-1;
+    return -1; }
+  function carteDe(tab,i){ const f=document.querySelector(`#tab [data-k^="${tab}.${LISTES[tab]||"lignes"}.${i}."]`); return f&&(f.closest(".clim-l,.zip-l,.vit-l,.vrl,.card")||null); }
+  const TAB_POSE=Object.fromEntries((typeof POSE_PARTIES!=="undefined"?POSE_PARTIES:[]).map(([k,l])=>[sansAcc(l),k]));
+  let RET=null;   // {id du métré, message, portée}
+  function bouton(){
+    let b=document.getElementById("ctlRet");
+    if(!RET){ if(b) b.remove(); return; }
+    if(!b){ b=document.createElement("div"); b.id="ctlRet"; document.body.appendChild(b); }
+    b.innerHTML=`<button type="button" data-cr="go">↩ Retour au contrôle</button><span class="m">${esc(RET.m.length>90?RET.m.slice(0,88)+"…":RET.m)}</span><button type="button" class="x" data-cr="x" aria-label="Fermer">✕</button>`;
+    b.querySelector('[data-cr="go"]').onclick=retour; b.querySelector('[data-cr="x"]').onclick=()=>{ RET=null; bouton(); }; }
+  function retour(){
+    const r=RET; RET=null; bouton(); const d=S.dossier; if(!d||!r||d.id!==r.id) return;
+    try{ DB.put(d); }catch(e){}
+    S.view="dossier"; S.tab="controle"; renderDossier();
+    setTimeout(()=>{ const li=[...document.querySelectorAll("#tab .ctl-li")].find(x=>{ const t=(x.querySelector(".ctl-m")||{}).textContent||""; return t.startsWith(r.m); });
+      if(li){ li.scrollIntoView({block:"center"}); li.classList.add("ctl-ici"); setTimeout(()=>li.classList.remove("ctl-ici"),3000); }
+      else { window.scrollTo(0,r.y||0); toast("✔ Corrigé : ce message n'est plus dans le contrôle"); } },150); }
+  setInterval(()=>{ if(!RET) return; const d=S.dossier; if(!d||d.id!==RET.id||S.view==="home"||(S.view==="dossier"&&S.tab==="controle")){ RET=null; bouton(); } },700);
+  function poser(e,msg){ e=montrer(e); if(e){ flasher(e); return true; } return false; }
+  /* aller à la case d'un message du contrôle (L = liste des messages affichés, i = n° du message) */
+  window.allerCtl=function(L,i){
+    const x=L[i], d=S.dossier; if(!x||!d) return;
+    const occ=L.slice(0,i).filter(y=>y.sc===x.sc && y.m===x.m).length, go=x.go||{}, msg=x.m;
+    RET={id:d.id, m:msg, y:window.scrollY};
+    try{ window.journalUsage&&window.journalUsage.log("controle:corriger"); }catch(e){}
+    if(go.o){ const o=d.ouvertures.find(z=>z.id===go.o); if(!o) return;
+      S.ouv=o; S.view="ouverture"; renderOuverture(); window.scrollTo(0,0); bouton();
+      setTimeout(()=>{ const app=document.getElementById("app"); let e=special(msg,app)||(FICHE_PRIO.test(msg)?caseGen(msg,app):null);
+        if(!e){ try{ e=caseDuMessage(msg); }catch(_){} }
+        if(go.vr!=null && !e) e=caseGen(msg, document.getElementById("vrInline"));
+        if(!e) e=caseGen(msg, document.getElementById("app"));
+        if(!poser(e)){ S.ctlOpen=true; try{ majControle(); }catch(_){} const c=document.getElementById("ctl"); if(c) flasher(c); } },220);
+      return; }
+    let tab=go.tab, sel=null, idx=-1;
+    if(go.dos){
+      const pm=msg.match(/^Pose (.+?) : (nombre de personnes|temps de pose)/i);
+      if(/^Manutention/i.test(msg)){ tab="client"; sel='[data-qlsel="man_chantier"]'; }
+      else if(pm){ tab=TAB_POSE[sansAcc(pm[1])]||"client"; sel=`[data-ppk="${tab}"][data-ppf="${/temps/i.test(pm[2])?"duree":"eq"}"]`; }
+      else { const c=CTL_DOS_CASES.find(([re])=>re.test(msg)); sel=c&&c[1];
+        tab=c?"client":/Volets roulants/.test(msg)?"vr":/devis sign|Ouverture absente|cases jaunes|Aucune ouverture/i.test(msg)?"ouvertures":/clim/i.test(msg)?"clim":"client"; } }
+    else if(/^Manutention/i.test(msg)){ tab="client"; sel='[data-qlsel="man_chantier"]'; }
+    else if(tab){ idx=go.i!=null?go.i:indexLigne(d,tab,msg,occ); if(tab==="pt") S.ptEl=idx>=0?idx:null; }
+    S.view="dossier"; S.tab=tab||S.tab; renderDossier(); window.scrollTo(0,0); bouton();
+    setTimeout(()=>{ let e=sel?document.querySelector("#app "+sel):null;
+      if(!e && idx>=0) e=caseGen(msg, carteDe(tab,idx), true) || (tab==="pt"?caseGen(msg,document.getElementById("tab"),true):null);
+      if(!e && !go.dos) e=caseGen(msg, document.getElementById("tab"), true);
+      if(!e && idx>=0){ const c=carteDe(tab,idx); if(c){ flasher(c); return; } }
+      poser(e); },220); };
+  window.CTL_TEST={caseGen, indexLigne};   // essais seulement
 })();
 </script>
 </body>

@@ -15514,5 +15514,113 @@ body.dvside #app.pap > .pap-dessin{right:calc(var(--dvw,46vw) + 16px)}
   window.CTL_TEST={caseGen, indexLigne};   // essais seulement
 })();
 </script>
+<!-- 23/12/2026 (v452, Nicolas : modèle A) : FEUILLE « RÉSERVÉ AUX POSEURS » à la fin du PDF du métré définitif – voir CLAUDE.md -->
+<style>
+.ppz-mot{background:#eef3fb;border-left:5px solid #1b2f5e;border-radius:6px;padding:7px 12px;margin:6px 0 10px;font-size:11pt;color:#1b2f5e}
+.ppz-cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:start}
+.ppz-cols h3{font-size:11.5pt;color:#1b2f5e;margin:10px 0 4px;padding-bottom:3px;border-bottom:2px solid #1b2f5e}
+.ppz-cols h3:first-child{margin-top:0}
+.ppz-it{display:flex;gap:7px;align-items:flex-start;font-size:10pt;line-height:1.3;margin:4px 0}
+.ppz-cb{flex:0 0 13px;height:13px;border:1.5px solid #1b2f5e;border-radius:2px;margin-top:1px;background:#fff}
+.ppz-q{flex:0 0 auto;background:#1b2f5e;color:#fff;border-radius:4px;padding:0 5px;font-size:9.5pt;font-weight:700;margin-right:1px}
+.ppz-n{color:#555;font-size:9pt}
+.ppz-rem{border:1px solid #9aa3b5;border-radius:6px;height:150px;background:repeating-linear-gradient(#fff 0 27px,#dfe3ea 27px 28px)}
+.ppz-vide{font-size:9.5pt;color:#777;font-style:italic;margin:3px 0}
+.ppz-info{font-size:10pt;text-align:right;line-height:1.35}
+</style>
+<script>
+(function(){
+  if(typeof construireImpression!=="function") return;
+  const POSEURS_PDF = true;   // v452 : feuille « Réservé aux poseurs » à la fin du PDF (métré définitif). false = retirée.
+  const sansAcc=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const qte=o=>Math.max(1, parseInt(o.quantite,10)||1);
+  const nOf=o=>{ const n=String(o.num_poseur||"").trim(); return n?"n° "+n:(o.repere||"?"); };
+  const liste=a=>{ const u=[...new Set(a)]; if(u.length<=1) return u.join(""); return u.slice(0,-1).join(", ")+" et "+u[u.length-1]; };
+  const nums=L=>{ const n=L.map(o=>String(o.num_poseur||"").trim()).filter(Boolean).sort((x,y)=>(parseFloat(x)||0)-(parseFloat(y)||0)||x.localeCompare(y)); return n.length===L.length&&n.length?"n° "+liste(n):liste(L.map(o=>o.repere||"?")); };
+  /* regrouper : clé → {lib, n (quantité), L (menuiseries)} */
+  function grouper(){ const M=new Map(); return { add(cle,lib,o,q){ const g=M.get(cle)||{lib,n:0,L:[]}; g.n+=q==null?qte(o):q; if(o&&!g.L.includes(o)) g.L.push(o); M.set(cle,g); }, tout:()=>[...M.values()] }; }
+  const PRODUIT=/corni[eè]re|couvre|plat|profil|bavette|habillage|moulure|^J\d|tube|[ée]largisseur|chambranle|baguette|tap[ée]e|capot/i;
+  function donnees(d){
+    const O=(d.ouvertures||[]).filter(o=>!estVariante(o));
+    const enduit={int:[],ext:[]}, sil=grouper(), fin=grouper(), rappel=[], appui=grouper(), poi=grouper(), gv=grouper(), acc=grouper(), elarg=grouper();
+    const fourn=new Set(), accesFiche=grouper();
+    O.forEach(o=>{
+      const g=String(o.gamme||""); if(g) fourn.add(g.replace(/^(PVC|ALU|BOIS|MIXTE)\s*-\s*/i,"").replace(/\s*\(.*\)\s*$/,"").trim());
+      let f; try{ normFinitions(o); f=o.finitions; }catch(e){ f={}; }
+      ["int","ext"].forEach(c=>(f[c+"_l"]||[]).forEach(x=>{ const t=String(x.t||"").trim(); if(!t||/^Pas de finition/i.test(t)) return;
+        const cote=c==="int"?"int.":"ext.";
+        if(/enduit/i.test(t) && !/silicone/i.test(t)){ if(!enduit[c].includes(o)) enduit[c].push(o); return; }
+        if(/silicone|mastic/i.test(t)){ const coul=String((c==="int"?o.couleur_int:o.couleur_ext)||"").trim()||"couleur à voir";
+          sil.add(sansAcc(coul),coul,o,1); return; }
+        if(!PRODUIT.test(t)){ rappel.push({o, t:(c==="int"?"Intérieur : ":"Extérieur : ")+t}); return; }
+        let base; try{ base=finUne({t:t.replace(/\s+$/,""),c:String(x.c||"").trim()}); }catch(e){ base=t; } const lib=base.replace(/\((Haut|Bas|Gauche|Droite)\)$/,m=>m.toLowerCase())+" – "+cote;
+        fin.add(sansAcc(lib),lib,o); }));
+      const ap=String(o.appui_bas||"").trim(); if(ap && !/p[ée]riph|^aucun|^pas d|^—/i.test(ap)) appui.add(sansAcc(ap),/^(pi[èe]ce d.appui|appui|bavette)/i.test(ap)?ap:"Pièce d'appui "+ap,o);
+      if(o.bavette_9070 && !/bavette/i.test(ap)) appui.add("bavette 90x70","Bavette 90×70",o);
+      const el=o.elarg||{}; [["haut","en haut"],["gauche","à gauche"],["droite","à droite"],["bas","en bas"]].forEach(([k,l])=>{ const v=String(el[k]||"").trim(); if(v) elarg.add(sansAcc(v+l),`Élargisseur ${v} ${l}`,o); });
+      /* poignées */
+      const fixe=/fixe/i.test(typeof mtType==="function"?mtType(o):"") && !/vantail|vantaux|porte/i.test(typeof mtType==="function"?mtType(o):"");
+      if(/LALOI/i.test(g)){ if(!fixe) poi.add("laloi","Poignées Laloi (dans le carton d'accessoires)",o); }
+      else { let p=""; try{ p=typeof poigneePDF==="function"?poigneePDF(o):(o.poignee_modele||""); }catch(e){ p=o.poignee_modele||""; }
+        p=String(p||"").trim(); if(p && !fixe){ const lib=/GARDENGATE/i.test(g)?`Porte GardenGate : ${p}`:p; poi.add(sansAcc(lib),lib,o); } }
+      const cyl=String(o.cylindre||"").trim(); if(cyl) { const c=cyl.replace(/\s*\(inclus\)/i,""); acc.add("cyl "+sansAcc(cyl),/^cylindre|^barillet/i.test(c)?c:"Cylindre : "+c,o); }
+      const gc=o.gg&&String(o.gg.gache||"").trim(); if(gc && !/standard/i.test(gc)) acc.add("gache "+sansAcc(gc),gc,o);
+      (o.accessoires||[]).forEach(a=>{ a=String(a||"").trim(); if(a && !(gc && /g[âa]che/i.test(a))) acc.add(sansAcc(a),a,o); });
+      /* grilles de ventilation (menuiserie + éléments d'un ensemble) */
+      const gvs=[o.gv]; try{ if(o.ens&&o.ens.actif&&o.ens.root){ const tour=n=>{ if(!n) return; if(n.c) n.c.forEach(tour); else if(n.gv) gvs.push(n.gv); }; tour(o.ens.root); } }catch(e){}
+      gvs.forEach(v=>{ v=String(v||"").trim(); if(!v || /^Pas de grille|d[ée]j[aà]/i.test(v)) return; const lib=v.replace(/^Mortaise \+ /i,"").replace(/ sur menuiserie$/i,"").replace(/^grilles?\s*(de\s+ventilation)?\s*/i,"").trim(); gv.add(sansAcc(lib)||"gv",lib,o); });
+      /* rappels sur place (aussi écrits sur la fiche de la menuiserie) */
+      const op=String(o.obs_pose||"").trim(); if(op){ rappel.push({o,t:op}); const m=op.match(/[ée]chelle plateau|[ée]chelle|nacelle|[ée]chafaudage|ventouses?/i); if(m) accesFiche.add(sansAcc(m[0]),m[0].charAt(0).toUpperCase()+m[0].slice(1).toLowerCase(),o,1); }
+      try{ const dl=typeof dlgTexte==="function"?dlgTexte(o):""; if(dl) rappel.push({o,t:"Habillages délignés : "+dl}); }catch(e){}
+      try{ const tv=typeof ouvTravaux==="function"?ouvTravaux(o):""; if(tv) rappel.push({o,t:"Travaux d'ouverture : "+String(tv).toLowerCase()}); }catch(e){}
+      try{ const cn=typeof consignesNeuf==="function"?consignesNeuf(o):[]; (Array.isArray(cn)?cn:[]).filter(x=>!/^Cotes TABLEAU/i.test(x)).forEach(x=>rappel.push({o,t:x})); }catch(e){}
+      if(o.tapee_persienne) rappel.push({o,t:"Tapée de persienne contre le dormant"});
+    });
+    return {O, enduit, sil:sil.tout(), fin:fin.tout(), rappel, appui:appui.tout(), poi:poi.tout(), gv:gv.tout(), acc:acc.tout(), elarg:elarg.tout(), fourn:[...fourn], accesFiche:accesFiche.tout()};
+  }
+  const it=(txt,q,n)=>`<div class="ppz-it"><span class="ppz-cb"></span><span>${q!=null&&q!==""?`<b class="ppz-q">${esc(String(q))}</b> `:""}${txt}${n?` <span class="ppz-n">(${esc(n)})</span>`:""}</span></div>`;
+  function pagePoseurs(d){
+    const D=donnees(d), nbO=D.O.reduce((s,o)=>s+qte(o),0);
+    const P=(()=>{ try{ return prevoirTout(d); }catch(e){ return []; } })();
+    const carton=P.some(x=>/^Carton et accessoires/i.test(x)) || D.O.length>0;
+    const acces=P.filter(x=>!/^Carton et accessoires/i.test(x));
+    D.accesFiche.forEach(g=>{ if(!acces.some(x=>sansAcc(x).includes(sansAcc(g.lib)))) acces.unshift(`${g.lib} (${nums(g.L)})`); });
+    let eq=0; try{ eq=totalPose(d).eq||parseInt(d.equipe_pose,10)||0; }catch(e){ eq=parseInt(d.equipe_pose,10)||0; }
+    const vous=eq===2?"Bonjour à vous deux":eq>2?"Bonjour à vous "+eq:eq===1?"Bonjour":"Bonjour à tous";
+    const pose=(()=>{ try{ return textePoseGlobal(d); }catch(e){ return ""; } })();
+    /* colonne 1 : accès + finitions à emporter */
+    let c1=`<h3>🪜 Accès et chantier</h3>`+(acces.length?acces.map(x=>it(esc(x).replace(/^⚠/,"<b>⚠</b>"))).join(""):`<div class="ppz-vide">Rien de particulier noté.</div>`);
+    let f="";
+    const en=[...new Set([...D.enduit.int,...D.enduit.ext])];
+    if(en.length) f+=it(`<b>Sacs d'enduit</b> – ${en.length} menuiserie${en.length>1?"s":""} (${D.enduit.int.length} côté int., ${D.enduit.ext.length} côté ext.) · quantité : ______`,null,nums(en));
+    D.sil.forEach(g=>f+=it(`Silicone <b>${esc(g.lib)}</b> <i>(à la couleur de la menuiserie)</i>`,null,nums(g.L)));
+    D.fin.forEach(g=>f+=it(esc(g.lib),g.n,nums(g.L)));
+    D.elarg.forEach(g=>f+=it(esc(g.lib),g.n,nums(g.L)));
+    D.appui.forEach(g=>f+=it(esc(g.lib),g.n,nums(g.L)));
+    c1+=`<h3>🧱 Finitions à emporter</h3>`+(f||`<div class="ppz-vide">Pas de finition à emporter.</div>`);
+    /* colonne 2 : accessoires + rappels */
+    let a="";
+    if(carton) a+=it(`<b>Carton d'accessoires</b>${D.fourn.length?" – "+esc(liste(D.fourn)):""}`);
+    D.poi.forEach(g=>a+=it(esc(g.lib),g.n,nums(g.L)));
+    D.gv.forEach(g=>a+=it(`Grille${g.n>1?"s":""} de ventilation${g.lib?" "+esc(g.lib):""}`,g.n,nums(g.L)));
+    D.acc.forEach(g=>a+=it(esc(g.lib),g.n,nums(g.L)));
+    let c2=`<h3>🔩 Accessoires</h3>`+(a||`<div class="ppz-vide">Rien de particulier.</div>`);
+    const R=D.rappel.filter((r,i,t)=>t.findIndex(y=>y.o===r.o&&sansAcc(y.t)===sansAcc(r.t))===i);
+    c2+=`<h3>✂ À ne pas oublier sur place</h3>`+(R.length?R.map(r=>it(`<b>${esc(nOf(r.o).replace(/^n°/,"N°"))}${r.o.repere&&r.o.num_poseur?" "+esc(r.o.repere):""}</b> : ${esc(r.t)}`)).join(""):`<div class="ppz-vide">Rien de particulier : tout est sur les fiches.</div>`);
+    /* colonne 3 : fin de chantier + remarques */
+    const c3=`<h3>✅ En fin de chantier</h3>${it("Réglages des ouvrants"+(D.O.some(o=>/porte/i.test(typeof mtType==="function"?mtType(o):""))?" et des portes":""))}${it("Nettoyage, évacuation des déchets")}${it("Notices et clés remises au client")}
+      <h3>📝 Vos remarques</h3><div class="ppz-rem"></div><div class="ppz-n" style="margin-top:4px">Un souci, une pièce qui manque, une cote qui ne tombe pas juste : notez-le ici, on s'en occupe au bureau. Merci !</div>`;
+    const head=`<div class="ph"><img src="${LOGO}"><div class="tt">${esc("Réservé aux poseurs – "+(d.client.nom||""))}</div><div class="ppz-info">${esc(d.type_document||"Métré définitif")}${pose?" · "+esc(pose):""}<br>${nbO} menuiserie${nbO>1?"s":""}${d.client.telephone?" · "+esc(d.client.telephone):""}</div></div>`;
+    return `<div class="pg">${head}<div class="ppz-mot">${vous} 👋 Voici un petit récap de tout ce qu'il faut pour ce chantier, pour ne rien oublier. Les détails restent sur la fiche de chaque menuiserie. Merci et bon chantier !</div>
+      <div class="ppz-cols"><div>${c1}</div><div>${c2}</div><div>${c3}</div></div></div>`;
+  }
+  window.pagePoseurs=pagePoseurs;
+  const _ci=construireImpression;
+  construireImpression=function(d){ const h=_ci.apply(this,arguments);
+    try{ if(!POSEURS_PDF || !d || !estDefinitif(d) || (typeof aSAV==="function"&&aSAV(d))) return h;
+      const rien=!(d.ouvertures||[]).length && !(typeof prevoirTout==="function"&&prevoirTout(d).length); if(rien || !/class="pg/.test(h||"")) return h;
+      return h+pagePoseurs(d); }catch(e){ console.error("feuille poseurs",e); return h; } };
+})();
+</script>
 </body>
 </html>

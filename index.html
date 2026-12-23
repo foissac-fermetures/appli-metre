@@ -2686,7 +2686,7 @@ function porteoGV(g){ g=String(g||""); if(!g||/^(pas de|sans) grille/i.test(g)) 
 function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cs=md&&md.famille==="coulissant", fam=md&&md.famille||"";
   /* 16/12/2026 (dossier « Saisie ProDevis exacte » de Claude Perso, validé par Nicolas le 13/12) : texte EXACT des listes ProDevis, dans l'ordre de la fiche produit */
   const ci=String(texteCouleur(o,"int")||"").trim(), ce=String(texteCouleur(o,"ext")||"").trim(), pose=pdPose(o), reno=!!o.renovation, serr=avecSerrure(o), pf=fam==="pf", porte=fam==="porte", fixe=fam==="fixe";
-  const dor=String(o.dormant_aile||"").trim()||(cs?"Dormant 80 mm sans aile":"Dormant 60 mm sans aile");
+  const dor0=String(o.dormant_aile||"").trim(), dor=/^\d+$/.test(dor0)?`Dormant ${dor0} mm sans aile`:(dor0||(cs?"Dormant 80 mm sans aile":"Dormant 60 mm sans aile"));   /* 23/12 : « 60 » seul → mots exacts ProDevis */
   const s0=sensInterieur(o), sens=cs?(()=>{ const v=o.vantaux||{}, D=/OP|serv/i.test(v.D||""), G=/OP|serv/i.test(v.G||""); return D&&!G?"Ouvrant principal à droite (vue intérieure)":G&&!D?"Ouvrant principal à gauche (vue intérieure)":""; })()
     : s0?`Ouverture intérieure - ${/droit/i.test(s0)?"Droite":"Gauche"} tirant (vue intérieure)`:"";
   const poi=T([o.poignee_modele,o.poignee,o.poignee_note]), ap=/appui/i.test(o.appui_bas||"")?o.appui_bas:"", ob=sansOB(o)||cs?"":o.ob_type;
@@ -2697,9 +2697,9 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     ["ci","Couleur intérieure",`Couleur intérieure de la menuiserie : ${porteoCouleur(ci||"Blanc teinté masse, approchant RAL 9016")}`,2,!ci||/^Blanc teinté masse/i.test(ci)?"def":""],
     ["ce","Couleur extérieure",(!ce||ce===ci||/idem/i.test(ce))?"Couleur extérieure de la menuiserie : idem intérieure":`Couleur extérieure de la menuiserie : ${porteoCouleur(ce)}`,2,(!ce||ce===ci||/idem/i.test(ce))?"def":""],
     ["pose","Type de pose",pose,2,/^Pose en applique$/.test(pose)?"def":""],
-    ["tc","Type de cote",reno?"Dimensions passage, jeu déduit":"Dimensions tableau",2,reno?"":"def"],
+    ["tc","Type de cote",reno?"Dimensions passage, jeu déduit":/tunnel/i.test(pose)?"Dimensions hors tout (seul choix de ProDevis en pose tunnel – on y tape la fabrication)":"Dimensions tableau",2,reno?"":"def"],
     ["dor","Dormant",reno&&!String(o.dormant_aile||"").trim()?dor+" (⚠ pas de dormant choisi dans le métré : à vérifier)":dor,2,reno&&!String(o.dormant_aile||"").trim()?"alerte":/^Dormant (60|80) mm sans aile$/.test(dor)?"def":""],
-    ["app","Appui et seuil",ap?`${ap} (par la loupe « Dormant périphérique »)`:"Dormant périphérique",2,ap?"":"def"],
+    ["app","Appui et seuil",seu?`${seu} (dans la liste « Appui et seuil », à la place de « Dormant périphérique »)`:ap?`${ap} (par la loupe « Dormant périphérique »)`:"Dormant périphérique",2,seu||ap?"":"def"],
     ["fi","Habillage intérieur",H.int.map(x=>"Habillage intérieur : "+x.chiffre).join(" + "),2], ["fe","Habillage extérieur",H.ext.map(x=>"Habillage extérieur : "+x.chiffre).join(" + "),2],
     ["ela","Élargisseurs (Elargisseur de N mm à gauche / droite / en haut / en bas)",texteElarg(o),2], ["cmp","Compensateur (onglet Observations)",texteComp(o),2],
     ["pb","Type petits-bois",textePB(o),2], ["sb","Soubassement",texteSB(o),2], ["mt","Traverse / meneau",texteMT(o),2],
@@ -2707,11 +2707,10 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     ["ob","Oscillo-battant",porteoOB(ob,o),2],
     ["fer","Type de ferrage",cs||fixe?"":"Type de ferrage : "+(o.ferrage||"Fiches standards"),2,o.ferrage&&!/standard/i.test(o.ferrage)?"":"def"],
     ["sf","Fermeture semi-fixe",o.semi_fixe&&!/^Pas de verrou/i.test(o.semi_fixe)&&nbVantaux(o)>1?"Fermeture semi-fixe : "+o.semi_fixe:"",2],
-    ["gv","Ventilation",sansGV(o)?"":porteoGV(o.gv),2], ["all","Hauteur d'allège",pf||porte||num(o.allege)==null?"":`Hauteur d'allège maçonnerie = ${num(o.allege)}mm`,2],
+    ["gv","Ventilation",sansGV(o)?"":porteoGV(o.gv),2], ["all","Hauteur d'allège (tout en bas de la liste)",pf||porte?"Hauteur d'allège maçonnerie = 0mm (obligatoire sur une porte-fenêtre / porte, sinon option orange)":num(o.allege)==null?"":`Hauteur d'allège maçonnerie = ${num(o.allege)}mm`,2,pf||porte?"alerte":""],
     ["vit","Vitrage",vit,2,/^Double vitrage isolant 4FE\/20\/4 Faible/.test(vit)?"def":""],
-    ["seu","Seuil",seu,2],
     ["fermc","Fermeture",cs||fixe?"":serr?"Fermeture par crémone barillet 5 points":ob?"":"Fermeture par crémone simple",2,serr?"":"def"],
-    ["cyl","Barillet",serr&&o.cylindre?`${o.cylindre} – cocher D'ABORD « Fermeture par crémone barillet 5 points » (sinon le barillet reste grisé)`:"",2,"alerte"],
+    ["cyl","Barillet",serr&&o.cylindre?(/40\/60$/.test(o.cylindre)?`${o.cylindre} (mis d'office par ProDevis après la crémone barillet 5 points)`:`${o.cylindre} – cocher D'ABORD « Fermeture par crémone barillet 5 points » (sinon le barillet reste grisé)`):"",2,/40\/60$/.test(o.cylindre||"")?"def":"alerte"],
     ["ren","Renforcement (obligatoire)",cs||fixe?"":"Renforcement de l'ouvrant",2,"alerte"],
     ["poi","Poignée",poi||(fam==="porte"||serr?"Béquille double standard blanche":cs&&/VEKA/i.test(md.nom||"")?"Poignée Forceo blanche":"Poignée tournante standard blanche"),2,poi?(/PORTEO/.test(o.gamme||"")&&!plat(FRN(o.gamme).poignees||[]).includes(o.poignee_modele||"")&&o.poignee_modele?"alerte":""):"def"] ];
   if(vr) L.push(["vr","Volet roulant (Porteo)",T([vr.avec_menuiserie,vr.manoeuvre_menuis||vr.manoeuvre,vr.coffre_hauteur,vr.couleur_tablier&&"Tablier "+vr.couleur_tablier]),2,"alerte"]);
@@ -2719,6 +2718,9 @@ function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCo
     ["acc","Accessoires / options",T([o.accessoires,...(o.options||[])]),2], ["af","Allège fixe (bas)",texteAF(o),2],
     ["obs","Onglet Observations",T([seuilEncastre(o)&&`Seuil encastré de ${SEUIL_ENC} mm : hauteur + ${SEUIL_ENC} mm comprise`,ouvTravaux(o),...consignesNeuf(o)]),2,seuilEncastre(o)||ouvTravaux(o)||consignesNeuf(o).length?"alerte":""],
     ["tva","TVA",(x=>`${tvaTxt(x.t)} – ${x.pq}`)(tvaMenuiserie(d,o)),2], ["pos","Pose (onglet Prestations › Prix unitaire)",poseCarte(d,o),2]);
+  /* 23/12/2026 : même ordre que l'écran ProDevis, de haut en bas (relevé DEJOU NB00063) */
+  const ORDRE=["bib","gam","pro","dim","qte","rep","gpv","ci","ce","pose","tc","dor","app","fi","fe","cmp","ela","ren","vit","pb","sb","mt","sens","ob","fer","sf","fermc","poi","cyl","vr","gv","all"];
+  const rang=k=>{ const i=ORDRE.indexOf(k); return i<0?999:i; }; L.sort((a,b)=>rang(a[0])-rang(b[0]));
   return L.filter(x=>String(x[2]||"").trim()); }
 /* libellés exacts Porteo constatés dans ProDevis le 13/12/2026 (devis LEROI NB00057) – les autres valeurs restent celles du métré */
 const PORTEO_COUL_EXACT = {"Gris anthracite mat, approchant RAL 7016":"Gris anthracite mat, approchant RAL 7016 RAL 7016"};

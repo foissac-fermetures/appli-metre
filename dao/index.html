@@ -193,6 +193,7 @@
     <button class="hbtn" id="bIA" title="Claude : créer le visuel avec l'IA" style="background:#5b3fd6;border-color:#8b74ff;color:#fff;font-weight:600">✨ Claude</button>
     <button class="hbtn" id="bSave" title="Enregistrer le plan (Ctrl+S / ⌘S) : remplir le cartouche, puis PDF + plan modifiable rangés dans Google Drive">💾 Enregistrer</button>
     <button class="hbtn" id="bOpen" title="Ouvrir un plan enregistré (Google Drive › Métrés › Plans)">📂 Ouvrir</button>
+    <button class="hbtn" id="bNew" title="Commencer un nouveau plan (page vierge) : le plan en cours est gardé">🆕 Nouveau</button>
     <button class="hbtn" id="bFile" title="Fichier : mes plans, nouveau, exporter / ouvrir">📁</button>
     <button class="hbtn" id="bHelp" title="Aide">?</button>
     <button class="hbtn primary" id="bCart" title="Cartouche &amp; impression">🖨 Imprimer</button>
@@ -374,6 +375,7 @@
     <tr><td>💾 Enregistrer</td><td>Bouton en haut (ou Ctrl+S / ⌘S). Le <b>cartouche</b> s'ouvre à chaque fois, déjà rempli : complétez-le (le <b>client</b> et le <b>titre</b> sont obligatoires), puis touchez <b>💾 Enregistrer</b>. Le plan s'appelle « Plan CLIENT – Titre ». Un message indique où les 2 fichiers sont rangés, avec des liens pour les ouvrir.</td></tr>
     <tr><td>☁️ Google Drive</td><td>Dans le logiciel installé (pas dans Claude) : à <b>chaque</b> 💾 Enregistrer, le PDF (plan + visuel) va dans <b>« 09 - Plan »</b> (l'appli de métré le joint au métré du client) et le plan modifiable (.mdao) dans <b>Métrés › Plans › année</b>. Un fichier du même nom est remplacé, jamais en double.</td></tr>
     <tr><td>📄 Feuille</td><td>La feuille d'impression (bord + cartouche) est affichée dans le dessin : dessinez dedans, le PDF sort <b>exactement comme à l'écran</b>. En bas à droite : format A4/A3, paysage/portrait, échelle (« Ajuster au dessin » choisit l'échelle qui contient tout le dessin). Le cartouche affiché se remplit au fur et à mesure. Décochez « Feuille » pour revenir à l'impression centrée automatique.</td></tr>
+    <tr><td>🆕 Nouveau</td><td>Bouton en haut, à côté de 📂 Ouvrir : commence une page vierge. Si un dessin est en cours, il propose <b>💾 Enregistrer d'abord</b> (cartouche, puis Google Drive, puis « Nouveau plan ») ou <b>Page vierge tout de suite</b> (le dessin est gardé sur cet appareil, dans 📁 › Mes plans).</td></tr>
     <tr><td>🆕 Après 💾</td><td>Le message de confirmation propose <b>🆕 Nouveau plan (page vierge)</b> : dessin vidé, nouveau cartouche (Société, Dessiné par, format et échelle gardés, N° de plan suivant). « Continuer ce plan » garde tout.</td></tr>
     <tr><td>📂 Ouvrir</td><td>Affiche directement les plans de <b>Métrés › Plans</b> (année en cours, ou une autre année dans la liste), du plus récent au plus ancien. Tapez un nom de client pour filtrer, puis « Ouvrir ». « ↗ Dossier dans Google Drive » ouvre ce dossier dans Drive. Un plan rouvert est réenregistré au même endroit.</td></tr>
     <tr><td>Fichier</td><td>📁 Fichier : enregistrer le plan avec un nom, rouvrir ses plans, en commencer un nouveau, exporter / ouvrir un fichier <code>.mdao</code> pour passer d'un appareil à l'autre (par Google Drive par exemple).</td></tr>
@@ -444,6 +446,11 @@
   <div class="note" id="oMsg"></div>
   <div id="oList" style="max-height:52vh;overflow:auto"></div>
   <div class="row"><button class="hbtn" id="oLocal">Plans sur cet appareil / fichier…</button><button class="hbtn" id="oClose">Fermer</button></div>
+</div></div>
+<div class="modal" id="mNouv"><div class="box" style="width:520px">
+  <h2>🆕 Nouveau plan</h2>
+  <div id="nvBody" style="font-size:14px;line-height:1.6"></div>
+  <div class="row" style="flex-wrap:wrap"><button class="hbtn" id="nvNon">Annuler</button><button class="hbtn" id="nvVite">Page vierge tout de suite</button><button class="hbtn primary" id="nvSave" style="font-size:16px;padding:9px 18px">💾 Enregistrer d'abord</button></div>
 </div></div>
 <div class="modal" id="mDone"><div class="box" style="width:520px">
   <h2 id="dnTitle">✅ Plan enregistré</h2>
@@ -1951,6 +1958,17 @@ function nouveauPlanVierge(){
   if(!(parseFloat(cart.echelle)>0)) cart.echelle="20";
   layers=[{name:"Dessin",visible:true},{name:"Cotes",visible:true}]; curLayer="Dessin"; ensureLayers(); updLayerUI(); cartDefauts(); updPlanName(); save(); zoomExtents();
   toast("🆕 Nouveau plan : page vierge"+(num?" – N° "+num:"")); log("Nouveau plan (page vierge)"+(num?" – N° "+num:"")); }
+// Bouton 🆕 Nouveau de la barre du haut (dao-v16) : le dessin en cours n'est jamais perdu
+$("bNew").onclick=()=>{ if(cmd) endCmd(true);
+  if(!ents.length){ if(planId||planNameTxt||cart.client||cart.titre||visuel) nouveauPlanVierge(); else toast("La page est déjà vierge : vous pouvez dessiner"); return; }
+  $("nvBody").innerHTML="<b></b> est à l'écran. Voulez-vous l'enregistrer avant de commencer une page vierge ?<br><span class=\"note\">« Page vierge tout de suite » : il est gardé sur cet appareil seulement (📁 › Mes plans), sans PDF ni Google Drive.</span>";
+  $("nvBody").querySelector("b").textContent = planNameTxt ? `« ${planNameTxt} »` : "Un dessin sans nom";
+  $("mNouv").classList.add("show"); };
+$("nvNon").onclick=()=>$("mNouv").classList.remove("show");
+$("nvSave").onclick=()=>{ $("mNouv").classList.remove("show"); quickSave(); };   // la confirmation propose ensuite « 🆕 Nouveau plan »
+$("nvVite").onclick=()=>{ $("mNouv").classList.remove("show");
+  if(!garderDessinEnCours()){ toast("Mémoire de l'appareil pleine : le dessin est resté à l'écran. Utilisez 💾 Enregistrer."); return; }
+  nouveauPlanVierge(); };
 /* Lancé depuis un clic (💾, Ctrl+S, boutons) : demande le jeton tout de suite, puis range. */
 function rangerDriveClic(quoi){ if(!driveDispo()) return; if(!navigator.onLine){ toast("Hors ligne : rien n'a été envoyé dans Google Drive"); return; }
   demanderJeton().then(()=>rangerDrive(quoi)).catch(e=>toast("Google Drive : "+e.message)); }
@@ -2434,11 +2452,12 @@ const URLP = (()=>{ try{ return new URLSearchParams(location.search); }catch(e){
 const RETOUR = (URLP.get("retour")||"").trim();
 const RETOUR_CLIENT = (URLP.get("client")||"").trim();   // retour au CRM sur la fiche de ce client (19/11/2026)
 function retourUrl(){ if(!RETOUR) return null; if(RETOUR==="accueil") return "../"; if(RETOUR==="crm") return "../crm/"+(RETOUR_CLIENT?"?client="+encodeURIComponent(RETOUR_CLIENT):""); return "../?ouvrir="+encodeURIComponent(RETOUR); }
-function garderDessinEnCours(){ // range le dessin actuel dans « Mes plans » (mise à jour s'il y est déjà, sinon « Brouillon … »)
-  if(!ents.length) return; const l=libGet(), data=planData(), p=planId && l.find(x=>x.id===planId);
+function garderDessinEnCours(){ // (renvoie false si la mémoire de l'appareil est pleine)
+  // range le dessin actuel dans « Mes plans » (mise à jour s'il y est déjà, sinon « Brouillon … »)
+  if(!ents.length) return true; const l=libGet(), data=planData(), p=planId && l.find(x=>x.id===planId);
   if(p){ p.data=data; p.date=data.date; }
   else { const n=planNameTxt||("Brouillon "+new Date().toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})); data.name=n; l.unshift({id:"p"+Date.now(),name:n,date:data.date,data}); }
-  libSet(l); }
+  return libSet(l); }
 function ouvrirPlanClient(cl){
   const nom=withPlan(cl), same=n=>{ n=(n||"").toLowerCase(); const b=nom.toLowerCase(); return n===b || n.startsWith(b+" – "); }; if(same(planNameTxt)) return;
   const l=libGet(), ex=l.find(p=>same(p.name));

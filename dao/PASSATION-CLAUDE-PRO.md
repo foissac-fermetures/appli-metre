@@ -262,6 +262,7 @@ PROMPT-POUR-CLAUDE-PRO.md ← le message que Nicolas te donne
 | 25/11/2026 | dao-v12 | Flèche + texte réglable : taille du texte, taille de la flèche, épaisseur du trait, couleurs, gras, encadré, dans sa fenêtre (double-clic) ; réglages repris pour les suivantes : voir § 16. |
 | 25/11/2026 | dao-v13 | 💾 = cartouche à chaque fois (client + titre obligatoires), Drive toujours (PDF « 09 - Plan » + .mdao Métrés › Plans › année) avec message de confirmation et liens ; nouveau bouton 📂 Ouvrir (plans Drive par année, recherche client, lien vers le dossier) : voir § 17. |
 | 26/11/2026 | dao-v14 | Feuille d'impression + cartouche affichés dans le dessin (PDF = écran), barre Feuille (format, orientation, échelle) ; après 💾, bouton « 🆕 Nouveau plan (page vierge) » : voir § 18. |
+| 23/12/2026 | dao-v16 | Bouton **🆕 Nouveau** dans la barre du haut : voir § 20. |
 | 18/11/2026 | dao-v5 | **Essai réel Google Drive réussi** (« Plan TEST », 2 enregistrements : PDF dans 09 - Plan, .mdao dans Métrés › Plans › 2026, remplacés sans doublon). « Métrés » fixé : `DOSSIERS_DAO.metres = 1HoXaRkku5deGnEtg6t3SK6jtvs4zr1lz`. |
 
 ## 11. Service worker de l'appli de métré : corrigé le 18/11/2026 (accord de Nicolas)
@@ -399,3 +400,11 @@ Constat du journal d'utilisation (19/11 → 01/12) : Ortho basculé 18 fois (jus
 - `startCmd("LIGNE")` : si Ortho est éteint et `orthoLigneOk()`, il s'allume (`orthoAuto=true`).
 - `endCmd()` : si `orthoAuto`, Ortho se rééteint (les autres outils gardent le réglage manuel).
 - `toggleOrtho()` pendant une LIGNE (bouton ou F8) : `orthoAuto=false` et le choix est retenu dans `dao-ortho-ligne` (« non » = plus d'Ortho automatique).
+
+## 20. Bouton 🆕 Nouveau dans la barre du haut (dao-v16, 23/12/2026)
+
+Nicolas ne retrouvait plus « ＋ Nouveau plan » (caché dans 📁) : bouton `#bNew` entre 📂 Ouvrir et 📁.
+- Dessin en cours : fenêtre `#mNouv` avec « 💾 Enregistrer d'abord » (`quickSave()`, puis la confirmation propose « 🆕 Nouveau plan »), « Page vierge tout de suite » (`garderDessinEnCours()` puis `nouveauPlanVierge()`) ou Annuler.
+- Page sans dessin : page vierge directe ; si tout est déjà vide, simple message.
+- `garderDessinEnCours()` renvoie maintenant false si la mémoire de l'appareil est pleine : dans ce cas le dessin reste à l'écran.
+- « ＋ Nouveau plan » de 📁 est inchangé (il efface sans garder).

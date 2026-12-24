@@ -3463,7 +3463,8 @@ const PD_TITRES = ["Madame","Monsieur","Monsieur et Madame","Mademoiselle","Mair
 const pdEclazActif = () => ECLAZ_ONE_ACTIF && localStorage.getItem("pd_eclaz")!=="non";
 const ECLAZ_LIGNE = { nom_produit:"Offre sur toutes les menuiseries vitrage et ECLAZ ONE (PVC)",
   observation_client:"OFFERT SUR TOUTES LES MENUISERIES VITRAGE ECLAZ ONE (PVC) HORS PORTES FENETRES\n\nOffert sur toutes les menuiseries vitrage Eclaz One avec un Ug de 1.0W m2/K ce qui permet d'avoir un Uw de 1.2W m2/K de la fenêtre.\n\nEclaz One est un Verre à Isolation Renforcée (ITR) de très haute qualité possédant des performances exceptionnelles\n\n+10% d'isolation thermique\n\n+ 10% d'apport solaire\n\n+ 20% d'efficacité énergétique" };
-function pdLigneEclaz(d){ if(!pdEclazActif()) return null; return d.ouvertures.some(o=>!estVariante(o)&&PD_BIBLI[o.gamme]===PD_BIBLI["PVC - REHAU PORTEO"]) ? ECLAZ_LIGNE : null; }
+/* 24/12/2026 (DEJOU) : l'offre est « HORS PORTES FENETRES » → pas de ligne Eclaz si les seules menuiseries Porteo sont des portes-fenêtres / portes */
+function pdLigneEclaz(d){ if(!pdEclazActif()) return null; return d.ouvertures.some(o=>{ if(estVariante(o)||PD_BIBLI[o.gamme]!==PD_BIBLI["PVC - REHAU PORTEO"]) return false; const md=modeleDe(o), f=md&&md.famille; return !["pf","porte"].includes(f); }) ? ECLAZ_LIGNE : null; }
 /* repère ProDevis = nom de la pièce SANS numéro poseur (« Chambre – Étage 1 » → « Chambre étage ») */
 function pdRepere(r){ return String(r||"").replace(/\s*·?\s*N°\s*\d+\b/gi,"").replace(/\s*[–—-]\s*[ÉE]tage\s*\d*\s*$/i," étage").replace(/\s{2,}/g," ").trim(); }
 /* ---------- habillages : « À chiffrer dans ProDevis » (entrée exacte du fournisseur) et « À écrire au client » (vraie dimension) ---------- */
@@ -3512,7 +3513,7 @@ function pdObsClient(d,o){ let r=null; try{ r=window.REFM&&REFM.refOuverture(d,o
   if(fi.length||fe.length){ const F=[fi.length&&`Finitions intérieures : ${fi.join(" + ")}.`, fe.length&&`Finitions extérieures : ${fe.join(" + ")}.`].filter(Boolean);
     out=P.filter(x=>!/^Finitions (int|ext)/i.test(x)); out.splice(iF<0?Math.min(1,out.length):iF,0,...F); }
   else if(appuiNeuf) out=P.map(x=>x.replace(/\s*sur la partie basse pour habiller la pi[eè]ce d'appuie? existante/i,"")).filter(x=>!/^Finitions intérieures et extérieures avec\s*\.?$/i.test(x));
-  return {phrases:out, proposer:r?r.proposer.filter(x=>!(pdLigneEclaz(d)&&/eclaz/i.test(x))):[]}; }
+  return {phrases:out, proposer:r?r.proposer.filter(x=>!(pdEclazActif()&&/eclaz/i.test(x))):[]}; }
 function pdObsVR(d,l){ let r=null; try{ r=window.REFM&&REFM.refVR(d,l); }catch(e){} const P=r?r.phrases.slice():[];
   if(/persienn/i.test(l.depose||"")) P.unshift(PD_DEPOSE_PERS);   // 16/12/2026 (Nicolas) : indication pour le client, pas de ligne ni de prix
   return {phrases:P, proposer:r?r.proposer.slice():[]}; }
@@ -3590,7 +3591,26 @@ function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
     ${F.accessoires_volets?`<h2>${F.accessoires_volets.some(x=>/Forfait laquage/i.test(x.lib))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</h2><table>${F.accessoires_volets.map(x=>tr(x.lib,x.val,x.alerte?"al":"")).join("")}</table>`:""}
     <h2>Récapitulatif de la pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${e(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
     ${P.aC.length?`<p>Pose à chiffrer à la main : ${e(P.aC.join(" · "))}</p>`:""}
-    <p style="color:#777;margin-top:10px">Rappel saisie : retirer les lignes « Habillage … » du descriptif PDF (Visuel → Document client → Modifier → Options du produit) ; le prix reste celui de l'habillage chiffré.</p></body></html>`; }
+    <p style="color:#777;margin-top:10px">Rappel saisie : retirer les lignes « Habillage … » du descriptif PDF (Visuel → Document client → Modifier → Options du produit) ; le prix reste celui de l'habillage chiffré.</p>${PD_FICHE_COPIER}</body></html>`; }
+/* 24/12/2026 (Nicolas : « tout prêt à coller ») : dans la fiche « … – Saisie ProDevis.html » ouverte dans un navigateur, bouton ⧉ sur chaque valeur
+   (copie le texte SANS « (déjà par défaut dans ProDevis) »), L / H sur les cotes « 950 × 2035 », et la ligne se coche (☐ → ☑, toucher ☐ = cocher / décocher).
+   Rien à l'impression. Copie : navigator.clipboard, sinon execCommand (fichier ouvert en local). */
+const PD_FICHE_COPIER = `<style>.cp{margin-left:6px;padding:0 6px;font:11px Arial;border:1px solid #1b2f5e;border-radius:4px;background:#eef1f7;color:#1b2f5e;cursor:pointer}.cp.ok{background:#1e8e3e;color:#fff;border-color:#1e8e3e}tr.fait td,tr.fait th{background:#e8f5e9}td.c{cursor:pointer}@media print{.cp{display:none}}</style>
+<script>(function(){
+function copier(t,b){ var fin=function(){ b.classList.add("ok"); setTimeout(function(){ b.classList.remove("ok"); },900); };
+  if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(t).then(fin,function(){ vieux(t); fin(); }); } else { vieux(t); fin(); } }
+function vieux(t){ var a=document.createElement("textarea"); a.value=t; a.style.position="fixed"; a.style.opacity="0"; document.body.appendChild(a); a.select(); try{ document.execCommand("copy"); }catch(e){} a.remove(); }
+function cocher(tr,v){ var c=tr.querySelector("td.c"); if(!c) return; var on=v==null?c.textContent!=="☑":v; c.textContent=on?"☑":"☐"; tr.classList.toggle("fait",on); }
+function bouton(lib,t,td,tr){ var b=document.createElement("button"); b.className="cp"; b.type="button"; b.textContent=lib; b.title="Copier : "+t;
+  b.onclick=function(){ copier(t,b); cocher(tr,true); }; td.appendChild(b); }
+document.querySelectorAll("tr").forEach(function(tr){ var c=tr.querySelector("td.c"); if(!c) return; var td=tr.querySelector("th + td"); if(!td) return;
+  c.onclick=function(){ cocher(tr); };
+  var t=(td.querySelector("pre")||td).textContent.replace(/\\s*\\(déjà par défaut dans ProDevis\\)\\s*$/,"").trim(); if(!t||t==="—"||t==="(vide)") return;
+  for(var i=0;i<3;i++) t=t.replace(/\\s*\\((?:[^()]*?)(?:dans la liste|mis d'office|seul choix|obligatoire|à la place|sinon|ligne à part)[^()]*\\)\\s*$/i,"").trim();
+  var ht=t.match(/^(\\d+(?:[,.]\\d+)?) € HT$/); if(ht) t=ht[1];
+  var m=t.match(/^(\\d+) × (\\d+)$/); if(m){ bouton("L "+m[1],m[1],td,tr); bouton("H "+m[2],m[2],td,tr); return; }
+  bouton("⧉ Copier",t,td,tr); });
+})();<\/script>`;
 /* carte en tête de l'onglet Saisie ProDevis (écran) : client + ligne Eclaz */
 function pdEnteteHTML(d){ let C; try{ C=pdClient(d); }catch(e){ return ""; } const Ez=pdLigneEclaz(d), r=(l,v,al)=>`<div class="pd-l"><b>${esc(l)}</b> <span${al?' style="color:#b00020;font-weight:700"':""}>${esc(v||"—")}</span> ${v&&!al?`<button class="btn small pd-cp" data-refcpt="${esc(v)}">📋</button>`:""}</div>`;
   return `<details class="pd-ent" open style="margin:6px 0 10px"><summary><b>👤 Client ProDevis</b>${Ez?" · ligne manuelle Eclaz One en 1re position":""}</summary>

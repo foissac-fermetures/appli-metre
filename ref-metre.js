@@ -167,7 +167,7 @@ function refOuverture(d,o){
     if(fam==="fixe" && a===0 && GC_FIXE0) addP(r,GC_FIXE0); }
   if(etage && all==null && !pf && !coul && !porte) r.reste.push("Hauteur d'allège (pièce à l'étage : garde-corps ?)");
   addP(r, r._enduit ? RESERVE_ENDUIT : RESERVE);
-  const promo=BIB.promotion_en_cours_exemple; if(promo && mat==="PVC") r.proposer.push("Phrase promo (seulement pendant une opération) : "+promo);
+  const promo=BIB.promotion_en_cours_exemple; if(promo && mat==="PVC" && !pf && !porte) r.proposer.push("Phrase promo (seulement pendant une opération) : "+promo);
   /* 6. reste à choisir */
   const sens = typeof sensMetre==="function" ? sensMetre(o) : (o.sens_porte||"");
   if(!sens && !(typeof nbVantaux==="function" && nbVantaux(o)===0)) r.reste.push("Sens");

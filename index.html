@@ -12248,6 +12248,20 @@ async function envoyerClemence(){
    Clémence ne reçoit rien. Renvoi après modification : « … modif », « … modif 2 »… Quand le devis est fait, Claude range les fichiers dans « Fait ». */
 const DRIVE_PD_AFAIRE = "Devis à faire ProDevis";
 const envoisPD = d => (d.prodevis && d.prodevis.envois) || [];
+/* 24/12/2026 : liste de ce qui manque dans le métré pour la saisie ProDevis (lu dans la fiche pdFiche, comme Claude Perso la lit la nuit) */
+function pdManques(d){ const M=[]; let F; try{ F=pdFiche(d); }catch(e){ return M; }
+  const C=F.client||{}, vide=v=>v==null||String(v).trim()===""||/^—$/.test(String(v).trim()), douteux=v=>/À VÉRIFIER|À DEMANDER|À CHOISIR|\?\?|non choisi/i.test(String(v||""));
+  if(vide(C.nom)) M.push("Client : nom");
+  if(!C.titre||/DEMANDER/i.test(C.titre)) M.push("Client : titre (Madame, Monsieur…)");
+  if(vide(C.adresse)||vide(C.cp)||vide(C.ville)) M.push("Client : adresse complète (rue, code postal, ville)");
+  if(vide(C.mobile)&&vide(C.fixe)) M.push("Client : téléphone");
+  if(vide(C.origine)) M.push("Client : origine du contact");
+  (F.lignes||[]).forEach(p=>{ const q=`${p.type==="volet roulant"?"Volet":"Ligne"} ${p.n}${p.repere?" ("+p.repere+")":""}`;
+    if(!p.produit) M.push(q+" : produit / modèle");
+    if(!p.largeur||!p.hauteur) M.push(q+" : cotes");
+    if(p.pose_ht==null&&!/sans pose/i.test(p.pose_note||"")) M.push(q+" : prix de pose");
+    (p.options||[]).forEach(x=>{ if((x.alerte&&vide(x.val))||douteux(x.val)) M.push(`${q} : ${x.lib}${vide(x.val)?"":" – "+String(x.val).slice(0,60)}`); }); });
+  return [...new Set(M)]; }
 async function envoyerAProDevis(){
   const d=S.dossier; if(!d) return;
   if(!driveDispo()){ toast("Envoi impossible ici : ouvre l'appli en ligne (foissac-fermetures.github.io)"); return; }
@@ -12259,6 +12273,9 @@ async function envoyerAProDevis(){
   }
   const qs=typeof questionsDossier==="function"?questionsDossier(d):[];
   if(qs.length && await demander(`❓ ${qs.length} question${qs.length>1?"s":""} à valider avant :\n\n`+qs.slice(0,10).map(q=>`• ${q.ou} : ${q.q}`).join("\n")+`\n\nTu veux y répondre maintenant ?`,"Répondre maintenant","Continuer quand même")){ allerErreur(qs[0].go); return; }
+  /* 24/12/2026 (Nicolas, idée 3 « métré sans trou ») : ce qui manque pour taper le devis dans ProDevis sans « À VÉRIFIER » */
+  { const M=pdManques(d); if(M.length){ if(typeof journaliser==="function") journaliser(d,{quoi:"manque_devis",ou:"Devis à faire ProDevis",texte:M.length+" info(s) manquante(s)"});
+    if(await demander(`🧾 Il manque ${M.length} info${M.length>1?"s":""} pour que Claude tape le devis sans « À VÉRIFIER » :\n\n`+M.slice(0,14).map(x=>`• ${x}`).join("\n")+(M.length>14?`\n… et ${M.length-14} autre(s)`:"")+`\n\nTu complètes maintenant ?`,"Compléter maintenant","Ranger quand même")){ return; } } }
   const E=envoisPD(d), n=E.length, base=nomMetre(d)+(n?` modif${n>1?" "+(n):""}`:"");
   if(!await demander(`Ranger « ${base} » dans Mon Drive › Appli métré – Dossiers › ${DRIVE_PD_AFAIRE} ?\n\nJe ferai le devis dans ProDevis quand tu me le demanderas (« fais mes devis »). Clémence ne reçoit rien.`
     +(n?`\n\nDéjà donné à faire le ${new Date(E[n-1].le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} : cette version « modif » remplace l'ancienne.`:"")+(errs.length?`\n\n⚠ ${errs.length} erreur(s) non corrigée(s).`:"\n\n✓ Contrôle OK : aucune erreur."), n?"Ranger la modif":"Ranger")) return;

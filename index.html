@@ -16224,13 +16224,15 @@ window.SEP_CARTE=false;
     if(dv!=null) s+=` (développé ${dv})`;
     const c=(p.cotes||[]).length?(p.cotes.length===4?"sur 4 côtés":p.cotes.length===3&&!p.cotes.includes("Bas")?"sur 3 côtés":p.cotes.map(x=>x.toLowerCase()).join(", ")):"";
     if(c) s+=` ${/^sur/.test(c)?c:"("+c+")"}`;
-    if(avecDetail){ const col=o&&typeof texteCouleur==="function"?texteCouleur(o,p.cote==="int"?"int":"ext"):""; const L=N(p.L), q=N(p.q);
-      s+=` – ${p.cote==="int"?"intérieur":"extérieur"}${col?", "+col:""}${L!=null?` – longueur ${L} mm`:""}${q!=null?` × ${q}`:""}${p.obs?` – ${p.obs}`:""}`; }
+    if(avecDetail){ const col=o&&typeof texteCouleur==="function"?texteCouleur(o,p.cote==="int"?"int":"ext"):""; const Lm=N(p.L), L=Lm!=null?Lm:(o?(longueurProp(o,p)||null):null), q=N(p.q);
+      s+=` – ${p.cote==="int"?"intérieur":"extérieur"}${col?", "+col:""}${L!=null?` – longueur ${L} mm${Lm==null?" (fabrication + 100 mm, recoupé sur place)":""}`:""}${q!=null?` × ${q}`:""}${p.obs?` – ${p.obs}`:""}`; }
     return s; };
   window.plsTexte = o => { const L=liste(o); return L.length ? "aluminium : "+L.map(p=>plsPieceTexte(p,o,true)).join(" · ") : ""; };
   window.plsPhrase = o => { const L=liste(o); return L.length ? "Habillage et pliage spécifique aluminium : "+L.map(p=>plsPieceTexte(p,o,false)).join(" + ")+"." : ""; };
   /* longueur proposée : côtés gauche / droite = hauteur de fabrication, haut / bas = largeur */
-  function longueurProp(o,p){ try{ const f=calcFab(o), L=N(f.L), H=N(f.H), c=p.cotes||[]; const v=[...new Set(c.map(x=>/Gauche|Droite/.test(x)?H:L).filter(x=>x!=null))]; return v.length?v.join(" / "):""; }catch(e){ return ""; } }
+  /* 24/12/2026 (v473, Nicolas) : + 100 mm sur chaque longueur, les poseurs recoupent sur place */
+  const PLS_PLUS = 100;
+  function longueurProp(o,p){ try{ const f=calcFab(o), L=N(f.L), H=N(f.H), c=p.cotes||[]; const v=[...new Set(c.map(x=>/Gauche|Droite/.test(x)?H:L).filter(x=>x!=null).map(x=>x+PLS_PLUS))]; return v.length?v.join(" / "):""; }catch(e){ return ""; } }
 
   /* ---------- toutes les pièces du métré + mail pour Clémence ---------- */
   window.plsMetre = d => (d.ouvertures||[]).flatMap((o,i)=>liste(o).map(p=>({o, i, p, repere:(typeof pdRepere==="function"?pdRepere(o.repere):o.repere)||("Menuiserie "+(i+1))})));
@@ -16251,7 +16253,7 @@ window.SEP_CARTE=false;
         <label class="f">Dimension 2 (mm)<input data-pls="${i}.b" inputmode="numeric" value="${E(p.b)}" placeholder="ex. 40"></label>
         <label class="f">Développé (mm)<input data-pls="${i}.dev" inputmode="numeric" value="${E(p.dev)}" placeholder="tôle pliée"></label>
         <label class="f">Côté<select data-pls="${i}.cote"><option value="ext"${p.cote!=="int"?" selected":""}>Extérieur</option><option value="int"${p.cote==="int"?" selected":""}>Intérieur</option></select></label>
-        <label class="f">Longueur (mm)<input data-pls="${i}.L" inputmode="numeric" value="${E(p.L)}" placeholder="${E(longueurProp(o,p))||"mm"}"></label>
+        <label class="f">Longueur (mm) – + 100 à recouper<input data-pls="${i}.L" inputmode="numeric" value="${E(p.L)}" placeholder="${E(longueurProp(o,p))||"mm"}"></label>
         <label class="f">Quantité<input data-pls="${i}.q" inputmode="numeric" value="${E(p.q)}" placeholder="${(p.cotes||[]).length||""}"></label>
         <div class="checks" style="align-self:end">${PLS_COTES.map(c=>`<label class="chk"><input type="checkbox" data-plsc="${i}" value="${c}"${(p.cotes||[]).includes(c)?" checked":""}> ${c}</label>`).join("")}</div>
       </div>

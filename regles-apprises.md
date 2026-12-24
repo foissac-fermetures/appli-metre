@@ -15,6 +15,11 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 | 21/12/2026 | Volet roulant SOLAIRE Sofermi : moteur Somfy Oosoo par défaut quand il y a une moustiquaire, Somfy IO sans moustiquaire (un moteur choisi à la main n'est jamais changé ; avertissement si IO + moustiquaire) | LERETEUX : 3 volets solaires avec moustiquaire corrigés IO → Oosoo au double contrôle ; règle donnée par Nicolas le 21/12 | `sofermiMotAuto` (dans `sofermiLaqAuto`), `sofermiSolMot` (fiche ProDevis), `controleLigneVR` | v416 |
 | 21/12/2026 | PVC REHAU Porteo : 450 mm de haut minimum → avertissement orange sous 450 (la cote n'est pas changée) | LERETEUX : 2 fenêtres 400 corrigées 450 au double contrôle ; confirmé par Nicolas le 21/12 | `controleOuverture` | v416 |
 
+| 24/12/2026 | PVC Porteo posé en EMBRASURE : option ProDevis « Pose en tunnel » (pas d'embrasure chez REHAU) + phrase « POSE EN EMBRASURE » dans les observations client – plus à mettre en « à vérifier » | DEJOU NB00063 (Claude Perso hésitait) ; confirmé par Nicolas le 24/12 | `pdPose` (Porteo), `pdObsClient` | v460 |
+| 24/12/2026 | Offre Eclaz One « hors portes-fenêtres » : pas de ligne Eclaz si le devis n'a que des portes-fenêtres / portes Porteo | DEJOU NB00063 ; Nicolas le 24/12 (offre toujours en cours) | `pdLigneEclaz`, `ref-metre.js` (promo) | v460 |
+| 24/12/2026 | Origine du contact OBLIGATOIRE au métré (erreur au contrôle, sauf fiche SAV) | DEJOU : « À DEMANDER » dans ProDevis ; choix de Nicolas le 24/12 | `controleDossier` | v461 |
 ## En attente d'une réponse de Nicolas
 
 (rien – les 2 questions du 21/12/2026 ont reçu leur réponse et sont appliquées en v416)
+
+À vérifier sur le tarif Sofermi (Nicolas ne sait pas, 24/12/2026) : tableau des coffres SANS moustiquaire ni solaire (137 ≤ 1350, 150 ≤ 2050, 165 ≤ 2550, 180 ≤ 3000, hauteur coffre compris) – reste « provisoire » (rouge).

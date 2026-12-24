@@ -3636,7 +3636,7 @@ function caseDuMessage(msg){
 function flasher(e){ if(!e) return; const det=e.closest("details"); if(det) det.open=true; e.scrollIntoView({behavior:"smooth",block:"center"});
   e.classList.remove("ctl-flash"); void e.offsetWidth; e.classList.add("ctl-flash"); setTimeout(()=>e.classList.remove("ctl-flash"),2600);
   if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type!=="checkbox") setTimeout(()=>{ try{ e.focus({preventScroll:true}); }catch(x){} },500); }
-const CTL_DOS_CASES=[[/Nom du client/,'[data-k="client.nom"]'],[/Date du RDV/,'[data-k="client.date_rdv"]'],[/Adresse du chantier/,'#adrRue'],[/^Pose /,'.pose-tab']];
+const CTL_DOS_CASES=[[/Nom du client/,'[data-k="client.nom"]'],[/Origine du contact/,'[data-k="client.origine"]'],[/Date du RDV/,'[data-k="client.date_rdv"]'],[/Adresse du chantier/,'#adrRue'],[/^Pose /,'.pose-tab']];
 function allerAuMessage(go, msg){ const d=S.dossier;
   if(go.o){ const o=d.ouvertures.find(x=>x.id===go.o); if(!o) return; S.ouv=o; renderOuverture();
     setTimeout(()=>{ const e=caseDuMessage(msg); if(e) return flasher(e); S.ctlOpen=true; majControle(); flasher($("#ctl")); },200); return; }
@@ -4015,6 +4015,8 @@ function controleDossier(d){
   try{ if(d.vr){ const inc=incoherencesMotVR(d.vr); if(inc.marques.length>1) W.push(`Volets roulants : marques de moteur différentes (${inc.marques.join(" / ")}) – en principe la même marque partout, sauf demande du client`);
     else if(inc.protos.length>1) W.push(`Volets roulants : radio iO et RTS mélangées (télécommandes pas compatibles) – à vérifier`); } }catch(e){}
   if(!d.client.nom) E.push("Nom du client manquant");
+  /* 24/12/2026 (Nicolas : « obligatoire ») : origine du contact = « Origine client » de la fiche ProDevis (sinon « À DEMANDER ») ; pas pour une fiche SAV */
+  if(!d.client.origine && !aSAV(d)) E.push("Origine du contact à choisir (onglet Client & chantier › Infos commerciales) – obligatoire pour la fiche client ProDevis");
   if(!d.client.date_rdv) W.push("Date du RDV manquante");
   if(!d.adresse_chantier) W.push("Adresse du chantier manquante");
   /* 20/12/2026 (v401, Nicolas) : temps de pose OBLIGATOIRE (devis et planning des chantiers) → erreur « à corriger », plus un simple conseil ; seulement pour une partie qui a quelque chose dedans */

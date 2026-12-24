@@ -11842,7 +11842,7 @@ function construireImpression0(d){
         ["Appui bas",[o.appui_bas===DORMANT_PERI?"Dormant en périphérique (sans appui)":o.appui_bas,o.bavette_9070&&/LALOI/i.test(o.gamme||"")&&"+ "+BAV_LALOI].filter(Boolean).join(" ")],["Seuil",[o.seuil_std&&"Alu standard",o.seuil_plat&&"Alu PLAT",seuilEncastre(o)&&`ENCASTRÉ ${SEUIL_ENC/10} cm (+${SEUIL_ENC} mm compris dans la hauteur de fabrication)`].filter(Boolean)],["Compensateur",texteComp(o)],["Serrure à pêne",o.serrure],["Cylindre",o.cylindre],["Clé",texteCle(d,o)],["Fermeture semi-fixe",o.semi_fixe],["Options GardenGate",typeof ggTexte==="function"?ggTexte(o):""],["Soubassement",texteSB(o,true)],["Allège fixe (bas)",texteAF(o)],["Poignée",poigneePDF(o)],["Fermeture",o.fermeture],["Oscillo-battant",sansOB(o)?"":o.ob_type],["Ferrage",o.ferrage],["Seuil fournisseur",o.seuil_type],["Modèle de porte",modelePorteTexte(o)],["GV",grilleReelle(o)?o.gv:""],["Allège",o.allege],["Imposte",[o.imposte,o.imposte_type].filter(Boolean).join(" – ")],["Accessoires",o.accessoires],["Garde-corps",texteGC(o)],["Accès public (ERP)",texteERP(o)],["Compensateur",texteComp(o)],["Appui",o.gc&&num(o.gc.appui_h)!=null?`${o.gc.appui_h} mm du sol${o.gc.etage?" · étage":""}${o.gc.zsp&&o.gc.zsp_h?` · radiateur/marche ${o.gc.zsp_h} mm`:""}`:""]])}</table></div><div>
       <table class="pt">${row([
         ...lignesVRPDF(d,o),
-        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Habillages délignés",typeof dlgTexte==="function"?dlgTexte(o):""],["Habillage et pliage spécifique",typeof plsTexte==="function"?plsTexte(o):""],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support]])}</table>${consignesPosePDF(o)}
+        ["Finitions int.",texteFinitions(o,"int").join(" + ")],["Finitions ext.",texteFinitions(o,"ext").join(" + ")],["Habillages délignés",typeof dlgTexte==="function"?dlgTexte(o):""],["Habillage et pliage spécifique",typeof plsTexte==="function"?plsTexte(o):""],["Autres fournitures",typeof fournTexte==="function"?fournTexte(o):""],["Chantier",o.observations],["Pose en neuf",poseNeuf(o)?consignesNeuf(o).filter(x=>x!==NEUF_COTES).join(" · "):""],["Support",o.support]])}</table>${consignesPosePDF(o)}
       <div class="pst" style="margin-top:6px">DESSIN <small>– vue de l'intérieur</small></div>${(z=>{ const m=z.match(/<!--ENSTAB-->([\s\S]*?)<!--\/ENSTAB-->/); if(m){ ensTabPDF=m[1]; z=z.replace(m[0],""); } return z; })(dessinMenuiserie(o,{cls:"pdessin"}))}
       </div><div class="pbas">
       ${(W2=>c.E.length||W2.length?`<div class="pwarn">À vérifier : ${esc([...c.E,...W2].join(" · "))}</div>`:"")(c.W.filter(x=>!/^📝 Note à compléter/.test(x) && !/configurateur/i.test(x)))}
@@ -16246,17 +16246,18 @@ window.SEP_CARTE=false;
 
   /* ---------- toutes les pièces du métré + mail pour Clémence ---------- */
   window.plsMetre = d => (d.ouvertures||[]).flatMap((o,i)=>liste(o).map(p=>({o, i, p, repere:(typeof pdRepere==="function"?pdRepere(o.repere):o.repere)||("Menuiserie "+(i+1))})));
-  window.plsMail = function(d){ const P=plsMetre(d); if(!P.length) return null; const nom=(d.client&&d.client.nom)||"", com=(String(d.adresse_chantier||"").split("\n").pop()||"").trim();
+  window.plsMail = function(d){ const P=plsMetre(d), FO=(typeof fournMetre==="function"?fournMetre(d):[]); if(!P.length&&!FO.length) return null; const nom=(d.client&&d.client.nom)||"", com=(String(d.adresse_chantier||"").split("\n").pop()||"").trim();
     const T=P.filter(x=>estTole(x.p)), U=P.filter(x=>estTube(x.p)), B=P.filter(x=>estBois(x.p)); let k=0; const lig=x=>`${++k}) ${x.repere} – ${plsPieceTexte(x.p,x.o,true)}`;
-    const qui=[T.length&&"Pliage Service",U.length&&"Laloi",B.length&&"Gedibois (Sarlat)"].filter(Boolean);
-    let corps=`Bonjour Clémence,\n\nPeux-tu faire la demande de prix de ces habillages, s'il te plaît, puis les ajouter au devis quand tu as le tarif ?\nClient : ${nom}${com?" – "+com:""}\n`;
+    const qui=[T.length&&"Pliage Service",U.length&&"Laloi",B.length&&"Gedibois (Sarlat)",FO.length&&"autres fournitures"].filter(Boolean);
+    let corps=`Bonjour Clémence,\n\nPeux-tu faire la demande de prix de ${P.length&&FO.length?"ces habillages et fournitures":P.length?"ces habillages":"ces fournitures"}, s'il te plaît, puis les ajouter au devis quand tu as le tarif ?\nClient : ${nom}${com?" – "+com:""}\n`;
     if(T.length) corps+=`\n— Tôles aluminium sur mesure → Pliage Service (Toulouse) :\n`+T.map(lig).join("\n")+`\nLe plan d'habillage de la Mini DAO est en pièce jointe (sinon : Drive › 09 - Plan › ${nom}).\n`;
     if(U.length) corps+=`\n— Tubes aluminium → Laloi (tarif au mètre, teinte standard) :\n`+U.map(x=>{ const tb=tubeP(x.p), L=N(x.p.L)!=null?N(x.p.L):N(String(longueurProp(x.o,x.p)).split(" / ")[0]), q=N(x.p.q)||1;
         return lig(x)+(tb&&L?` (≈ ${(L/1000*q).toLocaleString("fr-FR",{maximumFractionDigits:2})} m × ${tb.px.toLocaleString("fr-FR",{minimumFractionDigits:2})} € HT/ml = ${(L/1000*q*tb.px).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} € HT, tarif à confirmer)`:""); }).join("\n")+"\n";
     if(B.length) corps+=`\n— Bois → Gedibois (Sarlat) :\n`+B.map(x=>{ const bo=boisP(x.p); return lig(x)+(bo&&bo.L?` (barres de ${bo.L.map(l=>(l/1000).toLocaleString("fr-FR")).join(" / ")} m)`:""); }).join("\n")+"\n";
-    corps+=`\nLes longueurs comprennent 100 mm de plus, recoupés sur place par les poseurs.\n\nMerci,\nNicolas`;
-    return {a:(typeof CLEMENCE_MAIL!=="undefined"?CLEMENCE_MAIL:"contact46@foissacfermetures.fr"), objet:`Demande de prix habillages – ${qui.join(" / ")} – ${nom}`, corps}; };
-  window.plsOuvrirMail = function(d){ const m=plsMail(d); if(!m){ toast("Aucune pièce d'habillage à demander"); return; }
+    if(FO.length) corps+=`\n— Autres fournitures à chiffrer (fournisseur à ton choix) :\n`+FO.map(x=>`${++k}) ${x.repere} – ${fournPieceTexte(x.f,true)}`).join("\n")+"\n";
+    corps+=`${P.length?"\nLes longueurs comprennent 100 mm de plus, recoupés sur place par les poseurs.\n":""}\nMerci,\nNicolas`;
+    return {a:(typeof CLEMENCE_MAIL!=="undefined"?CLEMENCE_MAIL:"contact46@foissacfermetures.fr"), objet:`Demande de prix ${P.length?"habillages – "+qui.join(" / "):"– autres fournitures"} – ${nom}`, corps}; };
+  window.plsOuvrirMail = function(d){ const m=plsMail(d); if(!m){ toast("Aucune pièce ni fourniture à demander"); return; }
     location.href=`mailto:${m.a}?subject=${encodeURIComponent(m.objet)}&body=${encodeURIComponent(m.corps)}`; try{ jrn&&jrn("pls:mail"); }catch(e){} };
 
   /* ---------- écran : section sous la carte 9 Finitions ---------- */
@@ -16281,7 +16282,8 @@ window.SEP_CARTE=false;
     return `<div class="card" id="plsCarte"><h2><span class="num">9b</span>Habillage et pliage spécifique <span class="hint">– tôles alu sur mesure (Pliage Service), tubes alu Laloi, bois (Gedibois Sarlat) : prix demandé par Clémence</span></h2>
       ${L.length?L.map(ligne).join(""):`<p class="hint">Aucune pièce. Ajoute une cornière, un plat, une tôle pliée, un tube alu Laloi ou un bois si les habillages du fournisseur ne conviennent pas.</p>`}
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small" id="plsAdd">＋ Ajouter une pièce</button>
-      ${plsMetre(d).length?`<button class="btn small primary" id="plsMail">✉ Demande de prix pour Clémence (${plsMetre(d).length} pièce${plsMetre(d).length>1?"s":""})</button><span class="hint">Pour les tôles, pense à joindre le plan d'habillage de la Mini DAO.</span>`:""}</div></div>`; }
+      ${(()=>{ const n=plsMetre(d).length, nf=(typeof fournMetre==="function"?fournMetre(d).length:0); if(!n&&!nf) return ""; const t=[n?`${n} pièce${n>1?"s":""}`:"", nf?`${nf} fourniture${nf>1?"s":""}`:""].filter(Boolean).join(" + ");
+        return `<button class="btn small primary" id="plsMail">✉ Demande de prix pour Clémence (${t})</button>${plsMetre(d).some(x=>estTole(x.p))?`<span class="hint">Pour les tôles, pense à joindre le plan d'habillage de la Mini DAO.</span>`:""}`; })()}</div></div>`; }
   function poser(){ try{ if(S.view!=="ouverture"||!S.ouv) return; const o=S.ouv, d=S.dossier; const old=document.getElementById("plsCarte"); if(old) old.remove();
       const h2=[...document.querySelectorAll("#app .card h2")].find(h=>/^\s*9\s*Finitions/.test(h.textContent)); const card=h2&&h2.closest(".card"); if(!card) return;
       card.insertAdjacentHTML("afterend",sectionHTML(o,d)); const z=document.getElementById("plsCarte");
@@ -16294,6 +16296,7 @@ window.SEP_CARTE=false;
         if(ev==="input") el.addEventListener("change",()=>{ if(k==="type") maj(); }); if(el.tagName==="SELECT") el.addEventListener("change",maj); });
       z.querySelectorAll("[data-plsc]").forEach(cb=>cb.onchange=()=>{ const p=o.pls[+cb.dataset.plsc]; const s=new Set(p.cotes||[]); cb.checked?s.add(cb.value):s.delete(cb.value); p.cotes=PLS_COTES.filter(c=>s.has(c)); maj(); });
     }catch(e){ console.warn("pls",e); } }
+  window.plsPoser = poser;
   if(typeof renderOuverture==="function"){ const _ro=renderOuverture; renderOuverture=function(){ const r=_ro.apply(this,arguments); poser(); return r; }; }
 
   /* ---------- ProDevis : ligne à ajouter + phrase client ---------- */
@@ -16307,12 +16310,68 @@ window.SEP_CARTE=false;
     try{ const P=plsMetre(d); if(P.length){ F.pliage_service={dossier_plan_dao:"Mon Drive › 09 - Plan (1VmeCGm30gWiPxYmOkP4gJbtpkFl31aio) – PDF au nom du client", pieces:P.map(x=>({repere:x.repere, texte:plsPieceTexte(x.p,x.o,true)})), mail:plsMail(d)}; } }catch(e){}
     return F; }; }
   if(typeof htmlSaisiePDImpr==="function"){ const _hi=htmlSaisiePDImpr; htmlSaisiePDImpr=function(d){ let h=_hi.apply(this,arguments);
-    try{ const m=plsMail(d); if(m){ const add=`<h2 style="color:#b00020">Habillages sur mesure → demande de prix Pliage Service (brouillon pour Clémence + plan de la Mini DAO)</h2><pre style="border:1px solid #999;padding:6px">${E("Objet : "+m.objet+"\n\n"+m.corps)}</pre>`;
+    try{ const m=plsMail(d); if(m){ const add=`<h2 style="color:#b00020">${plsMetre(d).length?"Habillages sur mesure":"Autres fournitures"} → demande de prix (brouillon pour Clémence${plsMetre(d).some(x=>estTole(x.p))?" + plan de la Mini DAO":""})</h2><pre style="border:1px solid #999;padding:6px">${E("Objet : "+m.objet+"\n\n"+m.corps)}</pre>`;
         const k=h.indexOf("<h2>Récapitulatif de la pose"); h = k>=0 ? h.slice(0,k)+add+h.slice(k) : h.replace("</body>",add+"</body>"); } }catch(e){}
     return h; }; }
 })();
 </script>
 
+
+<script>/* ======================= 24/12/2026 (v475, Claude Perso – Nicolas) : AUTRES FOURNITURES À CHIFFRER (carte 9c, sous la carte 9b) =======================
+   Ex. panneaux isolants pour boucher les trous. Choix de Nicolas : dans CHAQUE menuiserie ; désignation + dimensions, quantité + unité, observation (pas de fournisseur) ;
+   côté client : la fourniture écrite simplement (« Fourniture et pose : panneau isolant 1200 × 600 ép. 40 (2 pièces). ») ; demande de prix dans le MÊME mail que le 9b (plsMail).
+   Données : o.fourn = [{des, dim, q, u, obs}]. */
+(function(){
+  const N = x => (typeof num==="function"? num(x) : (x===""||x==null?null:+x)), E=s=>esc(String(s??""));
+  const UNITES = ["pièce","m²","mètre","lot","sac","rouleau","boîte"];
+  const pl = (q,u) => q>1 ? ({"pièce":"pièces","mètre":"mètres","lot":"lots","sac":"sacs","rouleau":"rouleaux","boîte":"boîtes"}[u]||u) : u;
+  const liste = o => Array.isArray(o&&o.fourn) ? o.fourn.filter(f=>f&&String(f.des||"").trim()) : [];
+  window.fournPieceTexte = function(f,avecObs){ let s=String(f.des||"").trim(); if(f.dim) s+=" "+String(f.dim).trim();
+    const q=N(f.q), u=f.u||"pièce"; if(q!=null) s+=` (${String(q).replace(".",",")} ${pl(q,u)})`;
+    if(avecObs&&f.obs) s+=` – ${f.obs}`; return s; };
+  window.fournTexte = o => liste(o).map(f=>fournPieceTexte(f,true)).join(" · ");
+  window.fournPhrase = o => { const L=liste(o); return L.length ? "Fourniture et pose : "+L.map(f=>fournPieceTexte(f,false)).join(" + ")+"." : ""; };
+  window.fournMetre = d => (d.ouvertures||[]).flatMap((o,i)=>liste(o).map(f=>({o, i, f, repere:(typeof pdRepere==="function"?pdRepere(o.repere):o.repere)||("Menuiserie "+(i+1))})));
+
+  function carteHTML(o){ const L=o.fourn||[];
+    const ligne=(f,i)=>`<div class="fou-l" style="border-top:1px solid var(--line);padding:8px 0">
+      <div class="grid g4">
+        <label class="f" style="grid-column:span 2">Désignation<input data-fou="${i}.des" value="${E(f.des)}" placeholder="ex. panneau isolant"></label>
+        <label class="f">Dimensions<input data-fou="${i}.dim" value="${E(f.dim)}" placeholder="ex. 1200 × 600 ép. 40"></label>
+        <div class="row" style="gap:6px;align-items:end"><label class="f" style="flex:1">Quantité<input data-fou="${i}.q" inputmode="decimal" value="${E(f.q)}" placeholder="ex. 2"></label>
+        <label class="f" style="flex:1">Unité<select data-fou="${i}.u">${UNITES.map(u=>`<option${(f.u||"pièce")===u?" selected":""}>${u}</option>`).join("")}</select></label></div>
+      </div>
+      <div class="row" style="gap:8px;margin-top:6px;align-items:end"><label class="f" style="flex:1">Observation<input data-fou="${i}.obs" value="${E(f.obs)}" placeholder="ex. pour boucher le trou de l'ancien coffre"></label>
+      <button class="btn small danger" data-foudel="${i}" aria-label="Retirer la fourniture">✕</button></div>
+      <div class="hint" style="margin-top:4px">→ ${E(fournPieceTexte(f,true)||"…")}</div></div>`;
+    return `<div class="card" id="fouCarte"><h2><span class="num">9c</span>Autres fournitures à chiffrer <span class="hint">– prix demandé par Clémence, ajouté au devis quand elle a le tarif</span></h2>
+      ${L.length?L.map(ligne).join(""):`<p class="hint">Aucune. Ex. panneaux isolants pour boucher un trou, tasseaux, mousse…</p>`}
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small" id="fouAdd">＋ Ajouter une fourniture</button>
+      ${L.length?`<span class="hint">La demande de prix part dans le même mail que le 9b (bouton ✉ juste au-dessus).</span>`:""}</div></div>`; }
+  function poser(){ try{ if(S.view!=="ouverture"||!S.ouv) return; const o=S.ouv; const old=document.getElementById("fouCarte"); if(old) old.remove();
+      let ref=document.getElementById("plsCarte"); if(!ref){ const h2=[...document.querySelectorAll("#app .card h2")].find(h=>/^\s*9\s*Finitions/.test(h.textContent)); ref=h2&&h2.closest(".card"); } if(!ref) return;
+      ref.insertAdjacentHTML("afterend",carteHTML(o)); const z=document.getElementById("fouCarte");
+      const maj=()=>{ save(); const y=scrollY; if(typeof plsPoser==="function") plsPoser(); poser(); scrollTo(0,y); };
+      z.querySelector("#fouAdd").onclick=()=>{ if(!Array.isArray(o.fourn)) o.fourn=[]; o.fourn.push({des:"",dim:"",q:"",u:"pièce",obs:""}); try{ jrn&&jrn("fourn:ajout"); }catch(e){} maj(); };
+      z.querySelectorAll("[data-foudel]").forEach(b=>b.onclick=()=>{ o.fourn.splice(+b.dataset.foudel,1); maj(); });
+      z.querySelectorAll("[data-fou]").forEach(el=>{ const [i,k]=el.dataset.fou.split(".");
+        el.addEventListener(el.tagName==="SELECT"?"change":"input",()=>{ o.fourn[+i][k]=el.value; save(); const h=el.closest(".fou-l").querySelector(".hint"); if(h) h.textContent="→ "+(fournPieceTexte(o.fourn[+i],true)||"…"); });
+        el.addEventListener("change",maj); });
+    }catch(e){ console.warn("fourn",e); } }
+  if(typeof renderOuverture==="function"){ const _ro=renderOuverture; renderOuverture=function(){ const r=_ro.apply(this,arguments); poser(); return r; }; }
+
+  /* ProDevis : ligne manuelle à 0 € + phrase client + fiche pour Perso */
+  if(typeof pdLignesOuv==="function"){ const _lo=pdLignesOuv; pdLignesOuv=function(d,o){ const L=_lo.apply(this,arguments);
+    try{ if(liste(o).length && !L.some(x=>x&&x[0]==="fou")) L.push(["fou","Autres fournitures (ligne manuelle à 0 €, prix demandé par Clémence)",`Nom : « ${fournPhrase(o).replace(/\.$/,"")} »`,2,"alerte"]); }catch(e){}
+    return L; }; }
+  if(typeof pdObsClient==="function"){ const _oc=pdObsClient; pdObsClient=function(d,o){ const r=_oc.apply(this,arguments);
+    try{ const ph=fournPhrase(o); if(ph && r && Array.isArray(r.phrases) && !r.phrases.includes(ph)){ const k=r.phrases.findIndex(x=>/^Toutes les autres finitions/i.test(x)); r.phrases.splice(k>=0?k:r.phrases.length,0,ph); } }catch(e){}
+    return r; }; }
+  if(typeof pdFiche==="function"){ const _pf=pdFiche; pdFiche=function(d){ const F=_pf.apply(this,arguments);
+    try{ const P=fournMetre(d); if(P.length) F.autres_fournitures={pieces:P.map(x=>({repere:x.repere, texte:fournPieceTexte(x.f,true)})), mail:plsMail(d)}; }catch(e){}
+    return F; }; }
+})();
+</script>
 
 <script>
 /* 24/12/2026 (v472, Claude Perso – entraînement sur les devis ProDevis de Nicolas : ARTHUR NB00061, LERETEUX NB00052, DANSEN NB00047 + relevé Chiffrage seul, rien enregistré) */

@@ -362,3 +362,6 @@
     return out;
   };
 })();
+
+/* 24/12/2026 (Claude Perso – Nicolas) : MICRO 🎤 PARTOUT – bouton de dictée sur la case de texte où l'on est (fichier commun ../micro-partout.js, aussi dans le métré et la Mini DAO) */
+(function(){ try{ if(window.__microPartout) return; const s=document.createElement("script"); s.src="../micro-partout.js?v=20261224"; document.head.appendChild(s); }catch(e){} })();

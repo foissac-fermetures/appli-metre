@@ -419,3 +419,7 @@ Coché : bouton marche / arrêt, déclenchement après un court arrêt, « ⤢ V
 - `snapBloque()` : étapes sans accrochage (sorties de `findSnap`). Réglage : localStorage `dao-align`.
 - Au doigt : pas de survol, donc pas d'alignement.
 - Titre « Mini DAO 2D » caché sous 1500 px (avant 1240) pour garder la barre sur une ligne.
+
+
+## 24/12/2026 (dao-v18) – Micro 🎤 partout
+- `<script src="../micro-partout.js">` juste avant `</body>` (fichier commun avec le métré et le CRM) : bouton de dictée flottant sur la case de texte qui a le focus (ligne de commande comprise). Aucun changement dans le code de la DAO. Ne pas retirer.

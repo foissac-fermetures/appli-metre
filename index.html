@@ -3591,7 +3591,7 @@ function htmlSaisiePDImpr(d){ const F=pdFiche(d), P=F.pose, C=F.client, e=esc;
     ${F.accessoires_volets?`<h2>${F.accessoires_volets.some(x=>/Forfait laquage/i.test(x.lib))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</h2><table>${F.accessoires_volets.map(x=>tr(x.lib,x.val,x.alerte?"al":"")).join("")}</table>`:""}
     <h2>Récapitulatif de la pose</h2><table><tr><th class="c"></th><th>Pose</th><th>Qté</th><th>PU HT</th><th>TVA</th><th>Total HT</th></tr>${P.L.map(x=>`<tr><td class="c">☐</td><td>${e(x.lib)}</td><td>${x.q}</td><td>${x.pu} €</td><td>${tvaTxt(x.tva)}</td><td>${x.q*x.pu} €</td></tr>`).join("")}</table>
     ${P.aC.length?`<p>Pose à chiffrer à la main : ${e(P.aC.join(" · "))}</p>`:""}
-    <p style="color:#777;margin-top:10px">Rappel saisie : retirer les lignes « Habillage … » du descriptif PDF (Visuel → Document client → Modifier → Options du produit) ; le prix reste celui de l'habillage chiffré.</p>${PD_FICHE_COPIER}</body></html>`; }
+    <p style="color:#777;margin-top:10px">Rappel saisie : retirer les lignes « Habillage … » du descriptif PDF (Visuel → Document client → Modifier → Options du produit) ; le prix reste celui de l'habillage chiffré. Pose en EMBRASURE chiffrée en « Pose en tunnel » : retirer aussi la ligne « Pose en tunnel » du descriptif PDF (la phrase POSE EN EMBRASURE reste dans les observations).</p>${PD_FICHE_COPIER}</body></html>`; }
 /* 24/12/2026 (Nicolas : « tout prêt à coller ») : dans la fiche « … – Saisie ProDevis.html » ouverte dans un navigateur, bouton ⧉ sur chaque valeur
    (copie le texte SANS « (déjà par défaut dans ProDevis) »), L / H sur les cotes « 950 × 2035 », et la ligne se coche (☐ → ☑, toucher ☐ = cocher / décocher).
    Rien à l'impression. Copie : navigator.clipboard, sinon execCommand (fichier ouvert en local). */
@@ -15856,6 +15856,16 @@ function ens2TubeOpts(p,i,r){ if(p.type!=="Tube") return ""; if(!r){ try{ r=ens2
 (function(){ if(document.getElementById("tubml-css")) return; const s=document.createElement("style"); s.id="tubml-css";
   s.textContent=".tubml{margin:4px 0 8px;padding:6px 10px;border-radius:8px;background:#eef4ff;border:1px solid #c9d6ee;font-size:14px;color:#1b2f5e}"; document.head.appendChild(s); })();
 
+</script>
+<script>/* 24/12/2026 (Nicolas) : POSE EN EMBRASURE chiffrée avec l'option « Pose en tunnel » (pas d'embrasure dans la bibliothèque) :
+   retirer la ligne « Pose en tunnel » du descriptif PDF (Visuel → Document client → Modifier → Options du produit), sinon le client lit
+   « Pose en tunnel » ET « POSE EN EMBRASURE ». Prix inchangé. Ligne rouge `posex` juste après le type de pose (saisie ProDevis + fiche pour Perso). */
+(function(){ if(typeof pdLignesOuv!=="function") return; const av=pdLignesOuv;
+  pdLignesOuv=function(d,o){ const L=av.apply(this,arguments);
+    try{ if(o && o.pose==="embrasure" && !o.renovation && !(typeof poseNeuf==="function"&&poseNeuf(o))){ const i=L.findIndex(x=>x&&x[0]==="pose");
+      if(i>=0 && /tunnel/i.test(String(L[i][2]||"")) && !L.some(x=>x&&x[0]==="posex"))
+        L.splice(i+1,0,["posex","Descriptif PDF (Visuel › Document client › Modifier › Options du produit)",`Décocher la ligne « ${L[i][2]} » : la pose est en EMBRASURE (phrase « POSE EN EMBRASURE » dans les observations client) – prix inchangé`,2,"alerte"]); } }catch(e){ console.warn("posex",e); }
+    return L; }; })();
 </script>
 </body>
 </html>

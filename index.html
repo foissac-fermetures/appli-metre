@@ -2524,7 +2524,7 @@ const PD_CFG = {
   "ALU - WIBAIE": { bib:"WIBAIE - MENUISERIES ALU 2026-12", cote:"fab",
     gamme:md=>({coulissant:"Menuiseries : Coulissants",galandage:"Menuiseries : Galandages"})[md.famille]||"Menuiseries : Frappes",
     pose:{tunnel:"Pose en plein tunnel",feuillure:"Pose en feuillure",embrasure:"Pose en tunnel affleurant",neuf:"Pose en applique avec doublage",neuf_depose:"Pose en applique avec doublage"}, reno:"Pose en rénovation" },
-  "ALU - LALOI": { bib:"LALOI MENUISERIES 2026-03", cote:"fab", typeCote:"Dimensions fabrication",
+  "ALU - LALOI": { bib:"LALOI MENUISERIES 2027", cote:"fab", typeCote:"Dimensions fabrication",
     gamme:md=>md.famille==="coulissant"?"Coulissant CL32":md.famille==="galandage"?"Galandage CL32":/lourde|usage intensif/i.test(md.nom)?"Porte à usage intensif PL67":"Ouvrant caché FR67",
     pose:{tunnel:"Pose en tunnel",feuillure:"Pose en tunnel (pas de « feuillure » chez Laloi : à vérifier)",embrasure:"Pose en tunnel",neuf:"Pose en applique",neuf_depose:"Pose en applique"}, reno:"Pose en rénovation" },
   "PVC - REHAU PORTEO": { bib:"PORTES-EO - MENUISERIES PVC 2026 V2", cote:"tab", typeCote:"Dimensions tableau",
@@ -2682,7 +2682,7 @@ function pdLignesLaloi(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], f=laloiF
 const PORTEO_FRAPPE = new Set(["f1","f2","pf1","pf2","pf2t","fixe_d","fixe_fo","souf","ps1","ps1o","ps1mv"]);
 function porteoGamme(md){ if(!md) return ""; if(md.famille==="coulissant") return "PVC - Menuiseries coulissantes"; if(/^p[ep]\d/.test(md.id)) return "PVC - Portes d'entrée"; return PORTEO_FRAPPE.has(md.id)?"PVC - Menuiseries à frappe":"PVC - Menuiseries avec composés"; }
 function porteoGV(g){ g=String(g||""); if(!g||/^(pas de|sans) grille/i.test(g)) return "";   // 16/12/2026 : « Pas de grille … » donnait une mortaise
-  if(/hygro/i.test(g)) return "1 mortaise + grille hygroréglable 6 à 45m3/h 39dB sur menuiserie"; if(/auto/i.test(g)) return "1 mortaise + grille autoréglable 30m3/h 30dB sur menuiserie"; if(/grille/i.test(g)) return "1 mortaise seule (250 × 12) + grille extérieure de ventilation sur menuiserie"; return g; }
+  if(/hygro/i.test(g)) return "1 mortaise + grille hygroréglable 6 à 45m3/h 39dB sur menuiserie"; if(/auto/i.test(g)) return "1 mortaise + grille autoréglable 30m3/h 30dB sur menuiserie"; if(/mortaise seule|ext[ée]rieure/i.test(g)) return "1 mortaise seule (250 × 12) + grille extérieure de ventilation sur menuiserie"; if(/grille/i.test(g)) return "1 mortaise + grille autoréglable 30m3/h 30dB sur menuiserie"; return g; }   // 24/12 (v472) : grille générique = autoréglable 30 (devis LERETEUX de Nicolas)
 function pdLignesPorteo(d,o){ const md=modeleDe(o), cfg=PD_CFG[o.gamme], cc=pdCotes(o), vr=vrLie(d,o), T=x=>Array.isArray(x)?x.filter(Boolean).join(" · "):(x||""), cs=md&&md.famille==="coulissant", fam=md&&md.famille||"";
   /* 16/12/2026 (dossier « Saisie ProDevis exacte » de Claude Perso, validé par Nicolas le 13/12) : texte EXACT des listes ProDevis, dans l'ordre de la fiche produit */
   const ci=String(texteCouleur(o,"int")||"").trim(), ce=String(texteCouleur(o,"ext")||"").trim(), pose=pdPose(o), reno=!!o.renovation, serr=avecSerrure(o), pf=fam==="pf", porte=fam==="porte", fixe=fam==="fixe";
@@ -4423,7 +4423,7 @@ function appuiMini(g){ const L=listeAppuis(g).filter(x=>typeof x!=="string" && x
 function appuiAuto(o){ const md=modeleDe(o); if(!md||!["of","coulissant","galandage","soufflet","fixe"].includes(md.famille)) return "";
   const dep = o.depose_totale || o.pose==="neuf_depose" || (o.renovation && o.depose_seuil); if(!dep || aSeuil(o) || laloiIsol(o) || isolDormant(o)) return ""; return appuiMini(o.gamme)||""; }
 function ferrageAuto(o){ const md=modeleDe(o), L=plat(FRN(o.gamme).ferrage||[]), sym=L.find(x=>/fiches? sym[ée]triques?/i.test(x));
-  if(!md||!sym||!["of","pf"].includes(md.famille)||sansOB(o)||!o.ob_type||/^sans/i.test(o.ob_type)) return ""; return sym; }   // 13/12/2026 : tout OB (1 ou 2 vantaux)
+  if(!md||!sym||!["of","pf"].includes(md.famille)||sansOB(o)||!o.ob_type||/^sans/i.test(o.ob_type)||nbVantaux(o)<2) return ""; return sym; }   // 24/12/2026 (v471→v472, devis LERETEUX de Nicolas) : 2 vantaux et plus seulement ; 1 vantail OB = fiches standards
 const avecSerrure = o => { const md=modeleDe(o); return !!md && (md.famille==="porte" || /serrure/i.test(o.fermeture||"") || (!!o.cylindre && !/^(sans|pas)/i.test(o.cylindre) && !(o._auto && o._auto.cylindre===o.cylindre))); };   // 13/12/2026 : barillet choisi → béquille double
 function fermetureAuto(o){ const md=modeleDe(o); if(!md||md.famille!=="porte"||porteEntree(o)) return ""; const L=FRN(o.gamme).fermeture||[]; return L.find(x=>/relevage/i.test(x)&&/porte/i.test(x))||""; }
 /* poignée : {m: valeur de la liste du fournisseur, n: précision écrite} */
@@ -16065,7 +16065,7 @@ window.SEP_CARTE=false;
   const MARRON_ANC=/^Marron RAL 1247 granit[ée]$/i, MARRON_NEUF="Marron RAL 8019 Granité";
   if(typeof normaliser==="function"){ const _n=normaliser; normaliser=function(d){ const r=_n.apply(this,arguments);
     try{ (d.ouvertures||[]).forEach(o=>Object.keys(o).forEach(k=>{ if(typeof o[k]==="string" && MARRON_ANC.test(o[k])) o[k]=MARRON_NEUF; })); }catch(e){} return r; }; }
-  function appuiPD(v){ const s=String(v||"");
+  function appuiPD(v,o){ const s=String(v||""); if(o && (o.renovation || /r[ée]novation/i.test(o.dormant_aile||""))) return null;   /* 24/12 (v472) : en rénovation ProDevis propose bien 123 / 143 / 183 (relevé Chiffrage seul) */
     if(/élargie \(dos de dormant\) 123/i.test(s)) return ["Pièce d'appui standard 125 mm (par la loupe « Dormant périphérique ») – le métré disait « élargie (dos de dormant) 123 mm », absente de la loupe PORTES-EO (125 ou 165) : à vérifier","alerte"];
     if(/élargie \(dos de dormant\) (143|183)/i.test(s)) return ["Pièce d'appui élargie 165 mm (par la loupe « Dormant périphérique ») – le métré disait « "+s.replace(/ \(par la loupe.*$/,"")+" », absente de la loupe PORTES-EO (125 ou 165) : à vérifier","alerte"];
     return null; }
@@ -16119,7 +16119,7 @@ window.SEP_CARTE=false;
 
   /* ---------- pdLignesOuv : 3, 4, 5 ---------- */
   if(typeof pdLignesOuv==="function"){ const _lo=pdLignesOuv; pdLignesOuv=function(d,o){ const L=_lo.apply(this,arguments);
-    try{ const ia=L.findIndex(x=>x&&x[0]==="app"); if(ia>=0){ const r=appuiPD(L[ia][2]); if(r){ L[ia][2]=r[0]; L[ia][4]=r[1]; } }
+    try{ const ia=L.findIndex(x=>x&&x[0]==="app"); if(ia>=0){ const r=appuiPD(L[ia][2],o); if(r){ L[ia][2]=r[0]; L[ia][4]=r[1]; } }
       const t=pbDispo(o); if(t && !L.some(x=>x&&x[0]==="pbd")){ const ip=L.findIndex(x=>x&&x[0]==="pb"); L.splice(ip>=0?ip+1:L.length,0,["pbd","Disposition petits-bois",t,2,"alerte"]); }
       L.forEach(x=>{ if(x&&typeof x[2]==="string" && /Marron RAL 1247 granit/i.test(x[2])) x[2]=x[2].replace(/Marron RAL 1247 granit[ée]/gi,MARRON_NEUF); });
       if(L.some(x=>x&&x[0]==="ensg") && !L.some(x=>x&&x[0]==="ensm0")){ const M=lignesMethode(o); let k=-1; L.forEach((x,i)=>{ if(x&&/^ens(g|ci|\d+)$/.test(x[0])) k=i; }); L.splice(k+1,0,...M); }
@@ -16293,5 +16293,55 @@ window.SEP_CARTE=false;
 })();
 </script>
 
+
+<script>
+/* 24/12/2026 (v472, Claude Perso – entraînement sur les devis ProDevis de Nicolas : ARTHUR NB00061, LERETEUX NB00052, DANSEN NB00047 + relevé Chiffrage seul, rien enregistré) */
+(function(){
+  /* vitrages PORTES-EO PVC 2026 V2 – mots exacts de la liste ProDevis (fenêtres / portes-fenêtres à frappe) */
+  const PORTEO_VIT=["Double vitrage isolant 4FE/20/4 Faible émissivité Warm edge + gaz argon Ug = 1,1","Double vitrage isolant 6/18/4 Faible émissivité Argon warm edge","Double vitrage isolant 6/16/6 Faible émissivité Argon warm edge",
+    "Double vitrage isolant 4/20 Argon/4 ONE Ug = 1,0 W/m²K","Double vitrage isolant 4/20 Argon/4 intercalaire Swisspacer Ultimate Noir","Double vitrage isolant 4/20 Argon/4 Sgg Eclaz One Ug=1,0W/m²K","Double vitrage isolant 6/18 Argon/4 Sgg Eclaz One Ug=1,0W/m²K","Double vitrage isolant 10/16 Argon/4 Sgg Eclaz One Ug=1,0W/m²K","Double vitrage isolant 44.2/16 Argon/4 Sgg Eclaz One Ug=1,0W/m²K","Double vitrage isolant SP510/14 Argon/4 Sgg Eclaz One Ug=1,0W/m²K","Triple vitrage 4FE/10 Argon/4/10 Argon/4FE Ug=0,6 W/m²K",
+    "Double vitrage imprimé 4FE/20 Argon/4 imprimé G200","Double vitrage imprimé 4FE/20 Argon/4 Depoli acide (Satinovo)","Double vitrage imprimé 4FE/20 Argon/4 Delta Clair","Double vitrage imprimé 4FE/20 Argon/4 Delta Mat",
+    "Double vitrage imprimé 4ECLAZ ZEN/20 Argon/4 imprimé G200 Ug = 1,0 W/m²K","Double vitrage imprimé 4ECLAZ ZEN/20 Argon/4 Depoli acide (Satinovo) Ug = 1,0 W/m²K","Double vitrage imprimé ECLAZ SUN Clair 4/20 Argon/4 imprimé G200","Double vitrage imprimé ECLAZ SUN Clair 4/20 Argon/4 Depoli acide (Satinovo) Ug = 1,0 W/m²K","Double vitrage imprimé 4ECLAZ ZEN/20 Argon/44.2 OPALE","Double vitrage imprimé ECLAZ SUN Clair 4/20 Argon/44.2 OPALE",
+    "Double vitrage feuilletée 4FE/16 Argon/44.2","Double vitrage feuilletée 44.2/12 Argon/44.2","Double vitrage feuilletée 44.2/18 Argon/6","Double vitrage feuilletée 4FE/14 Argon/PS100 (SP10)","Double vitrage feuilletée PS100/12 Argon/6","Double vitrage feuilletée PS100/10 Argon/44.2","Double vitrage feuilletée PS100/8 Argon/PS100",
+    "Double vitrage feuilleté imprimé 44.2FE/16 Argon/4 imprimé G200","Double vitrage feuilleté imprimé 4FE/16 Argon/44.2 Opale","Double vitrage feuilleté imprimé 44.2FE/12 Argon/44.2 imprimé G200","Double vitrage feuilleté imprimé 44.2FE/12 Argon/44.2 Opale","Double vitrage feuilleté imprimé 44.2FE/16 Argon/4 Depoli Acide (Satinovo)","Double vitrage feuilleté imprimé 44.2FE/16 Argon/4 Delta Clair","Double vitrage feuilleté imprimé 44.2FE/16 Argon/4 Delta Mat","Double vitrage feuilleté imprimé 44.2FE/14 Argon/6 imprimé G200","Double vitrage feuilleté imprimé 44.2FE/14 Argon/6 Dépoli acide","Double vitrage feuilleté imprimé 44.2FE/14 Argon/6 Réfléchissant clair","Double vitrage feuilleté imprimé 44.2FE/14 Argon/6 Réfléchissant argent",
+    "Double vitrage feuilleté imprimé PS100FE/14 Argon/4 imprimé G200","Double vitrage feuilleté imprimé PS100FE/14 Argon/4 Depoli Acide (Satinovo)","Double vitrage feuilleté imprimé PS100FE/14 Argon/4 Delta Clair","Double vitrage feuilleté imprimé PS100FE/14 Argon/4 Delta Mat","Double vitrage feuilleté imprimé PS100FE/12 Argon/6 imprimé G200","Double vitrage feuilleté imprimé PS100FE/12 Argon/6 Dépoli acide","Double vitrage feuilleté imprimé PS100FE/12 Argon/6 Réfléchissant clair","Double vitrage feuilleté imprimé PS100FE/12 Argon/6 Réfléchissant argent",
+    "Double vitrage phonique 4FE/18 Argon/6 (32dB Ratr)","Double vitrage phonique 6FE/16 Argon/6 (32dB Ratr)","Double vitrage phonique 4FE/14 Argon/10 (34dB Ratr)","Double vitrage phonique 6FE/12 Argon/10 (35dB Ratr)","Double vitrage phonique 4FE/16 Argon/44.2 Silence (33dB Ratr)","Double vitrage phonique 8FE/12 Argon/44.2 Silence (36dB Ratr)","Double vitrage phonique 44.2FE/12 Argon/66.2 Silence (40dB Ratr)",
+    "Double vitrage phonique imprimé 4G200/18 Argon/6FE (32dB Ratr)","Double vitrage phonique imprimé 4 Satinovo (DEPOLI ACIDE)/18 Argon/6FE (32dB Ratr)","Double vitrage phonique imprimé 4G200/16 Argon/8FE (33dB Ratr)","Double vitrage phonique imprimé 4 Satinovo (DEPOLI ACIDE)/16 Argon/8FE (33dB Ratr)","Double vitrage phonique imprimé 4G200/16 Argon/44.2S FE (34dB Ratr)","Double vitrage phonique imprimé 4 Satinovo (DEPOLI ACIDE)/16 Argon/44.2S FE (34dB Ratr)","Double vitrage phonique imprimé 6FE/18 Argon/4 Delta Clair","Double vitrage phonique imprimé 6FE/18 Argon/4 Delta Mat",
+    "Double vitrage réflechissant 4FE/20 Argon/4 Réfléchissant clair","Double vitrage réflechissant 4FE/18 Argon/6 Réfléchissant clair","Double vitrage réflechissant 4FE/18 Argon/6 Réfléchissant argent",
+    "Double vitrage avec contrôle solaire 4FE SN 70/40 /20 Argon/4","Double vitrage avec contrôle solaire 4FE SN 70/40 /18 Argon/6","Double vitrage avec contrôle solaire 4FE SN 70/40 /12 Argon/10","Double vitrage avec contrôle solaire 4FE SN 70/40 /16 Argon/44.2","Double vitrage avec contrôle solaire 4FE SN 70/40 /14 Argon/PS100",
+    "Panneau de remplissage sandwich lisse 28 mm certifié","Panneau de remplissage tricellulaire rainuré 28 mm certifié","Panneau de remplissage plate bande","Sans remplissage (épaisseur du remplissage 0 mm)"];
+  /* portes (devis LERETEUX NB00052 de Nicolas) */
+  const PORTE_VIT=["Double vitrage réfléchissant G6 stopsolsliver/16/44² ITR (poids 20 kg/m²)"];
+  const nzv=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .replace(/^(double|triple) vitrage\s+(isolant|imprime|feuillete?e? imprime|feuillete?e?|reflechissant|phonique imprime|phonique|avec controle solaire)?\s*/,"")
+      .replace(/\b(argon|gaz|faible emissivite|warm edge|poids)\b/g," ").replace(/stopsol\s*s[il]+ver/g,"stopsolsilver").replace(/[^a-z0-9/.²]+/g," ").replace(/\s*\/\s*/g,"/").replace(/\s+/g," ").trim();
+  function vitPD(v,porte){ const t=String(v||"").trim(); if(!t) return null; const L=porte?PORTE_VIT.concat(PORTEO_VIT):PORTEO_VIT; if(L.includes(t)) return null;
+    const k=nzv(t); const m=L.find(x=>nzv(x)===k)||L.find(x=>k.length>8&&nzv(x).startsWith(k)); return m||null; }
+  window.PORTEO_VIT=PORTEO_VIT; window.vitPD=vitPD;
+  if(typeof pdLignesPorteo!=="function") return;
+  const _pl=pdLignesPorteo; pdLignesPorteo=function(d,o){ const L=_pl.apply(this,arguments);
+    try{ const md=modeleDe(o), fam=md&&md.famille||"", fixe=fam==="fixe", porte=fam==="porte", g=i=>L.findIndex(x=>x&&x[0]===i);
+      /* volet : ligne seulement pour un MONOBLOC (avec la menuiserie) ; un volet à part a sa propre ligne (Sofermi…) */
+      const iv=g("vr"); if(iv>=0){ const vr=vrLie(d,o); if(!vr||!vr.avec_menuiserie) L.splice(iv,1); }
+      /* châssis fixe : « Renforcement du dormant » (devis DANSEN NB00047 ; liste : du dormant / de l'ouvrant / total) */
+      const ir=g("ren"); if(ir>=0 && fixe){ L[ir][2]="Renforcement du dormant"; L[ir][4]=""; }
+      /* vitrage : mot exact de la liste ProDevis */
+      const it=g("vit"); if(it>=0){ const m=vitPD(L[it][2],porte); if(m) L[it][2]=m; }
+      /* porte-fenêtre 2 vantaux tiercés */
+      if(/tierc/i.test(md&&md.nom||"") && g("tier")<0){ const ip=g("pro"); L.splice(ip+1,0,["tier","Vantaux tiercés","Vantaux tiercés : répartition 1/3 , 2/3",2,"def"]); }
+      if(porte){ const ic=g("tc"); if(ic>=0 && !o.renovation){ L[ic][2]="Dimensions fabrication"; L[ic][4]="alerte"; }
+        const ifi=g("fi"); if(ifi>=0) L[ifi][2]=String(L[ifi][2]).replace(/Couvre-joint de (\d+) mm/i,"Couvres joint de $1 mm");
+        const im=g("mt"); if(im>=0){ const n=(String(L[im][2]).match(/(\d+)\s*traverses?/i)||[])[1]; if(n){ L[im][2]=`${n} traverse${n>1?"s":""} intermédiaire${n>1?"s":""} (70mm) + Traverse répartie uniformément sur la hauteur`; L[im][4]="alerte"; } } }
+    }catch(e){ console.warn("v472 pdLignesPorteo",e); } return L; };
+  /* Laloi – porte à usage intensif PL67 (devis LERETEUX NB00052 de Nicolas) : mots exacts */
+  if(typeof pdLignesLaloi==="function"){ const _ll=pdLignesLaloi; pdLignesLaloi=function(d,o){ const L=_ll.apply(this,arguments);
+    try{ const md=modeleDe(o); if(md&&md.famille==="porte"){ const g=i=>L.findIndex(x=>x&&x[0]===i);
+      const ic=g("tc"); if(ic>=0){ L[ic][2]="Dimensions fabrication"; L[ic][4]=""; }
+      const ifi=g("fi"); if(ifi>=0) L[ifi][2]=String(L[ifi][2]).replace(/Couvre-joint de (\d+) mm/i,"Couvres joint de $1 mm");
+      const it=g("vit"); if(it>=0 && /G6\s*Stopsol/i.test(L[it][2])) L[it][2]="Double vitrage réfléchissant G6 stopsolsliver/16/44² ITR (poids 20 kg/m²)";
+      const im=g("mt"); if(im>=0){ const n=(String(L[im][2]).match(/(\d+)\s*traverses?/i)||[])[1]; if(n){ L[im][2]=`${n} traverse${n>1?"s":""} intermédiaire${n>1?"s":""} (70mm) + Traverse répartie uniformément sur la hauteur`; } } } }
+    catch(e){ console.warn("v472 pdLignesLaloi",e); } return L; }; }
+})();
+</script>
 </body>
 </html>

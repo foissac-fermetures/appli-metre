@@ -41,3 +41,12 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 - Toujours choisir l'icône dans la loupe « Disposition petits-bois » (la liste n'est pas la même pour fenêtre / PF 1 vantail / PF 2 vantaux : vérifier la position). Ne JAMAIS réécrire le libellé au crayon : le schéma et le prix restent ceux de l'icône choisie.
 - Au contrôle : regarder le SCHÉMA de chaque ligne (compter colonnes et rangées par vantail), pas seulement le texte.
 - Après « Modifier depuis la bibliothèque » puis Valider, ProDevis remet tout le descriptif (« Pose en tunnel », habillages) : les retirer à nouveau dans Document client › Modifier.
+
+## 24/12/2026 – entraînement sur les devis de Nicolas (v472)
+- 1 vantail oscillo-battant : « Type de ferrage : Fiches standards » ; fiches symétriques seulement à 2 vantaux et plus.
+- Grille de ventilation (sans précision) = « 1 mortaise + grille autoréglable 30m3/h 30dB sur menuiserie ».
+- Porteo en rénovation : pièce d'appui « élargie (dos de dormant) 123 / 143 / 183 » ; hors rénovation : « standard 125 » / « élargie 165 ».
+- Porteo châssis fixe : « Renforcement du dormant ».
+- Volet posé à part (Sofermi…) : pas de ligne volet sur la menuiserie Porteo.
+- Laloi : bibliothèque « LALOI MENUISERIES 2027 ».
+- ProDevis ajoute tout seul (rien à saisir) : Performance thermique, Couleur caches OB, Fermeture par crémone OB, Poignée centrée / décentrée (base), Fichage renforcé, Hauteur de poignée standard, surcharge énergétique 3,5 % (volets solaires).

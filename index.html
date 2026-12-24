@@ -16214,21 +16214,31 @@ window.SEP_CARTE=false;
    Données : o.pls = [{type, a, b, dev, L, q, cote:"ext"|"int", cotes:[Haut,Gauche,Droite,Bas], obs}]. */
 (function(){
   const N = x => (typeof num==="function"? num(x) : (x===""||x==null?null:+x)), E=s=>esc(String(s??""));
-  const PLS_TYPES = ["Cornière","Plat","Tôle pliée","Couvre-joint","Bavette","Autre"];
+  const PLS_TYPES = ["Cornière","Plat","Tôle pliée","Couvre-joint","Bavette","Autre","Tube alu Laloi","Bois"];
+  /* 24/12/2026 (v474, Nicolas) : tubes alu Laloi (tarif au mètre) et bois (chiffrés chez Gedibois Sarlat), mêmes profils que les ensembles composés */
+  const estTube = p => p && p.type==="Tube alu Laloi", estBois = p => p && p.type==="Bois", estTole = p => p && !estTube(p) && !estBois(p);
+  const tubeP = p => (typeof LALOI_TUBES_ML!=="undefined"?LALOI_TUBES_ML:[]).find(x=>x.nom===p.prof);
+  const boisP = p => (typeof boisDe==="function")?boisDe(p.prof):null;
+  const court = t => String(t||"").replace(" au mètre (teinte standard)","").replace(/^Bois (intérieur|extérieur) – /,"");
   const PLS_COTES = ["Haut","Gauche","Droite","Bas"];
   const nouvelle = () => ({type:"Cornière", a:"", b:"", dev:"", L:"", q:"", cote:"ext", cotes:[], obs:""});
   const liste = o => Array.isArray(o&&o.pls) ? o.pls.filter(Boolean) : [];
   /* texte d'une pièce : « cornière de 60 par 40 » / « plat de 100 par 2 » / « tôle pliée (développé 250) » */
   window.plsPieceTexte = function(p,o,avecDetail){ const t=String(p.type||"Pièce"), a=N(p.a), b=N(p.b), dv=N(p.dev);
-    let s=t.toLowerCase(); if(a!=null&&b!=null) s+=` de ${a} par ${b}`; else if(a!=null) s+=` de ${a}`;
-    if(dv!=null) s+=` (développé ${dv})`;
+    let s;
+    if(estTube(p)){ const tb=tubeP(p); s=tb?court(tb.nom).replace("Tube alu","tube aluminium"):"tube aluminium (profil à choisir)"; }
+    else if(estBois(p)){ const bo=boisP(p); s = bo&&!bo.libre ? court(bo.nom) : (a!=null&&b!=null ? `bois de ${a} par ${b}` : "bois (section à choisir)"); }
+    else { s=t.toLowerCase(); if(a!=null&&b!=null) s+=` de ${a} par ${b}`; else if(a!=null) s+=` de ${a}`;
+      if(dv!=null) s+=` (développé ${dv})`; }
     const c=(p.cotes||[]).length?(p.cotes.length===4?"sur 4 côtés":p.cotes.length===3&&!p.cotes.includes("Bas")?"sur 3 côtés":p.cotes.map(x=>x.toLowerCase()).join(", ")):"";
     if(c) s+=` ${/^sur/.test(c)?c:"("+c+")"}`;
-    if(avecDetail){ const col=o&&typeof texteCouleur==="function"?texteCouleur(o,p.cote==="int"?"int":"ext"):""; const Lm=N(p.L), L=Lm!=null?Lm:(o?(longueurProp(o,p)||null):null), q=N(p.q);
+    if(avecDetail){ const col=estBois(p)?"":(o&&typeof texteCouleur==="function"?texteCouleur(o,p.cote==="int"?"int":"ext"):""); const Lm=N(p.L), L=Lm!=null?Lm:(o?(longueurProp(o,p)||null):null), q=N(p.q);
       s+=` – ${p.cote==="int"?"intérieur":"extérieur"}${col?", "+col:""}${L!=null?` – longueur ${L} mm${Lm==null?" (fabrication + 100 mm, recoupé sur place)":""}`:""}${q!=null?` × ${q}`:""}${p.obs?` – ${p.obs}`:""}`; }
     return s; };
-  window.plsTexte = o => { const L=liste(o); return L.length ? "aluminium : "+L.map(p=>plsPieceTexte(p,o,true)).join(" · ") : ""; };
-  window.plsPhrase = o => { const L=liste(o); return L.length ? "Habillage et pliage spécifique aluminium : "+L.map(p=>plsPieceTexte(p,o,false)).join(" + ")+"." : ""; };
+  window.plsTexte = o => { const A=liste(o).filter(p=>!estBois(p)), B=liste(o).filter(estBois);
+    return [A.length?"aluminium : "+A.map(p=>plsPieceTexte(p,o,true)).join(" · "):"", B.length?"bois : "+B.map(p=>plsPieceTexte(p,o,true)).join(" · "):""].filter(Boolean).join(" — "); };
+  window.plsPhrase = o => { const A=liste(o).filter(p=>!estBois(p)), B=liste(o).filter(estBois);
+    return [A.length?"Habillage et pliage spécifique aluminium : "+A.map(p=>plsPieceTexte(p,o,false)).join(" + ")+".":"", B.length?"Habillage bois : "+B.map(p=>plsPieceTexte(p,o,false)).join(" + ")+".":""].filter(Boolean).join(" "); };
   /* longueur proposée : côtés gauche / droite = hauteur de fabrication, haut / bas = largeur */
   /* 24/12/2026 (v473, Nicolas) : + 100 mm sur chaque longueur, les poseurs recoupent sur place */
   const PLS_PLUS = 100;
@@ -16237,10 +16247,15 @@ window.SEP_CARTE=false;
   /* ---------- toutes les pièces du métré + mail pour Clémence ---------- */
   window.plsMetre = d => (d.ouvertures||[]).flatMap((o,i)=>liste(o).map(p=>({o, i, p, repere:(typeof pdRepere==="function"?pdRepere(o.repere):o.repere)||("Menuiserie "+(i+1))})));
   window.plsMail = function(d){ const P=plsMetre(d); if(!P.length) return null; const nom=(d.client&&d.client.nom)||"", com=(String(d.adresse_chantier||"").split("\n").pop()||"").trim();
-    const corps=`Bonjour Clémence,\n\nPeux-tu demander le prix de ces habillages en aluminium à Pliage Service, s'il te plaît ?\nClient : ${nom}${com?" – "+com:""}\n\n`+
-      P.map((x,k)=>`${k+1}) ${x.repere} – ${plsPieceTexte(x.p,x.o,true)}`).join("\n")+
-      `\n\nLe plan d'habillage de la Mini DAO est en pièce jointe${""} (sinon : Drive › 09 - Plan › ${nom}).\n\nMerci,\nNicolas`;
-    return {a:(typeof CLEMENCE_MAIL!=="undefined"?CLEMENCE_MAIL:"contact46@foissacfermetures.fr"), objet:`Demande de prix habillages – Pliage Service – ${nom}`, corps}; };
+    const T=P.filter(x=>estTole(x.p)), U=P.filter(x=>estTube(x.p)), B=P.filter(x=>estBois(x.p)); let k=0; const lig=x=>`${++k}) ${x.repere} – ${plsPieceTexte(x.p,x.o,true)}`;
+    const qui=[T.length&&"Pliage Service",U.length&&"Laloi",B.length&&"Gedibois (Sarlat)"].filter(Boolean);
+    let corps=`Bonjour Clémence,\n\nPeux-tu faire la demande de prix de ces habillages, s'il te plaît, puis les ajouter au devis quand tu as le tarif ?\nClient : ${nom}${com?" – "+com:""}\n`;
+    if(T.length) corps+=`\n— Tôles aluminium sur mesure → Pliage Service (Toulouse) :\n`+T.map(lig).join("\n")+`\nLe plan d'habillage de la Mini DAO est en pièce jointe (sinon : Drive › 09 - Plan › ${nom}).\n`;
+    if(U.length) corps+=`\n— Tubes aluminium → Laloi (tarif au mètre, teinte standard) :\n`+U.map(x=>{ const tb=tubeP(x.p), L=N(x.p.L)!=null?N(x.p.L):N(String(longueurProp(x.o,x.p)).split(" / ")[0]), q=N(x.p.q)||1;
+        return lig(x)+(tb&&L?` (≈ ${(L/1000*q).toLocaleString("fr-FR",{maximumFractionDigits:2})} m × ${tb.px.toLocaleString("fr-FR",{minimumFractionDigits:2})} € HT/ml = ${(L/1000*q*tb.px).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} € HT, tarif à confirmer)`:""); }).join("\n")+"\n";
+    if(B.length) corps+=`\n— Bois → Gedibois (Sarlat) :\n`+B.map(x=>{ const bo=boisP(x.p); return lig(x)+(bo&&bo.L?` (barres de ${bo.L.map(l=>(l/1000).toLocaleString("fr-FR")).join(" / ")} m)`:""); }).join("\n")+"\n";
+    corps+=`\nLes longueurs comprennent 100 mm de plus, recoupés sur place par les poseurs.\n\nMerci,\nNicolas`;
+    return {a:(typeof CLEMENCE_MAIL!=="undefined"?CLEMENCE_MAIL:"contact46@foissacfermetures.fr"), objet:`Demande de prix habillages – ${qui.join(" / ")} – ${nom}`, corps}; };
   window.plsOuvrirMail = function(d){ const m=plsMail(d); if(!m){ toast("Aucune pièce d'habillage à demander"); return; }
     location.href=`mailto:${m.a}?subject=${encodeURIComponent(m.objet)}&body=${encodeURIComponent(m.corps)}`; try{ jrn&&jrn("pls:mail"); }catch(e){} };
 
@@ -16249,9 +16264,12 @@ window.SEP_CARTE=false;
     const ligne=(p,i)=>`<div class="pls-l" style="border-top:1px solid var(--line);padding:8px 0">
       <div class="grid g4">
         <label class="f">Pièce<select data-pls="${i}.type">${PLS_TYPES.map(t=>`<option${p.type===t?" selected":""}>${t}</option>`).join("")}</select></label>
-        <label class="f">Dimension 1 (mm)<input data-pls="${i}.a" inputmode="numeric" value="${E(p.a)}" placeholder="ex. 60"></label>
+        ${estTube(p)?`<label class="f" style="grid-column:span 3">Profil (tarif Laloi au mètre)<select data-pls="${i}.prof"><option value="">— choisir —</option>${(typeof LALOI_TUBES_ML!=="undefined"?LALOI_TUBES_ML:[]).map(x=>`<option value="${E(x.nom)}"${p.prof===x.nom?" selected":""}>${E(court(x.nom))} – ${x.px.toLocaleString("fr-FR",{minimumFractionDigits:2})} € HT/ml</option>`).join("")}</select></label>`
+        :estBois(p)?`<label class="f" style="grid-column:span ${boisP(p)&&boisP(p).libre?1:3}">Bois (Gedibois Sarlat)<select data-pls="${i}.prof"><option value="">— choisir —</option><optgroup label="Intérieur – sapin du Nord raboté 4 faces, barres de 2,40 m">${(typeof BOIS_INT!=="undefined"?BOIS_INT:[]).map(x=>`<option value="${E(x.nom)}"${p.prof===x.nom?" selected":""}>${E(court(x.nom))}</option>`).join("")}</optgroup><optgroup label="Extérieur – raboté 4 faces, traité classe 3">${(typeof BOIS_EXT!=="undefined"?BOIS_EXT:[]).map(x=>`<option value="${E(x.nom)}"${p.prof===x.nom?" selected":""}>${E(court(x.nom))}</option>`).join("")}</optgroup>${typeof BOIS_LIBRE!=="undefined"?`<option value="${E(BOIS_LIBRE)}"${p.prof===BOIS_LIBRE?" selected":""}>Autre section (je la tape)</option>`:""}</select></label>
+            ${boisP(p)&&boisP(p).libre?`<label class="f">Section 1 (mm)<input data-pls="${i}.a" inputmode="numeric" value="${E(p.a)}" placeholder="ex. 45"></label><label class="f">Section 2 (mm)<input data-pls="${i}.b" inputmode="numeric" value="${E(p.b)}" placeholder="ex. 70"></label>`:""}`
+        :`<label class="f">Dimension 1 (mm)<input data-pls="${i}.a" inputmode="numeric" value="${E(p.a)}" placeholder="ex. 60"></label>
         <label class="f">Dimension 2 (mm)<input data-pls="${i}.b" inputmode="numeric" value="${E(p.b)}" placeholder="ex. 40"></label>
-        <label class="f">Développé (mm)<input data-pls="${i}.dev" inputmode="numeric" value="${E(p.dev)}" placeholder="tôle pliée"></label>
+        <label class="f">Développé (mm)<input data-pls="${i}.dev" inputmode="numeric" value="${E(p.dev)}" placeholder="tôle pliée"></label>`}
         <label class="f">Côté<select data-pls="${i}.cote"><option value="ext"${p.cote!=="int"?" selected":""}>Extérieur</option><option value="int"${p.cote==="int"?" selected":""}>Intérieur</option></select></label>
         <label class="f">Longueur (mm) – + 100 à recouper<input data-pls="${i}.L" inputmode="numeric" value="${E(p.L)}" placeholder="${E(longueurProp(o,p))||"mm"}"></label>
         <label class="f">Quantité<input data-pls="${i}.q" inputmode="numeric" value="${E(p.q)}" placeholder="${(p.cotes||[]).length||""}"></label>
@@ -16260,10 +16278,10 @@ window.SEP_CARTE=false;
       <div class="row" style="gap:8px;margin-top:6px;align-items:end"><label class="f" style="flex:1">Observation<input data-pls="${i}.obs" value="${E(p.obs)}" placeholder="ex. larmier, pliage à 95°, rejet d'eau…"></label>
       <button class="btn small danger" data-plsdel="${i}" aria-label="Retirer la pièce">✕</button></div>
       <div class="hint" style="margin-top:4px">→ ${E(plsPieceTexte(p,o,true))}</div></div>`;
-    return `<div class="card" id="plsCarte"><h2><span class="num">9b</span>Habillage et pliage spécifique <span class="hint">– tôles aluminium sur mesure (prix demandé à Pliage Service par Clémence)</span></h2>
-      ${L.length?L.map(ligne).join(""):`<p class="hint">Aucune pièce. Ajoute une cornière, un plat ou une tôle pliée si les habillages du fournisseur ne conviennent pas.</p>`}
+    return `<div class="card" id="plsCarte"><h2><span class="num">9b</span>Habillage et pliage spécifique <span class="hint">– tôles alu sur mesure (Pliage Service), tubes alu Laloi, bois (Gedibois Sarlat) : prix demandé par Clémence</span></h2>
+      ${L.length?L.map(ligne).join(""):`<p class="hint">Aucune pièce. Ajoute une cornière, un plat, une tôle pliée, un tube alu Laloi ou un bois si les habillages du fournisseur ne conviennent pas.</p>`}
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small" id="plsAdd">＋ Ajouter une pièce</button>
-      ${plsMetre(d).length?`<button class="btn small primary" id="plsMail">✉ Demande de prix pour Clémence (${plsMetre(d).length} pièce${plsMetre(d).length>1?"s":""})</button><span class="hint">Pense à joindre le plan d'habillage de la Mini DAO.</span>`:""}</div></div>`; }
+      ${plsMetre(d).length?`<button class="btn small primary" id="plsMail">✉ Demande de prix pour Clémence (${plsMetre(d).length} pièce${plsMetre(d).length>1?"s":""})</button><span class="hint">Pour les tôles, pense à joindre le plan d'habillage de la Mini DAO.</span>`:""}</div></div>`; }
   function poser(){ try{ if(S.view!=="ouverture"||!S.ouv) return; const o=S.ouv, d=S.dossier; const old=document.getElementById("plsCarte"); if(old) old.remove();
       const h2=[...document.querySelectorAll("#app .card h2")].find(h=>/^\s*9\s*Finitions/.test(h.textContent)); const card=h2&&h2.closest(".card"); if(!card) return;
       card.insertAdjacentHTML("afterend",sectionHTML(o,d)); const z=document.getElementById("plsCarte");
@@ -16280,7 +16298,7 @@ window.SEP_CARTE=false;
 
   /* ---------- ProDevis : ligne à ajouter + phrase client ---------- */
   if(typeof pdLignesOuv==="function"){ const _lo=pdLignesOuv; pdLignesOuv=function(d,o){ const L=_lo.apply(this,arguments);
-    try{ if(liste(o).length && !L.some(x=>x&&x[0]==="pls")) L.push(["pls","Habillage et pliage spécifique (ligne manuelle à 0 €, prix demandé par Clémence)",`Nom : « Habillage et pliage spécifique aluminium » – ${liste(o).map(p=>plsPieceTexte(p,o,true)).join(" · ")} (ne PAS écrire « Pliage Service » au client)`,2,"alerte"]); }catch(e){}
+    try{ if(liste(o).length && !L.some(x=>x&&x[0]==="pls")) L.push(["pls","Habillage et pliage spécifique (ligne manuelle à 0 €, prix demandé par Clémence)",`Nom : « Habillage et pliage spécifique${liste(o).some(estBois)&&!liste(o).some(p=>!estBois(p))?"":" aluminium"}${liste(o).some(estBois)?(liste(o).some(p=>!estBois(p))?" et bois":" bois"):""} » – ${plsTexte(o)} (ne PAS écrire « Pliage Service », « Laloi » ni « Gedibois » au client)`,2,"alerte"]); }catch(e){}
     return L; }; }
   if(typeof pdObsClient==="function"){ const _oc=pdObsClient; pdObsClient=function(d,o){ const r=_oc.apply(this,arguments);
     try{ const ph=plsPhrase(o); if(ph && r && Array.isArray(r.phrases) && !r.phrases.includes(ph)){ const k=r.phrases.findIndex(x=>/^Toutes les autres finitions/i.test(x)); r.phrases.splice(k>=0?k:r.phrases.length,0,ph); } }catch(e){}

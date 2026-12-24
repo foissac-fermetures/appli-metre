@@ -3829,7 +3829,7 @@ function controleOuverture(o, d=S.dossier){ const Wpb=[];
   { const Lc=f.L??tL, Hc=f.H??tH, X=fam==="fixe"?W:E, dp=fam==="fixe"?" : faire une demande de prix":"";   // fixe : souvent accepté sur demande de prix → orange (18/11/2026)
     if(md?.lmax && Lc>md.lmax) X.push(`Largeur ${Lc} > maximum ${md.lmax} du fournisseur (${md.nom})${dp}`); if(md?.hmax && Hc>md.hmax) X.push(`Hauteur ${Hc} > maximum ${md.hmax} du fournisseur (${md.nom})${dp}`); }
   if(vt.length===0 && !sansOP) E.push("Répartition des vantaux non renseignée");
-  if(md && (fam==="of"||fam==="pf") && md.vantaux<=3 && vt.length && vt.length!==md.vantaux) W.push(`Le modèle a ${md.vantaux} vantail(aux), la répartition en indique ${vt.length}`);
+  if(md && (fam==="of"||fam==="pf") && md.vantaux<=3 && vt.length && vt.length!==md.vantaux) W.push(`Le modèle a ${md.vantaux} vantail(aux) mais la répartition des vantaux en indique ${vt.length} : ${vt.length<md.vantaux?"complète la répartition (G / M / D)":"corrige la répartition"}, ou change le modèle`);
   if(tL!=null && f.L!=null && Math.abs(f.L-tL)>150) E.push("Largeur : écart fabrication / tableau > 150 mm ?");
   if(tH!=null && f.H!=null && Math.abs(f.H-tH)>150) E.push("Hauteur : écart fabrication / tableau > 150 mm ?");
   // 24/11/2026 : contrôle « multiple de 5 » supprimé à la demande de Nicolas
@@ -5656,7 +5656,7 @@ const CTL_CASES = [
   [/^Repère/i,["repere"]],[/N° poseur/,["num_poseur"]],[/Produit et gamme/,["gamme"]],
   [/^Largeur (tableau|\d|:)|Cote tableau|Cotes tableau pas prises/,["cotes.L.","tab_impossible"]],[/^Hauteur (tableau|\d|:)|Cote tableau/,["cotes.H."]],[/Cote de fabrication|multiple de 5/,["cotes.","fab_force."]],
   [/^Couleur|Finition intérieure/,["couleur_int"]],[/^Couleur|Finition extérieure/,["couleur_ext"]],
-  [/Modèle de menuiserie|Le modèle a/,["@.modgrid"]],[/vantaux|ouvrant principal/,["vantaux."]],[/Type de pose/,["@#chgPose"]],
+  [/Modèle de menuiserie/,["@.modgrid"]],[/^Le modèle a \d+ vantail/,["vantaux.","@.modgrid"]],[/vantaux|ouvrant principal/,["vantaux."]],[/Type de pose/,["@#chgPose"]],
   [/Allège/,["allege"]],[/Largeur du dormant/,["cotes.L.3"]],[/Garde-corps/,["gc."]],[/Appui bas|appui bas/,["appui_bas"]],[/[Ss]euil/,["seuil_"]],[/Compensateur/,["comp."]],
   [/[Dd]ormant|Ailes de recouvrement/,["dormant_aile","delignage"]],[/[Vv]itrage/,["vitrage"]],[/Grille de ventilation/,["gv"]],[/Petits bois/,["petits_bois"]],
   [/[Cc]ylindre/,["cylindre","cle."]],[/semi-fixe/,["semi_fixe"]],[/Soubassement/,["sb"]],[/Élargisseur/,["elarg."]],
@@ -7427,8 +7427,11 @@ function controleVB(d){
     if(l.cotes_devis && (num(l.L)!=null||num(l.H)!=null)) W.push(`${n} : cotes ${l.L||"?"} × ${l.H||"?"} reprises du devis signé → à confirmer sur place`);
     if(num(l.allege)==null && !vbPorteFenetre(l)) E.push(`${n} : HAUTEUR D'ALLÈGE À NOTER (obligatoire chez Corrèze)`);
     if(!l.sens_g && !l.sens_d) W.push(`${n} : ouvrant de l'espagnolette (gauche / droite) non coché`); if(l.sens_g && l.sens_d) W.push(`${n} : espagnolette cochée à gauche ET à droite → n'en garder qu'une`);
-    if(/à gauche$|– gauche$/.test(l.vantaux) && l.sens_d && !l.sens_g) W.push(`${n} : « ${l.vantaux} » mais sens droite coché`);
-    if(/à droite$|– droite$/.test(l.vantaux) && l.sens_g && !l.sens_d) W.push(`${n} : « ${l.vantaux} » mais sens gauche coché`);
+    if(/^1 vantail/.test(l.vantaux||"")){   /* 24/12/2026 (Nicolas, OSSIPOFF) : 1 vantail ouverture à droite = gonds à DROITE (vue int.) → serrure / espagnolette à GAUCHE */
+      if(/droite$/.test(l.vantaux) && l.sens_d && !l.sens_g) W.push(`${n} : « ${l.vantaux} » = gonds à droite (vue int.), donc serrure / espagnolette à GAUCHE – mais « Droite » est coché`);
+      if(/gauche$/.test(l.vantaux) && l.sens_g && !l.sens_d) W.push(`${n} : « ${l.vantaux} » = gonds à gauche (vue int.), donc serrure / espagnolette à DROITE – mais « Gauche » est coché`); }
+    else { if(/– gauche$/.test(l.vantaux) && l.sens_d && !l.sens_g) W.push(`${n} : « ${l.vantaux} » mais sens droite coché`);
+      if(/– droite$/.test(l.vantaux) && l.sens_g && !l.sens_d) W.push(`${n} : « ${l.vantaux} » mais sens gauche coché`); }
     if((l.cintre_n!=="") !== (l.cintre_f!=="")) W.push(`${n} : cintre incomplet (naissance ET valeur de flèche)`);
     if(l.cintre_f!=="" && !l.options.includes("Cintre")) W.push(`${n} : volet cintré → cocher l'option « Cintre »`);
     if(/feuillure/i.test(vbPose(v,l)) && !l.f_l && !l.f_p) W.push(`${n} : pose en feuillure → largeur et profondeur de feuillure à relever`);
@@ -7645,7 +7648,7 @@ function renderVB(t){
         <label class="f">Repère<div class="rep-in"><input data-k="${k}repere" value="${esc(l.repere)}" list="dlPiecesVB">${boutonRep(k+"repere")}</div></label>${F.numb(k+"qte","Quantité",l.qte)}
         <div style="grid-column:span 2">${F.sel(k+"vantaux","Nombre de vantaux",C.vantaux||[],l.vantaux)}</div>
         ${F.numb(k+"L","Tableau – largeur (mm)",l.L)}${F.numb(k+"H","Tableau – hauteur (mm)",l.H)}${F.numb(k+"allege","Hauteur d'allège (mm)",l.allege)}
-        <div class="checks" style="align-self:end"><span class="hint" style="width:100%">Espagnolette sur l'ouvrant (vue int.)</span>${F.chk(k+"sens_g","Gauche",l.sens_g)}${F.chk(k+"sens_d","Droite",l.sens_d)}</div>
+        <div class="checks" style="align-self:end"><span class="hint" style="width:100%">${/^1 vantail/.test(l.vantaux||"")?"Côté de la serrure / espagnolette (vue int.)":"Espagnolette sur l'ouvrant (vue int.)"}</span>${F.chk(k+"sens_g","Gauche",l.sens_g)}${F.chk(k+"sens_d","Droite",l.sens_d)}</div>
         <label class="f vb-fh"><span>Feuillure – largeur <span class="vb-fl">⟷</span> (mm)</span><input data-k="${k}f_l" inputmode="decimal" value="${esc(l.f_l)}" placeholder="⟷"></label><label class="f vb-fv"><span>Feuillure – profondeur <span class="vb-fl">↕</span> (mm)</span><input data-k="${k}f_p" inputmode="decimal" value="${esc(l.f_p)}" placeholder="↕"></label>${F.sel(k+"f_cotes","Feuillure – côtés",l.f_cotes&&!VB_FEUILLURES.includes(l.f_cotes)?[l.f_cotes,...VB_FEUILLURES]:VB_FEUILLURES,l.f_cotes)}<div></div>
         ${F.numb(k+"cintre_n","Naissance du cintre (mm)",l.cintre_n)}${F.numb(k+"cintre_f","Flèche du cintre (mm)",l.cintre_f).replace("<input",'<input placeholder="auto : hauteur − naissance"')}<div style="grid-column:span 2">${F.sel(k+"espagnolette","Espagnolette",C.espagnolette||[],l.espagnolette)}</div>
       </div>
@@ -12953,7 +12956,7 @@ function vbDepuisDevis(d, dv){
     const nv=(t.match(/(\d)\s*vantau?x?/i)||[])[1];
     if(nv==="1") l.vantaux=/droite/i.test(opt(li,/ouverture/i))?C.vantaux[1]:C.vantaux[0];
     else l.vantaux=trouverDans(C.vantaux, opt(li,/vantau/i))||(nv==="2"?"2 vantaux égaux":nv?C.vantaux.find(x=>x.startsWith(nv))||l.vantaux:l.vantaux);
-    if(nv==="1"){ if(/droite/i.test(opt(li,/ouverture/i))) l.sens_d=true; else if(/gauche/i.test(opt(li,/ouverture/i))) l.sens_g=true; }
+    if(nv==="1"){ if(/droite/i.test(opt(li,/ouverture/i))) l.sens_g=true; else if(/gauche/i.test(opt(li,/ouverture/i))) l.sens_d=true; }   /* ouverture à droite = gonds à droite → serrure à gauche (24/12/2026) */
     const al=(t.match(/all[èe]ge\s*:?\s*(\d{2,4})/i)||[])[1]; if(al) l.allege=al;
     const es=opt(li,/espagnolette|serrure 3 points/i); if(es) l.espagnolette=/^sans/i.test(es)?"Sans espagnolette":trouverDans(C.espagnolette, es.replace(/\b(pos[ée]e?s?|espagnolette)\b/gi,""))||"";
     const cn=(t.match(/naissance[^0-9]{0,20}(\d{2,4})/i)||[])[1], fl=(t.match(/fl[èe]che[^0-9]{0,20}(\d{2,4})/i)||[])[1]; if(cn) l.cintre_n=cn; if(fl) l.cintre_f=fl;

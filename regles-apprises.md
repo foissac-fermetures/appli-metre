@@ -24,3 +24,5 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 (rien – les 2 questions du 21/12/2026 ont reçu leur réponse et sont appliquées en v416)
 
 À vérifier sur le tarif Sofermi (Nicolas ne sait pas, 24/12/2026) : tableau des coffres SANS moustiquaire ni solaire (137 ≤ 1350, 150 ≤ 2050, 165 ≤ 2550, 180 ≤ 3000, hauteur coffre compris) – reste « provisoire » (rouge).
+
+- 24/12/2026 (v465, Nicolas – OSSIPOFF) : volet battant 1 vantail « ouverture à droite » = gonds à droite vue intérieure → serrure / espagnolette à gauche (et inversement).

@@ -16302,10 +16302,13 @@ window.SEP_CARTE=false;
 
   /* ---------- ProDevis : ligne à ajouter + phrase client ---------- */
   if(typeof pdLignesOuv==="function"){ const _lo=pdLignesOuv; pdLignesOuv=function(d,o){ const L=_lo.apply(this,arguments);
-    try{ if(liste(o).length && !L.some(x=>x&&x[0]==="pls")) L.push(["pls","Habillage et pliage spécifique (ligne manuelle à 0 €, prix demandé par Clémence)",`Nom : « Habillage et pliage spécifique${liste(o).some(estBois)&&!liste(o).some(p=>!estBois(p))?"":" aluminium"}${liste(o).some(estBois)?(liste(o).some(p=>!estBois(p))?" et bois":" bois"):""} » – ${plsTexte(o)} (ne PAS écrire « Pliage Service », « Laloi » ni « Gedibois » au client)`,2,"alerte"]); }catch(e){}
+    try{ if(liste(o).length && !L.some(x=>x&&x[0]==="pls")) { const rp=(typeof pdRepere==="function"?pdRepere(o.repere):o.repere)||"Menuiserie";
+        const opt=liste(o).map(p=>{ const col=estBois(p)?"":(typeof texteCouleur==="function"?texteCouleur(o,p.cote==="int"?"int":"ext"):""); const Lm=N(p.L), L=Lm!=null?Lm:(longueurProp(o,p)||""), q=N(p.q); return [col?"Couleur : "+col:"", L!==""?`Longueur ${L} mm${q>1?" × "+q:""}, recoupé sur place`:""].filter(Boolean).join(" -- "); }).filter(Boolean);
+        L.push(["pls","Habillage et pliage spécifique (ligne manuelle à 0 €, Nouveau › Ajouter une ligne manuellement, juste après la menuiserie ; prix demandé par Clémence)",`Nom : « ${rp} - ${plsPhrase(o).replace(/\.(\s|$)/g,"$1").trim()} - PRIX DEMANDÉ AU FOURNISSEUR »${opt.length?" · Options : « "+[...new Set(opt)].join(" · ")+" »":""} · PAS de phrase en plus dans les observations client (déjà sur cette ligne) · ne PAS écrire « Pliage Service », « Laloi » ni « Gedibois » au client`,2,"alerte"]); } }catch(e){}
     return L; }; }
   if(typeof pdObsClient==="function"){ const _oc=pdObsClient; pdObsClient=function(d,o){ const r=_oc.apply(this,arguments);
-    try{ const ph=plsPhrase(o); if(ph && r && Array.isArray(r.phrases) && !r.phrases.includes(ph)){ const k=r.phrases.findIndex(x=>/^Toutes les autres finitions/i.test(x)); r.phrases.splice(k>=0?k:r.phrases.length,0,ph); } }catch(e){}
+    /* 24/12/2026 (v477, Nicolas) : plus de phrase dans les observations, la ligne manuelle à 0 € la porte déjà (trop de choses écrites 2 fois) */
+    try{ const ph=window.PLS_PHRASE_OBS?plsPhrase(o):""; if(ph && r && Array.isArray(r.phrases) && !r.phrases.includes(ph)){ const k=r.phrases.findIndex(x=>/^Toutes les autres finitions/i.test(x)); r.phrases.splice(k>=0?k:r.phrases.length,0,ph); } }catch(e){}
     return r; }; }
   if(typeof pdFiche==="function"){ const _pf=pdFiche; pdFiche=function(d){ const F=_pf.apply(this,arguments);
     try{ const P=plsMetre(d); if(P.length){ F.pliage_service={dossier_plan_dao:"Mon Drive › 09 - Plan (1VmeCGm30gWiPxYmOkP4gJbtpkFl31aio) – PDF au nom du client", pieces:P.map(x=>({repere:x.repere, texte:plsPieceTexte(x.p,x.o,true)})), mail:plsMail(d)}; } }catch(e){}
@@ -16363,10 +16366,11 @@ window.SEP_CARTE=false;
 
   /* ProDevis : ligne manuelle à 0 € + phrase client + fiche pour Perso */
   if(typeof pdLignesOuv==="function"){ const _lo=pdLignesOuv; pdLignesOuv=function(d,o){ const L=_lo.apply(this,arguments);
-    try{ if(liste(o).length && !L.some(x=>x&&x[0]==="fou")) L.push(["fou","Autres fournitures (ligne manuelle à 0 €, prix demandé par Clémence)",`Nom : « ${fournPhrase(o).replace(/\.$/,"")} »`,2,"alerte"]); }catch(e){}
+    try{ if(liste(o).length && !L.some(x=>x&&x[0]==="fou")) { const rp=(typeof pdRepere==="function"?pdRepere(o.repere):o.repere)||"Menuiserie"; const ob=liste(o).map(f=>f.obs).filter(Boolean);
+        L.push(["fou","Autres fournitures (ligne manuelle à 0 €, Nouveau › Ajouter une ligne manuellement ; prix demandé par Clémence)",`Nom : « ${rp} - ${fournPhrase(o).replace(/\.$/,"")} - PRIX DEMANDÉ AU FOURNISSEUR »${ob.length?" · Options : « "+ob.join(" · ")+" »":""} · PAS de phrase en plus dans les observations client`,2,"alerte"]); } }catch(e){}
     return L; }; }
   if(typeof pdObsClient==="function"){ const _oc=pdObsClient; pdObsClient=function(d,o){ const r=_oc.apply(this,arguments);
-    try{ const ph=fournPhrase(o); if(ph && r && Array.isArray(r.phrases) && !r.phrases.includes(ph)){ const k=r.phrases.findIndex(x=>/^Toutes les autres finitions/i.test(x)); r.phrases.splice(k>=0?k:r.phrases.length,0,ph); } }catch(e){}
+    try{ const ph=window.PLS_PHRASE_OBS?fournPhrase(o):""; if(ph && r && Array.isArray(r.phrases) && !r.phrases.includes(ph)){ const k=r.phrases.findIndex(x=>/^Toutes les autres finitions/i.test(x)); r.phrases.splice(k>=0?k:r.phrases.length,0,ph); } }catch(e){}
     return r; }; }
   if(typeof pdFiche==="function"){ const _pf=pdFiche; pdFiche=function(d){ const F=_pf.apply(this,arguments);
     try{ const P=fournMetre(d); if(P.length) F.autres_fournitures={pieces:P.map(x=>({repere:x.repere, texte:fournPieceTexte(x.f,true)})), mail:plsMail(d)}; }catch(e){}

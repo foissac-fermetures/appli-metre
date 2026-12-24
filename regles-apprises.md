@@ -50,3 +50,7 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 - Volet posé à part (Sofermi…) : pas de ligne volet sur la menuiserie Porteo.
 - Laloi : bibliothèque « LALOI MENUISERIES 2027 ».
 - ProDevis ajoute tout seul (rien à saisir) : Performance thermique, Couleur caches OB, Fermeture par crémone OB, Poignée centrée / décentrée (base), Fichage renforcé, Hauteur de poignée standard, surcharge énergétique 3,5 % (volets solaires).
+
+
+## 24/12/2026 – habillages / fournitures à chiffrer (Nicolas, OSSIPOFF NB00065)
+- Habillage et pliage spécifique (tôles, tubes alu, bois) et autres fournitures (panneaux isolants…) : UNE ligne manuelle à 0 € « <Repère> - <texte> - PRIX DEMANDÉ AU FOURNISSEUR » (+ couleur / longueurs dans les options). NE PAS répéter le texte dans les observations client de la menuiserie (illisible, écrit 2 fois). Clémence met le prix quand elle a le tarif.

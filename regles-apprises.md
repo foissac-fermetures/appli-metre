@@ -26,3 +26,12 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 À vérifier sur le tarif Sofermi (Nicolas ne sait pas, 24/12/2026) : tableau des coffres SANS moustiquaire ni solaire (137 ≤ 1350, 150 ≤ 2050, 165 ≤ 2550, 180 ≤ 3000, hauteur coffre compris) – reste « provisoire » (rouge).
 
 - 24/12/2026 (v465, Nicolas – OSSIPOFF) : volet battant 1 vantail « ouverture à droite » = gonds à droite vue intérieure → serrure / espagnolette à gauche (et inversement).
+
+## 24/12/2026 – leçons des devis OSSIPOFF (v469)
+- Corrèze volets battants : gonds existants Ø > 16 mm ou < 12 mm → « Ferrage pliage spécial » obligatoire.
+- Corrèze : port franco si commande > 450 € net et aucun vantail > 2400 mm ; sinon « Forfait Transport & Contretypage ».
+- Corrèze ALU : pas d'espagnolette « alu/nylon » (romantique ou épurée, posée ou en fourniture).
+- Laloi 2027 : « Marron RAL 8019 Granité » (plus de « RAL 1247 »).
+- Laloi : châssis fixe 2200 × 2450 maxi → plusieurs fixes + profil de jonction renforcé, ou demande de prix.
+- Ensemble composé ProDevis : élément principal en ligne normale, le sélectionner, puis les autres avec la case « Position », profils de jonction « Inclus au produit ».
+- PORTES-EO PVC : pièce d'appui standard 125 / élargie 165 seulement (pas de 123).

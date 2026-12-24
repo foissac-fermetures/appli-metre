@@ -15965,5 +15965,31 @@ async function sepRegrouper(d){ const A=await sepAutres(d); if(!A.length) return
   document.head.appendChild(s); })();
 
 </script>
+<style>
+/* EN-TÊTE DU MÉTRÉ SUR 2 LIGNES – 24/12/2026 (Nicolas) : – type de métré, puis les boutons d'envoi alignés dessous */
+.circuit.circ2{display:block;padding:12px 14px}
+.circ2 .circ-type{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.circ2 .circ-act{margin-top:12px;padding-top:10px;border-top:1px solid #e3e7ef}
+.circ2 .circ-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.circ2 .circ-act .clem-bloc{display:flex;flex-direction:column;align-items:stretch;margin:0;min-width:0}
+.circ2 .circ-act .clem-btn{width:100%;min-height:46px;justify-content:center;align-items:center;text-align:center;white-space:normal;line-height:1.2}
+.circ2 .circ-act .clem-etat{text-align:center;margin-top:4px;font-size:12px;line-height:1.25}
+.circ2 .circ-act-lbl{font-weight:700;color:#1b2f5e;font-size:14px;margin-bottom:8px}
+</style>
+<script>
+(function(){ /* range l'en-tête .circuit : ligne 1 = « Ce métré est un : » + Devis / Métré définitif (ou Fiche SAV) ; ligne 2 = Envoyer à Clémence, Prévenir Clémence, Devis à faire ProDevis, Créer dans le CRM, Devis du client */
+  function ranger(){ const c=document.querySelector("#app .circuit"); if(!c) return;
+    let t=c.querySelector(":scope > .circ-type"), a=c.querySelector(":scope > .circ-act");
+    if(!t){ c.classList.add("circ2"); t=document.createElement("div"); t.className="circ-type"; a=document.createElement("div"); a.className="circ-act"; a.innerHTML=`<div class="circ-act-lbl">Envoyer et outils</div><div class="circ-grille"></div>`; c.prepend(t); c.appendChild(a); }
+    const g=a.querySelector(".circ-grille");
+    [...c.children].forEach(x=>{ if(x===t||x===a) return; (x.classList.contains("clem-bloc")?g:t).appendChild(x); });
+    if(a.querySelectorAll(".clem-bloc").length===0) a.style.display="none"; else a.style.display=""; }
+  let att=false; const mo=new MutationObserver(()=>{ if(att) return; att=true; requestAnimationFrame(()=>{ att=false; mo.disconnect(); try{ ranger(); }catch(e){} brancher(); }); });
+  function brancher(){ const app=document.getElementById("app"); if(app) mo.observe(app,{childList:true,subtree:true}); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",brancher); else brancher();
+  window.rangerCircuit=ranger;
+})();
+</script>
+
 </body>
 </html>

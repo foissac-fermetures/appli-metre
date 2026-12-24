@@ -35,3 +35,9 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 - Laloi : châssis fixe 2200 × 2450 maxi → plusieurs fixes + profil de jonction renforcé, ou demande de prix.
 - Ensemble composé ProDevis : élément principal en ligne normale, le sélectionner, puis les autres avec la case « Position », profils de jonction « Inclus au produit ».
 - PORTES-EO PVC : pièce d'appui standard 125 / élargie 165 seulement (pas de 123).
+
+## 24/12/2026 – petits-bois PVC Porteo (OSSIPOFF NB00064)
+- ProDevis « Petits-bois : R × C carreaux par vitrage » = R rangées en HAUTEUR × C colonnes en LARGEUR. Le métré « 2x4 » (2 en largeur × 4 en hauteur) = ProDevis « 4 × 2 » ; « 3x4 » = « 4 × 3 ».
+- Toujours choisir l'icône dans la loupe « Disposition petits-bois » (la liste n'est pas la même pour fenêtre / PF 1 vantail / PF 2 vantaux : vérifier la position). Ne JAMAIS réécrire le libellé au crayon : le schéma et le prix restent ceux de l'icône choisie.
+- Au contrôle : regarder le SCHÉMA de chaque ligne (compter colonnes et rangées par vantail), pas seulement le texte.
+- Après « Modifier depuis la bibliothèque » puis Valider, ProDevis remet tout le descriptif (« Pose en tunnel », habillages) : les retirer à nouveau dans Document client › Modifier.

@@ -16071,9 +16071,16 @@ window.SEP_CARTE=false;
     return null; }
 
   /* ---------- 4. petits-bois : disposition ---------- */
-  function pbDispo(o){ if(!o||!o.pb_motif) return ""; let c,r;
-    if(o.pb_motif==="perso"){ c=N(o.pb_c); r=N(o.pb_r); } else { const m=(typeof PB_MOTIFS!=="undefined"?PB_MOTIFS:[]).find(x=>x.id===o.pb_motif); if(m){ c=m.c; r=m.r; } }
-    return c&&r ? `Petits-bois : ${c} x ${r} carreaux par vitrage` : ""; }
+  /* 24/12/2026 (v471, OSSIPOFF NB00064) : ProDevis écrit « R × C » = RANGÉES en hauteur × COLONNES en largeur
+     (« 4 × 2 » = 4 en hauteur, 2 en largeur), l'inverse du métré (« 2x4 » = 2 en largeur × 4 en hauteur).
+     Le choix se fait dans la LISTE À ICÔNES de la loupe ; ne jamais réécrire le libellé au crayon (le dessin et le prix ne suivent pas). */
+  function pbDispo(o){ if(!o||!o.pb_motif) return ""; let c,r,m=null;
+    if(o.pb_motif==="perso"){ c=N(o.pb_c); r=N(o.pb_r); } else { m=(typeof PB_MOTIFS!=="undefined"?PB_MOTIFS:[]).find(x=>x.id===o.pb_motif); if(m){ c=m.c; r=m.r; } }
+    const fin=" (icône de la loupe « Disposition petits-bois » – ne pas réécrire au crayon)";
+    if(m&&m.haut) return (m.haut===1?"Petits-bois : 1 petit-bois horizontal haut par vitrage (1/4 hauteur)":m.haut===2?"Petits-bois : Double carreau haut par vitrage":"Petits-bois : Triple carreau haut par vitrage")+fin;
+    if(c===1&&r>1) return (r===2?"Petits-bois : 1 petit-bois horizontal par vitrage":"Petits-bois : "+(r-1)+" petits-bois horizontaux par vitrage")+fin;
+    if(r===1&&c>1) return (c===2?"Petits-bois : 1 petit-bois vertical par vitrage":"Petits-bois : "+(c-1)+" petits-bois verticaux par vitrage")+fin;
+    return c&&r ? `Petits-bois : ${r} × ${c} carreaux par vitrage (ProDevis = ${r} en hauteur × ${c} en largeur ; métré ${c} en largeur × ${r} en hauteur – icône de la loupe, ne pas réécrire au crayon)` : ""; }
 
   /* ---------- 3. ensembles composés ---------- */
   const PROFIL = t => /Tube|Élargisseur/i.test(t||""), VIDE = t => /À définir/i.test(t||"");
@@ -16113,7 +16120,7 @@ window.SEP_CARTE=false;
   /* ---------- pdLignesOuv : 3, 4, 5 ---------- */
   if(typeof pdLignesOuv==="function"){ const _lo=pdLignesOuv; pdLignesOuv=function(d,o){ const L=_lo.apply(this,arguments);
     try{ const ia=L.findIndex(x=>x&&x[0]==="app"); if(ia>=0){ const r=appuiPD(L[ia][2]); if(r){ L[ia][2]=r[0]; L[ia][4]=r[1]; } }
-      const t=pbDispo(o); if(t && !L.some(x=>x&&x[0]==="pbd")){ const ip=L.findIndex(x=>x&&x[0]==="pb"); L.splice(ip>=0?ip+1:L.length,0,["pbd","Disposition petits-bois",t,2,""]); }
+      const t=pbDispo(o); if(t && !L.some(x=>x&&x[0]==="pbd")){ const ip=L.findIndex(x=>x&&x[0]==="pb"); L.splice(ip>=0?ip+1:L.length,0,["pbd","Disposition petits-bois",t,2,"alerte"]); }
       L.forEach(x=>{ if(x&&typeof x[2]==="string" && /Marron RAL 1247 granit/i.test(x[2])) x[2]=x[2].replace(/Marron RAL 1247 granit[ée]/gi,MARRON_NEUF); });
       if(L.some(x=>x&&x[0]==="ensg") && !L.some(x=>x&&x[0]==="ensm0")){ const M=lignesMethode(o); let k=-1; L.forEach((x,i)=>{ if(x&&/^ens(g|ci|\d+)$/.test(x[0])) k=i; }); L.splice(k+1,0,...M); }
     }catch(e){ console.warn("v469 pdLignesOuv",e); } return L; }; }

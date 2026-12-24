@@ -15866,6 +15866,101 @@ function ens2TubeOpts(p,i,r){ if(p.type!=="Tube") return ""; if(!r){ try{ r=ens2
       if(i>=0 && /tunnel/i.test(String(L[i][2]||"")) && !L.some(x=>x&&x[0]==="posex"))
         L.splice(i+1,0,["posex","Descriptif PDF (Visuel › Document client › Modifier › Options du produit)",`Décocher la ligne « ${L[i][2]} » : la pose est en EMBRASURE (phrase « POSE EN EMBRASURE » dans les observations client) – prix inchangé`,2,"alerte"]); } }catch(e){ console.warn("posex",e); }
     return L; }; })();
+
+/* ======================= SÉPARER UN MÉTRÉ EN PLUSIEURS DEVIS (préparé le 24/12/2026 avec Nicolas) =======================
+   Demande de Nicolas (24/12) : chez le client, menuiseries + volets battants sur la même feuille ; le client veut un devis à part
+   pour les menuiseries et un autre pour les volets battants (et ainsi de suite). Réponses de Nicolas :
+     • le temps de pose : c'est lui qui le marque, pour chaque devis (pas de répartition automatique) ;
+     • le PDF : un PDF pour chaque devis.
+   Solution : carte « ✂️ Séparer en plusieurs devis » dans l'onglet Client & chantier. Chaque famille (menuiseries, volets roulants, volets battants,
+   portail, stores…) va dans le devis choisi (Devis 1 = ce métré) ; une menuiserie peut aussi aller seule dans un autre devis.
+   La séparation crée de vrais métrés du même client (même fiche client, même lien CRM, même dossier Drive), comme « Sortir la clim » :
+   PDF, saisie ProDevis, envoi à Clémence et « Donner à ProDevis » marchent donc devis par devis, sans rien changer d'autre.
+   Le temps de pose général est vidé sur chaque devis (à remarquer) ; le temps « par partie » (pose_p) suit sa partie.
+   Manutention et consommables restent sur le Devis 1 (à reprendre si besoin). « Regrouper ici » remet tout dans un seul devis
+   (les autres devis vont 30 jours dans ♻ Métrés supprimés). */
+const SEP_MODULES = ["pt","vb","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt"];
+function sepA(k,d){ try{ const f=eval("a"+k.toUpperCase()); return typeof f==="function" && !!f(d); }catch(e){ return false; } }
+const sepLib = k => ((POSE_PARTIES.find(x=>x[0]===k)||[])[1]) || k;
+function sepFamilles(d){ const R=[];
+  if((d.ouvertures||[]).length) R.push({k:"ouvertures", lib:"Menuiseries", n:d.ouvertures.length});
+  const vs=((d.vr&&d.vr.lignes)||[]).filter(l=>!vrUsine(l)); if(vs.length) R.push({k:"vr", lib:"Volets roulants", n:vs.length});
+  SEP_MODULES.forEach(k=>{ if(sepA(k,d)){ const m=d[k]||{}; R.push({k, lib:sepLib(k), n:(m.lignes||m.elements||[]).length||1}); } });
+  return R; }
+const sepActif = d => !!d && !(typeof aSAV==="function"&&aSAV(d)) && !(typeof aClim==="function"&&aClim(d)) && (sepFamilles(d).length>=2 || (d.ouvertures||[]).length>=2 || !!d.devis_groupe);
+const sepPoseTxt = d => [d.equipe_pose, d.jours_pose].filter(Boolean).join(" · ");
+function sepPlan(d){ const F=sepFamilles(d); if(!S.sepPlan || S.sepPlan.id!==d.id) S.sepPlan={id:d.id, fam:{}, ouv:{}};
+  F.forEach((f,i)=>{ if(S.sepPlan.fam[f.k]==null) S.sepPlan.fam[f.k]=i+1; }); return S.sepPlan; }
+
+async function sepAutres(d){ if(!d.devis_groupe) return []; return (await DB.all()).filter(x=>x.devis_groupe===d.devis_groupe && x.id!==d.id && !x.supprime_le).sort((a,b)=>(a.devis_num||0)-(b.devis_num||0)); }
+function sepCarte(d){ const F=sepFamilles(d), P=sepPlan(d), N=Math.max(2,F.length+1), opt=v=>Array.from({length:N},(_,i)=>`<option value="${i+1}"${+v===i+1?" selected":""}>Devis ${i+1}${i===0?" (celui-ci)":""}</option>`).join("");
+  const lignes=F.map(f=>`<tr><td><b>${esc(f.lib)}</b> <span class="hint">(${f.n})</span></td><td><select data-sepfam="${f.k}">${opt(P.fam[f.k])}</select></td></tr>`).join("");
+  const ouv=(d.ouvertures||[]).length>1?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:#1b2f5e">Mettre une menuiserie dans un autre devis (ex. la porte d'entrée)</summary>
+    <table class="sep-t">${d.ouvertures.map((o,i)=>`<tr><td>${esc(o.num_poseur?"N°"+o.num_poseur+" – ":"")}${esc(o.repere||"Ouverture "+(i+1))} <span class="hint">${esc(o.gamme||"")}</span></td><td><select data-sepouv="${o.id}">${opt(P.ouv[o.id]??P.fam.ouvertures)}</select></td></tr>`).join("")}</table></details>`:"";
+  return `<div class="card sep-card" id="sepCarte"><h2 style="text-transform:none;letter-spacing:0">✂️ Séparer en plusieurs devis</h2>
+    ${d.devis_groupe?`<p id="sepLies" class="hint">Recherche des autres devis de ce client…</p>`:""}
+    ${F.length>=2||(d.ouvertures||[]).length>=2?`<p class="hint" style="margin-top:0">Le client veut des devis à part (ex. menuiseries d'un côté, volets battants de l'autre) ? Choisis le devis de chaque partie, puis « Séparer ». Chaque devis aura son PDF, sa saisie ProDevis et son envoi. <b>Tu remarques ensuite le temps de pose de chaque devis.</b></p>
+    <table class="sep-t">${lignes}</table>${ouv}
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="sepGo">✂️ Séparer</button></div>`:`<p class="hint">Ce devis ne contient plus qu'une seule partie.</p>`}</div>`; }
+async function sepLiesHTML(d){ const z=$("#sepLies"); if(!z) return; const A=await sepAutres(d);
+  if(!A.length){ z.textContent="Les autres devis de ce client ont été regroupés ou supprimés."; return; }
+  z.outerHTML=`<div class="sep-lies"><div>Ce métré est le <b>Devis ${d.devis_num||1}${d.devis_nom?" – "+esc(d.devis_nom):""}</b>. Autres devis de ${esc(d.client.nom||"ce client")} :</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${A.map(x=>`<button class="btn small" data-sepopen="${x.id}">📄 Devis ${x.devis_num||"?"} – ${esc(x.devis_nom||"")}</button>`).join("")}
+    <button class="btn small" id="sepRegroup">⤺ Regrouper ici en un seul devis</button></div></div>`;
+  $$("[data-sepopen]").forEach(b=>b.onclick=async()=>{ const x=(await DB.all()).find(y=>y.id===b.dataset.sepopen); if(!x) return; S.dossier=normaliser(x); S.tab="client"; renderDossier(); });
+  const r=$("#sepRegroup"); if(r) r.onclick=()=>sepRegrouper(d); }
+
+function sepDeplacer(src, c, k){
+  if(k==="vr"){ const vs=src.vr.lignes.filter(l=>!vrUsine(l)); c.vr=JSON.parse(JSON.stringify({...src.vr, lignes:[]})); c.vr.lignes=vs; src.vr.lignes=src.vr.lignes.filter(l=>vrUsine(l)); }
+  else { c[k]=src[k]; delete src[k]; }
+  if(src.pose_p && src.pose_p[k]){ c.pose_p=c.pose_p||{}; c.pose_p[k]=src.pose_p[k]; delete src.pose_p[k]; }
+  const tk=k; src.types=(src.types||[]).filter(x=>x!==tk); c.types=[...new Set([...(c.types||[]), tk])]; }
+function sepDeplacerOuv(src, c, o){ c.ouvertures.push(o); src.ouvertures=src.ouvertures.filter(x=>x!==o);
+  const L=(src.vr.lignes||[]).filter(l=>l.ouv_id===o.id && vrUsine(l)); L.forEach(l=>c.vr.lignes.push(l)); src.vr.lignes=src.vr.lignes.filter(l=>!L.includes(l));
+  if(!c.types.includes("menuiseries")) c.types.push("menuiseries"); }
+const sepNom = d => [...((d.ouvertures||[]).length?["Menuiseries"]:[]), ...(((d.vr&&d.vr.lignes)||[]).some(l=>!vrUsine(l))?["Volets roulants"]:[]), ...SEP_MODULES.filter(k=>sepA(k,d)).map(sepLib)].join(" + ");
+
+async function sepSeparer(d){ const F=sepFamilles(d), P=sepPlan(d);
+  const numOuv=o=>+(P.ouv[o.id]??P.fam.ouvertures??1), nums=[...new Set([...F.filter(f=>f.k!=="ouvertures").map(f=>+P.fam[f.k]), ...(d.ouvertures||[]).map(numOuv)])].sort((a,b)=>a-b);
+  if(nums.length<2){ toast("Tout est dans le même devis : choisis un autre numéro pour au moins une partie"); return; }
+  const garde=nums[0], resume=nums.map(n=>`Devis ${n} : ${[...((d.ouvertures||[]).filter(o=>numOuv(o)===n).length?[`Menuiseries (${d.ouvertures.filter(o=>numOuv(o)===n).length})`]:[]), ...F.filter(f=>f.k!=="ouvertures"&&+P.fam[f.k]===n).map(f=>f.lib)].join(" + ")}`).join("\n");
+  const pose=sepPoseTxt(d);
+  if(!await demander(`Séparer ce métré en ${nums.length} devis ?\n\n${resume}\n\nMême client, même chantier, même lien CRM.${pose?`\nLe temps de pose (${pose}) est à remarquer sur chaque devis.`:" Pense à marquer le temps de pose de chaque devis."}\nManutention et consommables restent sur le Devis ${garde}.`, "Séparer")) return;
+  const gid=d.devis_groupe||uid(), nouveaux=[];
+  for(const n of nums.slice(1)){ const c=copierClient(d, nouveauDossier()); c.variante=d.variante||"V1"; if(d.drive&&d.drive.dossier) c.drive={dossier:d.drive.dossier};
+    c.types=[]; c.ouvertures=[]; c.vr=Object.assign(nouveauVR(), JSON.parse(JSON.stringify({...d.vr, lignes:[]}))); c.vr.lignes=[];
+    (d.ouvertures||[]).filter(o=>numOuv(o)===n).forEach(o=>sepDeplacerOuv(d,c,o));
+    F.filter(f=>f.k!=="ouvertures" && +P.fam[f.k]===n).forEach(f=>sepDeplacer(d,c,f.k));
+    c.jours_pose=""; c.equipe_pose=""; if(pose) c.pose_avant_separation=pose; c.devis_groupe=gid; c.devis_num=n; c.devis_nom=sepNom(c);
+    ["manut_q","manutention","conso_q","consommables"].forEach(k=>{ delete c[k]; });
+    nouveaux.push(c); }
+  if(!(d.ouvertures||[]).length) d.types=(d.types||[]).filter(x=>x!=="menuiseries");
+  d.jours_pose=""; d.equipe_pose=""; if(pose) d.pose_avant_separation=pose; d.devis_groupe=gid; d.devis_num=garde; d.devis_nom=sepNom(d);
+  await DB.put(d); for(const c of nouveaux) await DB.put(c); S.sepPlan=null; S.tab="client"; renderDossier();
+  toast(`${nums.length} devis créés pour ${d.client.nom||"ce client"} – marque le temps de pose de chaque devis`); }
+
+async function sepRegrouper(d){ const A=await sepAutres(d); if(!A.length) return;
+  if(!await demander(`Remettre dans ce devis tout le contenu de :\n${A.map(x=>`• Devis ${x.devis_num||"?"} – ${x.devis_nom||""}`).join("\n")}\n\nCes devis partent 30 jours dans ♻ Métrés supprimés. Vérifie ensuite le temps de pose.`, "Regrouper")) return;
+  for(const x0 of A){ const x=normaliser(x0);
+    (x.ouvertures||[]).forEach(o=>d.ouvertures.push(o)); (x.vr&&x.vr.lignes||[]).forEach(l=>d.vr.lignes.push(l));
+    SEP_MODULES.forEach(k=>{ if(sepA(k,x) && !sepA(k,d)) d[k]=x[k]; else if(sepA(k,x)) toast(`${sepLib(k)} existe déjà dans ce devis : celui du Devis ${x.devis_num} reste dans ♻ Métrés supprimés`); });
+    if(x.pose_p){ d.pose_p=d.pose_p||{}; Object.entries(x.pose_p).forEach(([k,v])=>{ if(!d.pose_p[k]) d.pose_p[k]=v; }); }
+    d.types=[...new Set([...(d.types||[]), ...(x.types||[])])];
+    try{ await CORB.put({...JSON.parse(JSON.stringify(x)), supprime_le:new Date().toISOString(), devis_nom:`${x.devis_nom||""} (regroupé dans le Devis ${d.devis_num||1})`}); }catch(e){}
+    await DB.del(x.id); }
+  delete d.devis_groupe; delete d.devis_num; d.devis_nom=""; await DB.put(d); S.sepPlan=null; renderDossier(); toast("Tout est regroupé dans un seul devis"); }
+
+(function(){ const avant=window.renderDossier;
+  window.renderDossier=function(){ const r=avant.apply(this, arguments);
+    try{ const d=S.dossier; if(S.view==="dossier" && S.tab==="client" && sepActif(d)){ const t=$("#tab"); if(t && !$("#sepCarte")){ t.insertAdjacentHTML("beforeend", sepCarte(d));
+      $$("[data-sepfam]").forEach(s=>s.onchange=()=>{ const P=sepPlan(d); P.fam[s.dataset.sepfam]=+s.value; if(s.dataset.sepfam==="ouvertures") P.ouv={}; const y=scrollY; $("#sepCarte").remove(); renderDossier(); scrollTo(0,y); });
+      $$("[data-sepouv]").forEach(s=>s.onchange=()=>{ sepPlan(d).ouv[s.dataset.sepouv]=+s.value; });
+      const g=$("#sepGo"); if(g) g.onclick=()=>sepSeparer(d); sepLiesHTML(d); } } }catch(e){ console.warn("séparer devis",e); }
+    return r; }; })();
+(function(){ if(document.getElementById("sep-css")) return; const s=document.createElement("style"); s.id="sep-css";
+  s.textContent=".sep-card{border:2px solid #1b2f5e}.sep-t{border-collapse:collapse;margin-top:6px}.sep-t td{padding:4px 10px 4px 0;vertical-align:middle}.sep-t select{min-width:170px}.sep-lies{background:#eef4ff;border:1px solid #c9d6ee;border-radius:10px;padding:8px 12px;margin-bottom:8px}";
+  document.head.appendChild(s); })();
+
 </script>
 </body>
 </html>

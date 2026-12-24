@@ -54,3 +54,6 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 
 ## 24/12/2026 – habillages / fournitures à chiffrer (Nicolas, OSSIPOFF NB00065)
 - Habillage et pliage spécifique (tôles, tubes alu, bois) et autres fournitures (panneaux isolants…) : UNE ligne manuelle à 0 € « <Repère> - <texte> - PRIX DEMANDÉ AU FOURNISSEUR » (+ couleur / longueurs dans les options). NE PAS répéter le texte dans les observations client de la menuiserie (illisible, écrit 2 fois). Clémence met le prix quand elle a le tarif.
+
+## 24/12/2026 – ensembles composés : observations en dessous (Nicolas, OSSIPOFF NB00065)
+- Dans ProDevis, mettre TOUTES les observations client d'un ensemble composé (dépose, pose, description, finitions) sur le DERNIER élément de l'ensemble, pas sur l'élément principal : elles s'impriment sous l'ensemble entier, plus lisible pour le client.

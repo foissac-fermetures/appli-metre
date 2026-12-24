@@ -15955,7 +15955,7 @@ async function sepRegrouper(d){ const A=await sepAutres(d); if(!A.length) return
 
 (function(){ const avant=window.renderDossier;
   window.renderDossier=function(){ const r=avant.apply(this, arguments);
-    try{ const d=S.dossier; if(S.view==="dossier" && S.tab==="client" && sepActif(d)){ const t=$("#tab"); if(t && !$("#sepCarte")){ t.insertAdjacentHTML("beforeend", sepCarte(d));
+    try{ const d=S.dossier; if(window.SEP_CARTE && S.view==="dossier" && S.tab==="client" && sepActif(d)){   /* carte retirée le 24/12/2026 (Nicolas) : séparation depuis chaque onglet */ const t=$("#tab"); if(t && !$("#sepCarte")){ t.insertAdjacentHTML("beforeend", sepCarte(d));
       $$("[data-sepfam]").forEach(s=>s.onchange=()=>{ const P=sepPlan(d); P.fam[s.dataset.sepfam]=+s.value; if(s.dataset.sepfam==="ouvertures") P.ouv={}; const y=scrollY; $("#sepCarte").remove(); renderDossier(); scrollTo(0,y); });
       $$("[data-sepouv]").forEach(s=>s.onchange=()=>{ sepPlan(d).ouv[s.dataset.sepouv]=+s.value; });
       const g=$("#sepGo"); if(g) g.onclick=()=>sepSeparer(d); sepLiesHTML(d); } } }catch(e){ console.warn("séparer devis",e); }
@@ -15988,6 +15988,58 @@ async function sepRegrouper(d){ const A=await sepAutres(d); if(!A.length) return
   function brancher(){ const app=document.getElementById("app"); if(app) mo.observe(app,{childList:true,subtree:true}); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",brancher); else brancher();
   window.rangerCircuit=ranger;
+})();
+</script>
+
+<script>
+/* ======================= ✂️ METTRE DANS UN DEVIS À PART – depuis chaque onglet (24/12/2026, Nicolas) =======================
+   Nicolas : « faire pareil que pour la véranda » (onglet Ouvertures : sélection → nom → nouveau devis). Choix : tout l'onglet d'un coup
+   OU certaines lignes ; bouton en haut de chaque onglet produit ; nom proposé = nom de l'onglet, modifiable ; carte de Client & chantier retirée.
+   Crée un vrai métré du même client (copierClient, même dossier Drive, devis_nom = nom tapé) comme nouveauDevisClient. */
+window.SEP_CARTE=false;
+(function(){
+  const MODS=()=>["vr",...SEP_MODULES];
+  const arrDe=(d,k)=>{ if(k==="vr") return "lignes"; const m=d[k]; if(!m) return null; return Array.isArray(m.elements)?"elements":Array.isArray(m.lignes)?"lignes":null; };
+  const itemsDe=(d,k)=>{ if(k==="vr") return ((d.vr&&d.vr.lignes)||[]).filter(l=>!vrUsine(l)); const a=arrDe(d,k); return a?d[k][a]:[]; };
+  const libItem=(k,x,i)=>{ const dim=[x.L||x.largeur||x.l, x.H||x.hauteur||x.h].filter(Boolean).join(" × ");
+    return `${esc(x.repere||x.nom||x.type||(k==="pt"?"Élément ":"Ligne ")+(i+1))}${x.qte&&x.qte!=="1"?` <span class="hint">× ${esc(x.qte)}</span>`:""}${dim?` <span class="hint">· ${esc(dim)}</span>`:""}`; };
+  const actifIci=(d,k)=>{ if(!d||!MODS().includes(k)) return false; if(typeof aSAV==="function"&&aSAV(d)) return false;
+    const n=itemsDe(d,k).length; if(!n) return false; return sepFamilles(d).length>=2 || n>=2; };
+  async function creer(d,k,ids){ const tout=!ids, items=itemsDe(d,k), sel=tout?items:items.filter(x=>ids.includes(x.id)); if(!sel.length){ toast("Coche au moins une ligne"); return; }
+    if(tout && sepFamilles(d).length<2){ toast(`Ce métré ne contient que ${sepLib(k).toLowerCase()} : coche seulement certaines lignes`); return; }
+    const lib=k==="vr"?"Volets roulants":sepLib(k);
+    const nom=await demanderTexte(`Nom du nouveau devis pour ${d.client.nom||"ce client"}\n(${tout?`tous les ${lib.toLowerCase()}`:`${sel.length} ligne${sel.length>1?"s":""} de ${lib.toLowerCase()}`}) :`, lib, "Créer le devis"); if(!nom) return;
+    const c=copierClient(d, nouveauDossier()); c.devis_nom=nom; c.variante=d.variante||"V1"; if(d.drive&&d.drive.dossier) c.drive={dossier:d.drive.dossier};
+    c.types=[]; c.ouvertures=[]; c.vr=Object.assign(nouveauVR(), JSON.parse(JSON.stringify({...d.vr, lignes:[]}))); c.vr.lignes=[];
+    const toutLeModule = tout || sel.length===items.length;
+    if(k==="vr"){ c.vr.lignes=sel; d.vr.lignes=d.vr.lignes.filter(l=>!sel.includes(l)); c.types=["vr"]; if(toutLeModule){ d.types=(d.types||[]).filter(x=>x!=="vr"); if(d.pose_p&&d.pose_p.vr){ c.pose_p={vr:d.pose_p.vr}; delete d.pose_p.vr; } } }
+    else if(toutLeModule) sepDeplacer(d,c,k);
+    else { const a=arrDe(d,k); c[k]=JSON.parse(JSON.stringify({...d[k], [a]:[], photos:[]})); c[k][a]=sel; d[k][a]=d[k][a].filter(x=>!sel.includes(x)); c.types=[k]; }
+    const pose=sepPoseTxt(d); c.jours_pose=""; c.equipe_pose=""; if(pose) c.pose_avant_separation=pose;
+    ["manut_q","manutention","conso_q","consommables"].forEach(x=>{ delete c[x]; });
+    await DB.put(d); await DB.put(c); S.sep2=null;
+    if(toutLeModule && k!=="vr" && !sepA(k,d)) S.tab="client"; else if(toutLeModule && k==="vr") S.tab=ongletsVisibles(d)[0];
+    renderDossier(); toast(`Devis « ${nom} » créé (${sel.length} ligne${sel.length>1?"s":""}) – il est sur l'accueil avec les autres devis de ${d.client.nom||"ce client"}. Pense à son temps de pose.`); }
+  function choisir(d,k){ const items=itemsDe(d,k); const m=document.createElement("div"); m.className="modal open";
+    m.innerHTML=`<div class="box"><h2 style="text-transform:none;letter-spacing:0;font-size:18px">✂️ Quelles lignes mettre dans un devis à part ?</h2>
+      <div class="sep2-liste">${items.map((x,i)=>`<label class="sep2-l"><input type="checkbox" value="${esc(x.id)}"> ${libItem(k,x,i)}</label>`).join("")}</div>
+      <div class="row" style="margin-top:16px"><button class="btn" id="s2Non">Annuler</button><span class="spacer"></span><button class="btn primary" id="s2Oui">Suivant →</button></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector("#s2Non").onclick=()=>m.remove();
+    m.querySelector("#s2Oui").onclick=()=>{ const ids=[...m.querySelectorAll("input:checked")].map(x=>x.value); if(!ids.length){ toast("Coche au moins une ligne"); return; } m.remove(); creer(d,k,ids); }; }
+  function barre(){ const d=S.dossier, k=S.tab, t=document.getElementById("tab"); if(!t||S.view!=="dossier"||!actifIci(d,k)||t.querySelector(".sep2-bar")) return;
+    const lib=k==="vr"?"Volets roulants":sepLib(k), n=itemsDe(d,k).length;
+    const b=document.createElement("div"); b.className="sep2-bar";
+    b.innerHTML=`<span>Le client veut un devis à part pour ${esc(lib.toLowerCase())} ?</span><span class="spacer"></span>
+      ${sepFamilles(d).length>=2?`<button class="btn small" data-sep2="tout">✂️ Mettre ${n>1?"tout l'onglet":"dans un devis à part"}…</button>`:""}${n>=2?`<button class="btn small" data-sep2="lignes">☑ Choisir des lignes…</button>`:""}`;
+    t.prepend(b);
+    b.querySelectorAll("[data-sep2]").forEach(x=>x.onclick=()=>x.dataset.sep2==="tout"?creer(d,k,null):choisir(d,k)); }
+  const avant=window.renderDossier;
+  window.renderDossier=function(){ const r=avant.apply(this,arguments); try{ barre(); }catch(e){ console.warn("devis à part",e); } return r; };
+  window.sep2Creer=creer;
+  const st=document.createElement("style"); st.textContent=`.sep2-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#eef4ff;border:1px solid #c9d6ee;border-radius:12px;padding:8px 12px;margin:0 0 12px;font-size:14px;color:#1b2f5e}
+  .sep2-liste{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto;margin-top:10px}.sep2-l{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #d6dbe6;border-radius:10px;font-size:16px;cursor:pointer}.sep2-l input{width:20px;height:20px}`;
+  document.head.appendChild(st);
 })();
 </script>
 

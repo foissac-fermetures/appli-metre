@@ -15983,6 +15983,8 @@ async function sepRegrouper(d){ const A=await sepAutres(d); if(!A.length) return
     if(!t){ c.classList.add("circ2"); t=document.createElement("div"); t.className="circ-type"; a=document.createElement("div"); a.className="circ-act"; a.innerHTML=`<div class="circ-act-lbl">Envoyer et outils</div><div class="circ-grille"></div>`; c.prepend(t); c.appendChild(a); }
     const g=a.querySelector(".circ-grille");
     [...c.children].forEach(x=>{ if(x===t||x===a) return; (x.classList.contains("clem-bloc")?g:t).appendChild(x); });
+    const ORDRE=["#dCRMnew","#dPD","#dDevisCli","#dClem","#dClemMail"], rang=x=>{ const i=ORDRE.findIndex(q=>x.querySelector(q)); return i<0?99:i; };   /* ordre voulu par Nicolas le 24/12/2026 : 1 CRM, 2 ProDevis, 3 devis du client, 4 Clémence */
+    const B=[...g.children], T=[...B].sort((x,y)=>rang(x)-rang(y)); if(T.some((x,i)=>x!==B[i])) T.forEach(x=>g.appendChild(x));
     if(a.querySelectorAll(".clem-bloc").length===0) a.style.display="none"; else a.style.display=""; }
   let att=false; const mo=new MutationObserver(()=>{ if(att) return; att=true; requestAnimationFrame(()=>{ att=false; mo.disconnect(); try{ ranger(); }catch(e){} brancher(); }); });
   function brancher(){ const app=document.getElementById("app"); if(app) mo.observe(app,{childList:true,subtree:true}); }

@@ -4989,7 +4989,7 @@ function renderDossier0(){ PRIX_GAM=null;
     ${aSAV(d)?"":(()=>{ /* 10/12/2026 (Nicolas) : « Devis à faire ProDevis » (Claude fera le devis quand Nicolas le demandera) + « Créer dans le CRM », sur la même ligne */
       const E=envoisPD(d), der=E[E.length-1];
       return `<div class="clem-bloc"><button class="btn clem-btn" id="dPD" title="Range ce métré dans Mon Drive › Appli métré – Dossiers › ${DRIVE_PD_AFAIRE} : Claude fera le devis dans ProDevis quand tu le lui demanderas">📤 ${E.length?"Redonner à faire (modif)":"Devis à faire ProDevis"}</button>
-        <small class="clem-etat">${der?`✓ À faire depuis le ${new Date(der.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}${E.length>1?` (${E.length} envois)`:""}`:`→ ${DRIVE_PD_AFAIRE}`}</small></div>
+        <small class="clem-etat">${der?`✓ À faire depuis le ${new Date(der.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}${E.length>1?` (${E.length} envois)`:""}`:`→ ${DRIVE_PD_AFAIRE}`}${d.prodevis&&d.prodevis.numero?`<br>🧾 Devis ProDevis ${esc(d.prodevis.numero)}${d.prodevis.total_ttc?" – "+esc(d.prodevis.total_ttc)+" TTC":""}`:""}</small></div>
       <div class="clem-bloc"><button class="btn clem-btn" id="dCRMnew" title="Ajoute ce client dans le CRM s'il n'y est pas encore, sinon ouvre sa fiche">📇 Créer dans le CRM</button><small class="clem-etat">tu valides la fiche</small></div>`; })()}
   </div>
   <div class="row" style="margin-bottom:12px">
@@ -12292,9 +12292,12 @@ async function envoyerAProDevis(){
     const f=await deposerDrive(base+".pdf", pdf, dos, desc);
     if(!f||!f.id) throw new Error("Google Drive n'a pas confirmé le dépôt");
     let sp=null; try{ sp=pdFiche(d); }catch(e){ console.warn("saisie_prodevis",e); }
+    try{ if(sp && typeof pdChangements==="function"){ const ch=pdChangements(d.prodevis&&d.prodevis.photo_fiche, sp); if(n){ sp.changements_depuis_envoi_precedent=ch; window.PD_CHANGEMENTS=ch; } } }catch(e){ console.warn("changements",e); }
     await deposerDrive(base+".json", new Blob([JSON.stringify(sp?{...d, saisie_prodevis:sp}:d,null,1)],{type:"application/json"}), dos, desc);   // 16/12/2026 : bloc lu directement par Claude Perso
     try{ await deposerDrive(base+" – Saisie ProDevis.html", new Blob([htmlSaisiePDImpr(d)],{type:"text/html"}), dos, desc); }catch(e){ console.warn("saisie ProDevis",e); }
+    window.PD_CHANGEMENTS=null;
     d.prodevis=d.prodevis||{envois:[]}; d.prodevis.envois.push({le:new Date().toISOString(), nom:base, id:f.id, lien:f.webViewLink||""});
+    try{ if(sp && typeof pdPhotoFiche==="function") d.prodevis.photo_fiche=pdPhotoFiche(sp); }catch(e){}
     await DB.put(d); renderDossier(); toast(`✓ Rangé dans « ${DRIVE_PD_AFAIRE} » : ${base}`);
   }catch(e){ renderDossier();
     await demander(`⚠ Le métré N'EST PAS rangé dans « ${DRIVE_PD_AFAIRE} ».\n\n${/Failed to fetch|network/i.test(e.message)?"Réseau coupé.":"Erreur : "+e.message}\n\nRéessaie avec le bouton « 📤 Devis à faire ProDevis ».`,"Compris"); }
@@ -16321,6 +16324,46 @@ window.SEP_CARTE=false;
 </script>
 
 
+<script>/* ======================= 25/12/2026 (v479, Claude Perso – Nicolas : « mets tout ») =======================
+   (1) MODIF = SEULEMENT CE QUI A CHANGÉ : à chaque « Devis à faire ProDevis », une photo compacte de la fiche de saisie est gardée (d.prodevis.photo_fiche) ;
+       au renvoi (« modif »), la liste des différences (pdChangements) part en tête de la fiche « … – Saisie ProDevis.html » et dans le .json
+       (saisie_prodevis.changements_depuis_envoi_precedent). Premier renvoi sans photo → « pas de comparaison possible ».
+   (2) N° PRODEVIS SUIT LE MÉTRÉ : au double contrôle (dc2Analyse), le n° « NB000xx » du PDF et son total TTC sont notés dans d.prodevis.numero / total_ttc,
+       affichés sous le bouton « Devis à faire ProDevis » et envoyés dans le .json. */
+(function(){
+  const cle = l => [l.type||"", (l.repere||"").toLowerCase().trim(), l.produit||""].join("|");
+  window.pdPhotoFiche = function(F){ return { le:new Date().toISOString(), lignes:(F.lignes||[]).map(l=>({ k:cle(l), n:l.n, repere:l.repere, produit:l.produit, L:l.largeur, H:l.hauteur, q:l.quantite, pose:l.pose_ht, tva:l.tva,
+      o:Object.fromEntries((l.options||[]).map(x=>[x.k||x.lib, String(x.val==null?"":x.val)])), lib:Object.fromEntries((l.options||[]).map(x=>[x.k||x.lib, x.lib])),
+      obs:(l.observations_client||[]).join(" / ") })) }; };
+  window.pdChangements = function(avant, F){
+    if(!avant||!avant.lignes) return ["Pas de comparaison possible (premier renvoi suivi par l'appli) : tout reprendre ligne par ligne."];
+    const N=window.pdPhotoFiche(F).lignes, A=avant.lignes, out=[], vus=new Set();
+    const nom = l => `Ligne ${l.n} – ${l.repere||"?"} – ${l.produit||""}`;
+    const court = v => { v=String(v==null?"":v); return v.length>110?v.slice(0,107)+"…":v; };
+    N.forEach(l=>{ let a=A.find(x=>x.k===l.k&&!vus.has(x)) || A.find(x=>x.n===l.n&&!vus.has(x)&&x.produit===l.produit);
+      if(!a){ out.push(`➕ NOUVELLE ${nom(l)} – ${l.L} × ${l.H}`); return; } vus.add(a);
+      const d=[];
+      if(a.L!=l.L||a.H!=l.H) d.push(`cotes ${a.L} × ${a.H} → ${l.L} × ${l.H}`);
+      if(a.q!=l.q) d.push(`quantité ${a.q} → ${l.q}`);
+      if(a.repere!==l.repere) d.push(`repère « ${a.repere} » → « ${l.repere} »`);
+      if(a.pose!=l.pose) d.push(`pose ${a.pose==null?"—":a.pose+" €"} → ${l.pose==null?"—":l.pose+" €"}`);
+      if(a.tva!=l.tva) d.push(`TVA ${a.tva} → ${l.tva}`);
+      Object.keys(l.o).forEach(k=>{ if(!(k in a.o)) d.push(`+ ${l.lib[k]||k} : ${court(l.o[k])}`); else if(a.o[k]!==l.o[k]) d.push(`${l.lib[k]||k} : ${court(a.o[k])} → ${court(l.o[k])}`); });
+      Object.keys(a.o).forEach(k=>{ if(!(k in l.o)) d.push(`− retiré : ${a.lib[k]||k}`); });
+      if(a.obs!==l.obs) d.push(`observations client modifiées`);
+      if(d.length) out.push(`✏️ ${nom(l)} : `+d.join(" · ")); });
+    A.forEach(a=>{ if(!vus.has(a)) out.push(`🗑 SUPPRIMÉE ${a.repere||"?"} – ${a.produit||""} – ${a.L} × ${a.H}`); });
+    return out.length?out:["Aucune différence dans la fiche de saisie (seuls le PDF / les photos ont pu changer)."]; };
+  if(typeof htmlSaisiePDImpr==="function"){ const _h=htmlSaisiePDImpr; htmlSaisiePDImpr=function(d){ let h=_h.apply(this,arguments);
+    try{ const C=window.PD_CHANGEMENTS; if(C&&C.length){ const bloc=`<h2 style="color:#b00020">🔁 MODIF – ce qui a changé depuis l'envoi précédent (ne refaire que ça)</h2><ul>`+C.map(x=>`<li>${esc(x)}</li>`).join("")+`</ul>`;
+      h=h.replace(/(<h2>Client ProDevis<\/h2>)/, bloc+"$1"); } }catch(e){} return h; }; }
+  if(typeof pdFiche==="function"){ const _pf=pdFiche; pdFiche=function(d){ const F=_pf.apply(this,arguments); try{ if(d.prodevis&&d.prodevis.numero) F.devis_prodevis={numero:d.prodevis.numero, total_ttc:d.prodevis.total_ttc||"", le:d.prodevis.numero_le||""}; }catch(e){} return F; }; }
+  if(typeof dc2Analyse==="function"){ const _a=dc2Analyse; dc2Analyse=function(d,dv){ const R=_a.apply(this,arguments);
+    try{ if(dv&&dv.num&&/^[A-Z]{1,3}\d{3,}/.test(dv.num)){ d.prodevis=d.prodevis||{envois:[]}; const ttc=dv.totTTC!=null?String(dv.totTTC):"";
+        if(d.prodevis.numero!==dv.num||d.prodevis.total_ttc!==ttc){ d.prodevis.numero=dv.num; d.prodevis.total_ttc=ttc; d.prodevis.numero_le=new Date().toISOString(); if(typeof DB!=="undefined") DB.put(d); } } }catch(e){}
+    return R; }; }
+})();
+</script>
 <script>/* ======================= 24/12/2026 (v475, Claude Perso – Nicolas) : AUTRES FOURNITURES À CHIFFRER (carte 9c, sous la carte 9b) =======================
    Ex. panneaux isolants pour boucher les trous. Choix de Nicolas : dans CHAQUE menuiserie ; désignation + dimensions, quantité + unité, observation (pas de fournisseur) ;
    côté client : la fourniture écrite simplement (« Fourniture et pose : panneau isolant 1200 × 600 ép. 40 (2 pièces). ») ; demande de prix dans le MÊME mail que le 9b (plsMail).

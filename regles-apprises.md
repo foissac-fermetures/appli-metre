@@ -4,7 +4,9 @@ Registre tenu par Claude (relecture chaque lundi du « Journal des corrections (
 Une règle est appliquée d'office quand elle est SÛRE : même correction 2 fois ou plus, ou confirmée par ProDevis
 (double contrôle « ✏️ Prendre ProDevis »). Les cas douteux sont posés à Nicolas (A / B) et notés « en attente ».
 
-Dernière relecture du journal : lundi 21/12/2026 – tout le journal relu, jusqu'à la dernière entrée du 17/12/2026 17:21 (437 entrées : 318 modifs, 55 double contrôle, 53 erreurs, 5 saisie ProDevis, 6 autres).
+Dernière relecture du journal : lundi 28/12/2026 – relu jusqu'à la dernière entrée du 24/12/2026 12:50 (443 entrées au total, 6 nouvelles depuis le 17/12 : 4 double contrôle, 1 erreur, 1 « manque devis »).
+
+Bilan du 28/12/2026 : aucune nouvelle règle sûre. DEJOU n°1 (dépose de l'ancien seuil) = erreur dans ProDevis, pas une règle de métré. OSSIPOFF n°9 (triangle chez Laloi) = déjà contrôlé en rouge depuis la v458. E-mail du client OSSIPOFF repris de ProDevis 3 fois (3 devis séparés du même client, case vide au métré) = donnée du client, pas une règle de remplissage → question ci-dessous.
 
 Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées sont soit des remplissages automatiques de l'appli déjà en place (grille mortaise → mortaise + grille, poignées / béquilles, ferrage fiches symétriques, seuil PMR, pièces d'appui Laloi N99987, pose en neuf → « pas de dépose », imposte « Fixe »), soit des règles déjà apprises (coffre Sofermi solaire calculé sur la hauteur, v377 puis v387). Erreurs d'embrasure / recouvrement : toutes avant la v291 (embJuste) ou en pose en neuf (plus de recouvrement depuis v345). Cas uniques non retenus : vitrages LERETEUX (n°1, 7, 11), grille retirée et cornière sans capot (SCI ARTHUR IMMO n°1).
 
@@ -21,7 +23,7 @@ Bilan du 21/12/2026 : aucune nouvelle règle sûre. Les corrections répétées 
 | 24/12/2026 | Origine du contact OBLIGATOIRE au métré (erreur au contrôle, sauf fiche SAV) | DEJOU : « À DEMANDER » dans ProDevis ; choix de Nicolas le 24/12 | `controleDossier` | v461 |
 ## En attente d'une réponse de Nicolas
 
-(rien – les 2 questions du 21/12/2026 ont reçu leur réponse et sont appliquées en v416)
+- 28/12/2026 – E-mail du client vide au métré (OSSIPOFF : vide sur les 3 devis, repris 3 fois de ProDevis au double contrôle). A : avertissement ORANGE « E-mail du client vide » au contrôle et dans « 📤 Devis à faire ProDevis » (pas bloquant, pas pour une fiche SAV) / B : rien, le double contrôle suffit. Ma recommandation : A (Clémence envoie les devis par mail).
 
 À vérifier sur le tarif Sofermi (Nicolas ne sait pas, 24/12/2026) : tableau des coffres SANS moustiquaire ni solaire (137 ≤ 1350, 150 ≤ 2050, 165 ≤ 2550, 180 ≤ 3000, hauteur coffre compris) – reste « provisoire » (rouge).
 

@@ -66,7 +66,7 @@
   const nomLien = r => encodeURIComponent((r.client || "").trim());
   // 27/11/2026 : l'e-mail du client part aussi vers le métré (le classeur CRM n'a pas de colonne mail) → case « E-mail » de la fiche Client
   const mailLien = r => { try { const m = (typeof mailOf === "function" ? mailOf(r) : r.mail) || ""; return /@/.test(m) ? "&mail=" + encodeURIComponent(m.trim()) : ""; } catch (e) { return ""; } };
-  const lienMetre = r => "../?client=" + nomLien(r) + mailLien(r) + "&retour=crm";
+  const lienMetre = r => (window.prepDefOk && window.prepDefOk(r)) ? window.prepDefLien(r) : "../?client=" + nomLien(r) + mailLien(r) + "&retour=crm";   /* 29/12 : client signé sans métré définitif déposé → « préparer le métré définitif » */
   const lienPlan = r => "../dao/?client=" + nomLien(r) + "&retour=crm";
 
   /* -- boutons d'action -- */
@@ -409,7 +409,7 @@
 /* 29/12/2026 (Claude Pro – Nicolas : « je te laisse tout mettre en place, on fait un essai ») : NOUVELLE PRÉSENTATION en essai,
    tout est dans crm/essai.js (menu 5 onglets + Plus, « Aujourd'hui », tableau des relances, prochaine étape dans la fiche).
    Interrupteur dans le menu : « ↩ Revenir à l'ancienne présentation » (localStorage crm-essai = "non"). Chargé APRÈS ce fichier. */
-(function(){ try{ const s=document.createElement("script"); s.src="essai.js?v=20261229a"; document.body.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement("script"); s.src="essai.js?v=20261229b"; document.body.appendChild(s); }catch(e){} })();
 
 /* 29/12/2026 (Claude Pro – Nicolas : « oui pour le métré, c'est tout à fait ça ») : bouton « 📏 Préparer le métré définitif »
    dans la barre d'actions de la fiche d'un client SIGNÉ dont le métré définitif n'est pas encore fait (venteD + !metreFait).
@@ -417,7 +417,10 @@
    le métré crée le métré définitif, lit le DEVIS.pdf signé et remplit tout (cotes en jaune) sans question (bloc « PRÉPARER LE MÉTRÉ DÉFINITIF » de index.html). */
 (function(){
   const esc2 = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  window.prepDefOk = function(r){ try { if (!r || !venteD(r)) return false; if (typeof metreFait === "function" && metreFait(r)) return false; if (status(r) === "perdu") return false; return true; } catch(e){ return false; } };
+  /* 29/12 (2e version) : PAS metreFait (il est vrai dès que la date du RDV métré est passée = justement le RDV fait sur papier) :
+     seulement « métré fait » coché, devis définitif, ou métré définitif déjà déposé dans le Drive */
+  window.prepDefOk = function(r){ try { const vd = venteD(r); if (!r || !vd || status(r) === "perdu") return false; const s = suivi[r.id] || {};
+      if (s.metreok) return false; if (typeof devDef === "function" && devDef(r)) return false; if (typeof wfDrop === "function" && wfDrop(r, true, vd)) return false; return true; } catch(e){ return false; } };
   window.prepDefLien = function(r){ let u = "../?client=" + encodeURIComponent(r.client) + "&prep=def&retour=crm";
     try { const sg = projSigned(r); if (sg && sg.id) { const p = (r.pdf_devis || []).find(x => x[1] === sg.id); u += "&devis=" + encodeURIComponent(sg.id) + "&devisnom=" + encodeURIComponent(p ? p[0] : ""); } } catch(e){}
     try { const m = mailOf(r); if (m) u += "&mail=" + encodeURIComponent(m); } catch(e){}

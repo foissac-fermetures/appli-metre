@@ -12298,6 +12298,7 @@ async function envoyerAProDevis(){
     window.PD_CHANGEMENTS=null;
     d.prodevis=d.prodevis||{envois:[]}; d.prodevis.envois.push({le:new Date().toISOString(), nom:base, id:f.id, lien:f.webViewLink||""});
     try{ if(sp && typeof pdPhotoFiche==="function") d.prodevis.photo_fiche=pdPhotoFiche(sp); }catch(e){}
+    setTimeout(()=>{ try{ window.majEtapesCRM&&window.majEtapesCRM(); }catch(e){} },500);
     await DB.put(d); renderDossier(); toast(`✓ Rangé dans « ${DRIVE_PD_AFAIRE} » : ${base}`);
   }catch(e){ renderDossier();
     await demander(`⚠ Le métré N'EST PAS rangé dans « ${DRIVE_PD_AFAIRE} ».\n\n${/Failed to fetch|network/i.test(e.message)?"Réseau coupé.":"Erreur : "+e.message}\n\nRéessaie avec le bouton « 📤 Devis à faire ProDevis ».`,"Compris"); }
@@ -16324,6 +16325,26 @@ window.SEP_CARTE=false;
 </script>
 
 
+<script>/* ======================= 29/12/2026 (v480, Claude Perso – Nicolas : statuts du devis dans le CRM) =======================
+   PONT MÉTRÉ → CRM (même site) : localStorage « metre-etapes » = { NOM DU CLIENT (majuscules sans accents, comme upAscii du CRM) :
+   { etape 1..4, metre_le, pd_le, num, ttc, clem_le, def (métré définitif), n (nombre de métrés) } }, refait au démarrage et toutes les 30 s.
+   Étapes : 1 Métré fait · 2 Devis à faire ProDevis · 3 Devis préparé (n° ProDevis + total TTC) · 4 Envoyé à Clémence (ou « déjà envoyé » à la main).
+   Signé / perdu = statut du CRM. Fiches SAV ignorées. Lu par crm/import.js (bloc du 29/12/2026). */
+(function(){
+  const cle = x => String(x||"").normalize("NFKD").replace(/[^\x00-\x7f]/g,"").toUpperCase().replace(/\s+/g," ").trim();
+  async function maj(){ try{ if(typeof DB==="undefined"||!DB.all) return; const L=await DB.all(), M={};
+    L.forEach(d=>{ try{ if(!d||!d.client||(typeof aSAV==="function"&&aSAV(d))) return; const k=cle(d.client.nom); if(!k) return;
+      const pd=(d.prodevis&&d.prodevis.envois)||[], cl=(d.clemence&&d.clemence.envois)||[];
+      let e=1; if(pd.length) e=2; if(d.prodevis&&d.prodevis.numero) e=3; if(cl.length||d.envoye_main) e=4;
+      const x={ etape:e, metre_le:d.modifie||d.cree||"", pd_le:pd.length?pd[pd.length-1].le:"", num:(d.prodevis&&d.prodevis.numero)||"", ttc:(d.prodevis&&d.prodevis.total_ttc)||"",
+        clem_le:cl.length?cl[cl.length-1].le:(d.envoye_main||""), def:typeof estDefinitif==="function"&&estDefinitif(d), n:1 };
+      const a=M[k]; if(!a){ M[k]=x; return; } x.n=a.n+1;
+      if(x.etape>a.etape||(x.etape===a.etape&&String(x.metre_le)>String(a.metre_le))) M[k]=Object.assign(x,{num:x.num||a.num, ttc:x.ttc||a.ttc}); else { a.n=x.n; a.num=a.num||x.num; a.ttc=a.ttc||x.ttc; a.def=a.def||x.def; }
+    }catch(_){} });
+    localStorage.setItem("metre-etapes", JSON.stringify(M)); }catch(e){} }
+  window.majEtapesCRM=maj; setTimeout(maj,3000); setInterval(maj,30000);
+})();
+</script>
 <script>/* ======================= 25/12/2026 (v479, Claude Perso – Nicolas : « mets tout ») =======================
    (1) MODIF = SEULEMENT CE QUI A CHANGÉ : à chaque « Devis à faire ProDevis », une photo compacte de la fiche de saisie est gardée (d.prodevis.photo_fiche) ;
        au renvoi (« modif »), la liste des différences (pdChangements) part en tête de la fiche « … – Saisie ProDevis.html » et dans le .json

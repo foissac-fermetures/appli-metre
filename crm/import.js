@@ -365,3 +365,43 @@
 
 /* 24/12/2026 (Claude Perso – Nicolas) : MICRO 🎤 PARTOUT – bouton de dictée sur la case de texte où l'on est (fichier commun ../micro-partout.js, aussi dans le métré et la Mini DAO) */
 (function(){ try{ if(window.__microPartout) return; const s=document.createElement("script"); s.src="../micro-partout.js?v=20261224"; document.head.appendChild(s); }catch(e){} })();
+
+
+/* ===== 29/12/2026 (Claude Perso – Nicolas : « statuts du devis » dans le CRM) : OÙ EN EST LE DEVIS =====
+   Lit localStorage « metre-etapes » écrit par l'appli de métré (bloc v480 de index.html) et montre, en haut de la fiche du client
+   (#drawer, juste avant la barre d'actions .fqa), une frise : 📏 Métré fait → 📤 Devis à faire ProDevis → 🧾 Devis préparé (NB000xx · TTC)
+   → 📨 Envoyé à Clémence → ✅ Signé / ❌ Perdu (statut du CRM). Lecture seule, rien n'est écrit dans le CRM. Ne rien mettre dans crm/index.html. */
+(function () {
+  if (typeof renderDrawer !== "function") return;
+  const cle = x => String(x || "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const lire = () => { try { return JSON.parse(localStorage.getItem("metre-etapes") || "{}"); } catch (e) { return {}; } };
+  const dt = v => { try { return v ? new Date(v).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) : ""; } catch (e) { return ""; } };
+  const eur = v => { const n = parseFloat(String(v).replace(",", ".")); return isNaN(n) ? String(v || "") : n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " € TTC"; };
+  const css = document.createElement("style");
+  css.textContent = `.etp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 10px;font-size:12.5px}
+.etp b{font-weight:700;color:var(--mut,#667)}.etp .e{padding:4px 9px;border-radius:999px;border:1px solid var(--line,#ccd);background:transparent;opacity:.5}
+.etp .e.ok{opacity:1;background:color-mix(in srgb,#2e7d32 12%,transparent);border-color:color-mix(in srgb,#2e7d32 45%,var(--line,#ccd))}
+.etp .e.cur{opacity:1;background:color-mix(in srgb,#1565c0 14%,transparent);border-color:#1565c0;font-weight:700}
+.etp .e.perdu{opacity:1;background:color-mix(in srgb,#c62828 12%,transparent);border-color:#c62828}.etp i{opacity:.45;font-style:normal}`;
+  document.head.appendChild(css);
+  window.etapesDevisHTML = function (r) {
+    const M = lire(), x = M[cle(r.client)]; let st = ""; try { st = status(r); } catch (e) {}
+    if (!x && !["gagne", "perdu"].includes(st)) return "";
+    const e = x ? x.etape : 0, fin = st === "gagne" ? 5 : st === "perdu" ? -1 : 0;
+    const pas = [
+      [1, "📏 Métré fait" + (x && x.def ? " (définitif)" : "") + (x && x.metre_le ? " " + dt(x.metre_le) : "")],
+      [2, "📤 Devis à faire ProDevis" + (x && x.pd_le ? " " + dt(x.pd_le) : "")],
+      [3, "🧾 Devis préparé" + (x && x.num ? " " + x.num : "") + (x && x.ttc ? " · " + eur(x.ttc) : "")],
+      [4, "📨 Envoyé à Clémence" + (x && x.clem_le ? " " + dt(x.clem_le) : "")]];
+    const cls = n => (fin === 5 || e > n || (fin === -1 && e >= n)) ? "e ok" : e === n ? "e cur" : "e";
+    return `<div class="etp" data-etapes="1"><b>Où en est le devis :</b>` + pas.map(([n, t]) => `<span class="${cls(n)}">${t}</span>`).join("<i>→</i>")
+      + `<i>→</i><span class="e ${fin === 5 ? "ok" : fin === -1 ? "perdu" : ""}">${fin === -1 ? "❌ Perdu" : "✅ Signé"}</span>${x && x.n > 1 ? ` <i>(${x.n} métrés)</i>` : ""}</div>`;
+  };
+  const _render = renderDrawer;
+  renderDrawer = function () { const out = _render.apply(this, arguments);
+    try { const r = rows.find(z => z.id === openId); if (!r) return out; const h = window.etapesDevisHTML(r); if (!h) return out;
+      document.querySelectorAll("#drawer .fqa").forEach(f => { const old = f.previousElementSibling; if (old && old.dataset && old.dataset.etapes) old.remove(); f.insertAdjacentHTML("beforebegin", h); });
+    } catch (e) {}
+    return out; };
+  window.addEventListener("storage", ev => { if (ev.key === "metre-etapes") try { if (openId && !$("#drawer").hidden) renderDrawer(); } catch (e) {} });
+})();

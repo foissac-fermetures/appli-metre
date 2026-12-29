@@ -405,3 +405,8 @@
     return out; };
   window.addEventListener("storage", ev => { if (ev.key === "metre-etapes") try { if (openId && !$("#drawer").hidden) renderDrawer(); } catch (e) {} });
 })();
+
+/* 29/12/2026 (Claude Pro – Nicolas : « je te laisse tout mettre en place, on fait un essai ») : NOUVELLE PRÉSENTATION en essai,
+   tout est dans crm/essai.js (menu 5 onglets + Plus, « Aujourd'hui », tableau des relances, prochaine étape dans la fiche).
+   Interrupteur dans le menu : « ↩ Revenir à l'ancienne présentation » (localStorage crm-essai = "non"). Chargé APRÈS ce fichier. */
+(function(){ try{ const s=document.createElement("script"); s.src="essai.js?v=20261229a"; document.body.appendChild(s); }catch(e){} })();

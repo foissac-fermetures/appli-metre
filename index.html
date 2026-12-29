@@ -16509,18 +16509,35 @@ window.SEP_CARTE=false;
       const b=document.getElementById("dvRemplir");
       if(b && !document.getElementById("dvLier")){ clearInterval(iv); b.click(); return; }
       if(m && !m.classList.contains("open") && Date.now()-t0>3000) clearInterval(iv); },500); }
+  /* 29/12 (v483) : le DEVIS.pdf de COMMANDES est souvent le devis signé SCANNÉ (photo, pas de texte) → on essaie dans l'ordre
+     le DEVIS.pdf de COMMANDES, puis le devis noté ✍️ Signé dans le CRM, sinon on montre la liste des devis ProDevis
+     (Drive « DEVIS NICOLAS ») du client pour choisir. Chaque PDF est d'abord lu (lireDevisDrive) : un scan est passé. */
+  async function lisible(f){ try{ const dv=await lireDevisDrive(f.id); return dv && dv.lignes && dv.lignes.length>0; }catch(e){ return false; } }
   async function remplir(d, nom){
     const CD=window.CRM_DEVIS; window.CRM_DEVIS=null;
+    const z=()=>$("#dvZone");
     try{
       if(!driveDispo()) return ouvrirDevisSigne();
-      $("#mDevis").classList.add("open"); $("#dvZone").innerHTML=`<p class="hint">Je prépare le métré définitif de « ${esc(nom)} » : recherche du devis signé…</p>`;
+      $("#mDevis").classList.add("open"); z().innerHTML=`<p class="hint">Je prépare le métré définitif de « ${esc(nom)} » : recherche du devis signé…</p>`;
       await demanderJeton();
       let A=[]; try{ A=(await chercherDevisCommandes(nom)).filter(c=>c.devis); }catch(e){}
-      if(A.length===1){ cliquerRemplir(d); return apercuDevis({...A[0].devis, name:`DEVIS.pdf – ${A[0].name}`}); }
       if(A.length>1){ cliquerRemplir(d); return ouvrirDevisSigne(nom); }
-      if(CD && CD.id){ const f=await gdrive(`https://www.googleapis.com/drive/v3/files/${CD.id}?supportsAllDrives=true&fields=id,name,modifiedTime,webViewLink`);
-        toast("Pas encore de DEVIS.pdf dans COMMANDES : je prends le devis signé noté dans le CRM"); cliquerRemplir(d); return apercuDevis(f); }
-      return ouvrirDevisSigne(nom);
+      const essais=[]; let scan=false;
+      if(A.length===1) essais.push({f:{...A[0].devis, name:`DEVIS.pdf – ${A[0].name}`}, src:"COMMANDES"});
+      if(CD && CD.id){ try{ const f=await gdrive(`https://www.googleapis.com/drive/v3/files/${CD.id}?supportsAllDrives=true&fields=id,name,modifiedTime,webViewLink`); essais.push({f, src:"CRM"}); }catch(e){} }
+      for(const e of essais){
+        z().innerHTML=`<p class="hint">Lecture de « ${esc(nomPropre(e.f.name))} »…</p>`;
+        if(await lisible(e.f)){ if(scan) toast("Le DEVIS.pdf signé est une photo : je prends le devis ProDevis « "+nomPropre(e.f.name)+" »"); cliquerRemplir(d); return apercuDevis(e.f); }
+        if(e.src==="COMMANDES") scan=true;
+      }
+      /* rien de lisible : liste des devis ProDevis du client (DEVIS NICOLAS) */
+      let L=[]; try{ L=await chercherDevisSignes(nom); }catch(e){}
+      if(!L.length){ z().innerHTML=`<p class="hint" style="color:var(--err)"><b>Rien n'a été rempli.</b> ${scan?"Le DEVIS.pdf signé est une photo (pas de texte) et ":""}aucun devis ProDevis de « ${esc(nom)} » trouvé dans « DEVIS NICOLAS ».</p>`; return; }
+      z().innerHTML=`<p class="hint">${scan?"<b>Le DEVIS.pdf signé est une photo</b> (pas de texte lisible). ":""}Choisis le devis ProDevis qui correspond à ce qui a été signé : je remplis le métré avec.</p>
+        <div class="crm-liste">${L.slice(0,15).map((f,i)=>`<button class="crm-item" data-prepdv="${i}" style="text-align:left"><b>${esc(nomPropre(f.name))}</b><small>${esc(new Date(f.modifiedTime).toLocaleDateString("fr-FR"))}</small></button>`).join("")}</div>`;
+      z().querySelectorAll("[data-prepdv]").forEach(b=>b.onclick=async()=>{ const f=L[+b.dataset.prepdv]; z().innerHTML=`<p class="hint">Lecture de « ${esc(nomPropre(f.name))} »…</p>`;
+        if(!(await lisible(f))){ toast("Ce PDF n'a pas de texte lisible : choisis-en un autre"); return remplir(d, nom); }
+        cliquerRemplir(d); apercuDevis(f); });
     }catch(e){ console.warn(e); try{ ouvrirDevisSigne(nom); }catch(_){} }
   }
   window.prepDefCRM=async function(){

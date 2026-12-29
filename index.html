@@ -3676,7 +3676,7 @@ function ecartsDevis(d){
     const sdv=/soubassement/i.test(r.texte||"")||(r.opts||[]).some(x=>/soubassement/i.test(x)), smt=num(o.sb)>0||(ensActif(o)&&num(o.ens.soub_h)>0);
     if(sdv && !smt) add(`o${o.id}sb`,qui,`Soubassement prévu au devis, pas au métré`,A); if(!sdv && smt) add(`o${o.id}sb`,qui,`Soubassement au métré, pas prévu au devis`,A);
   });
-  if(typeof ficheLigneDevis==="function"){ const pris=new Set(d.ouvertures.filter(o=>o.devis).map(o=>o.devis.i));
+  if(typeof ficheLigneDevis==="function"){ const pris=new Set(d.ouvertures.filter(o=>o.devis&&(!o.devis.num||!dv.num||o.devis.num===dv.num)).map(o=>o.devis.i));
     dv.lignes.forEach((li,i)=>{ if(ficheLigneDevis(li)==="menuiseries" && !pris.has(i)) add(`dl${i}`,"Menuiseries",`Ligne du devis absente du métré : ${libLigneDevis(li)}`,{tab:"ouvertures"}); });
     d.ouvertures.filter(o=>!o.devis).forEach(o=>add(`on${o.id}`,o.repere||"Ouverture",`Ouverture du métré absente du devis`,{o:o.id})); }
   /* volets battants */
@@ -3684,7 +3684,7 @@ function ecartsDevis(d){
     d.vb.lignes.forEach((l,i)=>{ const r=l.devis, qui=l.repere||`Volet battant ${i+1}`, A={tab:"vb"}; if(!r) return;
       ecDim(`vb${l.id||i}L`,qui,"Largeur",r.L,num(l.L),A); ecDim(`vb${l.id||i}H`,qui,"Hauteur",r.H,num(l.H),A);
       if(r.qte && +l.qte!==r.qte) add(`vb${l.id||i}q`,qui,`Quantité : devis ${r.qte} → métré ${l.qte}`,A); });
-    const pris=new Set(d.vb.lignes.filter(l=>l.devis).map(l=>l.devis.i));
+    const pris=new Set(d.vb.lignes.filter(l=>l.devis&&(!l.devis.num||!dv.num||l.devis.num===dv.num)).map(l=>l.devis.i));
     dv.lignes.forEach((li,i)=>{ if(estLigneVB(li) && !pris.has(i)) add(`dvb${i}`,"Volets battants",`Volet battant du devis absent du métré : ${libLigneDevis(li)}`,{tab:"vb"}); }); }
   /* autres fiches : volets roulants seuls, zip, portail, store banne, garage, pergola */
   const FICHES={vr:["Volet roulant",d=>d.vr&&d.vr.lignes.filter(l=>!l.ouv_id||!l.avec_menuiserie),"fab_l","fab_h"],   /* 17/12/2026 : volets posés à part rattachés à une fenêtre comptés aussi */ zip:["Store zip",d=>d.zip&&d.zip.lignes,"L","H"], pt:["Portail / portillon",d=>d.pt&&d.pt.elements,"L","H"],
@@ -12983,7 +12983,7 @@ function comparerDevisVB(d, E, W){
   v.lignes.forEach((l,i)=>{ const r=l.devis, n=l.repere||`volet ${i+1}`; if(!r) return;
     for(const [k,nom] of [["L","largeur"],["H","hauteur"]]){ const m=num(l[k]); if(r[k]==null||m==null||m===r[k]) continue; const dl=m-r[k]; (Math.abs(dl)>100?E:W).push(`${n} : devis signé ${nom} ${r[k]} → métré ${m} (${dl>0?"+":""}${dl} mm)`); }
     if(r.qte && +l.qte!==r.qte) E.push(`${n} : devis signé quantité ${r.qte} → métré ${l.qte}`); });
-  const pris=new Set(v.lignes.filter(l=>l.devis).map(l=>l.devis.i));
+  const pris=new Set(v.lignes.filter(l=>l.devis&&(!l.devis.num||!dv.num||l.devis.num===dv.num)).map(l=>l.devis.i));
   dv.lignes.forEach((li,i)=>{ if(estLigneVB(li) && !pris.has(i)) E.push(`Devis signé : volet battant non repris au métré – ${libLigneDevis(li)}`); });
   ((d.premier_metre&&d.premier_metre.absents)||[]).forEach(r=>W.push(`Premier métré : « ${r} » n'est pas dans le devis signé (vérifier avec le client)`));
 }
@@ -16505,12 +16505,12 @@ window.SEP_CARTE=false;
   const vide=d=>!d.devis_signe && !(d.ouvertures||[]).length && !((d.vr||{}).lignes||[]).length && !((d.vb||{}).lignes||[]).length;
   function cliquerRemplir(d, apres){ const t0=Date.now(); PREP_ON=true;
     const iv=setInterval(()=>{ const m=document.getElementById("mDevis");
-      if(Date.now()-t0>180000 || S.dossier!==d){ clearInterval(iv); PREP_ON=false; return; }
+      if(Date.now()-t0>600000 || S.dossier!==d){ clearInterval(iv); PREP_ON=false; return; }
       const b=document.getElementById("dvRemplir");
       if(b && !document.getElementById("dvLier")){ clearInterval(iv); b.click();
         const t1=Date.now(), iv2=setInterval(()=>{ const mm=document.getElementById("mDevis"); if(mm && mm.classList.contains("open") && Date.now()-t1<60000) return; clearInterval(iv2); PREP_ON=false; if(apres) setTimeout(apres,400); },300);
         return; }
-      if(m && !m.classList.contains("open") && Date.now()-t0>3000){ clearInterval(iv); PREP_ON=false; } },500); }
+      if(m && !m.classList.contains("open") && !document.getElementById("prepChoix") && Date.now()-t0>3000){ clearInterval(iv); PREP_ON=false; } },500); }
   /* 29/12 (v483) : le DEVIS.pdf de COMMANDES est souvent le devis signé SCANNÉ (photo, pas de texte) → on essaie dans l'ordre
      le DEVIS.pdf de COMMANDES, puis le devis noté ✍️ Signé dans le CRM, sinon on montre la liste des devis ProDevis
      (Drive « DEVIS NICOLAS ») du client pour choisir. Chaque PDF est d'abord lu (lireDevisDrive) : un scan est passé. */
@@ -16522,9 +16522,39 @@ window.SEP_CARTE=false;
   if(typeof lireDevisDrive==="function"){ const _l=lireDevisDrive;
     lireDevisDrive=async function(id){ const dv=await _l.apply(this,arguments); if(!PREP_ON || !dv || !dv.lignes) return dv;
       dv.lignes=dv.lignes.filter(li=>!(/VARIANTE\s+NON\s+COMPTABILIS/i.test([li.type,li.texte].join(" ")) || li.qte===0));
-      dv.lignes.forEach(li=>{ if(/volets?\s+battants?|persiennes?/i.test(li.type||"") && !/volet battant/i.test(li.type||"")){ li.type=(li.type||"")+" (volet battant)"; if(!li.genre) li.genre="menuiserie"; } });
+      /* v485 : « Persienne en bois … : 4 vantaux » → ProDevis met le mot Persienne AVANT les deux-points (lu comme repère) */
+      dv.lignes.forEach(li=>{ if(/^persiennes?\b/i.test(li.repere||"") && !/persienne|volet battant/i.test(li.type||"")){ li.type=li.repere+" – "+(li.type||""); li.repere=""; }
+        if(/volets?\s+battants?|persiennes?/i.test(li.type||"") && !/volet battant/i.test(li.type||"")){ li.type=(li.type||"")+" (volet battant)"; if(!li.genre) li.genre="menuiserie"; } });
+      if(!PREP_SANS_CHOIX) await choisirLignes(id, dv);
       return dv; }; }
+  /* v485 (Dupin : devis « VB BOIS SUITE » = 4 volets proposés, 1 seul signé) : un devis ProDevis contient tout ce qui a été
+     PROPOSÉ, pas forcément ce qui a été signé → avant de remplir, fenêtre « Qu'est-ce que le client a signé ? » (une case par
+     produit, tout coché au départ). Réponse retenue par fichier pendant la séance (PREP_CHOIX). */
+  let PREP_SANS_CHOIX=false; const PREP_CHOIX={};
+  function choisirLignes(id, dv){
+    const P=dv.lignes.map((li,i)=>[li,i]).filter(([li])=>li.genre==="menuiserie");
+    if(P.length<2) return Promise.resolve();
+    const garde=k=>{ dv.lignes=dv.lignes.filter((li,i)=>li.genre!=="menuiserie" || k.has(i)); };
+    if(PREP_CHOIX[id]){ garde(PREP_CHOIX[id]); return Promise.resolve(); }
+    return new Promise(res=>{
+      const w=document.createElement("div"); w.id="prepChoix";
+      w.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+      w.innerHTML=`<div style="background:var(--card,#fff);color:inherit;border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+        <h3 style="margin:0 0 4px">Qu'est-ce que le client a signé ?</h3>
+        <p class="hint" style="margin:0 0 10px">Devis ${esc(dv.num||"")} ${esc(dv.ref||"")} : un devis contient tout ce qui a été <b>proposé</b>. Décoche ce qu'il n'a pas pris.</p>
+        <div style="display:flex;flex-direction:column;gap:6px">${P.map(([li,i])=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:10px;cursor:pointer"><input type="checkbox" data-pci="${i}" checked style="width:22px;height:22px;flex:none"><span>${esc(libLigneDevis(li).replace(/\s*\(volet battant\)/,""))}</span></label>`).join("")}</div>
+        <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="pcOk">✔ C'est ce qu'il a signé</button><button class="btn" id="pcRien">Rien de ce devis</button></div></div>`;
+      document.body.appendChild(w);
+      const fin=k=>{ PREP_CHOIX[id]=k; garde(k); w.remove(); try{ if(window.journalUsage) window.journalUsage("crm:prep-choix"); }catch(e){} res(); };
+      w.querySelector("#pcOk").onclick=()=>fin(new Set([...w.querySelectorAll("[data-pci]")].filter(x=>x.checked).map(x=>+x.dataset.pci)));
+      w.querySelector("#pcRien").onclick=()=>fin(new Set());
+    }); }
   function ajouterDevis(d, dv){ const n={men:0, vb:0, autres:0};
+    /* v485 : devis déjà ajouté une fois → ses anciennes lignes sont retirées avant (pas de doublons, choix refait) */
+    const principal=(d.devis_signe||{}).num, meme=x=>x&&x.devis&&dv.num&&x.devis.num===dv.num&&dv.num!==principal;
+    if(dv.num && dv.num!==principal){ const ids=new Set(d.ouvertures.filter(meme).map(o=>o.id)); d.ouvertures=d.ouvertures.filter(o=>!ids.has(o.id));
+      if(d.vr&&d.vr.lignes) d.vr.lignes=d.vr.lignes.filter(l=>!(l.ouv_id&&ids.has(l.ouv_id)));
+      if(d.vb&&d.vb.lignes) d.vb.lignes=d.vb.lignes.filter(l=>!meme(l)); }
     dv.lignes.forEach((li,i)=>{ if(li.genre==="menuiserie" && ficheLigneDevis(li)==="menuiseries"){ const o=ouvertureDepuisDevis(d,dv,li,i); d.ouvertures.push(o); try{ voletDepuisDevis(d,o,li); }catch(e){} try{ if(typeof repriseCotes==="function") repriseCotes(o,d); }catch(e){} n.men++; } });
     if(n.men && !(d.types||[]).includes("menuiseries")) d.types=[...(d.types||[]),"menuiseries"];
     dv.lignes.forEach(li=>{ if(li.genre!=="menuiserie") try{ accessoireDepuisDevis(d,li); }catch(e){} });
@@ -16539,19 +16569,20 @@ window.SEP_CARTE=false;
   async function autresDevisDuJour(d, nom, f){
     let L=[]; try{ L=await chercherDevisSignes(nom); }catch(e){ return; }
     const t0=new Date(f.modifiedTime||f.createdTime||0).getTime(); if(!t0) return;
-    const deja=new Set(d.devis_ajoutes||[]);
+    const deja=new Set(d.devis_ajoutes2||[]);   // v485 : nouvelle liste (ceux de la v484 sont reproposés : persiennes mal lues, choix des lignes)
     const C=L.filter(x=>x.id!==f.id && !deja.has(x.id) && Math.abs(new Date(x.modifiedTime).getTime()-t0)<=3*864e5); if(!C.length) return false;
-    const ok=await demander(`J'ai rempli le métré avec « ${nomPropre(f.name)} ».\n\nLe même jour, il y a aussi : ${C.map(x=>"« "+nomPropre(x.name)+" »").join(", ")}.\n\nJe les ajoute au métré (volets battants, persiennes, autres produits) ?`,"Oui, les ajouter","Non");
+    const ok=await demander(`Le métré est rempli avec « ${nomPropre(f.name)} ».\n\nLe même jour, il y a aussi : ${C.map(x=>"« "+nomPropre(x.name)+" »").join(", ")}.\n\nJe les ajoute au métré (volets battants, persiennes, autres produits) ?`,"Oui, les ajouter","Non");
     if(!ok) return;
     const res=[]; PREP_ON=true;
-    try{ for(const x of C){ try{ const dv=await lireDevisDrive(x.id); if(!dv||!dv.lignes||!dv.lignes.length){ res.push(nomPropre(x.name)+" : rien de lisible"); continue; }
-          const n=ajouterDevis(d,dv); d.devis_ajoutes=[...(d.devis_ajoutes||[]), x.id]; res.push(nomPropre(x.name)+" : "+[n.men?n.men+" menuiserie(s)":"", n.vb?n.vb+" volet(s) battant(s) / persienne(s)":"", n.autres?n.autres+" autre(s)":""].filter(Boolean).join(", ")||nomPropre(x.name)+" : rien à ajouter"); }
+    try{ for(const x of C){ try{ const dv=await lireDevisDrive(x.id); if(!dv||!dv.lignes){ res.push(nomPropre(x.name)+" : rien de lisible"); continue; }
+          if(!dv.lignes.some(li=>li.genre==="menuiserie")){ ajouterDevis(d,{...dv, lignes:[]}); d.devis_ajoutes2=[...(d.devis_ajoutes2||[]), x.id]; res.push(nomPropre(x.name)+" : rien de signé"); continue; }
+          const n=ajouterDevis(d,dv); d.devis_ajoutes2=[...(d.devis_ajoutes2||[]), x.id]; res.push(nomPropre(x.name)+" : "+[n.men?n.men+" menuiserie(s)":"", n.vb?n.vb+" volet(s) battant(s) / persienne(s)":"", n.autres?n.autres+" autre(s)":""].filter(Boolean).join(", ")||nomPropre(x.name)+" : rien à ajouter"); }
         catch(e){ res.push(nomPropre(x.name)+" : "+e.message); } } }
     finally{ PREP_ON=false; }
     try{ syncVR(d); }catch(e){} S.dossier=d; save(); renderDossier();
     await demander("Ajouté au métré :\n\n"+res.join("\n")+"\n\nCotes en jaune à contrôler.","OK","Fermer");
   }
-  async function lisible(f){ try{ PREP_ON=true; const dv=await lireDevisDrive(f.id); return dv && dv.lignes && dv.lignes.length>0; }catch(e){ return false; } finally{ PREP_ON=false; } }
+  async function lisible(f){ try{ PREP_ON=true; PREP_SANS_CHOIX=true; const dv=await lireDevisDrive(f.id); return dv && dv.lignes && dv.lignes.length>0; }catch(e){ return false; } finally{ PREP_ON=false; PREP_SANS_CHOIX=false; } }
   async function remplir(d, nom){
     const CD=window.CRM_DEVIS; window.CRM_DEVIS=null;
     const z=()=>$("#dvZone");

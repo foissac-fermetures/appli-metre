@@ -13507,6 +13507,8 @@ DB.open().then(async()=>{ await normaliserTout(); recupererMetresOublies();
    de ce client, ou propose d'en créer un, rempli avec le fichier du CRM. */
 const normNomCRM = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\b(M|MR|MME|MLLE|MONSIEUR|MADAME)\b/g," ").replace(/\s+/g," ").trim();
 async function ouvrirDepuisLienCRM(){
+  /* 29/12/2026 (v482) : ?prep=def → « Préparer le métré définitif » (bloc avant </body>, attendu s'il n'est pas encore chargé) */
+  if(/[?&]prep=def\b/.test(location.search)){ for(let i=0;i<100&&!window.prepDefCRM;i++) await new Promise(r=>setTimeout(r,50)); if(window.prepDefCRM) return window.prepDefCRM(); }
   let nom="";
   try{ const P=new URLSearchParams(location.search); nom=(P.get("client")||"").trim();
     /* 24/11/2026 : le CRM peut donner le devis précis (?devis=<id Drive>&devisnom=<nom du fichier>) → « Partir du devis signé » le prend directement */
@@ -16489,6 +16491,64 @@ window.SEP_CARTE=false;
       const it=g("vit"); if(it>=0 && /G6\s*Stopsol/i.test(L[it][2])) L[it][2]="Double vitrage réfléchissant G6 stopsolsliver/16/44² ITR (poids 20 kg/m²)";
       const im=g("mt"); if(im>=0){ const n=(String(L[im][2]).match(/(\d+)\s*traverses?/i)||[])[1]; if(n){ L[im][2]=`${n} traverse${n>1?"s":""} intermédiaire${n>1?"s":""} (70mm) + Traverse répartie uniformément sur la hauteur`; } } } }
     catch(e){ console.warn("v472 pdLignesLaloi",e); } return L; }; }
+})();
+</script>
+<script>
+/* ===== 29/12/2026 (metre-v482, Claude Pro – Nicolas) : PRÉPARER LE MÉTRÉ DÉFINITIF depuis le CRM =====
+   Bouton « 📏 Préparer le métré définitif » de la fiche CRM d'un client signé → ?client=<nom>&prep=def[&devis=<id>&devisnom=…][&mail=…]&retour=crm.
+   - Métré définitif déjà là : ouvert ; s'il est VIDE (ni ouverture, ni volet, ni devis lu) il est rempli, sinon on n'y touche pas.
+   - Sinon : métré définitif créé (creerRendezVous …, definitif) avec le client du métré de devis ou du classeur CRM.
+   - Remplissage : DEVIS.pdf du dossier du client dans le Drive COMMANDES (un seul → pris d'office ; plusieurs → la liste habituelle),
+     sinon le devis noté ✍️ Signé dans le CRM (&devis=), puis « Remplir le métré » cliqué tout seul (cotes en jaune à contrôler).
+   ouvrirDepuisLienCRM appelle window.prepDefCRM (1re ligne) quand l'adresse contient &prep=def ; sans, rien ne change. */
+(function(){
+  const vide=d=>!d.devis_signe && !(d.ouvertures||[]).length && !((d.vr||{}).lignes||[]).length && !((d.vb||{}).lignes||[]).length;
+  function cliquerRemplir(d){ const t0=Date.now();
+    const iv=setInterval(()=>{ const m=document.getElementById("mDevis");
+      if(Date.now()-t0>180000 || S.dossier!==d){ clearInterval(iv); return; }
+      const b=document.getElementById("dvRemplir");
+      if(b && !document.getElementById("dvLier")){ clearInterval(iv); b.click(); return; }
+      if(m && !m.classList.contains("open") && Date.now()-t0>3000) clearInterval(iv); },500); }
+  async function remplir(d, nom){
+    const CD=window.CRM_DEVIS; window.CRM_DEVIS=null;
+    try{
+      if(!driveDispo()) return ouvrirDevisSigne();
+      $("#mDevis").classList.add("open"); $("#dvZone").innerHTML=`<p class="hint">Je prépare le métré définitif de « ${esc(nom)} » : recherche du devis signé…</p>`;
+      await demanderJeton();
+      let A=[]; try{ A=(await chercherDevisCommandes(nom)).filter(c=>c.devis); }catch(e){}
+      if(A.length===1){ cliquerRemplir(d); return apercuDevis({...A[0].devis, name:`DEVIS.pdf – ${A[0].name}`}); }
+      if(A.length>1){ cliquerRemplir(d); return ouvrirDevisSigne(nom); }
+      if(CD && CD.id){ const f=await gdrive(`https://www.googleapis.com/drive/v3/files/${CD.id}?supportsAllDrives=true&fields=id,name,modifiedTime,webViewLink`);
+        toast("Pas encore de DEVIS.pdf dans COMMANDES : je prends le devis signé noté dans le CRM"); cliquerRemplir(d); return apercuDevis(f); }
+      return ouvrirDevisSigne(nom);
+    }catch(e){ console.warn(e); try{ ouvrirDevisSigne(nom); }catch(_){} }
+  }
+  window.prepDefCRM=async function(){
+    let P=null; try{ P=new URLSearchParams(location.search); }catch(e){}
+    if(!P || !(P.get("client")||"").trim()){ try{ history.replaceState(null,"",location.pathname); }catch(e){} return false; }
+    const nom=P.get("client").trim();
+    window.CRM_MAIL = P.get("mail") ? {mail:P.get("mail").trim(), client:nom} : null;
+    window.CRM_DEVIS = P.get("devis") ? {id:P.get("devis").trim(), nom:(P.get("devisnom")||"").trim(), client:nom} : null;
+    try{ history.replaceState(null,"",location.pathname); }catch(e){}
+    try{ if(window.journalUsage) window.journalUsage("crm:prep-def"); }catch(e){}
+    const n=normNomCRM(nom), n1=n.split(" ")[0]||"";
+    const ds=(await DB.all()).sort((a,b)=>(b.modifie||b.cree||"").localeCompare(a.modifie||a.cree||""));
+    let L=ds.filter(d=>normNomCRM(d.client&&d.client.nom)===n);
+    if(!L.length && n1.length>=3){ const M=ds.filter(d=>normNomCRM(d.client&&d.client.nom).split(" ").includes(n1)); if(new Set(M.map(cleClient)).size===1) L=M; }
+    const def=L.find(d=>estDefinitif(d) && !aSAV(d));
+    if(def){ S.dossier=def; S.tab=ongletDOuverture(def); renderDossier();
+      if(vide(def)){ toast(`Métré définitif de ${def.client.nom} : je le remplis avec le devis signé`); setTimeout(()=>remplir(def, def.client.nom||nom),300); }
+      else toast(`Le métré définitif de ${def.client.nom} est déjà commencé : ouvert tel quel`);
+      return true; }
+    await renderHome();
+    const d=await creerRendezVous(L.length?L[0].client.nom:nom, [], null, true); if(!d) return true;
+    if(!L.length){ try{ const C=await chargerCRM(false), CL=(C&&C.clients)||[]; let c=CL.find(x=>normNomCRM(x.nom)===n);
+        if(!c && n1.length>=3){ const M=CL.filter(x=>normNomCRM(x.nom).split(" ").includes(n1)); if(M.length===1) c=M[0]; }
+        if(c){ const dr=d.client.date_rdv; remplirDepuisCRM(d,c); d.client.date_rdv=dr; await DB.put(d); } }catch(e){}
+      if(!d.client.nom) d.client.nom=nom; }
+    setTimeout(()=>remplir(d, d.client.nom||nom),300);
+    return true;
+  };
 })();
 </script>
 </body>

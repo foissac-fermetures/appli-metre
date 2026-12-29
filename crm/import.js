@@ -410,3 +410,24 @@
    tout est dans crm/essai.js (menu 5 onglets + Plus, « Aujourd'hui », tableau des relances, prochaine étape dans la fiche).
    Interrupteur dans le menu : « ↩ Revenir à l'ancienne présentation » (localStorage crm-essai = "non"). Chargé APRÈS ce fichier. */
 (function(){ try{ const s=document.createElement("script"); s.src="essai.js?v=20261229a"; document.body.appendChild(s); }catch(e){} })();
+
+/* 29/12/2026 (Claude Pro – Nicolas : « oui pour le métré, c'est tout à fait ça ») : bouton « 📏 Préparer le métré définitif »
+   dans la barre d'actions de la fiche d'un client SIGNÉ dont le métré définitif n'est pas encore fait (venteD + !metreFait).
+   Ouvre l'appli métré avec ?client=<nom>&prep=def (+ devis signé noté dans « Ses devis » : &devis=<id>&devisnom=, + &mail=) :
+   le métré crée le métré définitif, lit le DEVIS.pdf signé et remplit tout (cotes en jaune) sans question (bloc « PRÉPARER LE MÉTRÉ DÉFINITIF » de index.html). */
+(function(){
+  const esc2 = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  window.prepDefOk = function(r){ try { if (!r || !venteD(r)) return false; if (typeof metreFait === "function" && metreFait(r)) return false; if (status(r) === "perdu") return false; return true; } catch(e){ return false; } };
+  window.prepDefLien = function(r){ let u = "../?client=" + encodeURIComponent(r.client) + "&prep=def&retour=crm";
+    try { const sg = projSigned(r); if (sg && sg.id) { const p = (r.pdf_devis || []).find(x => x[1] === sg.id); u += "&devis=" + encodeURIComponent(sg.id) + "&devisnom=" + encodeURIComponent(p ? p[0] : ""); } } catch(e){}
+    try { const m = mailOf(r); if (m) u += "&mail=" + encodeURIComponent(m); } catch(e){}
+    return u; };
+  const css = document.createElement("style"); css.textContent = ".fqa .qab.prepdef{background:#0f766e;color:#fff;border-color:#0f766e;font-weight:600}"; document.head.appendChild(css);
+  const _rd = renderDrawer;
+  renderDrawer = function(){ const out = _rd.apply(this, arguments);
+    try { const r = rows.find(z => z.id === openId); if (!r || !window.prepDefOk(r)) return out;
+      document.querySelectorAll("#drawer .fqa").forEach(f => { if (f.querySelector(".prepdef")) return;
+        f.insertAdjacentHTML("afterbegin", `<a class="qab prepdef" href="${esc2(window.prepDefLien(r))}" title="Ouvre l'appli métré : crée le métré définitif et le remplit avec le devis signé (cotes en jaune à contrôler)">📏 Préparer le métré définitif</a>`); });
+    } catch(e){ console.warn(e); }
+    return out; };
+})();

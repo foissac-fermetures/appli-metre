@@ -174,26 +174,36 @@ function controlePS(d){ const v=d.ps, E=[], W=[]; if(!v) return {E,W}; const F=p
   });
   return {E,W}; }
 
-/* ---------- C5 – petits dessins des types de ferrage (vue en plan, côté gauche, extérieur en bas) ---------- */
+/* ---------- C5 – petits dessins des types de ferrage (vue de dessus, côté gauche, extérieur en bas) ---------- */
 function psFerrageSVG(code, w=118){
-  const NAVY="#1b2f5e", BOIS="#b98a4a", MET="#6b7385", RED="#d3232f";
-  let s=`<defs><pattern id="psHa${code}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#eef0f4"/><line x1="0" y1="0" x2="0" y2="6" stroke="#9aa3b5" stroke-width="1.4"/></pattern></defs>`;
-  // mur (tableau gauche) : bloc hachuré, face extérieure en bas (y=62), tableau à x=44
-  s+=`<path d="M0 8 H44 V62 H0 Z" fill="url(#psHa${code})" stroke="${NAVY}" stroke-width="1"/>`;
-  if(code!=="E5") s+=`<path d="M44 62 H110" stroke="${NAVY}" stroke-width="0.6" stroke-dasharray="3 3"/>`;
-  s+=`<rect x="44" y="10" width="62" height="7" fill="#dfe6f2" stroke="${NAVY}" stroke-width="1"/>`;   // menuiserie (dormant + vitrage) côté intérieur
-  const pile=(x,y,vert,n=3)=>{ let t=""; for(let i=0;i<n;i++){ t+= vert? `<rect x="${x+i*4}" y="${y}" width="3.2" height="22" fill="#fff" stroke="${NAVY}" stroke-width="1"/>` : `<rect x="${x}" y="${y+i*4}" width="22" height="3.2" fill="#fff" stroke="${NAVY}" stroke-width="1"/>`; } return t; };
-  const tapBois=(x,y,ww,hh)=>`<rect x="${x}" y="${y}" width="${ww}" height="${hh}" fill="${BOIS}" stroke="${NAVY}" stroke-width="0.8"/>`;
-  const L=(pts)=>`<polyline points="${pts}" fill="none" stroke="${MET}" stroke-width="2.4"/>`;
-  if(code==="A1"){ s+=tapBois(44,34,7,24)+pile(52,34,true); }
-  else if(code==="B2"){ s+=tapBois(44,34,7,24)+`<rect x="52" y="34" width="3.2" height="22" fill="#fff" stroke="${NAVY}"/>`+pile(14,64,false,2); }
-  else if(code==="C3"){ s+=L("44,30 50,30 50,58")+pile(52,32,true); }
-  else if(code==="C4"){ s+=L("50,30 50,58 44,58")+pile(52,32,true); }
-  else if(code==="D4"){ s+=L("54,34 44,34 44,62 30,62")+pile(56,36,true); }
-  else if(code==="E5"){ s+=L("30,62 44,62 44,54")+pile(16,64,false,3); }
-  else if(code==="F6"){ s+=`<rect x="44" y="30" width="9" height="28" fill="#cfd5df" stroke="${NAVY}" stroke-width="0.8"/>`+`<path d="M44 30 h9 v28" fill="none" stroke="${MET}" stroke-width="2"/>`+pile(55,32,true); }
-  s+=`<text x="58" y="${code==="E5"||code==="B2"?84:80}" font-family="Arial" font-size="8" fill="#5b6478">extérieur</text>`;
-  return `<svg viewBox="0 0 112 90" width="${w}" xmlns="http://www.w3.org/2000/svg">${s}</svg>`; }
+  /* 30/12/2026 (Nicolas) : redessinés d'après la page « Type de ferrage » du bon Corrèze (coupe vue de dessus :
+     mur hachuré à gauche, menuiserie en haut = intérieur, persienne repliée dans le tableau, extérieur en bas) */
+  const NAVY="#1b2f5e", NOIR="#111", GR="#7b8496";
+  const big=/^(B2|E5|F6)$/.test(code), TX=big?(code==="F6"?46:58):40;   // tableau (bord du mur)
+  const YB=code==="A1"?80:84;                                              // bas du mur (façade)
+  let s=`<defs><pattern id="psHa${code}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fff"/><line x1="0" y1="0" x2="0" y2="7" stroke="#9aa3b5" stroke-width="1"/></pattern></defs>`;
+  // mur : chanfrein en haut à gauche, bord du tableau, façade en bas
+  s+=`<path d="M4 6 H${TX-14} L${TX-6} 14 V${YB} H4 Z" fill="url(#psHa${code})" stroke="${NAVY}" stroke-width="1"/>`;
+  // menuiserie (dormant + ouvrant + vitrage) posée dans l'angle du mur
+  s+=`<rect x="${TX-6}" y="14" width="14" height="11" fill="#fff" stroke="${NAVY}" stroke-width="1"/>`+
+     `<path d="M${TX+8} 12 H118 M${TX+8} 16 H118 M${TX+11} 19 H118 M${TX+11} 22 H118 M${TX-6} 25 H118" fill="none" stroke="${NAVY}" stroke-width="0.8"/>`+
+     `<path d="M${TX+8} 12 V25 M${TX+11} 16 V22" stroke="${NAVY}" stroke-width="0.8"/>`;
+  const cap=(x,y,ww,hh)=>`<rect x="${x}" y="${y}" width="${ww}" height="${hh}" rx="${Math.min(ww,hh)/2}" fill="#fff" stroke="${NAVY}" stroke-width="0.9"/>`;
+  const pile=(x0,yh,yb)=>{ let t=cap(x0,yh+6,4.2,yb-yh-12)+cap(x0+5,yh+6,4.2,yb-yh-22)+cap(x0+10,yh+6,4.2,yb-yh-12);   // 3 vantaux repliés
+    t+=`<path d="M${x0} ${yh} H${x0+14} M${x0} ${yb} H${x0+14} M${x0+2} ${yh-2} V${yh+3} M${x0+12} ${yh-2} V${yh+3} M${x0+2} ${yb-3} V${yb+2} M${x0+12} ${yb-3} V${yb+2} M${x0+7} ${yb-14} V${yb-9}" stroke="${NAVY}" stroke-width="0.7"/>`+
+       `<circle cx="${x0+7}" cy="${yh}" r="1.3" fill="${NAVY}"/><circle cx="${x0+7}" cy="${yb}" r="1.3" fill="${NAVY}"/>`; return t; };
+  const facade=(x1,y)=>cap(8,y,x1-12,4)+cap(12,y+6,x1-12,4)+`<path d="M6 ${y-1} V${y+11} M6 ${y+5} H10" stroke="${NAVY}" stroke-width="0.7"/>`;   // vantaux repliés en façade
+  const appui=(x1)=>`<path d="M8 ${YB+2} H${x1} V${YB+11} H8" fill="none" stroke="${GR}" stroke-width="0.9" stroke-dasharray="3 2"/>`;
+  const fer=d=>`<path d="${d}" fill="none" stroke="${NOIR}" stroke-width="2"/>`;
+  if(code==="A1"){ s+=`<rect x="${TX}" y="25" width="2.5" height="${YB-25}" fill="#fff" stroke="${NAVY}" stroke-width="0.8"/>`+pile(TX+4,30,YB-2)+fer(`M${TX+19} 25 V31`)+appui(TX+20); }
+  else if(code==="B2"){ s+=fer(`M${TX+2} 25 V29`)+cap(TX+1,31,4.2,YB-36)+facade(TX-2,YB+5); }
+  else if(code==="C3"){ s+=fer(`M${TX} 23 V27 H${TX+19} V30`)+pile(TX+3,33,YB-2)+appui(TX+20); }
+  else if(code==="C4"){ s+=fer(`M${TX} 27 H${TX+19} V31`)+fer(`M${TX+19} 27 V23`)+pile(TX+3,33,YB-2)+appui(TX+20); }
+  else if(code==="D4"){ s+=fer(`M${TX} 26 H${TX+18} V36`)+pile(TX+2,30,YB-2)+appui(TX+20); }
+  else if(code==="E5"){ s+=`<rect x="${TX}" y="25" width="12" height="3" fill="#fff" stroke="${GR}" stroke-width="0.7"/>`+fer(`M${TX} ${YB-14} V${YB+14} M${TX-5} ${YB+3} H${TX}`)+facade(TX-4,YB+5); }
+  else if(code==="F6"){ s+=fer(`M${TX+7} 30 H${TX+20} M${TX+20} 25 V34`)+pile(TX+5,38,YB-4); }
+  s+=`<text x="116" y="${YB+19}" text-anchor="end" font-family="Arial" font-size="7.5" fill="#5b6478">extérieur</text><text x="116" y="9" text-anchor="end" font-family="Arial" font-size="7.5" fill="#5b6478">intérieur</text>`;
+  return `<svg viewBox="0 0 120 ${YB+22}" width="${w}" xmlns="http://www.w3.org/2000/svg">${s}</svg>`; }
 
 /* ---------- D1 – dessin d'une persienne (vue intérieure + vue de dessus repliée) ---------- */
 function dessinPS(v, l, cls="pdessin"){
@@ -395,7 +405,7 @@ function pagesPS(d, head, row){ const v=d.ps; if(!aPS(d)||!v.lignes.length) retu
         .concat([["Allège",l.HA],["Profondeur tableau",l.PT],["Garde-corps · PBA",l.gc?`oui · ${l.PBA||"?"}`:""]]).filter(x=>x[1]))}</table>
       ${msg.length?`<div class="pwarn" style="margin-top:4px;font-size:8pt">À vérifier : ${esc(msg.join(" · "))}</div>`:""}</div>
       <div><table class="pt">${row([["Type de ferrage",fer?`${fer} – ${(PS_FERRAGES.find(x=>x[0]===fer)||[])[1]||""}`:""],["Appui",coul?"":psAppui(v,l)],["Partie fixe latérale",l.cd_on?`${l.cd_cote||"côté ?"} – CD ${l.cd||"?"}`:""],["Partie fixe en allège",l.fa_on?`FA ${l.fa||"?"}`:""],["Fermeture",l.fermeture],["Barre de battue basse",l.battue],["Barre de sécurité",l.securite],["Projection",l.proj?"oui":""],["Observation",l.obs]].filter(x=>x[1]))}</table>
-      ${fer&&!coul?`<div class="psfpic">${psFerrageSVG(fer,96)}<span><b>${fer}</b> – ${esc((PS_FERRAGES.find(x=>x[0]===fer)||[])[1]||"")}<br><small>vue en plan, côté gauche, extérieur en bas</small></span></div>`:""}</div>
+      ${fer&&!coul?`<div class="psfpic">${psFerrageSVG(fer,96)}<span><b>${fer}</b> – ${esc((PS_FERRAGES.find(x=>x[0]===fer)||[])[1]||"")}<br><small>vue de dessus, côté gauche, extérieur en bas</small></span></div>`:""}</div>
       <div class="psdes">${dessinPS(v,l)}</div></div>`; };
   const NP=3; for(let i=0;i<v.lignes.length;i+=NP){ const fin=Math.min(i+NP,v.lignes.length); h+=`<div class="pg">${head(`${Fm.nom} – ${v.lignes.length>NP?`persiennes ${i+1}${fin>i+1?" à "+fin:""} sur ${v.lignes.length}`:"détail"} – ${d.client.nom||""}`)}
     ${v.lignes.slice(i,fin).map((l,j)=>bloc(l,i+j)).join("")}</div>`; }

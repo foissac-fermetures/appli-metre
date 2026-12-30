@@ -188,20 +188,24 @@ function psFerrageSVG(code, w=118){
   s+=`<rect x="${TX-6}" y="14" width="14" height="11" fill="#fff" stroke="${NAVY}" stroke-width="1"/>`+
      `<path d="M${TX+8} 12 H118 M${TX+8} 16 H118 M${TX+11} 19 H118 M${TX+11} 22 H118 M${TX-6} 25 H118" fill="none" stroke="${NAVY}" stroke-width="0.8"/>`+
      `<path d="M${TX+8} 12 V25 M${TX+11} 16 V22" stroke="${NAVY}" stroke-width="0.8"/>`;
-  const cap=(x,y,ww,hh)=>`<rect x="${x}" y="${y}" width="${ww}" height="${hh}" rx="${Math.min(ww,hh)/2}" fill="#fff" stroke="${NAVY}" stroke-width="0.9"/>`;
+  const cap=(x,y,ww,hh)=>{ const v=hh>=ww, p=Math.min(ww,hh)*0.7;
+    const d=v?`M${x+ww/2} ${y} L${x+ww} ${y+p} V${y+hh-p} L${x+ww/2} ${y+hh} L${x} ${y+hh-p} V${y+p} Z`:`M${x} ${y+hh/2} L${x+p} ${y} H${x+ww-p} L${x+ww} ${y+hh/2} L${x+ww-p} ${y+hh} H${x+p} Z`;
+    const t=v?`M${x+ww/2} ${y+p} V${y+hh-p}`:`M${x+p} ${y+hh/2} H${x+ww-p}`;
+    return `<path d="${d}" fill="#fff" stroke="${NAVY}" stroke-width="0.9"/><path d="${t}" stroke="${NAVY}" stroke-width="0.5"/>`; };
+  const bande=(x,ww)=>`<rect x="${x}" y="25" width="${ww}" height="4" fill="#fff" stroke="${NAVY}" stroke-width="0.8"/>`;   // tapée / habillage sous la menuiserie
   const pile=(x0,yh,yb)=>{ let t=cap(x0,yh+6,4.2,yb-yh-12)+cap(x0+5,yh+6,4.2,yb-yh-22)+cap(x0+10,yh+6,4.2,yb-yh-12);   // 3 vantaux repliés
     t+=`<path d="M${x0} ${yh} H${x0+14} M${x0} ${yb} H${x0+14} M${x0+2} ${yh-2} V${yh+3} M${x0+12} ${yh-2} V${yh+3} M${x0+2} ${yb-3} V${yb+2} M${x0+12} ${yb-3} V${yb+2} M${x0+7} ${yb-14} V${yb-9}" stroke="${NAVY}" stroke-width="0.7"/>`+
        `<circle cx="${x0+7}" cy="${yh}" r="1.3" fill="${NAVY}"/><circle cx="${x0+7}" cy="${yb}" r="1.3" fill="${NAVY}"/>`; return t; };
   const facade=(x1,y)=>cap(8,y,x1-12,4)+cap(12,y+6,x1-12,4)+`<path d="M6 ${y-1} V${y+11} M6 ${y+5} H10" stroke="${NAVY}" stroke-width="0.7"/>`;   // vantaux repliés en façade
   const appui=(x1)=>`<path d="M8 ${YB+2} H${x1} V${YB+11} H8" fill="none" stroke="${GR}" stroke-width="0.9" stroke-dasharray="3 2"/>`;
   const fer=d=>`<path d="${d}" fill="none" stroke="${NOIR}" stroke-width="2"/>`;
-  if(code==="A1"){ s+=`<rect x="${TX}" y="25" width="2.5" height="${YB-25}" fill="#fff" stroke="${NAVY}" stroke-width="0.8"/>`+pile(TX+4,30,YB-2)+fer(`M${TX+19} 25 V31`)+appui(TX+20); }
-  else if(code==="B2"){ s+=fer(`M${TX+2} 25 V29`)+cap(TX+1,31,4.2,YB-36)+facade(TX-2,YB+5); }
-  else if(code==="C3"){ s+=fer(`M${TX} 23 V27 H${TX+19} V30`)+pile(TX+3,33,YB-2)+appui(TX+20); }
+  if(code==="A1"){ s+=bande(TX-6,26)+`<rect x="${TX}" y="29" width="3" height="${YB-29}" fill="#fff" stroke="${NAVY}" stroke-width="0.8"/>`+pile(TX+4,32,YB-2)+fer(`M${TX+19} 27 V34`)+appui(TX+20); }
+  else if(code==="B2"){ s+=bande(TX-6,10)+fer(`M${TX+3} 26 V31`)+cap(TX+1,33,4.2,YB-38)+`<path d="M${TX+5} 29 V${YB+12}" stroke="${NAVY}" stroke-width="0.6"/>`+facade(TX-2,YB+5); }
+  else if(code==="C3"){ s+=fer(`M${TX} 23 V27 H${TX+19}`)+`<path d="M${TX+19} 27 V${YB-2}" stroke="${NAVY}" stroke-width="0.6"/>`+pile(TX+3,33,YB-2)+appui(TX+20); }
   else if(code==="C4"){ s+=fer(`M${TX} 27 H${TX+19} V31`)+fer(`M${TX+19} 27 V23`)+pile(TX+3,33,YB-2)+appui(TX+20); }
   else if(code==="D4"){ s+=fer(`M${TX} 26 H${TX+18} V36`)+pile(TX+2,30,YB-2)+appui(TX+20); }
   else if(code==="E5"){ s+=`<rect x="${TX}" y="25" width="12" height="3" fill="#fff" stroke="${GR}" stroke-width="0.7"/>`+fer(`M${TX} ${YB-14} V${YB+14} M${TX-5} ${YB+3} H${TX}`)+facade(TX-4,YB+5); }
-  else if(code==="F6"){ s+=fer(`M${TX+7} 30 H${TX+20} M${TX+20} 25 V34`)+pile(TX+5,38,YB-4); }
+  else if(code==="F6"){ s+=bande(TX,20)+fer(`M${TX+10} 30 H${TX+20} M${TX+20} 27 V34`)+pile(TX+6,38,YB-4); }
   s+=`<text x="116" y="${YB+19}" text-anchor="end" font-family="Arial" font-size="7.5" fill="#5b6478">extérieur</text><text x="116" y="9" text-anchor="end" font-family="Arial" font-size="7.5" fill="#5b6478">intérieur</text>`;
   return `<svg viewBox="0 0 120 ${YB+22}" width="${w}" xmlns="http://www.w3.org/2000/svg">${s}</svg>`; }
 

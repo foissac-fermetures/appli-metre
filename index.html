@@ -769,7 +769,7 @@ const textePoseGlobal = d => d.equipe_pose==="Sans pose" ? "Sans pose" : [d.equi
    Chez un même client : 3 jours de menuiseries, 2 jours de volets battants, 1 jour de portail… Réglé en haut de chaque onglet
    (d.pose_p = {ouvertures:{eq,duree}, vb:{…}, pt:{…}…}), récapitulé avec le total dans « Client & chantier » et sur le PDF.
    d.equipe_pose / d.jours_pose restent remplis (équipe la plus grande, durée totale) pour tout ce qui les lisait déjà. */
-const POSE_PARTIES=[["ouvertures","Menuiseries"],["vr","Volets roulants"],["pt","Portail"],["vb","Volets battants"],["zip","Stores zip"],["vit","Vitrages"],["per","Pergola / carport"],["av","Auvent de porte"],["gar","Portes de garage"],["gca","Garde-corps alu"],["sb","Store banne"],["pp","Portes palières"],["pi","Portes intérieures"],["rm","Rideaux métalliques"],["vt","Remplacement de vitrage"]];
+const POSE_PARTIES=[["ouvertures","Menuiseries"],["vr","Volets roulants"],["pt","Portail"],["vb","Volets battants"],["zip","Stores zip"],["vit","Vitrages"],["per","Pergola / carport"],["av","Auvent de porte"],["ps","Persiennes"],["gar","Portes de garage"],["gca","Garde-corps alu"],["sb","Store banne"],["pp","Portes palières"],["pi","Portes intérieures"],["rm","Rideaux métalliques"],["vt","Remplacement de vitrage"]];
 const partiesPose = d => { let v=[]; try{ v=ongletsVisibles(d); }catch(e){} return POSE_PARTIES.filter(([k])=>v.includes(k)); };
 const posePart = (d,k) => Object.assign({eq:"",duree:""}, (d.pose_p||{})[k]||{});
 const poseParParties = d => !!d.pose_p && Object.values(d.pose_p).some(p=>p&&(p.eq||p.duree));
@@ -2603,6 +2603,7 @@ function posesChiffrees(d){ const L=[], aC=[], add=(k,q,qui,tv)=>{ q=Math.max(1,
     const t=[o.accessoires,...(o.options||[])].join(" "); if(/insectifix/i.test(t)) add("ins",o.quantite,qui); else if(/moustiquaire/i.test(t)) add("mou",o.quantite,qui); });
   (d.vr&&d.vr.lignes||[]).forEach(l=>add("vr",l.qte||l.quantite,l.repere||"VR"));
   if(aVB(d)) d.vb.lignes.forEach(l=>add(/persienn/i.test([d.vb.type,l.obs,(l.options||[]).join(" ")].join(" "))?"per":"vb",l.qte,l.repere||"VB"));
+  if(typeof aPS==="function"&&aPS(d)) d.ps.lignes.forEach(l=>add("per",l.qte,l.repere||"Persienne"));
   if(aGAR(d)) d.gar.lignes.forEach(l=>{ const k=/enroul/i.test(l.type)?"gare":/section/i.test(l.type)?"gars":null; if(k) add(k,l.qte,l.repere||"Garage"); else aC.push(`${l.repere||"Porte de garage"} (${l.type||"type non choisi"})`); });
   if(aPT(d)) d.pt.elements.forEach(e=>add(e.type==="PORTILLON"?"pti":/lectr|solaire/i.test(e.moto||"")?"ptmo":"ptm",1,e.type==="PORTILLON"?"Portillon":"Portail"));
   if(aSB(d)) d.sb.lignes.forEach(l=>add("sb",l.qte,l.repere||"Store"));
@@ -3013,7 +3014,7 @@ function htmlSaisiePD(d){ const ok=d.pd_ok||{}, O=pdOrdre(d), P=posesChiffrees(d
       h+=`<div class="card pd-card"><div class="row" style="gap:8px;align-items:center"><span class="badge b-ok">Accessoires</span><b>${sofermiLaq(d.vr)&&LA.some(x=>/^fl[et]$/.test(x[0]))?"Forfaits laquage, commandes et accessoires des volets (une fois pour tout le devis)":"Commandes et accessoires des volets (tout le chantier)"}</b></div>${LA.map(([k,lib,v,etape,fl],j)=>ligne(o,LA,k,lib,v,etape,j,fl)).join("")}</div>`; } }
   h+=`</div></div>`;
   /* fin de liste */
-  const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon (GardenGate : pas de bibliothèque ProDevis, ligne libre)","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports (GardenGate : pas de bibliothèque ProDevis, ligne libre)","per"],[typeof aAV==="function"&&aAV(d)&&d.av.lignes.length,"Auvents de porte (GardenGate : ligne libre)","av"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
+  const autres=[[aVB(d)&&d.vb.lignes.length,"Volets battants","vb"],[vrSeparees(d.vr).lignes.length,"Volets roulants (à part)","vr"],[aPT(d)&&d.pt.elements.length,"Portail / portillon (GardenGate : pas de bibliothèque ProDevis, ligne libre)","pt"],[aGAR(d)&&d.gar.lignes.length,"Portes de garage","gar"],[aSB(d)&&d.sb.lignes.length,"Stores bannes","sb"],[aZIP(d)&&d.zip.lignes.length,"Stores zip","zip"],[aPER(d)&&d.per.lignes.length,"Pergolas / carports (GardenGate : pas de bibliothèque ProDevis, ligne libre)","per"],[typeof aAV==="function"&&aAV(d)&&d.av.lignes.length,"Auvents de porte (GardenGate : ligne libre)","av"],[typeof aPS==="function"&&aPS(d)&&d.ps.lignes.length,"Persiennes (Corrèze – voir la fiche pour Perso)","ps"],[aVIT(d)&&d.vit.lignes.length,"Vitrages","vit"],[aGCA(d)&&1,"Garde-corps alu","gca"],[aPP(d)&&d.pp.lignes.length,"Portes palières","pp"],[aPI(d)&&d.pi.lignes.length,"Portes intérieures","pi"],[aRM(d)&&d.rm.lignes.length,"Rideaux métalliques","rm"]].filter(x=>x[0]);
   const nPieces=d.ouvertures.filter(o=>!estVariante(o)).reduce((s,o)=>s+(num(o.quantite)||1),0), dep=d.ouvertures.filter(o=>!estVariante(o)&&(o.depose_totale||o.pose==="neuf_depose")).length;
   const tot={}; P.L.forEach(x=>{ const t=tvaTxt(x.tva); tot[t]=(tot[t]||0)+x.q*x.pu; });
   h+=`<div class="card"><h2><span class="num">+</span>Fin du devis</h2>
@@ -4020,7 +4021,7 @@ function controleDossier(d){
   if(!d.client.date_rdv) W.push("Date du RDV manquante");
   if(!d.adresse_chantier) W.push("Adresse du chantier manquante");
   /* 20/12/2026 (v401, Nicolas) : temps de pose OBLIGATOIRE (devis et planning des chantiers) → erreur « à corriger », plus un simple conseil ; seulement pour une partie qui a quelque chose dedans */
-  const POSE_REMPLI={ouvertures:x=>x.ouvertures.length, vr:x=>x.vr&&x.vr.lignes.length, pt:aPT, vb:aVB, zip:aZIP, vit:aVIT, per:aPER, gar:aGAR, gca:aGCA, sb:aSB, pp:aPP, pi:aPI, rm:aRM, vt:aVT};
+  const POSE_REMPLI={ouvertures:x=>x.ouvertures.length, vr:x=>x.vr&&x.vr.lignes.length, pt:aPT, vb:aVB, ps:x=>typeof aPS==="function"&&aPS(x), zip:aZIP, vit:aVIT, per:aPER, gar:aGAR, gca:aGCA, sb:aSB, pp:aPP, pi:aPI, rm:aRM, vt:aVT};
   if(!aSAV(d)) partiesPose(d).forEach(([k,l])=>{ const p=posePart(d,k); if(p.eq==="Sans pose") return; let rempli=true; try{ rempli=!POSE_REMPLI[k]||!!POSE_REMPLI[k](d); }catch(e){} if(!rempli) return;
     if(!p.eq) E.push(`Pose ${l.toLowerCase()} : nombre de personnes à choisir (en haut de l'onglet ${l}) – obligatoire pour le devis et le planning`); if(!p.duree) E.push(`Pose ${l.toLowerCase()} : temps de pose à choisir (en haut de l'onglet ${l}) – obligatoire pour le devis et le planning`); });
   if(!aFC(d) && !d.ouvertures.length && !(d.vr&&d.vr.lignes.length) && !aClim(d) && !aVB(d) && !aZIP(d) && !aVIT(d) && !aPER(d) && !aGAR(d) && !aGCA(d) && !aSB(d) && !aPT(d) && !aPP(d) && !aPI(d) && !aRM(d) && !aSAV(d) && !aVT(d)) E.push("Aucune ouverture, volet, portail ni climatisation saisi");
@@ -4227,7 +4228,7 @@ function listeErreurs(d){ normaliser(d); const L=[], add=(ou,E,go)=>E.forEach(e=
   add("Client",controleDossier(d).E,{tab:"client"});
   d.ouvertures.forEach((o,i)=>add(`${o.num_poseur?"N°"+o.num_poseur+" ":""}${o.repere||"Ouverture "+(i+1)}`,controleOuverture(o,d).E,{ouv:o.id}));
   add("Volets roulants",controleVREntete(vrSeparees(d.vr)).E,{tab:"vr"}); d.vr.lignes.forEach((l,i)=>add(`Volet ${l.repere||i+1}`,controleLigneVR(l,d.vr).E,vrUsine(l)&&l.ouv_id?{ouv:l.ouv_id}:{tab:"vr"}));   // monobloc : on corrige sur la fiche de l'ouverture
-  if(aClim(d)) add("Clim",controleClim(d).E,{tab:"clim"}); if(aVB(d)) add("Volets battants",controleVB(d).E,{tab:"vb"}); if(aZIP(d)) add("Stores zip",controleZIP(d).E,{tab:"zip"}); if(aVIT(d)) add("Vitrages",controleVIT(d).E,{tab:"vit"}); if(typeof aAV==="function"&&aAV(d)) add("Auvent de porte",controleAV(d).E,{tab:"av"}); if(aPER(d)) add("Pergola / carport",controlePER(d).E,{tab:"per"}); if(aGAR(d)) add("Portes de garage",controleGAR(d).E,{tab:"gar"}); if(aGCA(d)) add("Garde-corps alu",controleGCA(d).E,{tab:"gca"}); if(aSB(d)) add("Store banne",controleSB(d).E,{tab:"sb"}); if(aPT(d)) add("Portail",controlePT(d).E,{tab:"pt"}); if(aPP(d)) add("Portes palières",controlePP(d).E,{tab:"pp"}); if(aPI(d)) add("Portes intérieures",controlePI(d).E,{tab:"pi"}); if(aRM(d)) add("Rideaux métalliques",controleRM(d).E,{tab:"rm"}); if(aSAV(d)) add("Fiche SAV",controleSAV(d).E,{tab:"sav"}); if(aVT(d)) add("Vitrages",controleVT(d).E,{tab:"vt"});
+  if(aClim(d)) add("Clim",controleClim(d).E,{tab:"clim"}); if(aVB(d)) add("Volets battants",controleVB(d).E,{tab:"vb"}); if(aZIP(d)) add("Stores zip",controleZIP(d).E,{tab:"zip"}); if(aVIT(d)) add("Vitrages",controleVIT(d).E,{tab:"vit"}); if(typeof aAV==="function"&&aAV(d)) add("Auvent de porte",controleAV(d).E,{tab:"av"}); if(typeof aPS==="function"&&aPS(d)) add("Persiennes",controlePS(d).E,{tab:"ps"}); if(aPER(d)) add("Pergola / carport",controlePER(d).E,{tab:"per"}); if(aGAR(d)) add("Portes de garage",controleGAR(d).E,{tab:"gar"}); if(aGCA(d)) add("Garde-corps alu",controleGCA(d).E,{tab:"gca"}); if(aSB(d)) add("Store banne",controleSB(d).E,{tab:"sb"}); if(aPT(d)) add("Portail",controlePT(d).E,{tab:"pt"}); if(aPP(d)) add("Portes palières",controlePP(d).E,{tab:"pp"}); if(aPI(d)) add("Portes intérieures",controlePI(d).E,{tab:"pi"}); if(aRM(d)) add("Rideaux métalliques",controleRM(d).E,{tab:"rm"}); if(aSAV(d)) add("Fiche SAV",controleSAV(d).E,{tab:"sav"}); if(aVT(d)) add("Vitrages",controleVT(d).E,{tab:"vt"});
   return L; }
 function allerErreur(go){ if(!go) return; if(go.ouv){ const o=S.dossier.ouvertures.find(x=>x.id===go.ouv); if(o){ S.ouv=o; renderOuverture(); scrollTo(0,0); return; } } S.tab=go.tab||"client"; renderDossier(); scrollTo(0,0); }
 function nbErreurs(d){ normaliser(d); return controleDossier(d).E.length + d.ouvertures.reduce((a,o)=>a+controleOuverture(o,d).E.length,0)
@@ -4724,6 +4725,7 @@ function refreshLive(k){
     if(String(k).startsWith("vit.")) majVIT(k);
     if(String(k).startsWith("per.")) majPER(k);
     if(String(k).startsWith("av.") && typeof majAV==="function") majAV(k);
+    if(String(k).startsWith("ps.") && typeof majPS==="function") majPS(k);
     if(String(k).startsWith("gar.")) majGAR(k);
     if(String(k).startsWith("gca.")) majGCA(k);
     if(String(k).startsWith("sb.")) majSB(k);
@@ -4976,7 +4978,7 @@ function renderDossier0(){ PRIX_GAM=null;
   if(S.chronoVu!==d.id){ S.chronoVu=d.id; if(chronoOuverture(d)) DB.put(d,true); }
   if(S.tab==="chantier") S.tab="client";
   if(!ongletsVisibles(d).includes(S.tab)) S.tab=ongletsVisibles(d)[0];
-  const T=[["client","Client & chantier"],["ouvertures",`Ouvertures (${d.ouvertures.length})`],["vr",`Volets roulants (${d.vr.lignes.length})`],["pt",`Portail${d.pt&&d.pt.elements.length?` (${d.pt.elements.length})`:""}`],["vb",`Volets battants${d.vb&&d.vb.lignes.length?` (${d.vb.lignes.length})`:""}`],["zip",`Stores zip${d.zip&&d.zip.lignes.length?` (${d.zip.lignes.length})`:""}`],["vit",`Vitrages${d.vit&&d.vit.lignes.length?` (${d.vit.lignes.length})`:""}`],["per",`Pergola / carport${d.per&&d.per.lignes.length?` (${d.per.lignes.length})`:""}`],["av",`Auvent de porte${d.av&&d.av.lignes.length?` (${d.av.lignes.length})`:""}`],["gar",`Portes de garage${d.gar&&d.gar.lignes.length?` (${d.gar.lignes.length})`:""}`],["gca",`Garde-corps alu${d.gca&&d.gca.lignes.length?` (${d.gca.lignes.length})`:""}`],["sb",`Store banne${d.sb&&d.sb.lignes.length?` (${d.sb.lignes.length})`:""}`],["pp",`Portes palières${d.pp&&d.pp.lignes.length?` (${d.pp.lignes.length})`:""}`],["pi",`Portes intérieures${d.pi&&d.pi.lignes.length?` (${d.pi.lignes.length})`:""}`],["rm",`Rideaux métalliques${d.rm&&d.rm.lignes.length?` (${d.rm.lignes.length})`:""}`],["vt",`Vitrages${d.vt&&d.vt.lignes.length?` (${d.vt.lignes.length})`:""}`],["clim",`Climatisation${d.clim&&d.clim.lignes.length?` (${d.clim.lignes.length})`:""}`],["sav","🔧 Fiche SAV"],["pd","📋 Saisie ProDevis"],["fc","✅ Fin de chantier"],["controle","Contrôle"]];
+  const T=[["client","Client & chantier"],["ouvertures",`Ouvertures (${d.ouvertures.length})`],["vr",`Volets roulants (${d.vr.lignes.length})`],["pt",`Portail${d.pt&&d.pt.elements.length?` (${d.pt.elements.length})`:""}`],["vb",`Volets battants${d.vb&&d.vb.lignes.length?` (${d.vb.lignes.length})`:""}`],["ps",`Persiennes${d.ps&&d.ps.lignes.length?` (${d.ps.lignes.length})`:""}`],["zip",`Stores zip${d.zip&&d.zip.lignes.length?` (${d.zip.lignes.length})`:""}`],["vit",`Vitrages${d.vit&&d.vit.lignes.length?` (${d.vit.lignes.length})`:""}`],["per",`Pergola / carport${d.per&&d.per.lignes.length?` (${d.per.lignes.length})`:""}`],["av",`Auvent de porte${d.av&&d.av.lignes.length?` (${d.av.lignes.length})`:""}`],["gar",`Portes de garage${d.gar&&d.gar.lignes.length?` (${d.gar.lignes.length})`:""}`],["gca",`Garde-corps alu${d.gca&&d.gca.lignes.length?` (${d.gca.lignes.length})`:""}`],["sb",`Store banne${d.sb&&d.sb.lignes.length?` (${d.sb.lignes.length})`:""}`],["pp",`Portes palières${d.pp&&d.pp.lignes.length?` (${d.pp.lignes.length})`:""}`],["pi",`Portes intérieures${d.pi&&d.pi.lignes.length?` (${d.pi.lignes.length})`:""}`],["rm",`Rideaux métalliques${d.rm&&d.rm.lignes.length?` (${d.rm.lignes.length})`:""}`],["vt",`Vitrages${d.vt&&d.vt.lignes.length?` (${d.vt.lignes.length})`:""}`],["clim",`Climatisation${d.clim&&d.clim.lignes.length?` (${d.clim.lignes.length})`:""}`],["sav","🔧 Fiche SAV"],["pd","📋 Saisie ProDevis"],["fc","✅ Fin de chantier"],["controle","Contrôle"]];
   const def=estDefinitif(d);
   $("#app").innerHTML=`
   <div class="circuit" role="group" aria-label="Type de métré">
@@ -5137,7 +5139,7 @@ function renderDossier0(){ PRIX_GAM=null;
       if(!await demander(lv?"Supprimer cette ouverture et son volet roulant ?":"Supprimer cette ouverture ?","Supprimer")) return;
       d.ouvertures=d.ouvertures.filter(x=>x.id!==b.dataset.del); if(lv) d.vr.lignes=d.vr.lignes.filter(l=>l!==lv); save(); renderDossier(); });
   }
-  const climAPart = (S.tab==="clim" && aAutreQueClim(d)) || (["ouvertures","vr","pt","vb","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt"].includes(S.tab) && aClim(d) && !aAutreQueClim(d));
+  const climAPart = (S.tab==="clim" && aAutreQueClim(d)) || (["ouvertures","vr","pt","vb","ps","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt"].includes(S.tab) && aClim(d) && !aAutreQueClim(d));
   if(climAPart){ carteDevisAPart(d, t); }
   else {
   if(POSE_PARTIES.some(([k])=>k===S.tab)) $("#posePart").innerHTML=blocPosePartie(d,S.tab);
@@ -5148,6 +5150,7 @@ function renderDossier0(){ PRIX_GAM=null;
   if(S.tab==="vit") renderVIT(t);
   if(S.tab==="per") renderPER(t);
   if(S.tab==="av") renderAV(t);
+  if(S.tab==="ps" && typeof renderPS==="function") renderPS(t);
   if(S.tab==="gar") renderGAR(t);
   if(S.tab==="gca") renderGCA(t);
   if(S.tab==="sb") renderSB(t);
@@ -5174,7 +5177,7 @@ function renderDossier0(){ PRIX_GAM=null;
       +(aVB(d)?bloc("Volets battants",controleVB(d),"vb",{tab:"vb"}):"")
       +(aZIP(d)?bloc("Stores zip",controleZIP(d),"zip",{tab:"zip"}):"")
       +(aVIT(d)?bloc("Vitrages",controleVIT(d),"vit",{tab:"vit"}):"")
-      +(aPER(d)?bloc("Pergola / carport",controlePER(d),"per",{tab:"per"}):"")+(typeof aAV==="function"&&aAV(d)?bloc("Auvent de porte",controleAV(d),"av",{tab:"av"}):"")
+      +(aPER(d)?bloc("Pergola / carport",controlePER(d),"per",{tab:"per"}):"")+(typeof aAV==="function"&&aAV(d)?bloc("Auvent de porte",controleAV(d),"av",{tab:"av"}):"")+(typeof aPS==="function"&&aPS(d)?bloc("Persiennes",controlePS(d),"ps",{tab:"ps"}):"")
       +(aGAR(d)?bloc("Portes de garage",controleGAR(d),"gar",{tab:"gar"}):"")
       +(aGCA(d)?bloc("Garde-corps alu",controleGCA(d),"gca",{tab:"gca"}):"")
       +(aSB(d)?bloc("Store banne",controleSB(d),"sb",{tab:"sb"}):"")
@@ -6949,7 +6952,7 @@ const nomSchema = (c,k) => (c.sch_noms&&c.sch_noms[k]) || CLIM_SCH_DEF[k] || `Sc
 /* ---------- Nouveau rendez-vous : un seul bouton, « Qu'est-ce qu'on mesure ? » (17/11/2026) ----------
    Crée le bon dossier client avec les bons devis : menuiseries / VR / portail / VB / portes palières ensemble, la clim TOUJOURS à part. */
 /* 20/11 : chaque type a son petit logo – en ajouter un pour tout nouveau type */
-const TYPES_RDV = [["menuiseries","🪟 Menuiseries"],["vr","🎚️ Volets roulants"],["pt","🏡 Portail / portillon"],["vb","🏠 Volets battants"],["zip","🔳 Stores zip"],["vit","🪟 Vitrages"],["per","🌿 Pergola / carport (GardenGate)"],["av","🚪 Auvent de porte (GardenGate)"],["gar","🚗 Portes de garage"],["gca","🛡️ Garde-corps alu (La Toulousaine)"],["sb","⛱️ Store banne (Marquises)"],["pp","🚪 Portes palières (HUET)"],["pi","🚪 Portes intérieures (HUET)"],["rm","🏪 Rideau métallique (La Toulousaine)"],["clim","❄️ Climatisation (devis à part)"],["sav","🔧 SAV (fiche à part)"],["fc","✅ Fin de chantier (tâches restantes)"]];
+const TYPES_RDV = [["menuiseries","🪟 Menuiseries"],["vr","🎚️ Volets roulants"],["pt","🏡 Portail / portillon"],["vb","🏠 Volets battants"],["ps","🪟 Persiennes (Corrèze)"],["zip","🔳 Stores zip"],["vit","🪟 Vitrages"],["per","🌿 Pergola / carport (GardenGate)"],["av","🚪 Auvent de porte (GardenGate)"],["gar","🚗 Portes de garage"],["gca","🛡️ Garde-corps alu (La Toulousaine)"],["sb","⛱️ Store banne (Marquises)"],["pp","🚪 Portes palières (HUET)"],["pi","🚪 Portes intérieures (HUET)"],["rm","🏪 Rideau métallique (La Toulousaine)"],["clim","❄️ Climatisation (devis à part)"],["sav","🔧 SAV (fiche à part)"],["fc","✅ Fin de chantier (tâches restantes)"]];
 function initTypes(d, types){
   if(types.includes("fc") && !d.fc) d.fc=nouveauFC();
   d.types=[...new Set([...(d.types||[]), ...types.filter(t=>t!=="clim"&&t!=="sav")])];
@@ -6957,6 +6960,7 @@ function initTypes(d, types){
   if(types.includes("sb") && !aSB(d)){ d.sb=d.sb||nouveauSB(); if(!d.sb.lignes.length) d.sb.lignes.push(nouvelleLigneSB()); }
   if(types.includes("gca") && !aGCA(d)){ d.gca=d.gca||nouveauGCA(); if(!d.gca.lignes.length) d.gca.lignes.push(nouvelleLigneGCA()); }
   if(types.includes("gar") && !aGAR(d)){ d.gar=d.gar||nouveauGAR(); if(!d.gar.lignes.length) d.gar.lignes.push(nouvelleLigneGAR()); }
+  if(types.includes("ps") && typeof nouveauPS==="function" && !(d.ps&&d.ps.lignes.length)){ d.ps=d.ps||nouveauPS(); }
   if(types.includes("av") && !(d.av&&d.av.lignes.length)){ d.av=d.av||nouveauAV(); if(!d.av.lignes.length) d.av.lignes.push(nouvelleLigneAV()); }
   if(types.includes("per") && !aPER(d)){ d.per=d.per||nouveauPER(); if(!d.per.lignes.length) d.per.lignes.push(nouvelleLignePER()); }
   if(types.includes("vit") && !aVIT(d)){ d.vit=d.vit||nouveauVIT(); if(!d.vit.lignes.length) d.vit.lignes.push(nouvelleLigneVIT()); }
@@ -6968,7 +6972,7 @@ function initTypes(d, types){
   if(types.includes("rm") && !aRM(d)){ d.rm=d.rm||nouveauRM(); if(!d.rm.lignes.length) d.rm.lignes.push(nouvelleLigneRM()); }
   return d;
 }
-function premierOnglet(d){ if(aSAV(d)) return "sav"; return (d.types||[]).find(t=>["menuiseries","vr","pt","vb","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt","fc"].includes(t))?.replace("menuiseries","ouvertures") || (aClim(d)?"clim":"ouvertures"); }
+function premierOnglet(d){ if(aSAV(d)) return "sav"; return (d.types||[]).find(t=>["menuiseries","vr","pt","vb","ps","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt","fc"].includes(t))?.replace("menuiseries","ouvertures") || (aClim(d)?"clim":"ouvertures"); }
 async function nouveauRendezVous(pre={}){
   const clients=[...new Set((await DB.all()).map(x=>x.client.nom).filter(Boolean))].sort();
   return new Promise(ok=>{
@@ -7034,7 +7038,7 @@ function ongletsVisibles(d){
   const rien=!d.ouvertures.length && !(d.vr&&d.vr.lignes.length) && !aPT(d) && !aVB(d) && !aZIP(d) && !aVIT(d) && !aPER(d) && !aGAR(d) && !aGCA(d) && !aSB(d) && !aPP(d) && !aPI(d) && !aRM(d) && !aVT(d) && !aClim(d) && !t.size;
   if(rien || t.has("menuiseries") || d.ouvertures.length) v.push("ouvertures");
   if(vrSeparees(d.vr).lignes.length || (t.has("vr") && !(d.vr&&d.vr.lignes.length))) v.push("vr");   // seulement s'il y a des volets à part (pas les monoblocs posés sur la menuiserie)
-  if(t.has("pt") || aPT(d)) v.push("pt"); if(t.has("vb") || aVB(d)) v.push("vb"); if(t.has("zip") || aZIP(d)) v.push("zip"); if(t.has("vit") || aVIT(d)) v.push("vit"); if(t.has("per") || aPER(d)) v.push("per"); if(t.has("av") || (typeof aAV==="function"&&aAV(d))) v.push("av"); if(t.has("gar") || aGAR(d)) v.push("gar"); if(t.has("gca") || aGCA(d)) v.push("gca"); if(t.has("sb") || aSB(d)) v.push("sb"); if(t.has("pp") || aPP(d)) v.push("pp"); if(t.has("pi") || aPI(d)) v.push("pi"); if(t.has("rm") || aRM(d)) v.push("rm"); if(t.has("vt") || aVT(d)) v.push("vt");
+  if(t.has("pt") || aPT(d)) v.push("pt"); if(t.has("vb") || aVB(d)) v.push("vb"); if(t.has("ps") || (typeof aPS==="function"&&aPS(d))) v.push("ps"); if(t.has("zip") || aZIP(d)) v.push("zip"); if(t.has("vit") || aVIT(d)) v.push("vit"); if(t.has("per") || aPER(d)) v.push("per"); if(t.has("av") || (typeof aAV==="function"&&aAV(d))) v.push("av"); if(t.has("gar") || aGAR(d)) v.push("gar"); if(t.has("gca") || aGCA(d)) v.push("gca"); if(t.has("sb") || aSB(d)) v.push("sb"); if(t.has("pp") || aPP(d)) v.push("pp"); if(t.has("pi") || aPI(d)) v.push("pi"); if(t.has("rm") || aRM(d)) v.push("rm"); if(t.has("vt") || aVT(d)) v.push("vt");
   if(aClim(d)) v.push("clim");
   if(!aClim(d) && v.length>1 && (v.length>2||!(t.has("fc")||d.fc)) && pdSurPC()) v.push("pd");   // 09/12 : Saisie ProDevis seulement sur le PC
   if(t.has("fc") || d.fc) v.push("fc");   // 03/12 : fiche pour taper le devis dans ProDevis
@@ -7053,7 +7057,7 @@ function initBarreLogement(d, re){ const s=$("#logCourant"); if(!s) return; s.on
 function avecLogement(d, repere){ if(!d.logement_courant || !repere) return repere; const r=repDecoupe(repere); if(r.log) return repere; r.log=d.logement_courant; return repCompose(r)||repere; }
 
 /* ---------- La clim est TOUJOURS un devis à part (Nicolas, 17/11/2026) : jamais avec menuiseries, volets, portail… ---------- */
-const aAutreQueClim = d => !!(d.ouvertures.length || (typeof aVT==="function"&&aVT(d)) || (d.vr&&d.vr.lignes.length) || (typeof aPT==="function"&&aPT(d)) || (typeof aVB==="function"&&aVB(d)) || (typeof aZIP==="function"&&aZIP(d)) || (typeof aVIT==="function"&&aVIT(d)) || (typeof aPER==="function"&&aPER(d)) || (typeof aGAR==="function"&&aGAR(d)) || (typeof aGCA==="function"&&aGCA(d)) || (typeof aSB==="function"&&aSB(d)) || (typeof aPP==="function"&&aPP(d)) || (typeof aPI==="function"&&aPI(d)) || (typeof aRM==="function"&&aRM(d)));
+const aAutreQueClim = d => !!(d.ouvertures.length || (typeof aVT==="function"&&aVT(d)) || (d.vr&&d.vr.lignes.length) || (typeof aPT==="function"&&aPT(d)) || (typeof aVB==="function"&&aVB(d)) || (typeof aPS==="function"&&aPS(d)) || (typeof aZIP==="function"&&aZIP(d)) || (typeof aVIT==="function"&&aVIT(d)) || (typeof aPER==="function"&&aPER(d)) || (typeof aGAR==="function"&&aGAR(d)) || (typeof aGCA==="function"&&aGCA(d)) || (typeof aSB==="function"&&aSB(d)) || (typeof aPP==="function"&&aPP(d)) || (typeof aPI==="function"&&aPI(d)) || (typeof aRM==="function"&&aRM(d)));
 async function sortirClim(d){
   const nom=await demanderTexte(`La clim part dans un devis à part pour ${d.client.nom||"ce client"}.\nNom de ce devis clim :`, d.devis_nom?d.devis_nom+" clim":"Clim", "Créer le devis clim"); if(!nom) return;
   const c=copierClient(d, nouveauDossier()); c.devis_nom=nom; c.variante=d.variante||"V1"; c.clim=d.clim; if(d.drive&&d.drive.dossier) c.drive={dossier:d.drive.dossier};
@@ -9660,7 +9664,7 @@ const CONSO_GROUPES = [
   ["Organisation", ["Prévenir le client la veille","Accès difficile / stationnement","Carton et accessoires"]]
 ];
 const CONC_DEFAUT = ["Caseo","PVC Système","La Boutique du Menuisier","Tryba","Vierce","Casa Di","Perlo","Calmon"];
-const MANUT_PROPOSE = { sb:{"Échelle":2,"Lève-store":1}, per:{"Échelle":2,"Lève-store":1}, gar:{"Échelle":1,"Lève-plaque / lève-panneau":1}, vit:{"Ventouses":1,"Échelle":1}, zip:{"Échelle":2}, gca:{"Échelle":1}, sav:{"Échelle":1} };
+const MANUT_PROPOSE = { ps:{"Échelle":1}, sb:{"Échelle":2,"Lève-store":1}, per:{"Échelle":2,"Lève-store":1}, gar:{"Échelle":1,"Lève-plaque / lève-panneau":1}, vit:{"Ventouses":1,"Échelle":1}, zip:{"Échelle":2}, gca:{"Échelle":1}, sav:{"Échelle":1} };
 const QL = {};   // listes affichées à l'écran : id → { get, set, mode, perso, … }
 
 /* ---------- « Mes ajouts » partagés entre l'iPad, le Mac et le PC (25/11/2026, demande de Nicolas) ----------
@@ -9726,11 +9730,11 @@ function qlBloc(id, o){
 /* Manutention : « chantier » = celle du dossier (onglet Client & chantier) ; « sav » = matériel de la fiche SAV ; les feuilles montrent un rappel */
 function manutPourChantier(d){ const P={}; Object.keys(MANUT_PROPOSE).forEach(k=>{ if(k!=="sav" && d[k] && (d[k].lignes||[]).length) Object.entries(MANUT_PROPOSE[k]).forEach(([m,n])=>P[m]=Math.max(P[m]||0,n)); }); return P; }
 function manutSync(d){ if(!d) return; const t=manutTexte(d.manut_q); d.manutention=t;
-  ["vr","vb","sb","gca","gar","per","av","vit","zip"].forEach(k=>{ if(d[k] && typeof d[k]==="object") d[k].manutention=t; }); }
+  ["vr","vb","ps","sb","gca","gar","per","av","vit","zip"].forEach(k=>{ if(d[k] && typeof d[k]==="object") d[k].manutention=t; }); }
 const qlSansAcc = t => String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const manutNom = t => MANUT_GROUPES.flatMap(([,L])=>L).find(x=>qlSansAcc(x)===qlSansAcc(t)) || t;
 function manutInit(d){ if(d.manut_q) return; d.manut_q={};
-  ["vr","vb","sb","gca","gar","per","av","vit","zip"].forEach(k=>{ const x=d[k]; if(!x) return; if(x.manut_q) Object.entries(x.manut_q).forEach(([m,n])=>d.manut_q[m]=Math.max(d.manut_q[m]||0,+n||0)); else if(x.manutention && !/×/.test(x.manutention)){ const m=manutNom(x.manutention); d.manut_q[m]=Math.max(d.manut_q[m]||0,1); } });
+  ["vr","vb","ps","sb","gca","gar","per","av","vit","zip"].forEach(k=>{ const x=d[k]; if(!x) return; if(x.manut_q) Object.entries(x.manut_q).forEach(([m,n])=>d.manut_q[m]=Math.max(d.manut_q[m]||0,+n||0)); else if(x.manutention && !/×/.test(x.manutention)){ const m=manutNom(x.manutention); d.manut_q[m]=Math.max(d.manut_q[m]||0,1); } });
   (d.prevoir||[]).forEach(p=>{ const m=MANUT_GROUPES.flatMap(([,L])=>L).find(x=>qlSansAcc(x)===qlSansAcc(p)) || (/^nacelle$/i.test(p)?"Nacelle sur porteur 18 m":/^échafaudage$/i.test(p)?"Échafaudage roulant":""); if(m) d.manut_q[m]=Math.max(d.manut_q[m]||0,1); });
   if(Object.keys(d.manut_q).length) manutSync(d); }
 function manutBloc(cle, x, titre="Manutention / matériel"){
@@ -11737,8 +11741,8 @@ async function imprimer(){
 
 /* ---------- Variantes d'une partie dans le même métré / même PDF (27/11/2026, comme les variantes d'ouvertures) ----------
    d.vparts[k] = [{id, nom, data}] : l'entrée dont data est null est celle affichée (dans d[k]) ; les autres sont rangées. */
-const VPARTS = ["vr","pt","vb","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt"];
-const VPART_NOMS = {vr:"Volets roulants",pt:"Portail",vb:"Volets battants",zip:"Stores zip",vit:"Vitrages",per:"Pergola",gar:"Porte de garage",gca:"Garde-corps",sb:"Store banne",pp:"Portes palières",pi:"Portes intérieures",rm:"Rideaux métalliques",vt:"Vitrages"};
+const VPARTS = ["vr","pt","vb","ps","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt"];
+const VPART_NOMS = {vr:"Volets roulants",pt:"Portail",vb:"Volets battants",ps:"Persiennes",zip:"Stores zip",vit:"Vitrages",per:"Pergola",gar:"Porte de garage",gca:"Garde-corps",sb:"Store banne",pp:"Portes palières",pi:"Portes intérieures",rm:"Rideaux métalliques",vt:"Vitrages"};
 const vpartListe = (d,k) => (d.vparts&&d.vparts[k]&&d.vparts[k].length>1) ? d.vparts[k] : null;
 const vpartLettre = (d,k,e) => String.fromCharCode(65+Math.max(0,(d.vparts[k]||[]).indexOf(e)));
 const sansPhotos = o => { if(Array.isArray(o)) return o.map(sansPhotos); if(o&&typeof o==="object"){ const r={}; for(const x in o) r[x]= x==="photos"?[]:sansPhotos(o[x]); return r; } return o; };
@@ -11871,7 +11875,7 @@ function construireImpression0(d){
   }
   h=h.slice(0,h1)+avecPose(h.slice(h1),"vr");
   h+=avecPose(pagesPT2(d, head, row),"pt");
-  h+=avecPose(pagesVB(d, head, row),"vb"); h+=avecPose(pagesZIP(d, head, row),"zip"); h+=avecPose(pagesVIT(d, head, row),"vit"); h+=avecPose(pagesPER(d, head, row),"per"); if(typeof pagesAV==="function") h+=avecPose(pagesAV(d, head, row),"av"); h+=avecPose(pagesGAR(d, head, row),"gar"); h+=avecPose(pagesGCA(d, head, row),"gca"); h+=avecPose(pagesSB(d, head, row),"sb"); h+=avecPose(pagesPP(d, head, row),"pp"); h+=avecPose(pagesPI(d, head, row),"pi"); h+=avecPose(pagesRM(d, head, row),"rm"); h+=avecPose(pagesVT(d, head, row),"vt");
+  h+=avecPose(pagesVB(d, head, row),"vb"); if(typeof pagesPS==="function") h+=avecPose(pagesPS(d, head, row),"ps"); h+=avecPose(pagesZIP(d, head, row),"zip"); h+=avecPose(pagesVIT(d, head, row),"vit"); h+=avecPose(pagesPER(d, head, row),"per"); if(typeof pagesAV==="function") h+=avecPose(pagesAV(d, head, row),"av"); h+=avecPose(pagesGAR(d, head, row),"gar"); h+=avecPose(pagesGCA(d, head, row),"gca"); h+=avecPose(pagesSB(d, head, row),"sb"); h+=avecPose(pagesPP(d, head, row),"pp"); h+=avecPose(pagesPI(d, head, row),"pi"); h+=avecPose(pagesRM(d, head, row),"rm"); h+=avecPose(pagesVT(d, head, row),"vt");
   h+=pagesClim(d);
   return h;
 }
@@ -12161,7 +12165,7 @@ async function envoyerDossierDrive(d){
     try{ const blob=await (await fetch(p.img)).blob();
       await deposerDrive(`${base} – ${o.num_poseur?"N°"+o.num_poseur+" ":""}${(o.repere||"ouverture").replace(/[\\/:*?"<>|]+/g," ")} – photo ${k+1}.jpg`, blob, ph); p.drive=true; }catch(e){} }
   if(d.clim && d.clim.tableau && d.clim.tableau.img && !d.clim.tableau.drive){ try{ const blob=await (await fetch(d.clim.tableau.img)).blob(); await deposerDrive(`${base} – CLIM – Tableau électrique.jpg`, blob, ph); d.clim.tableau.drive=true; }catch(e){} }
-  for(const [cle,lib] of [["pt","PORTAIL"],["vb","VOLETS BATTANTS"],["zip","STORES ZIP"],["vit","VITRAGES"],["per","PERGOLA CARPORT"],["av","AUVENT"],["gar","PORTE DE GARAGE"],["gca","GARDE-CORPS"],["sb","STORE BANNE"],["pp","PORTES PALIÈRES"],["clim","CLIM"],["vt","VITRAGE"],["sav","SAV"]])
+  for(const [cle,lib] of [["pt","PORTAIL"],["vb","VOLETS BATTANTS"],["ps","PERSIENNES"],["zip","STORES ZIP"],["vit","VITRAGES"],["per","PERGOLA CARPORT"],["av","AUVENT"],["gar","PORTE DE GARAGE"],["gca","GARDE-CORPS"],["sb","STORE BANNE"],["pp","PORTES PALIÈRES"],["clim","CLIM"],["vt","VITRAGE"],["sav","SAV"]])
     for(const [k,p] of ((d[cle]&&d[cle].photos)||[]).entries()){ if(p.drive || !p.img) continue;
       try{ const blob=await (await fetch(p.img)).blob(); await deposerDrive(`${base} – ${lib} – ${nomPh(p.txt)} – ${k+1}.jpg`, blob, ph); p.drive=true; }catch(e){} }
   for(const l of ((d.vr&&d.vr.lignes)||[])) for(const [k,p] of (l.photos||[]).entries()){ if(p.drive || !p.img) continue;   // photos par volet roulant (23/11/2026)
@@ -13211,6 +13215,7 @@ async function ouvrirDevisSigne(nomCherche){
 function ficheLigneDevis(li){
   if(!li || li.genre!=="menuiserie") return "";
   const t=sansAcc(li.type||"").toLowerCase();
+  if(/persienne/.test(t) && typeof psDepuisDevis==="function") return "ps";   // 30/12/2026 : onglet Persiennes
   if(/volet battant|persienne/.test(t)) return "vb";
   if(/^volets? roulants?|^vr\b|bloc[- ]?baie seul/.test(t)) return "vr";
   if(/store.*zip|\bzip\b|screen/.test(t)) return "zip";
@@ -13223,7 +13228,8 @@ function ficheLigneDevis(li){
 const jaunir = (l, champs) => { l.devis_jaune=Object.assign(l.devis_jaune||{}, Object.fromEntries(Object.entries(champs).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>[k,String(v)]))); };
 function autresDepuisDevis(d, dv){
   const n={}, s=x=>x==null?"":String(x), opts=li=>[li.type,...(li.opts||[])].filter(Boolean).join(" · ");
-  dv.lignes.forEach((li,i)=>{ const f=ficheLigneDevis(li); if(!["vr","zip","pt","sb","gar","per"].includes(f)) return; n[f]=(n[f]||0)+1;
+  dv.lignes.forEach((li,i)=>{ const f=ficheLigneDevis(li); if(!["vr","zip","pt","sb","gar","per","ps"].includes(f)) return; n[f]=(n[f]||0)+1;
+    if(f==="ps"){ psDepuisDevis(d,dv,li,i); return; }
     const dev={i, num:dv.num, L:li.L, H:li.H, qte:li.qte, repere:li.repere, type:li.type};
     if(f==="vr"){ const l=nouvelleLigneVR(); Object.assign(l,{repere:li.repere||"", quantite:li.qte||1, fab_l:s(li.L), fab_h:s(li.H), option:opts(li), devis:dev}); jaunir(l,{fab_l:l.fab_l, fab_h:l.fab_h}); d.vr.lignes.push(l); }
     if(f==="zip"){ d.zip=d.zip||nouveauZIP(); const l=nouvelleLigneZIP(); Object.assign(l,{repere:li.repere||"", qte:s(li.qte||1), L:s(li.L), H:s(li.H), obs:opts(li), devis:dev}); jaunir(l,{L:l.L, H:l.H}); d.zip.lignes.push(l); }
@@ -13239,9 +13245,9 @@ async function apercuDevis(fic){
   const d=S.dossier, z=$("#dvZone"); z.innerHTML=`<p class="hint">Lecture de « ${esc(nomPropre(fic.name))} »…</p>`;
   try{
     await demanderJeton(); const dv=await lireDevisDrive(fic.id); dv.fichier=nomPropre(fic.name); dv.fichier_id=fic.id; dv.lien=fic.webViewLink||""; dv.lu=new Date().toISOString();
-    const men=dv.lignes.filter(li=>ficheLigneDevis(li)==="menuiseries"), vbs=dv.lignes.filter(li=>ficheLigneDevis(li)==="vb"), autres=dv.lignes.filter(li=>["vr","zip","pt","sb","gar","per"].includes(ficheLigneDevis(li))), acc=dv.lignes.filter(li=>li.genre!=="menuiserie"), deja=d.ouvertures.length+(d.vb?d.vb.lignes.filter(l=>l.L||l.H).length:0);
+    const men=dv.lignes.filter(li=>ficheLigneDevis(li)==="menuiseries"), vbs=dv.lignes.filter(li=>ficheLigneDevis(li)==="vb"), autres=dv.lignes.filter(li=>["vr","zip","pt","sb","gar","per","ps"].includes(ficheLigneDevis(li))), acc=dv.lignes.filter(li=>li.genre!=="menuiserie"), deja=d.ouvertures.length+(d.vb?d.vb.lignes.filter(l=>l.L||l.H).length:0);
     z.innerHTML=`<p><b>Devis n° ${esc(dv.num||"?")}</b> du ${esc(dv.date||"?")} · ${esc(dv.client)} <span class="hint">${esc(dv.ref)}</span></p>
-      <p class="hint">${[men.length?`${men.length} menuiserie(s)`:"", vbs.length?`${vbs.length} volet(s) battant(s)`:"", ...Object.entries(autres.reduce((o,li)=>{ const f=ficheLigneDevis(li); o[f]=(o[f]||0)+1; return o; },{})).map(([f,n])=>`${n} ${({vr:"volet(s) roulant(s)",zip:"store(s) zip",pt:"portail / portillon",sb:"store(s) banne",gar:"porte(s) de garage",per:"pergola(s)"})[f]}`), acc.length?`${acc.length} autre(s) ligne(s)`:""].filter(Boolean).join(" + ")} :</p>
+      <p class="hint">${[men.length?`${men.length} menuiserie(s)`:"", vbs.length?`${vbs.length} volet(s) battant(s)`:"", ...Object.entries(autres.reduce((o,li)=>{ const f=ficheLigneDevis(li); o[f]=(o[f]||0)+1; return o; },{})).map(([f,n])=>`${n} ${({vr:"volet(s) roulant(s)",zip:"store(s) zip",pt:"portail / portillon",sb:"store(s) banne",gar:"porte(s) de garage",per:"pergola(s)",ps:"persienne(s)"})[f]}`), acc.length?`${acc.length} autre(s) ligne(s)`:""].filter(Boolean).join(" + ")} :</p>
       <ol class="dv-liste">${dv.lignes.map(li=>`<li${li.genre!=="menuiserie"?' class="hint"':""}>${esc(libLigneDevis(li))}${li.sous.length?` <small>(${esc(li.sous.map(s=>s.type+" "+s.L+"×"+s.H).join(" + "))})</small>`:""}</li>`).join("")}</ol>
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
         ${deja?`<button class="btn primary" id="dvLier">Comparer avec mon métré (${deja} élément(s) déjà saisi(s))</button><button class="btn" id="dvRemplir">Remplacer mon métré par le devis</button>`
@@ -13258,7 +13264,7 @@ async function apercuDevis(fic){
     $("#dvRemplir").onclick=async()=>{
       if(deja && !await demander(`Remplacer les ${deja} élément(s) du métré par les ${men.length+vbs.length+autres.length} ligne(s) du devis ?`,"Remplacer")) return;
       /* lignes des autres fiches venant d'une lecture précédente du devis : retirées avant de relire (pas de doublons) */
-      d.vr.lignes=d.vr.lignes.filter(l=>l.ouv_id||!l.devis); ["zip","sb","gar","per"].forEach(k=>{ if(d[k]&&d[k].lignes) d[k].lignes=d[k].lignes.filter(l=>!l.devis); }); if(d.pt&&d.pt.elements) d.pt.elements=d.pt.elements.filter(e=>!e.devis);
+      d.vr.lignes=d.vr.lignes.filter(l=>l.ouv_id||!l.devis); ["zip","sb","gar","per","ps"].forEach(k=>{ if(d[k]&&d[k].lignes) d[k].lignes=d[k].lignes.filter(l=>!l.devis); }); if(d.pt&&d.pt.elements) d.pt.elements=d.pt.elements.filter(e=>!e.devis);
       const anciennes=JSON.parse(JSON.stringify(d.ouvertures||[]));   // 23/11/2026 : les cotes et photos déjà prises ne sont JAMAIS perdues en relisant le devis
       if(men.length||!vbs.length){ d.ouvertures=[]; d.vr.lignes=d.vr.lignes.filter(l=>!l.ouv_id); }
       setTimeout(()=>{ try{ const n=garderMesures(d, anciennes); if(n){ save(); toast(`Cotes et photos de ${n} ouverture(s) conservées`); } }catch(e){ console.warn(e); } },0);
@@ -13565,6 +13571,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
 <script src="portails-gardengate-2026-11.js"></script>
 <script src="gardengate-photos-2026-12.js"></script>
 <script src="micro-partout.js"></script>
+<script src="persiennes.js"></script>
 <!-- 19/12/2026 (Nicolas, Claude Perso) : ESSAI « fiche ouverture en pas à pas » – voir CLAUDE.md -->
 <style>
 #app.pap .pap-hide{display:none!important}
@@ -13708,7 +13715,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
    puis chaque autre section numérotée (Photos, Schémas…) et « Plans du chantier ». La ligne « 2 … + Ajouter » reste au-dessus de chaque élément.
    Un bloc inconnu suit l'étape d'avant (jamais perdu). MutationObserver sur #app : réappliqué après chaque réaffichage. */
 (function(){
-  const PAPT_TABS=["vr","pt","vb","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt","sav"];
+  const PAPT_TABS=["vr","pt","vb","ps","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt","sav"];
   const NOM={vr:"Volet",pt:"Élément",vb:"Volet",zip:"Store",vit:"Vitrage",per:"Ouvrage",gar:"Porte",gca:"Côté",sb:"Store",pp:"Porte",pi:"Porte",rm:"Rideau",vt:"Vitrage",sav:"Désordre"};
   const actif=()=>{ try{ return localStorage.getItem("pap_essai")==="oui"; }catch(e){ return false; } };
   const etapes={}, nbItems={};
@@ -15889,7 +15896,7 @@ function ens2TubeOpts(p,i,r){ if(p.type!=="Tube") return ""; if(!r){ try{ r=ens2
    Le temps de pose général est vidé sur chaque devis (à remarquer) ; le temps « par partie » (pose_p) suit sa partie.
    Manutention et consommables restent sur le Devis 1 (à reprendre si besoin). « Regrouper ici » remet tout dans un seul devis
    (les autres devis vont 30 jours dans ♻ Métrés supprimés). */
-const SEP_MODULES = ["pt","vb","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt"];
+const SEP_MODULES = ["pt","vb","ps","zip","vit","per","av","gar","gca","sb","pp","pi","rm","vt"];
 function sepA(k,d){ try{ const f=eval("a"+k.toUpperCase()); return typeof f==="function" && !!f(d); }catch(e){ return false; } }
 const sepLib = k => ((POSE_PARTIES.find(x=>x[0]===k)||[])[1]) || k;
 function sepFamilles(d){ const R=[];
@@ -16524,7 +16531,8 @@ window.SEP_CARTE=false;
       dv.lignes=dv.lignes.filter(li=>!(/VARIANTE\s+NON\s+COMPTABILIS/i.test([li.type,li.texte].join(" ")) || li.qte===0));
       /* v485 : « Persienne en bois … : 4 vantaux » → ProDevis met le mot Persienne AVANT les deux-points (lu comme repère) */
       dv.lignes.forEach(li=>{ if(/^persiennes?\b/i.test(li.repere||"") && !/persienne|volet battant/i.test(li.type||"")){ li.type=li.repere+" – "+(li.type||""); li.repere=""; }
-        if(/volets?\s+battants?|persiennes?/i.test(li.type||"") && !/volet battant/i.test(li.type||"")){ li.type=(li.type||"")+" (volet battant)"; if(!li.genre) li.genre="menuiserie"; } });
+        if(/persiennes?/i.test(li.type||"") && typeof psDepuisDevis==="function"){ if(!li.genre) li.genre="menuiserie"; }   // 30/12 (v486) : onglet Persiennes
+        else if(/volets?\s+battants?|persiennes?/i.test(li.type||"") && !/volet battant/i.test(li.type||"")){ li.type=(li.type||"")+" (volet battant)"; if(!li.genre) li.genre="menuiserie"; } });
       if(!PREP_SANS_CHOIX) await choisirLignes(id, dv);
       return dv; }; }
   /* v485 (Dupin : devis « VB BOIS SUITE » = 4 volets proposés, 1 seul signé) : un devis ProDevis contient tout ce qui a été
@@ -16554,7 +16562,7 @@ window.SEP_CARTE=false;
     const principal=(d.devis_signe||{}).num, meme=x=>x&&x.devis&&dv.num&&x.devis.num===dv.num&&dv.num!==principal;
     if(dv.num && dv.num!==principal){ const ids=new Set(d.ouvertures.filter(meme).map(o=>o.id)); d.ouvertures=d.ouvertures.filter(o=>!ids.has(o.id));
       if(d.vr&&d.vr.lignes) d.vr.lignes=d.vr.lignes.filter(l=>!(l.ouv_id&&ids.has(l.ouv_id)));
-      if(d.vb&&d.vb.lignes) d.vb.lignes=d.vb.lignes.filter(l=>!meme(l)); }
+      if(d.vb&&d.vb.lignes) d.vb.lignes=d.vb.lignes.filter(l=>!meme(l)); if(d.ps&&d.ps.lignes) d.ps.lignes=d.ps.lignes.filter(l=>!meme(l)); }
     dv.lignes.forEach((li,i)=>{ if(li.genre==="menuiserie" && ficheLigneDevis(li)==="menuiseries"){ const o=ouvertureDepuisDevis(d,dv,li,i); d.ouvertures.push(o); try{ voletDepuisDevis(d,o,li); }catch(e){} try{ if(typeof repriseCotes==="function") repriseCotes(o,d); }catch(e){} n.men++; } });
     if(n.men && !(d.types||[]).includes("menuiseries")) d.types=[...(d.types||[]),"menuiseries"];
     dv.lignes.forEach(li=>{ if(li.genre!=="menuiserie") try{ accessoireDepuisDevis(d,li); }catch(e){} });

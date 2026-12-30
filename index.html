@@ -7433,6 +7433,8 @@ function controleVB(d){
     if(vbGE(v,l)) ["g","d"].filter(sd=>vantauxVB(l.vantaux).some(x=>x.g===(sd==="g"))).forEach(sd=>{ if(!gg["dh_"+sd]&&!gg["db_"+sd]) W.push(`${n} : Ø des gonds existants ${sd==="g"?"à gauche":"à droite"} non renseigné`); });
     if(L==null) E.push(`${n} : largeur tableau manquante`); if(H==null) E.push(`${n} : hauteur tableau manquante`);
     if(!l.vantaux) E.push(`${n} : nombre de vantaux non choisi`);
+    { const I=vbInegInfo(l); if(I){ if(!I.g) E.push(`${n} : 2 vantaux inégaux – largeur du grand vantail à indiquer`);
+      else if(I.L && (I.g>=I.L || I.g<=I.L/2)) E.push(`${n} : grand vantail ${I.g} mm – il doit être plus grand que la moitié (${Math.round(I.L/2)}) et plus petit que la largeur (${I.L})`); } }
     if(mx && L!=null && L>mx[0]) E.push(`${n} : largeur ${L} > maximum Corrèze ${mx[0]}`);
     if(mx && H!=null && H>mx[1]) E.push(`${n} : hauteur ${H} > maximum Corrèze ${mx[1]}`);
     if(l.cotes_devis && (num(l.L)!=null||num(l.H)!=null)) W.push(`${n} : cotes ${l.L||"?"} × ${l.H||"?"} reprises du devis signé → à confirmer sur place`);
@@ -7657,7 +7659,7 @@ function renderVB(t){
       ${l.variante_de?"":`<button class="btn small" data-vbvar="${i}" title="Variante de ce volet seulement (ex. 1 vantail au lieu de 2)">Variante</button>`}<button class="btn small" data-vbdup="${i}">Dupliquer</button><button class="btn small danger" data-vbdel="${i}" aria-label="Supprimer le volet">✕</button></div>
       <div class="grid g4">
         <label class="f">Repère<div class="rep-in"><input data-k="${k}repere" value="${esc(l.repere)}" list="dlPiecesVB">${boutonRep(k+"repere")}</div></label>${F.numb(k+"qte","Quantité",l.qte)}
-        <div style="grid-column:span 2">${F.sel(k+"vantaux","Nombre de vantaux",C.vantaux||[],l.vantaux)}</div>
+        <div style="grid-column:span 2">${F.sel(k+"vantaux","Nombre de vantaux",C.vantaux||[],l.vantaux)}</div>${vbInegal(l)?`<div class="vb-ineg" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:#fff7e6;border:1px solid #f3c56b;border-radius:10px;padding:8px 10px">${F.numb(k+"ineg_L","Largeur du GRAND vantail (mm)",l.ineg_L)}${F.sel(k+"ineg_cote","Côté du grand vantail",VB_INEG_COTES,l.ineg_cote||VB_INEG_COTES[0])}<div class="hint vb-ineg-t" style="align-self:end;padding-bottom:10px">${esc(vbInegTexte(l)||"")}</div></div>`:""}
         ${F.numb(k+"L","Tableau – largeur (mm)",l.L)}${F.numb(k+"H","Tableau – hauteur (mm)",l.H)}${F.numb(k+"allege","Hauteur d'allège (mm)",l.allege)}
         <div class="checks" style="align-self:end"><span class="hint" style="width:100%">${/^1 vantail/.test(l.vantaux||"")?"Côté de la serrure / espagnolette (vue int.)":"Espagnolette sur l'ouvrant (vue int.)"}</span>${F.chk(k+"sens_g","Gauche",l.sens_g)}${F.chk(k+"sens_d","Droite",l.sens_d)}</div>
         <label class="f vb-fh"><span>Feuillure – largeur <span class="vb-fl">⟷</span> (mm)</span><input data-k="${k}f_l" inputmode="decimal" value="${esc(l.f_l)}" placeholder="⟷"></label><label class="f vb-fv"><span>Feuillure – profondeur <span class="vb-fl">↕</span> (mm)</span><input data-k="${k}f_p" inputmode="decimal" value="${esc(l.f_p)}" placeholder="↕"></label>${F.sel(k+"f_cotes","Feuillure – côtés",l.f_cotes&&!VB_FEUILLURES.includes(l.f_cotes)?[l.f_cotes,...VB_FEUILLURES]:VB_FEUILLURES,l.f_cotes)}<div></div>
@@ -10167,10 +10169,19 @@ function vantauxVB(t){ t=String(t||"");
   if(/2 à gauche et 1 à droite/i.test(t)) return [{w:1,g:true},{w:1,g:true},{w:1,g:false}]; if(/1 à gauche et 2 à droite/i.test(t)) return [{w:1,g:true},{w:1,g:false},{w:1,g:false}];
   if(/^4/.test(t)) return [{w:1,g:true},{w:1,g:true},{w:1,g:false},{w:1,g:false}];
   return [{w:1,g:true},{w:1,g:false}]; }
+/* 30/12/2026 (Nicolas) : volets battants 2 vantaux INÉGAUX – largeur du grand vantail + son côté (vue int.) */
+const VB_INEG_COTES=["Grand vantail à gauche (vue int.)","Grand vantail à droite (vue int.)"];
+const vbInegal = l => /inégaux/i.test(l&&l.vantaux||"");
+function vbInegInfo(l){ if(!vbInegal(l)) return null; const L=num(l.L), g=num(l.ineg_L), dr=/droite/i.test(l.ineg_cote||"");
+  return {L, g, p:(L&&g)?L-g:null, dr, cote:dr?"à droite":"à gauche"}; }
+function vbInegTexte(l){ const I=vbInegInfo(l); if(!I) return ""; if(!I.g) return "⚠ largeur du grand vantail à indiquer";
+  return `grand vantail ${I.g} mm ${I.cote} (vue int.)${I.p!=null?` · petit vantail ${I.p} mm`:""}`; }
+function vantauxVBl(l){ const V=vantauxVB(l.vantaux), I=vbInegInfo(l); if(!I) return V;
+  const big=(I.g&&I.p>0)?I.g/I.p:1.7; return I.dr?[{w:1,g:true},{w:big,g:false}]:[{w:big,g:true},{w:1,g:false}]; }
 function dessinVB(v, l, cls="pdessin"){
   const L=num(l.L), H=num(l.H), r=(L&&H)?Math.min(2.6,Math.max(0.45,H/L)):1.25, W=r>1.6?130:200, Hh=Math.round(W*r), X=34, Y=16;
   const RED="#d3232f", NAVY="#1b2f5e", FER="#2b2f36", fond=/blanc/i.test(v.couleur||"")||!v.couleur?"#f4f6fa":"#e3e7ef";
-  const f=num(l.cintre_f), fl=f&&L?Math.min(Hh*0.35, f*W/L):0, V=vantauxVB(l.vantaux), tot=V.reduce((s,x)=>s+x.w,0);
+  const f=num(l.cintre_f), fl=f&&L?Math.min(Hh*0.35, f*W/L):0, V=vantauxVBl(l), tot=V.reduce((s,x)=>s+x.w,0);
   const cadre=/cadre/i.test(v.type||"")||/cadre/i.test(v.lame||""), horiz=/horizontal/i.test(v.lame||""), plein=/plein/i.test(v.lame||"")&&!/cadre/i.test(v.lame||"");
   const barres=/barres/i.test(v.barre||""), echarpes=/écharpes/i.test(v.barre||""), dauph=/dauphinois/i.test(v.barre||""), pentures=v.ferrage&&!/sans/i.test(v.ferrage)||/pentures/i.test(v.barre||""), esp=l.espagnolette&&!/sans/i.test(l.espagnolette);
   const top=x=>{ if(!fl) return Y; const t=(x-X)/W; return Y+fl*(1-4*t*(1-t)); };   // cintre : arc sur toute la largeur
@@ -10194,6 +10205,7 @@ function dessinVB(v, l, cls="pdessin"){
   s+=`<line x1="${X}" y1="${Y+Hh+16}" x2="${X+W}" y2="${Y+Hh+16}" stroke="${RED}"/>${pill(X+W/2,Y+Hh+16,L??"L ?",false)}`;
   s+=`<line x1="${X+W+22}" y1="${Y}" x2="${X+W+22}" y2="${Y+Hh}" stroke="${RED}"/>${pill(X+W+22,Y+Hh/2,H??"H ?",true)}`;
   if(fl) s+=`<text x="${X+W/2}" y="${Y-fl-4}" text-anchor="middle" font-family="Arial" font-size="11" fill="${RED}">flèche ${esc(l.cintre_f)}${l.cintre_n?" · naissance "+esc(l.cintre_n):""}</text>`;
+  { const I=vbInegInfo(l); if(I&&I.g){ let xa=X; V.forEach((vt,i)=>{ const w=W*vt.w/tot, val=String(((i===0)!==I.dr?I.g:I.p)??"?"), n=val.length*7.4+12; s+=`<rect x="${xa+w/2-n/2}" y="${Y+Hh-30}" width="${n}" height="18" rx="9" fill="#fff" stroke="${RED}" stroke-width="1.2"/><text x="${xa+w/2}" y="${Y+Hh-21}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-size="11" font-weight="700" fill="${RED}">${val}</text>`; xa+=w; }); } }
   if(num(l.allege)!=null) s+=`<text x="${X}" y="${Y+Hh+44}" font-family="Arial" font-size="11" fill="#5b6478">Allège ${esc(l.allege)} mm</text>`;
   return `<svg class="${cls}" viewBox="0 0 ${W+80} ${Hh+Y+(fl?fl+4:0)+52}" xmlns="http://www.w3.org/2000/svg"><g transform="translate(0,${fl?fl+4:0})">${s}</g></svg>`;
 }
@@ -10206,7 +10218,7 @@ function pagesVB(d, head, row){
     <div class="pcols"><div><table class="pt">${row([["Client",d.client.nom],["Adresse chantier",d.adresse_chantier],["Fournisseur","Corrèze Fermetures"],["Pose (équipe · durée)",textePose(d,"vb")],["Nombre de volets",String(v.lignes.filter(l=>!l.variante_de).reduce((s,l)=>s+(num(l.qte)||1),0))+(v.lignes.some(l=>l.variante_de)?` + ${v.lignes.filter(l=>l.variante_de).length} variante(s)`:"")]])}</table></div>
     <div><table class="pt">${row(commun)}</table></div></div>
     <table class="pt"><tr><th>N°</th><th>Repère</th><th>Qté</th><th>Vantaux</th>${mix?"<th>Pose</th>":""}${gmix?"<th>Gonds</th>":""}${amix?"<th>Arrêts</th>":""}<th>Largeur</th><th>Hauteur</th><th>Allège</th><th>Espagn. sur ouvrant</th><th>Feuillure l × p · côtés</th><th>Cintre</th><th>Espagnolette</th><th>Options</th>${obsV?"<th>Observation</th>":""}</tr>
-    ${v.lignes.map((l,i)=>`<tr${l.variante_de?' style="color:#d3232f;font-weight:700"':""}><td><b>${i+1}</b></td><td>${esc(l.repere)}</td><td><b style="font-size:11pt">${esc(l.qte||"1")}</b></td><td>${esc(l.vantaux)}</td>${mix?`<td>${esc(vbPoseLigne(v,l))}${vbTypeDim(v,l)===VB_TYPE_DIM[1]?" (fond de feuill.)":""}</td>`:""}${gmix?`<td>${esc(vbGonds(v,l))}</td>`:""}${amix?`<td>${esc(vbArret(l))}</td>`:""}<td><b>${esc(l.L)}</b></td><td><b>${esc(l.H)}</b></td><td>${esc(l.allege)}</td><td>${[l.sens_g&&"Gauche",l.sens_d&&"Droite"].filter(Boolean).join(" + ")}</td>
+    ${v.lignes.map((l,i)=>`<tr${l.variante_de?' style="color:#d3232f;font-weight:700"':""}><td><b>${i+1}</b></td><td>${esc(l.repere)}</td><td><b style="font-size:11pt">${esc(l.qte||"1")}</b></td><td>${esc(l.vantaux)}${vbInegal(l)?`<br><small>${esc(vbInegTexte(l))}</small>`:""}</td>${mix?`<td>${esc(vbPoseLigne(v,l))}${vbTypeDim(v,l)===VB_TYPE_DIM[1]?" (fond de feuill.)":""}</td>`:""}${gmix?`<td>${esc(vbGonds(v,l))}</td>`:""}${amix?`<td>${esc(vbArret(l))}</td>`:""}<td><b>${esc(l.L)}</b></td><td><b>${esc(l.H)}</b></td><td>${esc(l.allege)}</td><td>${[l.sens_g&&"Gauche",l.sens_d&&"Droite"].filter(Boolean).join(" + ")}</td>
       <td>${[l.f_l||l.f_p?`${l.f_l||"?"} × ${l.f_p||"?"}`:"",l.f_cotes].filter(Boolean).join(" · ")}</td><td>${l.cintre_f?`flèche ${esc(l.cintre_f)}${l.cintre_n?" / naiss. "+esc(l.cintre_n):""}`:""}</td><td>${esc(l.espagnolette)}</td><td>${esc((l.options||[]).join(", "))}</td>${obsV?`<td>${esc([l.obs,l.g&&l.g.obs].filter(Boolean).join(" – "))}</td>`:""}</tr>`).join("")}</table>
     ${(()=>{ const pv=v.lignes.map((l,k)=>n(l,k)+" : "), gen=[...c.E,...c.W].filter(x=>!pv.some(p=>x.startsWith(p))), nb=c.E.length+c.W.length-gen.length; return gen.length||nb?`<div class="pwarn">À vérifier : ${esc([...gen, nb?`${nb} point(s) sur les volets, détaillés volet par volet`:""].filter(Boolean).join(" · "))}</div>`:""; })()}
     </div>`;
@@ -10225,7 +10237,7 @@ function pagesVB(d, head, row){
           <tr><th>Naiss. cintre</th><td>${esc(l.cintre_n)}</td></tr><tr><th>Flèche</th><td>${esc(l.cintre_f)}</td></tr></table></div>
       ${msg.length?`<div class="pwarn" style="margin-top:4px;font-size:8pt">À vérifier : ${esc(msg.join(" · "))}</div>`:""}
       </div><div>
-      <table class="pt">${row([["Vantaux",l.vantaux],["Espagnolette sur ouvrant",[l.sens_g&&"Gauche",l.sens_d&&"Droite"].filter(Boolean).join(" + ")],["Espagnolette",l.espagnolette],["Arrêts de vent",vbArret(l)],["Options",(l.options||[]).join(", ")],["Observation",l.obs],["Observation gonds",(vbGE(v,l)||aG)?"":g.obs]])}</table>
+      <table class="pt">${row([["Vantaux",l.vantaux],["Vantaux inégaux",vbInegTexte(l)],["Espagnolette sur ouvrant",[l.sens_g&&"Gauche",l.sens_d&&"Droite"].filter(Boolean).join(" + ")],["Espagnolette",l.espagnolette],["Arrêts de vent",vbArret(l)],["Options",(l.options||[]).join(", ")],["Observation",l.obs],["Observation gonds",(vbGE(v,l)||aG)?"":g.obs]])}</table>
       ${vbGE(v,l)||aG?`<div class="pst" style="margin-top:4px">GONDS EXISTANTS <small>– vus de l'intérieur</small></div>
         <div style="display:grid;grid-template-columns:1.25fr repeat(5,1fr) 1.6fr;font-size:7.5pt;margin-top:2px">${["","A","B","C","D/Dp ⟷","R/Db ↕","Ø"].map(x=>`<div style="${tete}">${x}</div>`).join("")}
         ${["g","d"].map(sd=>`<div style="${cel};font-weight:700;text-align:left">${sd==="g"?"Gauche":"Droite"}</div>${["A","B","C","D","R"].map(x=>`<div style="${cel}">${esc(g[x+"_"+sd]||"")||(vbASceller(v,l)&&(x==="D"||x==="R")?"—":"&nbsp;")}</div>`).join("")}<div style="${cel};font-weight:700;color:#d3232f">${esc(vbDiamTexte(g,sd))||"&nbsp;"}</div>`).join("")}</div>
@@ -16172,6 +16184,7 @@ window.SEP_CARTE=false;
     L.push(["bib","Bibliothèque",BIB_CORREZE,1],["gam","Gamme",gammeVB(v),1],["pro","Produit",produitVB(v),1],["qte","Quantité",String(N(l.qte)||1),1]);
     P("tdim","Type de dimensions",vbTypeDim(v,l), vbTypeDim(v,l)==="Dimensions tableau sans feuillure"?"def":"");
     P("vant","Nombre de vantaux",VB_VANT[l.vantaux]||l.vantaux||"⚠ à choisir", l.vantaux==="2 vantaux égaux"?"def":l.vantaux?"":"alerte");
+    if(vbInegal(l)) P("ineg","Vantaux inégaux (onglet Observations)",vbInegInfo(l).g?vbInegTexte(l).replace(/^g/,"G"):"⚠ largeur du grand vantail à indiquer dans le métré","alerte");
     const ral=v.couleur_ral&&vbRalAPreciser(v.couleur)?v.couleur_ral:"";
     P("coul","Coloris",(/Structuré mat fin/i.test(v.couleur||"")?`Panneaux ISOLES - Coloris : gamme TOUT RAL "Structuré Mat fin " (à préciser)`:v.couleur||"⚠ couleur à choisir")+(ral?`  →  ✎ crayon : Libellé = ${ral}`:""), v.couleur?"":"alerte");
     if(v.barre) P("barre","Barres / écharpes",/^Barres et écharpes posées$/i.test(v.barre)?"Avec barres et écharpes posées":"Avec "+low(v.barre), /posées$/.test(v.barre)&&/écharpes/.test(v.barre)?"def":"");
@@ -16654,6 +16667,15 @@ window.SEP_CARTE=false;
     return true;
   };
 })();
+</script>
+<script>
+/* 30/12/2026 (Nicolas) : volets battants inégaux – la case du grand vantail apparaît dès qu'on choisit « 2 vantaux inégaux » */
+(function(){ const avant=window.refreshLive;
+  window.refreshLive=function(k){ const r=avant.apply(this,arguments);
+    try{ const m=String(k).match(/^vb\.lignes\.(\d+)\.(vantaux|ineg_cote|ineg_L|L)$/); if(m && S.view==="dossier" && S.tab==="vb"){ const l=S.dossier.vb.lignes[+m[1]];
+      if(m[2]==="vantaux"||m[2]==="ineg_cote"){ const y=scrollY; renderDossier(); scrollTo(0,y); }
+      else if(l){ const z=document.getElementById("vbD"+m[1]); if(z) z.innerHTML=dessinVB(S.dossier.vb,l,"vbsvg"); const t=z&&z.closest(".clim-l")?.querySelector(".vb-ineg-t"); if(t) t.textContent=vbInegTexte(l); } } }catch(e){ console.warn("vb inégaux",e); }
+    return r; }; })();
 </script>
 </body>
 </html>

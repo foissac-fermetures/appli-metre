@@ -204,16 +204,16 @@ function psFerrageSVG(code, w=118){
     return `<path d="${d}" fill="#fff" stroke="${K}" stroke-width="0.9"/>`+(t?L(t,0.5):""); };
   const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="1.3" fill="${K}"/>`;
   // 3 vantaux pendus à leurs axes (a1, a2, a3), pivot sous la bande
-  const pile=(a1,yp)=>{ const a2=a1+10,a3=a1+20, yt=yp+7, yb=YB-4; let t="";
+  const pile=(a1,yp,traverse)=>{ const a2=a1+10,a3=a1+20, yt=yp+7, yb=YB-4; let t="";
     t+=fus(a1-3.5,yt+14,7,yb-yt-30)+fus(a2-3.5,yt+13,7,yb-yt-42)+fus(a3-3.5,yt+14,7,yb-yt-30);
     t+=L(`M${a1} ${yt} V${yb} M${a2} ${yt} V${yb-6} M${a2} ${yb-9} h2 M${a3} ${yp+5} V${yb}`,0.7);
     t+=L(`M${a1-2} ${yt} H${a2+2} M${a1-2} ${yt-2} V${yt+2} M${a2+2} ${yt-2} V${yt+2}`,0.7)+dot(a1+5,yt);
     t+=L(`M${a1-2} ${yb} H${a3+2} M${a3+2} ${yb-2.5} V${yb+2}`,0.7)+dot(a2,yb);
-    t+=L(`M${a3+1.5} ${yp} V${yp+3} L${a3} ${yp+5}`,1.6)+dot(a3+1.5,yp+2);
+    t+=traverse? L(`M${a3+1.5} 30 V${yp+1.5} L${a3} ${yp+5.5}`,1.6)+`<circle cx="${a3+1.5}" cy="${yp+1.5}" r="1.7" fill="${K}"/>` : L(`M${a3+1.5} ${yp} V${yp+3} L${a3} ${yp+5}`,1.6)+dot(a3+1.5,yp+2);
     return t; };
   const appui=x2=>L(`M${TX+2} ${YB+3} H${x2} M${x2} ${YB+5} V${YB+11} H8`,0.8).replace('fill="none"','fill="none" stroke-dasharray="3 2"');
   const facade=(x1,y)=>fus(10,y,x1-14,4.5)+fus(14,y+5.5,x1-14,4.5)+L(`M6 ${y-1} V${y+11} M6 ${y+2} H10 M6 ${y+8} H14`,0.7);
-  if(code==="A1"){ s+=pile(TX+7,38)+appui(TX+33); }
+  if(code==="A1"){ s+=pile(TX+6,38,true)+appui(TX+33); }   // A1 : la ferrure de pivot traverse la tapée bois depuis le dessous de la menuiserie
   else if(code==="C3"){ s+=L(`M${TX+0.8} 30 V38.8 H${TX+28} V41`,2)+pile(TX+7,39)+appui(TX+33); }        // cornière plaquée au mur, petit L vers l'intérieur
   else if(code==="C4"){ s+=L(`M${TX+0.8} 45 V38.8 H${TX+28} V41`,2)+pile(TX+7,39)+appui(TX+33); }        // même cornière, retour vers l'extérieur
   else if(code==="D4"){ s+=L(`M${TX} 38.8 H${TX+27.5} V45`,2)+pile(TX+6,39)+appui(TX+33); }

@@ -407,46 +407,80 @@ function pagesPS(d, head, row){ const v=d.ps; if(!aPS(d)||!v.lignes.length) retu
 /* ---------- E2 : saisie ProDevis – mots exacts relevés sur les devis ProDevis Corrèze du Drive (30/12/2026 :
    MONTALEGRE OP01535 et ARTUS AF00268 = métalliques, PEAN CP03992 / HAMEAU 03876 / DUPIN CP04263 = bois) + relevé des champs du 15/11/2026.
    Le PRODUIT contient le nombre de vantaux (« Persienne métallique tradition : 6 vantaux »). Mots pas encore vus sur un devis = en rouge « à vérifier ». */
-const PS_PD = { bib:"CORREZE FERMETURES 2026-10 V4",
-  gamme:{metal:"PERSIENNES (métalliques)", bois:"PERSIENNES (bois)", pvc:"PERSIENNES (PVC)", pcpvc:"PERSIENNES (coulissantes PVC)", pca:"PERSIENNES (coulissantes alu)"},
-  produit:{metal:"Persienne métallique tradition", bois:"Persienne en bois en pin et arrêts de vent"} };
-window.pdLignesPS = function(d,l){ const v=d.ps, L=[], P=(k,lib,val,fl)=>L.push([k,lib,val,2,fl||""]), Fm=psFam(v), coul=psCoul(v), AV="alerte";
-  const nv=psNV(l), base=PS_PD.produit[v.famille]||(v.famille==="metal"&&/sécurité/i.test(v.m_type||"")?"":null);
-  let prod = base ? base+(nv&&!coul?` : ${nv} vantaux`:"") : (Fm?`⚠ ${Fm.nom}${nv&&!coul?` : ${nv} vantaux`:""} – nom du produit à vérifier dans ProDevis`:"⚠ famille à choisir");
-  if(v.famille==="metal" && /sécurité/i.test(v.m_type||"")) prod=`⚠ Persienne métallique de sécurité${nv?` : ${nv} vantaux`:""} – nom du produit à vérifier dans ProDevis`;
-  L.push(["bib","Bibliothèque",PS_PD.bib,1],["gam","Gamme",(PS_PD.gamme[v.famille]||"⚠ PERSIENNES")+" – dans la liste des gammes PERSIENNES",1],["pro","Produit",prod,1,/⚠/.test(prod)?AV:""],["qte","Quantité",String(psNum(l.qte)||1),1]);
+const PS_PD = { bib:"CORREZE FERMETURES 2026-10 V4", releve:"30/12/2026",
+  /* noms EXACTS relevés dans ProDevis (Chiffrage seul, 30/12/2026, rien enregistré) */
+  gamme:{metal:"PERSIENNES Métalliques", bois:"PERSIENNES Bois", pvc:"PERSIENNES PVC", pcpvc:"PERSIENNES Coulissantes PVC", pca:"PERSIENNES Coulissantes Aluminium"},
+  produit:{metal:"Persienne métallique tradition", metal_secu:"Persienne de sécurité avec tapées cornières", bois:"Persienne en bois en pin et arrêts de vent", pvc:"Persienne PVC",
+    pcpvc:"Persienne coulissante PVC standard", pcpvc_renf:"Persienne coulissante PVC renforcée", pca:"Persienne coulissante aluminium"},
+  pvc_coul:{"Blanc":"Coloris : Blanc","Beige":"Coloris : Beige","Gris":"Coloris : Gris","Plaxé chêne doré":"Coloris : Chêne doré plaxé","Plaxé gris anthracite":"Coloris : Gris anthracite plaxé"},
+  pvc_type:{"Ordinaire":"Gamme ordinaire (paumelles bichromatées, espagnolette galva et tringles en aluminium, si cornière : galva)",
+    "Standard":"Gamme standard (paumelles traitées anticorrosion, espagnolette et tringles en aluminium, si cornière : alu)",
+    "Confort":"Gamme confort (paumelles inox + espagnolette et tringles aluminium, si cornière : alu)"},
+  fermeture:{"Serrure 3 points":"Serrure 3 points d'attache (2 clés)","Crémone à boucle":"Crémone extra plate 3 points Tirard"},
+  pc_verrou:{"Loquet tendeur nylon (Pélican)":"Verrou Pélican réglable en Nylon","Loquet tendeur nylon":"Verrou Pélican réglable en Nylon","Loquet tendeur aluminium":"Verrou tendeur en aluminium","Serrure 1 point d'accès extérieur avec clé":"Serrure 1 point PVC grise"},
+  pca_tab:{"160 mm":"Tableau de 160 lames rainurées (double paroi) - répartition pour tableau de 160mm","200 mm":"Tableau de 200 lames rainurées (double paroi) - répartition pour tableau de 200mm",
+    "240 mm":"Tableau de 240 lames lisses (double paroi) - répartition pour tableau de 240mm","280 mm":"Tableau de 280 lames lisses (double paroi) - répartition pour tableau de 280mm"} };
+window.pdLignesPS = function(d,l){ const v=d.ps, L=[], P=(k,lib,val,fl)=>L.push([k,lib,val,2,fl||""]), Fm=psFam(v), coul=psCoul(v), AV="alerte", fam=v.famille;
+  const nv=psNV(l), secu=fam==="metal"&&/sécurité/i.test(v.m_type||"");
+  const base = secu ? PS_PD.produit.metal_secu : fam==="pcpvc"&&/renforc/i.test(v.type||"") ? PS_PD.produit.pcpvc_renf : PS_PD.produit[fam];
+  const prod = !Fm ? "⚠ famille à choisir" : base+(nv&&!coul?` : ${nv} vantaux`:"");
+  L.push(["bib","Bibliothèque",PS_PD.bib,1],["gam","Gamme",PS_PD.gamme[fam]||"⚠ famille à choisir",1],["pro","Produit",prod,1,/⚠/.test(prod)?AV:""],["qte","Quantité",String(psNum(l.qte)||1),1]);
   const Lx=coul?(psNum(l.Lexe)||psNum(l.Lmac)):(psNum(l.LT)||psNum(l.LET)), Hx=psNum(l.HE)||psNum(l.HSL);
   L.push(["dim","Dimensions",Lx!=null&&Hx!=null?`${Lx} × ${Hx}`:"⚠ cotes à mesurer",2,Lx!=null&&Hx!=null?"":AV]);
   if(!coul && !nv) P("nv","Nombre de vantaux","⚠ à choisir (il fait partie du nom du produit)",AV);
   const fer=psFer(v,l);
   if(!coul){ if(!fer) P("fer","Tapées","⚠ type de ferrage à choisir",AV);
     else if(/^(A1|B2)$/.test(fer)) P("fer","Tapées","Entre tapées bois"+(fer==="B2"?" – B2 : un vantail en tableau, les autres en façade (à écrire dans les observations)":""),fer==="B2"?AV:"");
-    else if(fer==="F6") P("fer","Tapées","Habillage tapée existante (ferrage F6) – à vérifier dans ProDevis",AV);
-    else P("fer","Tapées",(v.famille==="metal"?"Avec tapées cornières acier réglable":v.famille==="bois"?"Avec tapées cornières acier galvanisé réglables":"Avec tapées cornières aluminium réglables (à vérifier)")+(fer!=="C3"?` – ferrage ${fer} à écrire dans les observations`:""),v.famille==="pvc"||fer!=="C3"?AV:""); }
-  if(v.famille==="metal"){ const r=/autre/i.test(v.ral||"")?(v.ral_autre||"RAL à préciser"):String(v.ral||"").replace(/ S$/," Satiné").replace(/ brillant$/i," Brillant");
+    else if(fer==="F6") P("fer","Tapées","Habillage tapée existante (ferrage F6) – pas dans la liste « Tapées » de ProDevis : à écrire dans les observations",AV);
+    else if(fam==="pvc") P("fer","Tapées",(fer==="E5"?"Avec cornières d'angle (pour ferrage E5)":"Avec tapées cornières aluminium")+(fer!=="C3"&&fer!=="E5"?` – ferrage ${fer} à écrire dans les observations`:""),fer!=="C3"&&fer!=="E5"?AV:"");
+    else P("fer","Tapées",(fam==="metal"?"Avec tapées cornières acier réglable":"Avec tapées cornières acier galvanisé réglables")+(fer!=="C3"?` – ferrage ${fer} à écrire dans les observations`:""),fer!=="C3"?AV:""); }
+  if(fam==="metal"){ const r=/autre/i.test(v.ral||"")?(v.ral_autre||"RAL à préciser"):String(v.ral||"").replace(/ S$/," Satiné").replace(/ brillant$/i," Brillant");
     if(/peinture/i.test(v.finition||"")) P("fin","Finition",`Finition : Peinture de finition laquée cuite au four : ${r||"⚠ RAL à choisir"}`, r?"":AV);
     else if(v.finition) P("fin","Finition",`Finition : ${v.finition} (à vérifier dans ProDevis)`,AV);
     P("aj","Ajours",/^sans/i.test(v.ajourage||"")||!v.ajourage?"Sans ajours":`Ajours : ${v.ajourage==="Autre"?v.ajourage_autre||"à préciser":v.ajourage} (à vérifier dans ProDevis)`, /^sans/i.test(v.ajourage||"")||!v.ajourage?"":AV);
-    if(v.tole==="12/10e") P("tol","Tôle","Tôle 12/10ème");
+    if(v.tole==="12/10e" && !secu) P("tol","Tôle","Tôle 12/10ème");
     P("kit","Kit de retouche","1 Kit de retouche standard","def"); }
-  if(v.famille==="bois"){ const f=v.finition||"";
+  if(fam==="bois"){ const f=v.finition||"";
     const ft = /FH|fongicide/.test(f)?"Finition : Traitement fongicide et hydrofuge" : /impression/i.test(f)?"Finition : Impression blanche microporeuse" : /peinture/i.test(f)?"Finition : Peinture de finition Nuancier RAL CORREZE (comprenant une IB+ égrenage + deux couches de peinture) (à préciser)"+(v.ral?` → ✎ ${v.ral}`:"") : /lasure/i.test(f)?`Finition : Lasure de finition ${/ambr/i.test(f)?"06 ambrée":"03 miel"} (à vérifier dans ProDevis)` : /sans/i.test(f)?"Finition : Sans (bois naturel) (à vérifier dans ProDevis)" : "⚠ finition à choisir";
     P("fin","Finition",ft,/vérifier|⚠/.test(ft)?AV:"");
     P("ess","Essence",v.essence||"⚠ essence à choisir", v.essence?(/Caroline à vernir/.test(v.essence)?"":AV):AV);
     if(/confort/i.test(v.type||"")) P("typ","Type","Tablier pin d'Orégon confort (paumelles inox, espagnolette aluminium) – à vérifier",AV); }
-  if(v.famille==="pvc"){ P("coul","Coloris",(v.coul||"⚠ coloris à choisir")+" (à vérifier dans ProDevis)",AV); if(v.type) P("typ","Type",`Persiennes PVC ${v.type.toLowerCase()} (à vérifier)`,AV); if(v.laq_tapee) P("lqt","Laquage","Laquage tapée cornière aluminium"+(v.coul_tapee?` ${v.coul_tapee}`:"")+" (à vérifier)",AV); if(v.laq_tube) P("lqp","Laquage","Laquage tube de projection (à vérifier)",AV); }
-  if(v.famille==="metal" && (v.laq_tapee)) P("lqt","Laquage","Laquage tapée cornière");
-  if(coul){ ["type","coul","ral","fixation","condam","encomb","arret","verin","verrous_bas"].forEach(k=>{ if(v[k] && v[k]!=="Non" && (PS_REGLAGES[v.famille]||[]).some(x=>x[0]===k)) P("r_"+k,psLib(v,k),v[k]+(k==="condam"&&v.condam_coul?` ${v.condam_coul.toLowerCase()}`:"")+(k==="ral"&&v.ral_autre?` ${v.ral_autre}`:"")+" (à vérifier dans ProDevis)",AV); });
-    const r=psLames(v,l); if(r&&!r.hors) P("lam","Lames (info)",`${r.tot} lames : ${r.g} à gauche, ${r.d} à droite – axe ${r.axe}`); }
+  if(fam==="pvc"){ const c=PS_PD.pvc_coul[v.coul]; P("coul","Coloris",c||"⚠ coloris à choisir",c?"":AV);
+    const t=PS_PD.pvc_type[v.type]; P("typ","Gamme",t||PS_PD.pvc_type.Standard,t?"":"def");
+    if(v.laq_tapee) P("lqt","Laquage","Liste « Autres options : Laquage tapée cornière »"+(v.coul_tapee?` – ${v.coul_tapee}`:""));
+    if(v.laq_tube) P("lqp","Laquage","Liste « Autres options : Laquage tube de projection »"); }
+  if(fam==="metal" && v.laq_tapee) P("lqt","Laquage","Laquage tapée cornière");
+  if(fam==="pcpvc"){ P("td","Type de dimensions","Dimensions tableau","def");
+    P("tab","Tableau",/160/.test(v.encomb||"")?"Tableau de 160":"Tableau de 200",/160/.test(v.encomb||"")?"":"def");
+    P("coul","Coloris",v.coul?`Coloris : ${v.coul}`:"⚠ coloris à choisir",v.coul?(v.coul==="Blanc"?"def":""):AV);
+    if(/montants alu|rails PVC/i.test(v.type||"")) P("mont","Montants / rails",`${v.type} – liste « Montants PVC » / « Rails haut et bas aluminium » (à vérifier dans ProDevis)`,AV);
+    if(v.clip==="Oui") P("clip","Montants à clipser","Liste « Autres options : Montants à clipser »");
+    const vr=v.condam?PS_PD.pc_verrou[v.condam]:"Verrou Pélican réglable en Nylon"; P("ver","Condamnation",vr||`${v.condam||"?"} (pas dans la liste ProDevis : Verrou Pélican / Verrou tendeur en aluminium / Serrure 1 point PVC grise)`,vr?(vr==="Verrou Pélican réglable en Nylon"?"def":""):AV);
+    P("arr","Arrêt de vent",v.arret&&v.arret!=="Albatros"?`Arrêt de vent ${v.arret} (à vérifier dans ProDevis)`:"Arrêt de vent Albatros",v.arret&&v.arret!=="Albatros"?AV:"def"); }
+  if(fam==="pca"){ P("td","Type de dimensions","Dimensions tableau","def");
+    P("tab","Tableau",PS_PD.pca_tab[v.encomb]||PS_PD.pca_tab["160 mm"],v.encomb==="160 mm"||!v.encomb?"def":"");
+    const r=/autre/i.test(v.ral||"")?(v.ral_autre||"RAL à préciser"):(v.ral||""); P("coul","Coloris du cadre",r?`Coloris du cadre : ${r} (choisir dans la loupe)`:"⚠ coloris à choisir",r?"":AV);
+    P("ctab","Coloris du tablier","Coloris du tablier : idem coloris cadre","def");
+    if(v.verin==="Oui") P("vrn","Vérin de pose","Liste « Autres options : Vérin de pose »");
+    const vr=/aluminium/i.test(v.condam||"")||!v.condam?"Verrou tendeur en aluminium":`${v.condam} – liste « Autres options : Options de condamnation » (à vérifier)`;
+    P("ver","Condamnation",vr,/vérifier/.test(vr)?AV:"def");
+    if(v.verrous_bas==="Oui") P("vb","Verrous bas","Verrous bas de sécurité – liste « Options de condamnation » (à vérifier)",AV);
+    P("arr","Arrêt de vent",v.arret&&v.arret!=="Albatros"?`Arrêt ${v.arret} (à vérifier dans ProDevis)`:"Arrêt albatros",v.arret&&v.arret!=="Albatros"?AV:"def");
+    P("kit","Kit de retouche","1 Kit de retouche standard","def"); }
+  if(coul){ if(/face/i.test(v.fixation||"")) P("fix","Fixation",`Fixation ${v.fixation.toLowerCase()} – pas de liste dans ProDevis : à écrire dans les observations`,AV);
+    if(v.axe_sp==="Oui"||v.dispo_sp==="Oui") P("axs","Axe / disposition spéciale","Axe ou disposition spéciale – à écrire dans les observations (plan en annexe)",AV);
+    const r=psLames(v,l); if(r&&!r.hors) P("lam","Encombrement (ProDevis le calcule)",`axe ${r.axe==="milieu"?"au milieu":r.axe}, avec ${r.tot} lames dont ${r.g} à gauche et ${r.d} à droite`,"def"); }
   if(!coul){ if(!l.fermeture || l.fermeture==="Espagnolette") P("esp","Fermeture","Espagnolette",l.fermeture?"":"def");
-    else P("fer2","Condamnation",(l.fermeture==="Serrure 3 points"?"Serrure trois points d'attache":"Crémone extra plate trois points (Tirard)")+" (à vérifier dans ProDevis)",AV); }
-  if(l.proj) P("proj","Projection",coul?"Projection (à vérifier dans ProDevis)":(v.bras_auto||v.famille==="bois")?"Projection avec bras automatiques":"Projection (bras standard) (à vérifier dans ProDevis)", coul||!(v.bras_auto||v.famille==="bois")?AV:"");
-  if(l.battue) P("bb","Barre de battue basse","Barre de battue basse"+(l.battue==="Mobile"?" – MOBILE (à écrire dans les observations)":" – fixe"), l.battue==="Mobile"?AV:"");
+    else { const f=PS_PD.fermeture[l.fermeture]||l.fermeture; P("fer2","Condamnation",f+(fam==="pvc"?"":" (mots relevés sur les persiennes PVC : à vérifier)"),fam==="pvc"?"":AV); } }
+  if(l.proj) P("proj","Projection",(v.bras_auto||fam==="bois")?"Projection avec bras automatiques":"Projection");
+  if(l.battue) P("bb","Barre de battue basse","Barre de battue basse"+(l.battue==="Mobile"?" – MOBILE (à écrire dans les observations)":""), l.battue==="Mobile"?AV:"");
   if(l.securite) P("bs","Barre de sécurité",`Barre de sécurité ${l.securite==="En 2 parties"?"deux parties":"mobile"} ${(Lx||0)>1500?"supérieure":"inférieure"} à 1,50 m (à vérifier dans ProDevis)`,AV);
-  if(l.cd_on) P("cd","Forme",`Persienne inégale - Centre déporté (à vérifier) – fixe ${l.cd_cote||"côté ?"} ${l.cd||"?"} mm`,AV);
-  if(l.fa_on) P("fa","Partie fixe en allège",`FA ${l.fa||"?"} mm – à écrire dans les observations`,AV);
-  if(v.famille==="metal") P("gar","Mention","Attention prise en garantie 2 ans ! Sauf si installation à moins de 5km du bord de mer. (ProDevis la met tout seul)","def");
-  if(Hx>2400) P("port","Frais de port","⚠ vantail de plus de 2400 mm de haut : frais de port Corrèze (pas de franco)",AV);
+  if(l.cd_on) P("cd","Forme",`Persienne inégale ou centre déporté – fixe ${l.cd_cote||"côté ?"} ${l.cd||"?"} mm (à écrire dans les observations)`);
+  if(l.fa_on) P("fa","Partie fixe en allège",`Présence d'une partie fixe en allège, FA (mm) = → ✎ ${l.fa||"?"}`,l.fa?"":AV);
+  if(l.gc) P("gc","Garde-corps",`Présence d'un garde corps extérieur, Profondeur barre d'appui (mm) : → ✎ ${l.PBA||"?"}`,l.PBA?"":AV);
+  if(psNum(l.PT)!=null) P("pt","Profondeur tableau",`Profondeur tableau (mm) : → ✎ ${psNum(l.PT)}`);
+  if(fam==="metal") P("gar","Mention","Attention prise en garantie 2 ans ! Sauf si installation à moins de 5km du bord de mer. (ProDevis la met tout seul)","def");
+  P("port","Frais de port","Ne pas oublier les frais de port : gamme « Forfait Transport » (rappel de ProDevis)"+(Hx>2400?" – vantail de plus de 2400 mm de haut : pas de franco":""),Hx>2400?AV:"");
   if(l.obs) L.push(["obs","Observation du métré",l.obs,1]);
   return L; };
 if(typeof pdFiche==="function"){ const _pf=pdFiche; pdFiche=function(d){ const Fi=_pf.apply(this,arguments);

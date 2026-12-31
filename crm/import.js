@@ -434,3 +434,10 @@
     } catch(e){ console.warn(e); }
     return out; };
 })();
+
+/* 31/12/2026 (Claude Pro – Nicolas : M. BRIE perdu, encore dans « Aujourd'hui ») : un dossier PERDU n'a plus de relance,
+   même s'il avait une date de point (« le client nous rappellera, point le … » / « en attente, refaire le point le … »),
+   qui passait avant le statut dans due(). Ses tâches ouvertes ne sont plus dans « Aujourd'hui » (elles restent dans l'onglet Tâches). */
+(function(){ try {
+  if (typeof due === "function" && !due._perdu) { const _due = due; due = function(r){ try { if (r && status(r) === "perdu") return null; } catch(e){} return _due.apply(this, arguments); }; due._perdu = true; }
+} catch(e){ console.warn("perdu/due", e); } })();

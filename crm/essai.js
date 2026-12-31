@@ -142,6 +142,10 @@ table.ess-t{width:100%;border-collapse:collapse;font-size:.9rem}
         L.push({ k: "task:" + x.id, h: x.due < t ? diffDays(x.due) * -1 + " j" : "", late: x.due < t, tri: "70", id: x.rid, titre: tLabel(x) + (x.client ? " · " + x.client : ""), sous: x.note ? String(x.note).slice(0, 90) : "", pill: ["tâche", "task"] }); }); } catch (e) {}
     try { wfAll().filter(x => x.a.who === "nicolas" && status(x.r) !== "perdu").forEach(x => L.push({ k: "met:" + x.r.id, h: x.a.late + " j", late: true, tri: "75", id: x.r.id, titre: (x.a.todo || x.a.l || "Métré à déposer") + " · " + x.r.client, sous: "", pill: ["métré", "met"] })); } catch (e) {}
     try { payItems().filter(x => !x.wait && !payAtEnd(x.r) && x.days >= 15).sort((a, b) => b.days - a.days).forEach(x => L.push({ k: "pay:" + x.r.id, h: x.days + " j", late: x.days >= 30, tri: "80", id: x.r.id, titre: "Relancer le paiement · " + x.r.client, sous: x.reste ? eur(x.reste) + " à encaisser" : "", pill: ["paiement", "pay"] })); } catch (e) {}
+    /* 31/12/2026 (metre-v495) : métrés marqués « 🔁 À recontrôler sur le chantier » dans l'appli de métré (localStorage metre-etapes, champ rc) */
+    try { const ME = JSON.parse(localStorage.getItem("metre-etapes") || "{}"), ck = x => String(x || "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+      rows.filter(r => { const x = ME[ck(r.client)]; return x && x.rc && status(r) !== "perdu"; }).forEach(r => { const x = ME[ck(r.client)];
+        L.push({ k: "rc:" + r.id + ":" + x.rc, h: "", tri: "55", id: r.id, titre: "Recontrôler le métré sur le chantier · " + r.client, sous: (x.rcp || []).slice(0, 3).join(" · ") + (x.rc > 3 ? " …" : ""), pill: ["à recontrôler", "nous"] }); }); } catch (e) {}
     try { const m = parseInt((document.getElementById("tmail-n") || {}).textContent, 10); if (m > 0) L.push({ k: "mails", h: "", tri: "90", view: "mail", titre: "Traiter mes mails", sous: m + " mail" + (m > 1 ? "s" : "") + " à regarder", pill: ["mails", "mail"] }); } catch (e) {}
     L.sort((a, b) => a.tri.localeCompare(b.tri)); return L;
   }

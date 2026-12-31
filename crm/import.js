@@ -395,12 +395,14 @@
       [4, "📨 Envoyé à Clémence" + (x && x.clem_le ? " " + dt(x.clem_le) : "")]];
     const cls = n => (fin === 5 || e > n || (fin === -1 && e >= n)) ? "e ok" : e === n ? "e cur" : "e";
     return `<div class="etp" data-etapes="1"><b>Où en est le devis :</b>` + pas.map(([n, t]) => `<span class="${cls(n)}">${t}</span>`).join("<i>→</i>")
-      + `<i>→</i><span class="e ${fin === 5 ? "ok" : fin === -1 ? "perdu" : ""}">${fin === -1 ? "❌ Perdu" : "✅ Signé"}</span>${x && x.n > 1 ? ` <i>(${x.n} métrés)</i>` : ""}</div>`;
+      + `<i>→</i><span class="e ${fin === 5 ? "ok" : fin === -1 ? "perdu" : ""}">${fin === -1 ? "❌ Perdu" : "✅ Signé"}</span>${x && x.n > 1 ? ` <i>(${x.n} métrés)</i>` : ""}</div>`
+      /* 31/12/2026 (metre-v495) : points du métré marqués « 🔁 À recontrôler sur le chantier » (recontrole.js du métré) */
+      + (x && x.rc ? `<div class="etp-rc" data-etapes="1" style="margin:-4px 0 10px;padding:7px 10px;border:2px solid #e65100;border-radius:9px;background:#fff3e0;color:#7a2e00;font-size:13px"><b style="color:#b33f00">🔁 Métré à recontrôler sur le chantier : ${x.rc} point${x.rc > 1 ? "s" : ""}</b>${x.rcdef ? " – ne partira pas chez Clémence avant" : ""}<br>${(x.rcp || []).slice(0, 8).map(t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))).join("<br>")}</div>` : "");
   };
   const _render = renderDrawer;
   renderDrawer = function () { const out = _render.apply(this, arguments);
     try { const r = rows.find(z => z.id === openId); if (!r) return out; const h = window.etapesDevisHTML(r); if (!h) return out;
-      document.querySelectorAll("#drawer .fqa").forEach(f => { const old = f.previousElementSibling; if (old && old.dataset && old.dataset.etapes) old.remove(); f.insertAdjacentHTML("beforebegin", h); });
+      document.querySelectorAll("#drawer .fqa").forEach(f => { let old = f.previousElementSibling; while (old && old.dataset && old.dataset.etapes) { const p = old.previousElementSibling; old.remove(); old = p; } f.insertAdjacentHTML("beforebegin", h); });
     } catch (e) {}
     return out; };
   window.addEventListener("storage", ev => { if (ev.key === "metre-etapes") try { if (openId && !$("#drawer").hidden) renderDrawer(); } catch (e) {} });

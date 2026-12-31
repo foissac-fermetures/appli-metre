@@ -16370,7 +16370,8 @@ window.SEP_CARTE=false;
       const a=M[k]; if(!a){ M[k]=x; return; } x.n=a.n+1;
       if(x.etape>a.etape||(x.etape===a.etape&&String(x.metre_le)>String(a.metre_le))) M[k]=Object.assign(x,{num:x.num||a.num, ttc:x.ttc||a.ttc}); else { a.n=x.n; a.num=a.num||x.num; a.ttc=a.ttc||x.ttc; a.def=a.def||x.def; }
     }catch(_){} });
-    localStorage.setItem("metre-etapes", JSON.stringify(M)); }catch(e){} }
+    localStorage.setItem("metre-etapes", JSON.stringify(M));
+    try{ if(window.rcCRMMaj) await window.rcCRMMaj(); }catch(_){}   /* 31/12/2026 (v495) : points « à recontrôler » (recontrole.js) */ }catch(e){} }
   window.majEtapesCRM=maj; setTimeout(maj,3000); setInterval(maj,30000);
 })();
 </script>
@@ -16677,5 +16678,6 @@ window.SEP_CARTE=false;
       else if(l){ const z=document.getElementById("vbD"+m[1]); if(z) z.innerHTML=dessinVB(S.dossier.vb,l,"vbsvg"); const t=z&&z.closest(".clim-l")?.querySelector(".vb-ineg-t"); if(t) t.textContent=vbInegTexte(l); } } }catch(e){ console.warn("vb inégaux",e); }
     return r; }; })();
 </script>
+<script src="recontrole.js"></script>
 </body>
 </html>

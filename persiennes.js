@@ -267,6 +267,9 @@ function dessinPS(v, l, cls="pdessin"){
 
 /* ---------- Écran ---------- */
 (function(){ const st=document.createElement("style"); st.textContent=`
+.ps-puces{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:10px;padding:8px 10px;background:#f4f6fa;border-radius:10px}
+.ps-puces-t{font-weight:700;font-size:13px;color:#1b2f5e;margin-right:4px}.ps-puces .chip{margin:0}
+.ps-det{margin-top:6px}
 .ps-fer{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px;margin-top:6px}
 .ps-fer button{background:#fff;border:1.5px solid #c9d1e3;border-radius:10px;padding:4px 4px 6px;cursor:pointer;text-align:center;font:inherit;color:inherit}
 .ps-fer button.on{border-color:#1b2f5e;background:#eef3ff;box-shadow:0 0 0 2px #1b2f5e inset}
@@ -295,7 +298,7 @@ function psInfoNV(v,l){ if(psCoul(v)){ const r=psLames(v,l); if(!r) return `<div
   if(c.aucun) return `<div class="ps-info err">Largeur hors du tableau Corrèze : demande de prix.</div>`;
   const liste=c.liste.map(x=>`${x.n} vtx ≥ ${x.p.v}`).join(" · ")+(c.liste[0]&&c.liste[0].p.ligne?` (ligne ${c.liste[0].p.ligne} du tableau)`:"");
   if(c.P==null) return `<div class="ps-info">Profondeur de tableau nécessaire (devant appui) : ${liste}. Mesure la profondeur de tableau pour le conseil.</div>`;
-  if(!c.bon) return `<div class="ps-info err">Profondeur ${c.P} mm trop faible même en ${c.liste[c.liste.length-1].n} vantaux (${liste}${c.aj&&c.aj.a?`, en plus : ${c.aj.t.join(" + ")}`:""}) → ferrage en façade (B2 / E5) ou à voir avec Corrèze.</div>`;
+  if(!c.bon) return `<div class="ps-info err">Profondeur ${c.P} mm trop faible même en ${c.liste[c.liste.length-1].n} vantaux (${liste}${(aj=>aj.a?`, en plus : ${aj.t.join(" + ")}`:"")(psAjout(v,Object.assign({},l,{vg:String(c.liste[c.liste.length-1].n/2),vd:String(c.liste[c.liste.length-1].n/2)})))}) → ferrage en façade (B2 / E5) ou à voir avec Corrèze.</div>`;
   const nv=psNV(l), ok=nv===c.bon.n||(nv&&PS_NV.indexOf(nv)>PS_NV.indexOf(c.bon.n));
   return `<div class="ps-info ${ok?"ok":""}">Avec ${c.P} mm de profondeur : <b>${c.bon.n} vantaux minimum</b> (${c.bon.n/2} + ${c.bon.n/2}). Tableau Corrèze : ${liste}.${l._nvAuto&&nv===l._nvAuto?` <span class="hint">(mis d'office – tu peux changer)</span>`:""}${l._nvDevisAnc&&nv!==l._nvDevisAnc?` <b style="color:#b36b00">Le devis signé disait ${l._nvDevisAnc} vantaux.</b>`:""}${nv&&!ok?` <b style="color:#d3232f">${nv} vantaux ne rentrent pas.</b>`:""} ${!nv||!ok?`<button class="btn small" data-psnv="${c.bon.n}">Mettre ${c.bon.n/2} + ${c.bon.n/2}</button>`:""}</div>`; }
 
@@ -309,23 +312,25 @@ function renderPS(t){ const d=S.dossier; if(!d.ps) d.ps=nouveauPS(); const v=d.p
       <button class="btn small" data-psdup="${i}">Dupliquer</button><button class="btn small danger" data-psdel="${i}" aria-label="Supprimer la persienne">✕</button></div>
       <div class="grid g4">
         <label class="f">Repère<div class="rep-in"><input data-k="${k}repere" value="${esc(l.repere)}" list="dlPiecesPS">${typeof boutonRep==="function"?boutonRep(k+"repere"):""}</div></label>${F.numb(k+"qte","Quantité",l.qte)}
-        <div style="align-self:end">${F.chk(k+"pf","Porte-fenêtre",!!l.pf)}</div><div style="align-self:end">${F.chk(k+"gc","Garde-corps extérieur",!!l.gc)}</div>
         ${coul?`${F.numb(k+"Lmac","Largeur maçonnerie (mm)",l.Lmac)}${F.numb(k+"Lexe","Largeur d'exécution (mm)",l.Lexe)}${F.numb(k+"HSL","Hauteur sous linteau / pièce d'appui (mm)",l.HSL)}${F.numb(k+"HE","Hauteur d'exécution (mm)",l.HE)}`
           :`${F.numb(k+"LT","Largeur tableau LT (mm)",l.LT)}${F.numb(k+"LET","Largeur entre tapées LET (mm)",l.LET)}${F.numb(k+"HSL","Hauteur sous linteau HSL (mm)",l.HSL)}${F.numb(k+"HE","Hauteur d'exécution (mm)",l.HE)}
             ${F.numb(k+"RT","Retombée tapée haute RT (mm)",l.RT)}`}
-        ${F.numb(k+"HA","Hauteur d'allège HA (mm)",l.HA)}${F.numb(k+"PT","Profondeur tableau PT (mm)",l.PT)}${l.gc?F.numb(k+"PBA","Profondeur barre d'appui PBA (mm)",l.PBA):""}
+        ${F.numb(k+"HA","Hauteur d'allège HA (mm)",l.HA)}${F.numb(k+"PT","Profondeur tableau PT (mm)",l.PT)}
         ${coul?"":`${F.sel(k+"vg","Vantaux à gauche (vue int.)",vt,l.vg)}${F.sel(k+"vd","Vantaux à droite (vue int.)",vt,l.vd)}${F.sel(k+"appui","Appui",["",...PS_APPUI],l.appui)}`}
       </div>
+      <div class="ps-puces"><span class="ps-puces-t">Particularités</span>
+        ${F.chk(k+"pf","Porte-fenêtre",!!l.pf)}${F.chk(k+"gc","Garde-corps extérieur",!!l.gc)}${F.chk(k+"cd_on","Partie fixe latérale (centre déporté)",!!l.cd_on)}${F.chk(k+"fa_on","Partie fixe en allège",!!l.fa_on)}${F.chk(k+"proj",coul?"Projection":"Projection (bras standard)",!!l.proj)}</div>
+      ${l.gc||l.cd_on||l.fa_on?`<div class="grid g4 ps-det">
+        ${l.gc?F.numb(k+"PBA","Profondeur barre d'appui PBA (mm)",l.PBA):""}
+        ${l.cd_on?`${F.sel(k+"cd_cote","Côté de la partie fixe",["","Gauche (GVI)","Droite (DVI)"],l.cd_cote)}${F.numb(k+"cd","Valeur du centre déporté CD (mm)",l.cd)}`:""}
+        ${l.fa_on?F.numb(k+"fa","Valeur du fixe allège FA (mm)",l.fa):""}
+      </div>`:""}
       ${psInfoNV(v,l)}
       ${coul?"":`<div style="margin-top:8px"><b>Type de ferrage</b> <span class="hint">${l.ferrage?"":v.ferrage?`(celui du haut : ${esc(v.ferrage)})`:"– touche le dessin"}</span>${psFerrageChoix(psFer(v,l),`data-psfer="${i}"`)}</div>`}
       <div class="grid g4" style="margin-top:8px">
-        <div style="align-self:end">${F.chk(k+"cd_on","Partie fixe latérale (centre déporté)",!!l.cd_on)}</div>
-        ${l.cd_on?`${F.sel(k+"cd_cote","Côté de la partie fixe",["","Gauche (GVI)","Droite (DVI)"],l.cd_cote)}${F.numb(k+"cd","Valeur du centre déporté CD (mm)",l.cd)}<div></div>`:`<div></div><div></div><div></div>`}
-        <div style="align-self:end">${F.chk(k+"fa_on","Partie fixe en allège",!!l.fa_on)}</div>${l.fa_on?F.numb(k+"fa","Valeur du fixe allège FA (mm)",l.fa):"<div></div>"}
         ${coul?"":F.sel(k+"fermeture","Type de fermeture",["",...PS_FERMETURES],l.fermeture)}
         ${F.sel(k+"battue","Barre de battue basse"+(psPorteFenetre(l)?" (obligatoire)":""),PS_BATTUE,l.battue)}
         ${coul?"":F.sel(k+"securite","Barre de sécurité",PS_SECU,l.securite)}
-        <div style="align-self:end">${F.chk(k+"proj",coul?"Projection":"Projection (bras standard)",!!l.proj)}</div>
       </div>
       <div style="margin-top:8px">${F.text(k+"obs","Observation",l.obs)}</div>
       ${l.devis?`<p class="hint" style="margin:6px 0 0">Devis signé ${esc(l.devis.num||"")} : <b>${esc(l.devis.L??"?")} × ${esc(l.devis.H??"?")}</b>${l.devis.type?` – ${esc(l.devis.type)}`:""}</p>`:""}

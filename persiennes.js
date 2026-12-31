@@ -102,15 +102,14 @@ function psGrille(v){ if(v.famille==="metal") return /sécurité/i.test(v.m_type
 /* C1 – profondeur de tableau nécessaire (tableau Corrèze) pour n vantaux et une largeur de baie */
 function psProfNec(v, larg, n){ const T=PS_PROF[v.famille]; if(!T||!larg||!n) return null; const j=PS_NV.indexOf(n); if(j<0) return null;
   const k=T.findIndex(x=>x[0]>=larg); if(k<0) return {hors:true}; const r=T[k], p=T[k-1]; if(r[1+j]==null) return {impossible:true};
-  if(p && p[1+j]!=null && larg>p[0] && larg<r[0]) return {v:Math.ceil(p[1+j]+(r[1+j]-p[1+j])*(larg-p[0])/(r[0]-p[0]))};   // entre deux lignes du tableau : proportionnel
-  return {v:r[1+j]}; }
+  return {v:r[1+j], ligne:r[0]}; }   /* 31/12/2026 (Nicolas) : on lit la ligne de largeur ÉGALE OU JUSTE AU-DESSUS (705 → ligne 800), plus de proportion */
 function psAjout(v,l){ let a=0; const t=[]; const j=PS_NV.indexOf(psNV(l)||0);
   if(l.proj){ a+=25; t.push("projection + 25"); }
   if(/^(A1|B2)$/.test(psFer(v,l)) && v.famille!=="metal"){ a+=10; t.push("persienne sur tapée bois + 10"); }
   if(l.gc && j>=0){ const b=(PS_BALCON[v.famille]||[])[j]; if(b){ a+=b; t.push(`passage balcon + ${b}`); } }
   return {a, t}; }
 function psConseilNV(v,l){ const L=psNum(l.LT)||psNum(l.LET), P=psNum(l.PT); if(!L||!PS_PROF[v.famille]) return null; const G=psGrille(v);
-  const ok=PS_NV.map(n=>{ const p=psProfNec(v,L,n); const dans=!G||!G[n]||(L>=G[n][0]&&L<=G[n][1]); return {n,p,dans}; }).filter(x=>x.p&&x.p.v!=null&&x.dans);
+  const ok=PS_NV.map(n=>{ const p=psProfNec(v,L,n); const dans=!G||!G[n]||(L>=G[n][0]&&L<=G[n][1]); return {n,p,dans}; }).filter(x=>x.p&&x.p.v!=null);   /* la grille de prix n'élimine plus (Dupin 705 : 6 vantaux) */
   if(!ok.length) return {aucun:true};
   const aj=psAjout(v,Object.assign({},l,{vg:"2",vd:"2"}));
   if(P==null) return {liste:ok};
@@ -151,10 +150,12 @@ function controlePS(d){ const v=d.ps, E=[], W=[]; if(!v) return {E,W}; const F=p
       if(psNum(l.LT)==null && psNum(l.LET)==null) E.push(p+"largeur tableau (ou entre tapées) à mesurer"); if(psNum(l.HSL)==null) E.push(p+"hauteur sous linteau à mesurer");
       if(!psNV(l)) E.push(p+"nombre de vantaux (gauche / droite) à choisir");
       if(!psFer(v,l)) E.push(p+"type de ferrage (A1 à F6) à choisir");
+      if(l._nvDevisAnc && psNV(l) && psNV(l)!==l._nvDevisAnc) W.push(`${p}le devis signé disait ${l._nvDevisAnc} vantaux, le tableau Corrèze en demande ${psNV(l)} pour cette profondeur – à signaler à Clémence`);
       if(psNum(l.PT)==null) W.push(p+"profondeur de tableau à mesurer (tableau Corrèze)");
       const L=psNum(l.LT)||psNum(l.LET), nv=psNV(l), G=psGrille(v);
       if(nv && PS_NV.indexOf(nv)<0) W.push(`${p}${nv} vantaux : Corrèze fait 4, 6, 8, 10 ou 12 vantaux`);
-      if(nv && G && G[nv] && L && (L<G[nv][0]||L>G[nv][1])) E.push(`${p}${nv} vantaux : largeur ${L} hors tarif Corrèze (${G[nv][0]} à ${G[nv][1]} mm)`);
+      if(nv && G && G[nv] && L && L>G[nv][1]) E.push(`${p}${nv} vantaux : largeur ${L} au-delà du tarif Corrèze (${G[nv][0]} à ${G[nv][1]} mm)`);
+      if(nv && G && G[nv] && L && L<G[nv][0]) W.push(`${p}${nv} vantaux : largeur ${L} sous la grille de prix Corrèze (à partir de ${G[nv][0]} mm) – prix à vérifier`);
       if(G && H!=null && (H<G.H[0]||H>G.H[1])) W.push(`${p}hauteur ${H} hors grille Corrèze (${G.H[0]} à ${G.H[1]} mm) : demande de prix`);
       if(nv && L){ const pn=psProfNec(v,L,nv), P=psNum(l.PT), aj=psAjout(v,l);
         if(pn&&pn.impossible) E.push(`${p}${nv} vantaux impossible pour ${L} de large (tableau Corrèze)`);
@@ -286,20 +287,21 @@ function psReglagesHTML(v){ const R=PS_REGLAGES[v.famille]||[]; const vis=([k])=
     if(k==="ral" && v.famille==="metal") return /RAL/.test(v.finition||""); if(k==="ral" && v.famille==="bois") return /RAL/.test(v.finition||"");
     if(k==="ral_autre") return /autre/i.test(v.ral||""); if(k==="ajourage_autre") return /autre/i.test(v.ajourage||""); return true; };
   return R.filter(vis).map(([k,lab,L])=> L===null ? `<div style="align-self:end">${F.chk("ps."+k,lab,!!v[k])}</div>` : L==="txt" ? F.text("ps."+k,lab,v[k]||"") : L==="num" ? F.numb("ps."+k,lab,v[k]||"") : F.sel("ps."+k,lab,L,v[k]||"")).join(""); }
-function psFerrageChoix(cur, attr){ return `<div class="ps-fer">${PS_FERRAGES.map(([c,t])=>`<button type="button" class="${cur===c?"on":""}" ${attr}="${c}" title="${esc(t)}">${psFerrageSVG(c,118)}</button>`).join("")}</div>`; }
+function psFerrageChoix(cur, attr){ return `<div class="ps-fer">${PS_FERRAGES.map(([c,t])=>`<button type="button" class="${cur===c?"on":""}" ${attr} data-c="${c}" title="${esc(t)} – toucher pour choisir">${psFerrageSVG(c,118)}</button>`).join("")}</div>`; }
 function psInfoNV(v,l){ if(psCoul(v)){ const r=psLames(v,l); if(!r) return `<div class="ps-info">Tape la largeur maçonnerie : je te donne le nombre de lames que Corrèze fera.</div>`;
     if(r.hors) return `<div class="ps-info err">Largeur maçonnerie hors du tableau Corrèze (${r.min} à ${r.max} mm en encombrement ${esc(v.encomb||"")}).</div>`;
     const P=psNum(l.PT); return `<div class="ps-info ok">Corrèze fera <b>${r.tot} lames</b> : ${r.g} à gauche, ${r.d} à droite – axe ${r.axe}. Repliées : ${r.rg??"?"} cm à gauche, ${r.rd??"?"} cm à droite.${P!=null&&P<r.enc?` <b style="color:#d3232f">Profondeur ${P} &lt; ${r.enc} mm d'encombrement.</b>`:""}</div>`; }
   const c=psConseilNV(v,l); if(!c) return `<div class="ps-info">Tape la largeur tableau et la profondeur de tableau : je te propose le nombre de vantaux (tableau Corrèze).</div>`;
   if(c.aucun) return `<div class="ps-info err">Largeur hors du tableau Corrèze : demande de prix.</div>`;
-  const liste=c.liste.map(x=>`${x.n} vtx ≥ ${x.p.v}`).join(" · ");
+  const liste=c.liste.map(x=>`${x.n} vtx ≥ ${x.p.v}`).join(" · ")+(c.liste[0]&&c.liste[0].p.ligne?` (ligne ${c.liste[0].p.ligne} du tableau)`:"");
   if(c.P==null) return `<div class="ps-info">Profondeur de tableau nécessaire (devant appui) : ${liste}. Mesure la profondeur de tableau pour le conseil.</div>`;
-  if(!c.bon) return `<div class="ps-info err">Profondeur ${c.P} mm trop faible même en ${c.liste[c.liste.length-1].n} vantaux (${liste}) → ferrage en façade (B2 / E5) ou à voir avec Corrèze.</div>`;
+  if(!c.bon) return `<div class="ps-info err">Profondeur ${c.P} mm trop faible même en ${c.liste[c.liste.length-1].n} vantaux (${liste}${c.aj&&c.aj.a?`, en plus : ${c.aj.t.join(" + ")}`:""}) → ferrage en façade (B2 / E5) ou à voir avec Corrèze.</div>`;
   const nv=psNV(l), ok=nv===c.bon.n||(nv&&PS_NV.indexOf(nv)>PS_NV.indexOf(c.bon.n));
-  return `<div class="ps-info ${ok?"ok":""}">Avec ${c.P} mm de profondeur : <b>${c.bon.n} vantaux minimum</b> (${c.bon.n/2} + ${c.bon.n/2}). Tableau Corrèze : ${liste}.${nv&&!ok?` <b style="color:#d3232f">${nv} vantaux ne rentrent pas.</b>`:""} ${!nv?`<button class="btn small" data-psnv="${c.bon.n}">Mettre ${c.bon.n/2} + ${c.bon.n/2}</button>`:""}</div>`; }
+  return `<div class="ps-info ${ok?"ok":""}">Avec ${c.P} mm de profondeur : <b>${c.bon.n} vantaux minimum</b> (${c.bon.n/2} + ${c.bon.n/2}). Tableau Corrèze : ${liste}.${l._nvAuto&&nv===l._nvAuto?` <span class="hint">(mis d'office – tu peux changer)</span>`:""}${l._nvDevisAnc&&nv!==l._nvDevisAnc?` <b style="color:#b36b00">Le devis signé disait ${l._nvDevisAnc} vantaux.</b>`:""}${nv&&!ok?` <b style="color:#d3232f">${nv} vantaux ne rentrent pas.</b>`:""} ${!nv||!ok?`<button class="btn small" data-psnv="${c.bon.n}">Mettre ${c.bon.n/2} + ${c.bon.n/2}</button>`:""}</div>`; }
 
 function renderPS(t){ const d=S.dossier; if(!d.ps) d.ps=nouveauPS(); const v=d.ps; if(!v.photos) v.photos=[];
   psMigrerVB(d);
+  psAutoNV(v);
   const Fm=psFam(v), coul=psCoul(v), C=psControleCache=controlePS(d);
   const ligne=l=>{ const i=v.lignes.indexOf(l), k=`ps.lignes.${i}.`, msg=[...C.E,...C.W].filter(x=>x.startsWith((l.repere||`persienne ${i+1}`)+" : ")).map(x=>x.replace(/^[^:]+ : /,""));
     const vt=[["","—"],...Array.from({length:7},(_,n)=>[String(n),String(n)])].map(([a])=>a);
@@ -352,9 +354,9 @@ function renderPS(t){ const d=S.dossier; if(!d.ps) d.ps=nouveauPS(); const v=d.p
     if(v.famille && v.lignes.length && !await demander(`Passer en « ${PS_FAMILLES[f].nom} » ? Les cotes sont gardées, les réglages du haut sont à refaire.`,"Changer")) return;
     (PS_REGLAGES[v.famille]||[]).forEach(([kk])=>delete v[kk]); v.famille=f; (PS_REGLAGES[f]||[]).forEach(([kk,lab,L])=>{ if(Array.isArray(L) && L[0]!=="" && /^(axe_sp|dispo_sp|verin|verrous_bas)$/.test(kk)) v[kk]="Non"; if(kk==="encomb") v[kk]=L[0]; });
     if(!v.lignes.length) v.lignes.push(nouvelleLignePS()); save(); re(); });
-  $$("[data-psfer]",t).forEach(b=>b.onclick=()=>{ const l=v.lignes[+b.dataset.psfer], c=b.querySelector("b").textContent; l.ferrage=l.ferrage===c?"":c; save(); re(); });
-  $$(".ps-fer button[data-psferg]",t).forEach(b=>{ const c=b.querySelector("b").textContent; b.onclick=()=>{ v.ferrage=v.ferrage===c?"":c; save(); re(); }; });
-  $$("[data-psnv]",t).forEach(b=>b.onclick=()=>{ const i=[...$$(".ps-l",t)].indexOf(b.closest(".ps-l")), n=+b.dataset.psnv; if(i<0) return; v.lignes[i].vg=String(n/2); v.lignes[i].vd=String(n/2); save(); re(); });
+  $$("[data-psfer]",t).forEach(b=>b.onclick=()=>{ const l=v.lignes[+b.dataset.psfer], c=b.dataset.c; l.ferrage=l.ferrage===c?"":c; save(); re(); });
+  $$(".ps-fer button[data-psferg]",t).forEach(b=>{ const c=b.dataset.c; b.onclick=()=>{ v.ferrage=v.ferrage===c?"":c; save(); re(); }; });
+  $$("[data-psnv]",t).forEach(b=>b.onclick=()=>{ const i=[...$$(".ps-l",t)].indexOf(b.closest(".ps-l")), n=+b.dataset.psnv; if(i<0) return; v.lignes[i].vg=String(n/2); v.lignes[i].vd=String(n/2); v.lignes[i]._nvAuto=n; save(); re(); });
   if($("#psAdd")) $("#psAdd").onclick=()=>{ const p=v.lignes[v.lignes.length-1]; v.lignes.push(Object.assign(nouvelleLignePS(), p?{ferrage:p.ferrage||"",appui:p.appui||"",fermeture:p.fermeture||""}:{})); save(); re(); };
   $$("[data-psdel]",t).forEach(b=>b.onclick=async()=>{ if(!await demander("Supprimer cette persienne ?","Supprimer")) return; v.lignes.splice(+b.dataset.psdel,1); save(); re(); });
   $$("[data-psdup]",t).forEach(b=>b.onclick=()=>{ const i=+b.dataset.psdup, n=JSON.parse(JSON.stringify(v.lignes[i])); n.id=uid(); delete n.devis; v.lignes.splice(i+1,0,n); save(); re(); });
@@ -363,7 +365,19 @@ function renderPS(t){ const d=S.dossier; if(!d.ps) d.ps=nouveauPS(); const v=d.p
   if(typeof initPhotos==="function") initPhotos(v, re);
 }
 let psControleCache=null;
+/* 31/12/2026 (Nicolas, Dupin : 705 de large, 145 de profondeur → 6 vantaux, 3 + 3 « tu pourrais me le mettre automatiquement ») :
+   vantaux mis d'office d'après le tableau Corrèze quand les cases sont vides, ou encore à la valeur mise d'office (l._nvAuto) ; un choix à la main n'est jamais écrasé. */
+const psNVDevis = l => { const m=String((l.devis&&l.devis.type)||"").match(/(\d+)\s*vantaux/i); return m?+m[1]:null; };
+function psAutoNV(v){ if(!v||psCoul(v)) return; (v.lignes||[]).forEach(l=>{ try{ const nv=psNV(l), nd=psNVDevis(l);
+    const c=psConseilNV(v,l); if(!c||!c.bon) return; const n=c.bon.n; if(nv===n) return;
+    const auto = !nv || nv===l._nvAuto;
+    /* vantaux venus du devis signé qui ne rentrent pas dans la profondeur → remplacés, et le devis est signalé (Dupin : devis 4 vantaux, tableau Corrèze 6) */
+    const duDevis = nv && nd===nv && !l._nvMain && PS_NV.indexOf(nv)<PS_NV.indexOf(n);
+    if(!auto && !duDevis) return;
+    if(duDevis) l._nvDevisAnc=nd;
+    l.vg=String(n/2); l.vd=String(n/2); l._nvAuto=n; }catch(e){} }); }
 function majPS(k){ const v=S.dossier&&S.dossier.ps; if(!v) return;
+  { const m=/^ps\.lignes\.(\d+)\.(vg|vd)$/.exec(k); if(m&&v.lignes[+m[1]]){ const l=v.lignes[+m[1]]; l._nvMain=true; delete l._nvAuto; } }   /* choisi à la main : plus mis d'office */
   if(/^ps\.(finition|ral|ajourage|m_type|essence|type|encomb|clip)$/.test(k) || /^ps\.lignes\.\d+\.(cd_on|fa_on|gc|pf|vg|vd|LT|LET|PT|Lmac|proj|appui|repere)$/.test(k) || /^ps\.lignes\.\d+\.(HSL|HA|cd|cd_cote|fa|PBA|battue|fermeture)$/.test(k)){
     if(k==="ps.m_type") v.tole=/sécurité/i.test(v.m_type||"")?"12/10e":(v.tole||"10/10e");
     const act=document.activeElement, dk=act&&act.dataset&&act.dataset.k;
